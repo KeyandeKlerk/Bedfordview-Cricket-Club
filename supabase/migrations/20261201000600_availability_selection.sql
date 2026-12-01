@@ -300,6 +300,7 @@ declare
   pl public.players;
   seen uuid[] := array[]::uuid[];
   n int := 0;
+  r record;
 begin
   perform private.begin_rpc('save_selection');
   if uid is null then
@@ -362,13 +363,24 @@ begin
     n := n + 1;
   end loop;
 
-  -- Un-picked rows: never-announced ones disappear; announced ones are marked withdrawn.
+  -- Un-picked rows: never-announced ones disappear; announced ones are marked withdrawn and the player (and
+  -- guardians) told. The key carries the announcement's version (announced_at), so each removal of a distinct
+  -- announcement notifies once.
   delete from public.selections s
    where s.match_id = m.id and s.announced_at is null and s.player_id <> all (seen);
-  update public.selections s
-     set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = 'Removed by coach',
-         withdrawal_kind = 'coach', withdrawn_by = uid
-   where s.match_id = m.id and s.player_id <> all (seen) and s.status in ('selected','confirmed');
+  for r in
+    update public.selections s
+       set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = 'Removed by coach',
+           withdrawal_kind = 'coach', withdrawn_by = uid
+     where s.match_id = m.id and s.player_id <> all (seen) and s.status in ('selected','confirmed')
+    returning s.player_id, s.announced_at
+  loop
+    perform private.notify_player(r.player_id, 'selection_removed', 'Selection change',
+      'You are no longer in the selected team for an upcoming match.',
+      jsonb_build_object('match_id', m.id, 'player_id', r.player_id),
+      'selection_removed:' || m.id || ':' || r.player_id || ':'
+        || (extract(epoch from r.announced_at) * 1000000)::bigint);
+  end loop;
   return n;
 end;
 $$;
@@ -384,7 +396,6 @@ declare
   uid uuid := (select auth.uid());
   m public.matches;
   r record;
-  u uuid;
   n int := 0;
 begin
   perform private.begin_rpc('announce_selection');
@@ -402,19 +413,21 @@ begin
   if m.status <> 'upcoming' then
     perform private.raise_error('MATCH_STARTED', 'This match has already started.');
   end if;
-  -- Only rows not yet announced are processed, so a repeat call notifies nobody twice.
+  -- Only rows not yet announced are processed, so a repeat call notifies nobody twice. The idempotency key
+  -- carries the announcement version (announced_at, microseconds; clock_timestamp so a re-announcement in the
+  -- same transaction is still distinct): a withdrawn player re-picked and re-announced is notified again.
+  -- notify_player appends ':<user_id>' per recipient (player and guardians).
   for r in
-    update public.selections s set announced_at = now()
+    update public.selections s set announced_at = clock_timestamp()
      where s.match_id = m.id and s.announced_at is null and s.status in ('selected','confirmed')
-    returning s.player_id
+    returning s.player_id, s.announced_at
   loop
     n := n + 1;
-    for u in select private.player_recipient_users(r.player_id) loop
-      perform private.notify(u, 'selection_announced', 'You have been selected',
-        'You have been selected for an upcoming match. Please confirm or withdraw.',
-        jsonb_build_object('match_id', m.id, 'player_id', r.player_id),
-        'selection_announced:' || m.id || ':' || r.player_id || ':' || u);
-    end loop;
+    perform private.notify_player(r.player_id, 'selection_announced', 'You have been selected',
+      'You have been selected for an upcoming match. Please confirm or withdraw.',
+      jsonb_build_object('match_id', m.id, 'player_id', r.player_id),
+      'selection_announced:' || m.id || ':' || r.player_id || ':'
+        || (extract(epoch from r.announced_at) * 1000000)::bigint);
   end loop;
   return n;
 end;
@@ -443,7 +456,9 @@ begin
   if rpc = 'withdraw_selection' and length(coalesce(reason, '')) > 500 then
     perform private.raise_error('INVALID_INPUT', 'Reason too long.');
   end if;
-  select * into m from public.matches x where x.id = respond_selection.match_id;
+  -- FOR SHARE: start_match / complete / abandon lock the match row FOR UPDATE, so a response cannot commit after a
+  -- concurrent start_match has moved the match on (lock order: match row first, then the selection row).
+  select * into m from public.matches x where x.id = respond_selection.match_id for share;
   if not found then
     perform private.raise_error('NOT_FOUND', 'Match not found.');
   end if;

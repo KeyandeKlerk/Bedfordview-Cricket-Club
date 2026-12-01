@@ -1,5 +1,5 @@
 begin;
-select plan(56);
+select plan(62);
 
 -- Membership rule (§7.13) tests are at the end of this file (membership_required_when_flag_on, override_with_reason_succeeds).
 
@@ -129,6 +129,12 @@ select throws_ok($$update public.selections set status = 'selected' where player
   '42501', null, 'player_cannot_reselect_directly');
 select tests.expect_error($$select public.confirm_selection(pg_temp.jm(), tests.player_id('player'))$$, 'NOT_FOUND');
 
+-- Final review (10): a response locks the match row FOR SHARE before checking its status, so it serialises
+-- against start_match (FOR UPDATE) and cannot land after the match has started.
+select ok((select prosrc from pg_proc where oid = 'private.respond_selection(text, uuid, uuid, text)'::regprocedure)
+            ~ 'from public\.matches x where x\.id = respond_selection\.match_id for share',
+  'respond_selection_locks_match_for_share');
+
 -- guardian confirms for the unclaimed junior
 select tests.authenticate_as_persona('guardian');
 select lives_ok($$select public.confirm_selection(pg_temp.jm(), tests.player_id('junior'))$$, 'guardian_confirms_for_dependant');
@@ -143,6 +149,27 @@ select is((select count(*) from public.selections where match_id = pg_temp.m() a
             and withdrawn_by = tests.user_id('coach')), 2::bigint, 'coach_removal_recorded_as_coach_kind');
 select is((select count(*) from public.selections where match_id = pg_temp.m() and player_id = tests.player_id('player') and withdrawal_kind is not null),
   0::bigint, 'repick_clears_withdrawal_kind');
+
+-- Final review (Important 4): announcement keys are versioned, so a withdrawn player re-picked and re-announced
+-- is told again; a coach removing an announced player tells the player (and guardians).
+select is(public.announce_selection(pg_temp.m()), 1, 'reannounce_repicked_player');
+select tests.clear_authentication();
+select is((select count(*) from notif_log where type = 'selection_announced' and user_id = tests.user_id('player')),
+  2::bigint, 'reannounce_notifies_repicked_player_again');
+select tests.authenticate_as_persona('coach');
+select public.save_selection(pg_temp.jm(), '[]');
+select tests.clear_authentication();
+select is((select count(*) from notif_log where type = 'selection_removed' and user_id = tests.user_id('guardian')
+            and idempotency_key like 'selection_removed:' || pg_temp.jm() || ':' || tests.player_id('junior') || ':%'),
+  1::bigint, 'removal_of_announced_player_notifies_guardian');
+create temp table n2 as select count(*) c from notif_log where type = 'selection_removed';
+select tests.authenticate_as_persona('coach');
+select public.save_selection(pg_temp.jm(), '[]');
+select tests.clear_authentication();
+select is((select count(*) from notif_log where type = 'selection_removed'), (select c from n2), 'removal_notifies_once');
+select is((select status from public.selections where match_id = pg_temp.jm() and player_id = tests.player_id('junior')),
+  'withdrawn', 'removed_junior_marked_withdrawn');
+select tests.authenticate_as_persona('coach');
 
 -- suspended club: every selection RPC is refused
 select tests.clear_authentication();
