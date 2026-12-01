@@ -601,3 +601,290 @@ $$;
 
 select cron.schedule('scoring-session-reaper', '*/5 * * * *',
   $$select set_config('app.source', 'cron:scoring_session_reaper', true); select private.reap_scoring_sessions();$$);
+
+-- ── Recording balls ───────────────────────────────────────────────────────────
+-- Pure read helper (no locks; callers lock first): the state of an innings as the next ball sees it.
+-- Over membership is recomputed from sequence order and private.is_legal_delivery (not read from the stored
+-- over_number), so it stays right after corrections. Keys:
+--   innings_id, next_sequence (max sequence_number + 1), legal_balls, team_wickets (private.is_team_wicket),
+--   over_number (0-indexed over the next ball belongs to = legal_balls / 6),
+--   ball_in_over (deliveries already in that over, wides/no-balls included, non-deliveries excluded),
+--   last_bowler_id (bowler of the latest delivery), previous_over_bowler_ids / current_over_bowler_ids
+--   (everyone who delivered in over_number - 1 / over_number), bowler_overs ({match_player_id: overs
+--   bowled, part overs counted}), free_hit (matches.free_hit_on_no_ball and the latest non-wide delivery
+--   was a no-ball: it persists through wides and no-balls until a legal delivery), out_player_ids
+--   (dismissed by a team wicket; retired hurt batters are not out). Null when the innings does not exist.
+-- Penalties and retirements (is_non_delivery) never count as deliveries anywhere here.
+create function private.innings_state(innings_id uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  with i as (
+    select x.id, m.free_hit_on_no_ball
+      from public.innings x join public.matches m on m.id = x.match_id
+     where x.id = innings_state.innings_id
+  ), b as (
+    select e.sequence_number, e.bowler_id, e.extras_type, e.is_non_delivery, e.dismissal_type, e.dismissed_player_id,
+           private.is_legal_delivery(e.extras_type, e.is_non_delivery) as legal,
+           coalesce(count(*) filter (where private.is_legal_delivery(e.extras_type, e.is_non_delivery))
+             over (order by e.sequence_number rows between unbounded preceding and 1 preceding), 0)::int / 6 as ov
+      from public.ball_events e
+     where e.innings_id = innings_state.innings_id
+  ), lb as (
+    select count(*) filter (where b.legal)::int as n from b
+  )
+  select jsonb_build_object(
+    'innings_id', i.id,
+    'next_sequence', coalesce((select max(b.sequence_number) from b), 0) + 1,
+    'legal_balls', lb.n,
+    'team_wickets', (select count(*) from b where private.is_team_wicket(b.dismissal_type))::int,
+    'over_number', lb.n / 6,
+    'ball_in_over', (select count(*) from b where b.ov = lb.n / 6 and not b.is_non_delivery)::int,
+    'last_bowler_id', (select b.bowler_id from b where not b.is_non_delivery order by b.sequence_number desc limit 1),
+    'previous_over_bowler_ids', coalesce((select jsonb_agg(distinct b.bowler_id) from b
+                                           where b.ov = lb.n / 6 - 1 and not b.is_non_delivery), '[]'::jsonb),
+    'current_over_bowler_ids', coalesce((select jsonb_agg(distinct b.bowler_id) from b
+                                          where b.ov = lb.n / 6 and not b.is_non_delivery), '[]'::jsonb),
+    'bowler_overs', coalesce((select jsonb_object_agg(q.bowler_id, q.n)
+                                from (select b.bowler_id, count(distinct b.ov)::int as n from b
+                                       where not b.is_non_delivery group by b.bowler_id) q), '{}'::jsonb),
+    'free_hit', i.free_hit_on_no_ball and coalesce((select b.extras_type = 'no_ball' from b
+                                                     where not b.is_non_delivery and b.extras_type is distinct from 'wide'
+                                                     order by b.sequence_number desc limit 1), false),
+    'out_player_ids', coalesce((select jsonb_agg(b.dismissed_player_id order by b.sequence_number) from b
+                                 where private.is_team_wicket(b.dismissal_type)), '[]'::jsonb))
+  from i, lb;
+$$;
+-- No grants: called only from SECURITY DEFINER functions owned by postgres.
+
+create function private.invalid_ball(reason text, detail text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform private.raise_error('INVALID_BALL', reason || ': ' || detail);
+end;
+$$;
+
+-- The only write path for ball_events. Order: identity/billing → Tier-2 feature → idempotent replay (no
+-- further checks, so an offline replay succeeds even after the lock moved on) → match row → session row
+-- FOR SHARE → innings row FOR UPDATE (lock order shared with amend_match_setup and start_innings) →
+-- in-progress → expected_sequence → validation → insert. The innings FOR UPDATE serialises concurrent
+-- callers on one innings, so of two calls with the same expected_sequence exactly one succeeds.
+create function private.record_ball_impl(ball jsonb, expected_sequence int, session_id uuid)
+returns public.ball_events
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r public.ball_events;
+  existing public.ball_events;
+  inn public.innings;
+  m public.matches;
+  st jsonb;
+  mid uuid;
+  bat_side public.team_side;
+  side_size int;
+  wickets int;
+  outs uuid[];
+  either_end constant public.dismissal_type[] := array['run_out', 'obstructing_field', 'retired_hurt', 'retired_out', 'timed_out']::public.dismissal_type[];
+  no_ball_outs constant public.dismissal_type[] := array['run_out', 'obstructing_field', 'handled_ball']::public.dismissal_type[];
+  retirements constant public.dismissal_type[] := array['retired_hurt', 'retired_out', 'timed_out']::public.dismissal_type[];
+  cname text;
+begin
+  perform private.begin_rpc('record_ball');
+  perform private.assert_scorer();
+
+  if jsonb_typeof(record_ball_impl.ball) is distinct from 'object' then
+    perform private.raise_error('INVALID_INPUT', 'ball must be a JSON object.');
+  end if;
+  begin
+    r := jsonb_populate_record(null::public.ball_events, record_ball_impl.ball);
+  exception when data_exception then
+    perform private.raise_error('INVALID_INPUT', 'ball contains a malformed value: ' || sqlerrm);
+  end;
+  if r.id is null or r.innings_id is null then
+    perform private.raise_error('INVALID_INPUT', 'ball.id (client-generated uuid) and ball.innings_id are required.');
+  end if;
+  if r.wagon_x is not null or r.wagon_y is not null or r.pitch_length is not null or r.pitch_line is not null
+     or r.shot_type is not null or r.bowling_type is not null or r.execution_quality is not null
+     or r.decision_quality is not null then
+    perform private.assert_writable('professional_scoring');
+  end if;
+
+  -- Idempotent replay: the stored row, unchanged, with no lock or sequence checks.
+  select * into existing from public.ball_events b where b.id = r.id;
+  if found then
+    if existing.innings_id <> r.innings_id then
+      perform private.raise_error('INVALID_INPUT', 'This ball id is already used in another innings.');
+    end if;
+    return existing;
+  end if;
+
+  select i.match_id into mid from public.innings i where i.id = r.innings_id;
+  if mid is null then
+    perform private.raise_error('NOT_FOUND', 'Innings not found.');
+  end if;
+  if record_ball_impl.session_id is null then
+    perform private.raise_error('INVALID_INPUT', 'session_id is required.');
+  end if;
+  m := private.lock_match(mid);
+  perform private.assert_lock_holder(m.id, record_ball_impl.session_id);
+  select * into inn from public.innings i where i.id = r.innings_id and i.match_id = m.id for update;
+  if not found then
+    -- Removed by amend_match_setup while this call waited for the match row.
+    perform private.raise_error('NOT_FOUND', 'The innings no longer exists; the match setup was amended.');
+  end if;
+  -- A concurrent replay of the same id may have committed while this call waited.
+  select * into existing from public.ball_events b where b.id = r.id;
+  if found then
+    if existing.innings_id <> r.innings_id then
+      perform private.raise_error('INVALID_INPUT', 'This ball id is already used in another innings.');
+    end if;
+    return existing;
+  end if;
+  if inn.status <> 'in_progress' or m.status <> 'in_progress' then
+    perform private.raise_error('INNINGS_NOT_IN_PROGRESS', 'This innings is not in progress.');
+  end if;
+
+  st := private.innings_state(inn.id);
+  if record_ball_impl.expected_sequence is distinct from (st ->> 'next_sequence')::int then
+    perform private.raise_error('SEQUENCE_CONFLICT', format('Expected sequence %s; current max is %s.',
+      coalesce(record_ball_impl.expected_sequence::text, 'null'), (st ->> 'next_sequence')::int - 1));
+  end if;
+
+  -- Server-owned columns; client values are ignored.
+  r.match_id := m.id;
+  r.sequence_number := (st ->> 'next_sequence')::int;
+  r.over_number := (st ->> 'over_number')::int;
+  r.ball_in_over := (st ->> 'ball_in_over')::int;  -- a non-delivery shares the slot of the next delivery
+  r.created_at := now();
+  r.runs_off_bat := coalesce(r.runs_off_bat, 0);
+  r.extras_runs := coalesce(r.extras_runs, 0);
+  r.is_boundary_four := coalesce(r.is_boundary_four, false);
+  r.is_boundary_six := coalesce(r.is_boundary_six, false);
+  r.is_non_delivery := coalesce(r.is_non_delivery, false);
+  r.penalty_to_fielding := coalesce(r.penalty_to_fielding, false);
+
+  -- Innings complete.
+  bat_side := inn.batting_side;
+  select count(*) into side_size from public.match_players mp
+   where mp.match_id = m.id and mp.side = bat_side and not mp.is_substitute;
+  wickets := (st ->> 'team_wickets')::int;
+  if (st ->> 'legal_balls')::int >= 6 * coalesce(inn.total_overs_override, m.overs_per_innings) then
+    perform private.invalid_ball('overs_complete', 'All overs in this innings have been bowled.');
+  end if;
+  if wickets >= side_size - (case when m.last_man_stands then 0 else 1 end) then
+    perform private.invalid_ball('all_out', 'The batting side is all out.');
+  end if;
+
+  -- Non-deliveries: a penalty, or a retirement / timed out, with no runs.
+  if r.is_non_delivery then
+    if not ((r.extras_type = 'penalty' and r.dismissal_type is null and r.runs_off_bat = 0)
+         or (r.extras_type is null and r.dismissal_type = any (retirements) and r.runs_off_bat = 0 and r.extras_runs = 0)) then
+      perform private.invalid_ball('non_delivery_mismatch',
+        'A non-delivery is a penalty (extras_type penalty) or a retirement / timed out, with no runs off the bat.');
+    end if;
+  elsif r.extras_type = 'penalty' or r.dismissal_type = any (retirements) then
+    perform private.invalid_ball('non_delivery_mismatch', 'Penalties, retirements and timed out are non-deliveries.');
+  end if;
+
+  -- Who is on the field.
+  if r.batter_id is null or r.non_striker_id is null
+     or (select count(*) from public.match_players mp
+          where mp.id in (r.batter_id, r.non_striker_id) and mp.match_id = m.id and mp.side = bat_side) <> 2 then
+    if r.batter_id is not distinct from r.non_striker_id and r.batter_id is not null then
+      perform private.invalid_ball('batters_not_distinct', 'Striker and non-striker must be different players.');
+    end if;
+    perform private.invalid_ball('batter_not_batting_side', 'Striker and non-striker must be batting-side players in this match.');
+  end if;
+  if r.bowler_id is null or not exists (select 1 from public.match_players mp
+      where mp.id = r.bowler_id and mp.match_id = m.id and mp.side <> bat_side) then
+    perform private.invalid_ball('bowler_not_fielding_side', 'The bowler must be a fielding-side player in this match.');
+  end if;
+  if exists (select 1 from unnest(array[r.fielder_id, r.fielder2_id]) f(id)
+              where f.id is not null and not exists (select 1 from public.match_players mp
+                where mp.id = f.id and mp.match_id = m.id and mp.side <> bat_side)) then
+    perform private.invalid_ball('fielder_not_fielding_side', 'Fielders must be fielding-side players in this match.');
+  end if;
+  outs := array(select jsonb_array_elements_text(st -> 'out_player_ids')::uuid);
+  -- Last man stands: once only one batter is left, the non-striker column names the departed partner.
+  if r.batter_id = any (outs)
+     or (r.non_striker_id = any (outs) and not (m.last_man_stands and wickets = side_size - 1)) then
+    perform private.invalid_ball('batter_already_out', 'A dismissed batter cannot be at the crease.');
+  end if;
+
+  -- Dismissals.
+  if r.dismissal_type is not null and r.dismissed_player_id is not null then
+    if not (r.dismissed_player_id = r.batter_id
+            or (r.dismissal_type = any (either_end) and r.dismissed_player_id = r.non_striker_id)) then
+      perform private.invalid_ball('dismissed_not_at_crease', format(
+        'For %s the dismissed player must be the striker%s.', r.dismissal_type,
+        case when r.dismissal_type = any (either_end) then ' or non-striker' else '' end));
+    end if;
+    if r.extras_type = 'wide' and r.dismissal_type <> all
+       (array['run_out', 'stumped', 'hit_wicket', 'obstructing_field', 'handled_ball']::public.dismissal_type[]) then
+      perform private.invalid_ball('wide_dismissal', format('%s is not possible off a wide.', r.dismissal_type));
+    end if;
+    if r.extras_type = 'no_ball' and r.dismissal_type <> all (no_ball_outs) then
+      perform private.invalid_ball('no_ball_dismissal', format('%s is not possible off a no-ball.', r.dismissal_type));
+    end if;
+    if r.extras_type in ('bye', 'leg_bye')
+       and r.dismissal_type = any (array['caught', 'bowled', 'lbw', 'hit_wicket']::public.dismissal_type[]) then
+      perform private.invalid_ball('bye_dismissal', format('%s is not possible off a %s.', r.dismissal_type, r.extras_type));
+    end if;
+    if not r.is_non_delivery and (st ->> 'free_hit')::boolean and r.dismissal_type <> all (no_ball_outs) then
+      perform private.invalid_ball('free_hit_dismissal', format('%s is not possible on a free hit.', r.dismissal_type));
+    end if;
+  end if;
+
+  -- Bowling restrictions (deliveries only).
+  if not r.is_non_delivery then
+    if (st -> 'previous_over_bowler_ids') ? r.bowler_id::text then
+      perform private.invalid_ball('bowler_consecutive_overs', 'A bowler may not bowl two consecutive overs, or part of them.');
+    end if;
+    if m.max_overs_per_bowler is not null and not ((st -> 'current_over_bowler_ids') ? r.bowler_id::text)
+       and coalesce((st -> 'bowler_overs' ->> r.bowler_id::text)::int, 0) >= m.max_overs_per_bowler then
+      perform private.invalid_ball('bowler_over_limit', format('This bowler has bowled the maximum of %s overs.', m.max_overs_per_bowler));
+    end if;
+  end if;
+
+  begin
+    insert into public.ball_events select r.*;
+  exception
+    when check_violation or not_null_violation or foreign_key_violation then
+      get stacked diagnostics cname = constraint_name;
+      perform private.invalid_ball('constraint', coalesce(cname, sqlerrm) || ' violated.');
+    when unique_violation then
+      perform private.raise_error('INVALID_INPUT', 'This ball id is already used.');
+  end;
+  return r;
+end;
+$$;
+
+create function public.record_ball(ball jsonb, expected_sequence int, session_id uuid)
+returns public.ball_events language sql security invoker set search_path = ''
+as $$ select private.record_ball_impl(ball, expected_sequence, session_id); $$;
+
+comment on function public.record_ball(jsonb, int, uuid) is
+  'Lock holder only (scorer capability, session_id from acquire_scoring_lock). The only way to write a ball. '
+  'ball: a ball_events row as JSON with a client-generated "id" and "innings_id"; sequence_number, '
+  'over_number, ball_in_over and match_id are computed by the server (client values ignored). '
+  'Idempotent: an id already recorded in this innings returns the stored row unchanged (no lock or sequence '
+  'checks), in another innings raises INVALID_INPUT. expected_sequence must be the current max + 1, else '
+  'SEQUENCE_CONFLICT (DETAIL has the current max). Other errors: NOT_LOCK_HOLDER, NOT_FOUND, '
+  'INNINGS_NOT_IN_PROGRESS, FEATURE_DISABLED (Tier-2 columns without professional_scoring), INVALID_BALL '
+  '(DETAIL "<reason>: text"; reasons overs_complete, all_out, non_delivery_mismatch, batter_not_batting_side, '
+  'batters_not_distinct, bowler_not_fielding_side, fielder_not_fielding_side, batter_already_out, '
+  'dismissed_not_at_crease, wide_dismissal, no_ball_dismissal, bye_dismissal, free_hit_dismissal, '
+  'bowler_consecutive_overs, bowler_over_limit, constraint). Penalties and retirements are '
+  'is_non_delivery events: they never count as balls and share ball_in_over with the next delivery.';
+
+grant execute on function
+  private.record_ball_impl(jsonb, int, uuid),
+  public.record_ball(jsonb, int, uuid)
+  to authenticated;
