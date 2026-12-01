@@ -625,3 +625,229 @@ grant execute on function public.add_dependant(text, text, date, text) to authen
 grant execute on function public.update_my_player_private(uuid, jsonb) to authenticated;
 grant execute on function public.give_consent(uuid, text, text) to authenticated;
 grant execute on function public.withdraw_consent(uuid) to authenticated;
+
+-- ══ Profile claims ═════════════════════════════════════════════════════════════════════════════════
+-- A claim links a login to an existing players row, reviewed by an admin. Clients never write this table:
+-- status is forced to 'pending' inside submit_claim (no status parameter), approval is admin-only.
+
+create table public.player_claims (
+  id uuid primary key default gen_random_uuid(),
+  player_id uuid not null references public.players(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  claimant_email text not null,
+  status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled')),
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz,
+  note text check (note is null or length(note) <= 500),
+  created_at timestamptz not null default now()
+);
+create unique index player_claims_one_pending_idx on public.player_claims (player_id) where status = 'pending';
+create index player_claims_user_idx on public.player_claims (user_id);
+create index player_claims_reviewed_by_idx on public.player_claims (reviewed_by);
+alter table public.player_claims enable row level security;
+
+grant select on public.player_claims to authenticated;
+grant select, insert, update, delete on public.player_claims to service_role;
+create policy player_claims_select on public.player_claims for select to authenticated
+  using (user_id = (select auth.uid()) or (select private.has_capability('admin')));
+
+-- A junior can only be claimed by the person a linked guardian invited by email (one active invite per player).
+create table public.player_claim_invites (
+  player_id uuid primary key references public.players(id) on delete cascade,
+  invitee_email text not null check (invitee_email = lower(invitee_email)),
+  invited_by uuid references auth.users(id) on delete set null,
+  invited_at timestamptz not null default now()
+);
+create index player_claim_invites_invited_by_idx on public.player_claim_invites (invited_by);
+alter table public.player_claim_invites enable row level security;
+
+grant select on public.player_claim_invites to authenticated;
+grant select, insert, update, delete on public.player_claim_invites to service_role;
+create policy player_claim_invites_select on public.player_claim_invites for select to authenticated
+  using (player_id in (select private.actable_player_ids()) or (select private.has_capability('admin')));
+
+-- Notification stub: Task 13 replaces the body with the real notification insert.
+create function private.notify(user_id uuid, type text, title text, body text, data jsonb, idempotency_key text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  null;
+end;
+$$;
+
+create function private.invite_dependant_claim_impl(player_id uuid, invitee_email text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := (select auth.uid());
+  em text := lower(btrim(coalesce(invitee_email, '')));
+begin
+  perform private.begin_rpc('invite_dependant_claim');
+  if uid is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  perform private.assert_writable();
+  if length(em) > 254 or em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    perform private.raise_error('INVALID_INPUT', 'Invalid email address.');
+  end if;
+  if not exists (
+    select 1 from public.player_guardians pg
+      join public.players p on p.id = pg.player_id
+     where pg.guardian_user_id = uid and pg.player_id = invite_dependant_claim_impl.player_id
+       and p.is_junior and p.user_id is null) then
+    perform private.raise_error('FORBIDDEN', 'Only a guardian of an unclaimed junior can invite a claim.');
+  end if;
+  insert into public.player_claim_invites (player_id, invitee_email, invited_by)
+  values (invite_dependant_claim_impl.player_id, em, uid)
+  on conflict on constraint player_claim_invites_pkey do update
+    set invitee_email = excluded.invitee_email, invited_by = excluded.invited_by, invited_at = now();
+end;
+$$;
+
+create function private.submit_claim_impl(player_id uuid, note text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := (select auth.uid());
+  em text := lower(coalesce((select auth.email()), ''));
+  p public.players;
+  cid uuid;
+begin
+  perform private.begin_rpc('submit_claim');
+  if uid is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  perform private.assert_writable();
+  if length(coalesce(note, '')) > 500 then
+    perform private.raise_error('INVALID_INPUT', 'Note too long.');
+  end if;
+  select * into p from public.players x
+   where x.id = submit_claim_impl.player_id and x.archived_at is null;
+  if not found then
+    perform private.raise_error('NOT_FOUND', 'Player not found.');
+  end if;
+  if p.user_id is not null
+     or exists (select 1 from public.players x where x.user_id = uid)
+     or exists (select 1 from public.player_claims c where c.player_id = p.id and c.status = 'pending') then
+    perform private.raise_error('CLAIM_EXISTS', 'This player or account is already linked or has a pending claim.');
+  end if;
+  if p.is_junior and not exists (
+    select 1 from public.player_claim_invites i where i.player_id = p.id and i.invitee_email = em) then
+    perform private.raise_error('FORBIDDEN', 'Juniors can only be claimed by the person their guardian invited.');
+  end if;
+  begin
+    insert into public.player_claims (player_id, user_id, claimant_email, status, note)
+    values (p.id, uid, em, 'pending', nullif(btrim(note), ''))
+    returning id into cid;
+  exception when unique_violation then
+    perform private.raise_error('CLAIM_EXISTS', 'This player already has a pending claim.');
+  end;
+  return cid;
+end;
+$$;
+
+create function private.cancel_claim_impl(claim_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c public.player_claims;
+begin
+  perform private.begin_rpc('cancel_claim');
+  if (select auth.uid()) is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  perform private.assert_writable();
+  select * into c from public.player_claims x
+   where x.id = cancel_claim_impl.claim_id and x.user_id = (select auth.uid()) for update;
+  if not found then
+    perform private.raise_error('NOT_FOUND', 'Claim not found.');
+  end if;
+  if c.status <> 'pending' then
+    perform private.raise_error('INVALID_TRANSITION', 'Only a pending claim can be cancelled.');
+  end if;
+  update public.player_claims set status = 'cancelled' where id = c.id;
+end;
+$$;
+
+create function private.review_claim_impl(claim_id uuid, approve boolean, note text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := (select auth.uid());
+  c public.player_claims;
+  p public.players;
+begin
+  perform private.begin_rpc('review_claim');
+  if uid is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  if not private.has_capability('admin') then
+    perform private.raise_error('FORBIDDEN', 'Admin only.');
+  end if;
+  perform private.assert_writable();
+  if approve is null or length(coalesce(note, '')) > 500 then
+    perform private.raise_error('INVALID_INPUT', 'approve is required and note must be at most 500 characters.');
+  end if;
+  select * into c from public.player_claims x where x.id = review_claim_impl.claim_id for update;
+  if not found then
+    perform private.raise_error('NOT_FOUND', 'Claim not found.');
+  end if;
+  if c.status <> 'pending' then
+    perform private.raise_error('INVALID_TRANSITION', 'Claim is not pending.');
+  end if;
+  if approve then
+    select * into p from public.players x where x.id = c.player_id for update;
+    if p.user_id is not null or exists (select 1 from public.players x where x.user_id = c.user_id) then
+      perform private.raise_error('CLAIM_EXISTS', 'Player or claimant is already linked.');
+    end if;
+    update public.players set user_id = c.user_id where id = c.player_id;
+    delete from public.player_claim_invites where player_id = c.player_id;
+  end if;
+  update public.player_claims
+     set status = case when approve then 'approved' else 'rejected' end,
+         reviewed_by = uid, reviewed_at = now(), note = coalesce(nullif(btrim(review_claim_impl.note), ''), player_claims.note)
+   where id = c.id;
+  perform private.notify(c.user_id, 'claim_reviewed',
+    case when approve then 'Profile claim approved' else 'Profile claim rejected' end,
+    case when approve then 'Your profile claim was approved.' else 'Your profile claim was not approved.' end,
+    jsonb_build_object('claim_id', c.id, 'player_id', c.player_id, 'approved', approve),
+    'claim_reviewed:' || c.id::text);
+end;
+$$;
+
+create function public.submit_claim(player_id uuid, note text)
+returns uuid language sql security invoker set search_path = ''
+as $$ select private.submit_claim_impl(player_id, note); $$;
+create function public.cancel_claim(claim_id uuid)
+returns void language sql security invoker set search_path = ''
+as $$ select private.cancel_claim_impl(claim_id); $$;
+create function public.review_claim(claim_id uuid, approve boolean, note text)
+returns void language sql security invoker set search_path = ''
+as $$ select private.review_claim_impl(claim_id, approve, note); $$;
+create function public.invite_dependant_claim(player_id uuid, invitee_email text)
+returns void language sql security invoker set search_path = ''
+as $$ select private.invite_dependant_claim_impl(player_id, invitee_email); $$;
+
+grant execute on function private.submit_claim_impl(uuid, text) to authenticated;
+grant execute on function private.cancel_claim_impl(uuid) to authenticated;
+grant execute on function private.review_claim_impl(uuid, boolean, text) to authenticated;
+grant execute on function private.invite_dependant_claim_impl(uuid, text) to authenticated;
+grant execute on function public.submit_claim(uuid, text) to authenticated;
+grant execute on function public.cancel_claim(uuid) to authenticated;
+grant execute on function public.review_claim(uuid, boolean, text) to authenticated;
+grant execute on function public.invite_dependant_claim(uuid, text) to authenticated;
