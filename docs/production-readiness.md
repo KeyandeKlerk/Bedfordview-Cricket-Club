@@ -96,6 +96,13 @@ Found during P1 and deferred. P2/P3/P4 items to schedule:
 - Scorer UI must render last-man-stands lone-batter rows specially; adapt to stats behaviour changes (fifties 50–99, NULL strike rate/nickname, live extras as runs, matchup dismissals = bowler wickets).
 - Whole-innings revalidation in `correct_ball` is ~1.5s for 50 overs; revisit if UX suffers.
 - Svg in `club-assets` bucket: render via `<img>` only.
+- Anon cannot read `innings.opening_striker_id`, `opening_non_striker_id`, `opening_bowler_id` (added in migration 500 after migration 400's anon column grant), so public pages can't show openers before the first ball. Fix: `grant select (opening_striker_id, opening_non_striker_id, opening_bowler_id) on public.innings to anon;` in migration 500, plus a meta-test pinning the anon column sets of `innings` and `ball_events`. Any new column on these tables is anon-invisible until granted.
+- Consider a separate `matches.abandon_reason` column revoked from anon, so `result_text` never carries scorer free text.
+
+**P3 (from P1 final review)**
+- Allowlist the feature names accepted in `bootstrap_club` `settings.entitlements.features` (a typo is silently ignored today).
+- Run one `supabase db push` + `bootstrap_club` against a throwaway hosted project to confirm the event trigger, pg_cron, Realtime publication, storage and `cf-connecting-ip` header behave as they do locally.
+- Per-user rate-limit keys mean bots can create accounts to get fresh budgets (bounded by Supabase Auth signup limits) — consider Turnstile on signup.
 
 **P2 contract** (binding rules for the app, from the P1 final review)
 - **Commentary and other scorer free text are never shown to anon.** Anon has no column privilege on `ball_events.commentary`, `fielder_substitute_name`, `fielder2_substitute_name`, `penalty_reason` or `innings.end_reason` (an anon `select *` on those tables returns 42501 — list columns). Public pages render from structured data: `batting_scorecard.dismissal_text` is built from `dismissal_type` + names ("c Smith b Jones", "run out (Smith)", "not out"); ball-by-ball text must be generated client-side from structured fields (`lib/cricket/commentary.ts`), not read from `commentary`. Note `matches.result_text` for an abandoned match still includes the scorer's abandon reason — keep the reason short and impersonal in the scorer UI.
