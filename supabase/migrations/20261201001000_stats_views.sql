@@ -15,8 +15,8 @@
 --
 -- Names (Review Focus 1): nothing here reads public.players. Scorecards take names from public.public_match_players
 -- (junior display rule applied; a hidden junior is 'Junior player' with player_id NULL, opposition players
--- carry their typed display_name). Career / season / competition / analytics join public.public_players
--- (hidden juniors excluded). Both are security_invoker views over SECURITY DEFINER row sources, so anon works.
+-- carry their typed display_name). Career / season / competition / analytics join public.public_player_names
+-- (archived / inactive players included, hidden juniors excluded). Both are security_invoker views over SECURITY DEFINER row sources, so anon works.
 --
 -- Column names follow the views these replace (lib/stats/types.ts). Changes P2 should know about:
 --   * batting_scorecard.nickname is always NULL (players has no nickname column any more).
@@ -29,6 +29,30 @@
 -- Analytics views return no rows while the club's 'analytics' entitlement is off (spec 7.12).
 
 grant execute on function private.innings_runs(uuid) to anon, authenticated, service_role;
+
+-- Name source for historical stats: like public.public_players but archived and inactive players are kept
+-- (their records stay), with the same junior display rule; hidden juniors are excluded. Names only.
+create function private.player_names_rows()
+returns table (id uuid, display_name text, is_junior boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with s as (select junior_display from public.club_settings limit 1)
+  select p.id,
+         case when p.is_junior and (select junior_display from s) = 'first_name_initial'
+                then p.first_name || ' ' || left(p.last_name, 1) || '.'
+              else p.first_name || ' ' || p.last_name end,
+         p.is_junior
+    from public.players p
+   where not (p.is_junior and (select junior_display from s) = 'hidden');
+$$;
+grant execute on function private.player_names_rows() to anon, authenticated, service_role;
+
+create view public.public_player_names with (security_invoker = true) as
+  select id, display_name, is_junior from private.player_names_rows();
+grant select on public.public_player_names to anon, authenticated, service_role;
 
 -- ── Base views (private: read only through the public views below) ──────────
 -- One row per batter appearance in an innings: striker, non-striker or dismissed. actual_batting_position falls
@@ -189,7 +213,7 @@ select bi.player_id, pp.display_name as player_name, bi.season_id, bi.team_categ
        round(sum(bi.runs)::numeric / nullif(count(*) filter (where bi.is_out), 0), 2) as average,
        round(100.0 * sum(bi.runs) / nullif(sum(bi.balls_faced), 0), 2) as strike_rate
   from private.batting_innings bi
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
  where bi.player_id is not null
  group by bi.player_id, pp.display_name, bi.season_id, bi.team_category;
 
@@ -209,7 +233,7 @@ select bi.player_id, pp.display_name as player_name, bi.competition_id, bi.team_
        round(sum(bi.runs)::numeric / nullif(count(*) filter (where bi.is_out), 0), 2) as average,
        round(100.0 * sum(bi.runs) / nullif(sum(bi.balls_faced), 0), 2) as strike_rate
   from private.batting_innings bi
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
  where bi.player_id is not null
  group by bi.player_id, pp.display_name, bi.competition_id, bi.team_category;
 
@@ -229,7 +253,7 @@ select bi.player_id, pp.display_name as player_name, bi.team_category, count(dis
        round(sum(bi.runs)::numeric / nullif(count(*) filter (where bi.is_out), 0), 2) as average,
        round(100.0 * sum(bi.runs) / nullif(sum(bi.balls_faced), 0), 2) as strike_rate
   from private.batting_innings bi
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
  where bi.player_id is not null
  group by bi.player_id, pp.display_name, bi.team_category;
 
@@ -247,7 +271,7 @@ select bo.player_id, pp.display_name as player_name, bo.season_id, bo.team_categ
        round(sum(bo.runs_conceded) / nullif(sum(bo.legal_balls) / 6.0, 0), 2) as economy,
        round(sum(bo.runs_conceded)::numeric / nullif(sum(bo.wickets), 0), 2) as average
   from private.bowling_innings bo
-  join public.public_players pp on pp.id = bo.player_id
+  join public.public_player_names pp on pp.id = bo.player_id
  where bo.player_id is not null
  group by bo.player_id, pp.display_name, bo.season_id, bo.team_category;
 
@@ -265,7 +289,7 @@ select bo.player_id, pp.display_name as player_name, bo.competition_id, bo.team_
        round(sum(bo.runs_conceded) / nullif(sum(bo.legal_balls) / 6.0, 0), 2) as economy,
        round(sum(bo.runs_conceded)::numeric / nullif(sum(bo.wickets), 0), 2) as average
   from private.bowling_innings bo
-  join public.public_players pp on pp.id = bo.player_id
+  join public.public_player_names pp on pp.id = bo.player_id
  where bo.player_id is not null
  group by bo.player_id, pp.display_name, bo.competition_id, bo.team_category;
 
@@ -283,7 +307,7 @@ select bo.player_id, pp.display_name as player_name, bo.team_category, count(dis
        round(sum(bo.runs_conceded) / nullif(sum(bo.legal_balls) / 6.0, 0), 2) as economy,
        round(sum(bo.runs_conceded)::numeric / nullif(sum(bo.wickets), 0), 2) as average
   from private.bowling_innings bo
-  join public.public_players pp on pp.id = bo.player_id
+  join public.public_player_names pp on pp.id = bo.player_id
  where bo.player_id is not null
  group by bo.player_id, pp.display_name, bo.team_category;
 
@@ -295,7 +319,7 @@ select fe.player_id, pp.display_name as player_name, fe.season_id, fe.team_categ
        (count(*) filter (where fe.kind = 'run_out'))::int as run_outs,
        count(*)::int as total_dismissals
   from private.fielding_events fe
-  join public.public_players pp on pp.id = fe.player_id
+  join public.public_player_names pp on pp.id = fe.player_id
  group by fe.player_id, pp.display_name, fe.season_id, fe.team_category;
 
 create view public.competition_fielding_stats with (security_invoker = true) as
@@ -306,7 +330,7 @@ select fe.player_id, pp.display_name as player_name, fe.competition_id, fe.team_
        (count(*) filter (where fe.kind = 'run_out'))::int as run_outs,
        count(*)::int as total_dismissals
   from private.fielding_events fe
-  join public.public_players pp on pp.id = fe.player_id
+  join public.public_player_names pp on pp.id = fe.player_id
  group by fe.player_id, pp.display_name, fe.competition_id, fe.team_category;
 
 create view public.career_fielding_stats with (security_invoker = true) as
@@ -317,7 +341,7 @@ select fe.player_id, pp.display_name as player_name, fe.team_category, count(dis
        (count(*) filter (where fe.kind = 'run_out'))::int as run_outs,
        count(*)::int as total_dismissals
   from private.fielding_events fe
-  join public.public_players pp on pp.id = fe.player_id
+  join public.public_player_names pp on pp.id = fe.player_id
  group by fe.player_id, pp.display_name, fe.team_category;
 
 -- Career totals across team categories (one row per player).
@@ -337,7 +361,7 @@ select bi.player_id, pp.display_name as player_name, count(distinct bi.match_id)
        round(sum(bi.runs)::numeric / nullif(count(*) filter (where bi.is_out), 0), 2) as average,
        round(100.0 * sum(bi.runs) / nullif(sum(bi.balls_faced), 0), 2) as strike_rate
   from private.batting_innings bi
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
  where bi.player_id is not null
  group by bi.player_id, pp.display_name;
 
@@ -355,7 +379,7 @@ select bo.player_id, pp.display_name as player_name, count(distinct bo.match_id)
        round(sum(bo.runs_conceded) / nullif(sum(bo.legal_balls) / 6.0, 0), 2) as economy,
        round(sum(bo.runs_conceded)::numeric / nullif(sum(bo.wickets), 0), 2) as average
   from private.bowling_innings bo
-  join public.public_players pp on pp.id = bo.player_id
+  join public.public_player_names pp on pp.id = bo.player_id
  where bo.player_id is not null
  group by bo.player_id, pp.display_name;
 
@@ -376,7 +400,7 @@ select bi.player_id as batter_player_id, pp.display_name as batter_name,
          as strike_rate
   from public.ball_events e
   join public.public_match_players bi on bi.id = e.batter_id
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
   join public.public_match_players bw on bw.id = e.bowler_id
  where private.feature_enabled('analytics') and not e.is_non_delivery
  group by bi.player_id, pp.display_name, bw.player_id, bw.display_name;
@@ -398,7 +422,7 @@ select bi.player_id, m.season_id, c.category as team_category,
   join public.matches m on m.id = e.match_id
   join public.competitions c on c.id = m.competition_id
   join public.public_match_players bi on bi.id = e.batter_id
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
  where private.feature_enabled('analytics') and not e.is_non_delivery
  group by bi.player_id, m.season_id, c.category, 4;
 
@@ -438,8 +462,8 @@ select least(sb.player_id, ns.player_id) as player1_id,
   from public.ball_events e
   join public.public_match_players sb on sb.id = e.batter_id
   join public.public_match_players ns on ns.id = e.non_striker_id
-  join public.public_players p1 on p1.id = sb.player_id
-  join public.public_players p2 on p2.id = ns.player_id
+  join public.public_player_names p1 on p1.id = sb.player_id
+  join public.public_player_names p2 on p2.id = ns.player_id
  where private.feature_enabled('analytics') and not e.is_non_delivery
  group by least(sb.player_id, ns.player_id), greatest(sb.player_id, ns.player_id), e.innings_id;
 
@@ -451,7 +475,7 @@ select bi.player_id, pp.display_name as player_name, m.season_id, c.category as 
   join public.matches m on m.id = e.match_id
   join public.competitions c on c.id = m.competition_id
   join public.public_match_players bi on bi.id = e.dismissed_player_id
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
  where private.feature_enabled('analytics') and private.is_team_wicket(e.dismissal_type)
  group by bi.player_id, pp.display_name, m.season_id, c.category, e.dismissal_type;
 
@@ -470,7 +494,7 @@ select bi.player_id, pp.display_name as player_name, m.season_id, c.category as 
   join public.matches m on m.id = e.match_id
   join public.competitions c on c.id = m.competition_id
   join public.public_match_players bi on bi.id = e.batter_id
-  join public.public_players pp on pp.id = bi.player_id
+  join public.public_player_names pp on pp.id = bi.player_id
  where private.feature_enabled('analytics') and not e.is_non_delivery
  group by bi.player_id, pp.display_name, m.season_id, c.category;
 
@@ -486,8 +510,8 @@ select b1.player_id as player1_id, b2.player_id as player2_id,
          as combined_economy
   from private.bowling_innings b1
   join private.bowling_innings b2 on b2.innings_id = b1.innings_id and b2.player_id > b1.player_id
-  join public.public_players p1 on p1.id = b1.player_id
-  join public.public_players p2 on p2.id = b2.player_id
+  join public.public_player_names p1 on p1.id = b1.player_id
+  join public.public_player_names p2 on p2.id = b2.player_id
  where private.feature_enabled('analytics') and b1.legal_balls > 0 and b2.legal_balls > 0;
 
 -- ── Grants ──────────────────────────────────────────────────────────────────

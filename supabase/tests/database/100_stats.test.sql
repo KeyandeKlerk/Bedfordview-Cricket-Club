@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(41);
 
 -- Fixture: tests.seed_match() (see 000_setup header): a completed mini-match scored through the real RPCs.
 create temp table t (k text primary key, v uuid);
@@ -223,6 +223,38 @@ select is(
   (select player_name from public.batting_scorecard where match_player_id = pg_temp.mp('h', 3)),
   'Squad P3',
   'full_display_shows_junior_name_when_club_allows');
+select tests.clear_authentication();
+
+-- ── Archived players keep their history ──
+update public.players set archived_at = now(), is_active = false where id = pg_temp.sq(5);
+update public.club_settings set junior_display = 'first_name_initial';
+select tests.authenticate_as_anon();
+select is(
+  (select row(player_name, total_runs)::text from public.career_batting_stats where player_id = pg_temp.sq(5)),
+  row('Squad P5', 2)::text,
+  'archived_player_still_in_career_batting_stats');
+select is(
+  (select count(*) from public.season_fielding_stats where player_id = pg_temp.sq(5))
+  + (select count(*) from public.competition_batting_stats where player_id = pg_temp.sq(5))
+  + (select count(*) from public.scoring_intent where player_id = pg_temp.sq(5)),
+  3::bigint,
+  'archived_player_still_in_season_competition_analytics');
+select tests.clear_authentication();
+update public.players set is_junior = true, archived_at = now() where id = pg_temp.sq(1);
+update public.club_settings set junior_display = 'hidden';
+select tests.authenticate_as_anon();
+select is(
+  (select count(*) from public.career_batting_stats where player_id = pg_temp.sq(1) or player_name like '%P1%')
+  + (select count(*) from public.public_player_names where id = pg_temp.sq(1)),
+  0::bigint,
+  'archived_hidden_junior_absent_for_anon');
+select tests.clear_authentication();
+update public.club_settings set junior_display = 'first_name_initial';
+select tests.authenticate_as_anon();
+select is(
+  (select player_name from public.career_batting_stats where player_id = pg_temp.sq(1)),
+  'Squad P.',
+  'archived_junior_shows_initial_only');
 select tests.clear_authentication();
 
 -- ── Meta: no stats view reads player names or the players table ──
