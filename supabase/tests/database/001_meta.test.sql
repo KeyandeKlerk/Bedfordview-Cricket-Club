@@ -1,5 +1,5 @@
 begin;
-select plan(7);
+select plan(18);
 
 select is(
   (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity),
@@ -58,6 +58,93 @@ select is(
   0::bigint,
   'anon_cannot_execute_private_except_allowlist'
 );
+
+-- Audit (Task 14): every public table carries the row-level capture trigger and the TRUNCATE trigger.
+create function pg_temp.audited(rel regclass, fn text)
+returns boolean language sql stable as $$
+  select exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+                  where t.tgrelid = rel and p.pronamespace::regnamespace::text = 'audit' and p.proname = fn
+                    and not t.tgisinternal)
+$$;
+
+select is(
+  (select array_agg(c.relname::text order by c.relname) from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+      and not pg_temp.audited(c.oid, 'capture')),
+  null,
+  'every_public_table_audited'
+);
+
+select is(
+  (select array_agg(c.relname::text order by c.relname) from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+      and not pg_temp.audited(c.oid, 'capture_truncate')),
+  null,
+  'every_public_table_truncate_audited'
+);
+
+select ok(pg_temp.audited('private.scoring_sessions', 'capture')
+          and pg_temp.audited('private.scoring_sessions', 'capture_truncate'),
+  'private_scoring_sessions_audited');
+select ok(pg_temp.audited('private.undone_balls', 'capture')
+          and pg_temp.audited('private.undone_balls', 'capture_truncate'),
+  'private_undone_balls_audited');
+select ok(not pg_temp.audited('private.rate_limits', 'capture'), 'private_rate_limits_not_audited');
+
+-- Every public RPC is a wrapper over a private.<name>_impl (so the write-RPC catalogue below is complete);
+-- my_capabilities is the one pure read with no implementation function.
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.proname <> 'my_capabilities'
+      and not exists (select 1 from pg_proc i
+                       where i.pronamespace = 'private'::regnamespace and i.proname = p.proname || '_impl')),
+  null,
+  'every_public_rpc_has_private_impl'
+);
+
+-- Review Focus 5: every RPC implementation and every cron job attributes its writes.
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+    where p.pronamespace = 'private'::regnamespace and p.proname like '%\_impl'
+      and p.prosrc !~ '(begin_rpc\(|app\.source)'),
+  null,
+  'every_public_rpc_sets_source'
+);
+
+select is(
+  (select array_agg(j.jobname order by j.jobname) from cron.job j where j.command !~ 'app\.source'),
+  null,
+  'every_cron_job_sets_source'
+);
+
+-- Review Focus 1: no anon-readable view selects players directly, and every anon-executable function
+-- that builds a name from players.first_name/last_name applies the junior display rule.
+select is(
+  (select array_agg(c.relname::text order by c.relname) from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm')
+      and has_table_privilege('anon', c.oid, 'select')
+      and pg_get_viewdef(c.oid) ~ '(public\.players\M|\mplayers\.(first|last)_name|\mfirst_name\M|\mlast_name\M)'),
+  null,
+  'no_anon_view_reads_player_names_directly'
+);
+
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+    where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+      and has_function_privilege('anon', p.oid, 'execute')
+      and p.prosrc ~ '\m(first_name|last_name)\M'
+      and p.prosrc !~ 'junior_display'),
+  null,
+  'anon_name_functions_apply_junior_rule'
+);
+
+-- Review Focus 4: every write RPC is blocked while the club is suspended (allowlist in 000_setup).
+update public.club_entitlements set billing_status = 'suspended';
+select tests.make_persona('admin');
+select tests.authenticate_as_persona('admin');
+select is(tests.suspended_rpc_failures(), array[]::text[], 'suspended_blocks_all_write_rpcs');
+select tests.clear_authentication();
 
 select * from finish();
 rollback;

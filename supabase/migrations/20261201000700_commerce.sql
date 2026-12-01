@@ -439,6 +439,7 @@ declare
   start_at timestamptz;
   ref text := nullif(btrim(coalesce(payment_ref, '')), '');
 begin
+  perform private.begin_rpc('mark_order_paid');
   o := private.lock_order_for('mark_order_paid', 'shop', order_id);
   if length(coalesce(ref, '')) > 200 then
     perform private.raise_error('INVALID_INPUT', 'Payment reference is too long.');
@@ -476,6 +477,7 @@ as $$
 declare
   o public.orders;
 begin
+  perform private.begin_rpc('fulfil_order');
   o := private.lock_order_for('fulfil_order', 'shop', order_id);
   if o.status <> 'paid' then
     perform private.raise_error('INVALID_TRANSITION', 'Only a paid order can be fulfilled.');
@@ -494,6 +496,7 @@ declare
   o public.orders;
   note text := nullif(btrim(coalesce(reason, '')), '');
 begin
+  perform private.begin_rpc('cancel_order');
   o := private.lock_order_for('cancel_order', 'shop', order_id);
   if length(coalesce(note, '')) > 500 then
     perform private.raise_error('INVALID_INPUT', 'Reason is too long.');
@@ -519,6 +522,7 @@ declare
   mem public.memberships;
   prev public.memberships;
 begin
+  perform private.begin_rpc('refund_order');
   o := private.lock_order_for('refund_order', 'admin', order_id);
   if length(coalesce(note, '')) > 500 then
     perform private.raise_error('INVALID_INPUT', 'Reason is too long.');

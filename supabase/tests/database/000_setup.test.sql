@@ -279,6 +279,114 @@ as $$
      and mp.batting_order = match_player_id.batting_order;
 $$;
 
+-- Suspension meta-test (Review Focus 4, 001_meta `suspended_blocks_all_write_rpcs`).
+-- Write RPCs = public functions with a private.<name>_impl counterpart, minus this allowlist.
+--   mark_notifications_read, withdraw_consent: writes allowed while suspended (spec §7.12).
+--   get_order_by_token: a read (its only write is the rate-limit counter).
+--   my_capabilities: a read (has no _impl; listed for completeness).
+create function tests.suspension_exempt_rpcs()
+returns text[]
+language sql
+immutable
+as $$
+  select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities']::text[];
+$$;
+
+create function tests.write_rpcs()
+returns setof text
+language sql
+stable
+as $$
+  select distinct p.proname::text
+    from pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and exists (select 1 from pg_proc i
+                  where i.pronamespace = 'private'::regnamespace and i.proname = p.proname || '_impl')
+     and p.proname <> all (tests.suspension_exempt_rpcs())
+   order by 1;
+$$;
+
+-- SQL argument list used to call each write RPC while suspended. Every entry must reach the
+-- RPC's CLUB_SUSPENDED check (admin aal2 caller; random ids are fine because every RPC checks
+-- writability before looking anything up). A new write RPC with no entry here FAILS the meta-test.
+-- Shape-validating RPCs need well-formed input because their shape checks precede assert_writable:
+--   record_ball: ball needs id + innings_id (a fresh id, so the idempotent-replay exemption is not taken);
+--   correct_ball: patch must be a non-empty object of correctable fields.
+create function tests.dummy_rpc_args(name text)
+returns text
+language sql
+immutable
+as $$
+  select case name
+    when 'abandon_match' then $a$gen_random_uuid(), 'rain'$a$
+    when 'accept_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'acquire_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'add_dependant' then $a$'Dee', 'Pendant', current_date - 3650, 'parent'$a$
+    when 'amend_match_setup' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb$a$
+    when 'announce_selection' then $a$gen_random_uuid()$a$
+    when 'cancel_claim' then $a$gen_random_uuid()$a$
+    when 'cancel_order' then $a$gen_random_uuid(), 'reason'$a$
+    when 'complete_match' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'confirm_selection' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'correct_ball' then $a$gen_random_uuid(), '{"commentary":"x"}'::jsonb, gen_random_uuid()$a$
+    when 'create_order' then $a$'[]'::jsonb, '{}'::jsonb, null::uuid$a$
+    when 'declare_innings' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'end_innings' then $a$gen_random_uuid(), 'reason', gen_random_uuid()$a$
+    when 'fulfil_order' then $a$gen_random_uuid()$a$
+    when 'give_consent' then $a$gen_random_uuid(), 'photo', 'v1'$a$
+    when 'grant_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
+    when 'invite_dependant_claim' then $a$gen_random_uuid(), 'invitee@test.local'$a$
+    when 'mark_order_paid' then $a$gen_random_uuid(), 'ref'$a$
+    when 'record_ball' then $a$jsonb_build_object('id', gen_random_uuid(), 'innings_id', gen_random_uuid()), 1, gen_random_uuid()$a$
+    when 'refund_order' then $a$gen_random_uuid(), 'reason'$a$
+    when 'release_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'renew_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'request_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'review_claim' then $a$gen_random_uuid(), true, 'note'$a$
+    when 'revoke_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
+    when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$
+    when 'start_innings' then $a$gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid()$a$
+    when 'start_match' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb, 'home'::public.team_side, 'bat'::public.toss_decision$a$
+    when 'submit_availability' then $a$gen_random_uuid(), gen_random_uuid(), 'available', null::text$a$
+    when 'submit_claim' then $a$gen_random_uuid(), null::text$a$
+    when 'submit_enquiry' then $a$'Name', 'enquirer@test.local', null::text, 'Subject', 'Message'$a$
+    when 'undo_last_ball' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'update_my_player_private' then $a$gen_random_uuid(), '{}'::jsonb$a$
+    when 'withdraw_selection' then $a$gen_random_uuid(), gen_random_uuid(), 'reason'$a$
+  end;
+$$;
+
+-- Calls every write RPC as the current caller and returns '<rpc>: <problem>' for each one that did
+-- not raise CLUB_SUSPENDED (missing dummy args, other error, or no error). Each call runs in its own
+-- subtransaction, so nothing it might write survives.
+create function tests.suspended_rpc_failures()
+returns text[]
+language plpgsql
+as $$
+declare
+  rpc text;
+  args text;
+  failures text[] := array[]::text[];
+begin
+  for rpc in select * from tests.write_rpcs() loop
+    args := tests.dummy_rpc_args(rpc);
+    if args is null then
+      failures := failures || (rpc || ': no tests.dummy_rpc_args entry');
+      continue;
+    end if;
+    begin
+      execute format('select public.%I(%s)', rpc, args);
+      failures := failures || (rpc || ': succeeded while suspended');
+    exception when others then
+      if sqlstate <> 'P0001' or sqlerrm <> 'CLUB_SUSPENDED' then
+        failures := failures || (rpc || ': ' || sqlstate || ' ' || sqlerrm);
+      end if;
+    end;
+  end loop;
+  return failures;
+end;
+$$;
+
 -- Test roles must be able to call the helpers.
 grant usage on schema tests to anon, authenticated, service_role;
 grant execute on all functions in schema tests to anon, authenticated, service_role;

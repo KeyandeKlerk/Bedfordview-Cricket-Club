@@ -476,10 +476,16 @@ $$;
 
 create function private.confirm_selection_impl(match_id uuid, player_id uuid)
 returns void language sql security definer set search_path = ''
-as $$ select private.respond_selection('confirm_selection', match_id, player_id, null); $$;
+as $$
+  select private.begin_rpc('confirm_selection');
+  select private.respond_selection('confirm_selection', match_id, player_id, null);
+$$;
 create function private.withdraw_selection_impl(match_id uuid, player_id uuid, reason text)
 returns void language sql security definer set search_path = ''
-as $$ select private.respond_selection('withdraw_selection', match_id, player_id, reason); $$;
+as $$
+  select private.begin_rpc('withdraw_selection');
+  select private.respond_selection('withdraw_selection', match_id, player_id, reason);
+$$;
 
 -- ══ Completion hook (replaces the Task 10 stub) ════════════════════════════════════════════════════
 create or replace function private.on_match_completed(match_id uuid)
