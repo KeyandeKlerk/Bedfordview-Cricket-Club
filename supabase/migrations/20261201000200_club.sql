@@ -17,7 +17,7 @@ create table public.club_settings (
   bank_account_number text,
   bank_branch_code text,
   order_ref_prefix text not null default 'CLUB' check (order_ref_prefix ~ '^[A-Z0-9]{2,10}$'),
-  default_scoring_mode text not null default 'basic' check (default_scoring_mode in ('basic','professional')),
+  default_scoring_mode text not null default 'club' check (default_scoring_mode in ('club','professional')),
   junior_display text not null default 'first_name_initial'
     check (junior_display in ('full','first_name_initial','hidden')),
   default_xi_size int not null default 11 check (default_xi_size between 2 and 15),

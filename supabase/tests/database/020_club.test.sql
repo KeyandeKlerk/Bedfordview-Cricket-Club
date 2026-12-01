@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(27);
 
 -- anon_reads_club_settings
 select tests.authenticate_as_anon();
@@ -53,6 +53,37 @@ select throws_ok($$select private.bootstrap_club('{}', gen_random_uuid())$$, 'P0
 
 -- settings_logo_must_be_https
 select throws_ok($$update public.club_settings set logo_url = 'javascript:x'$$, '23514', null, 'settings_logo_must_be_https');
+
+-- scoring mode default / check
+select is((select default_scoring_mode from public.club_settings), 'club', 'scoring_mode_default_is_club');
+select lives_ok($$update public.club_settings set default_scoring_mode = 'club'$$, 'scoring_mode_club_accepted');
+select throws_ok($$update public.club_settings set default_scoring_mode = 'basic'$$, '23514', null, 'scoring_mode_basic_rejected');
+
+-- cron command sets app.source
+select ok((select command ~ 'app\.source' from cron.job where jobname = 'billing-suspend-after-grace'), 'cron_command_sets_app_source');
+
+-- suspension function edge cases
+update public.club_entitlements set billing_status = 'past_due', grace_ends_at = null;
+select private.billing_suspend_after_grace();
+select is((select billing_status from public.club_entitlements), 'past_due', 'null_grace_left_alone');
+update public.club_entitlements set billing_status = 'suspended', grace_ends_at = null;
+select private.billing_suspend_after_grace();
+select is((select billing_status from public.club_entitlements), 'suspended', 'suspended_stays_suspended');
+
+-- bootstrap not executable by anon/authenticated
+select tests.authenticate_as_anon();
+select throws_ok($$select private.bootstrap_club('{}', gen_random_uuid())$$, '42501', null, 'anon_cannot_bootstrap');
+select tests.clear_authentication();
+select tests.authenticate_as('plain');
+select throws_ok($$select private.bootstrap_club('{}', gen_random_uuid())$$, '42501', null, 'authenticated_cannot_bootstrap');
+select tests.clear_authentication();
+
+-- anon column grants
+select tests.authenticate_as_anon();
+select throws_ok($$select * from public.club_settings$$, '42501', null, 'anon_select_star_denied');
+select lives_ok($$select name, short_name, junior_display from public.club_settings$$, 'anon_allowed_columns_ok');
+select throws_ok($$select bank_account_number from public.club_settings$$, '42501', null, 'anon_cannot_read_bank');
+select tests.clear_authentication();
 
 select * from finish();
 rollback;
