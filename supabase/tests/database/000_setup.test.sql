@@ -7,6 +7,11 @@
 --   tests.authenticate_as_persona(kind) authenticates with the persona's default aal:
 --                                       aal2 for admin and shop, aal1 for everything else.
 --   tests.authenticate_as(id, aal)      generic form; aal defaults to 'aal1' (override explicitly).
+--   tests.player_id(identifier)         id of the players row a persona created (persisted in tests.player_ids);
+--                                       'player' / 'other_player' = the persona's own claimed player (Pat Player /
+--                                       Olive Other); 'junior' = the UNCLAIMED junior (Sam Smith, is_junior) that
+--                                       persona 'guardian' guards (relationship 'parent').
+--                                       Kinds player, other_player, guardian create auth users with NO user_roles.
 -- tests.user_id / tests.user_email are SECURITY DEFINER so persona switches work from any current role.
 create extension if not exists pgtap;
 -- Re-runnable: the harness is reinstalled on every `supabase test db` run.
@@ -43,6 +48,19 @@ security definer
 set search_path = ''
 as $$
   select id from auth.users where raw_user_meta_data ->> 'test_identifier' = identifier;
+$$;
+
+create table tests.player_ids (identifier text primary key, player_id uuid not null);
+grant select on tests.player_ids to anon, authenticated, service_role;
+
+create function tests.player_id(identifier text)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select player_id from tests.player_ids where tests.player_ids.identifier = player_id.identifier;
 $$;
 
 create function tests.user_email(uid uuid)
@@ -128,7 +146,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable','has_capability']::text[];
+  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows']::text[];
 $$;
 
 create function tests.make_persona(kind text)
@@ -139,16 +157,30 @@ set search_path = ''
 as $$
 declare
   uid uuid := tests.user_id(kind);
+  pid uuid;
 begin
-  if kind not in ('scorer','coach','shop','admin','admin_without_mfa') then
+  if kind not in ('scorer','coach','shop','admin','admin_without_mfa','player','other_player','guardian') then
     raise exception 'tests.make_persona: unknown persona %', kind;
   end if;
   if uid is not null then
     return uid;
   end if;
   uid := tests.create_user(kind);
-  insert into public.user_roles (user_id, role)
-  values (uid, case when kind = 'admin_without_mfa' then 'admin' else kind end::public.capability);
+  if kind in ('player','other_player') then
+    insert into public.players (user_id, first_name, last_name)
+    values (uid, case kind when 'player' then 'Pat' else 'Olive' end, case kind when 'player' then 'Player' else 'Other' end)
+    returning id into pid;
+    insert into tests.player_ids values (kind, pid);
+  elsif kind = 'guardian' then
+    insert into public.players (first_name, last_name, is_junior)
+    values ('Sam', 'Smith', true) returning id into pid;
+    insert into tests.player_ids values ('junior', pid);
+    insert into public.player_guardians (guardian_user_id, player_id, relationship)
+    values (uid, pid, 'parent');
+  else
+    insert into public.user_roles (user_id, role)
+    values (uid, case when kind = 'admin_without_mfa' then 'admin' else kind end::public.capability);
+  end if;
   return uid;
 end;
 $$;

@@ -207,3 +207,374 @@ begin
   on conflict (user_id, role) do nothing;
 end;
 $$;
+
+-- ══ People: players, private details, guardians, consents ═══════════════════════════════════════════
+-- players holds public identity only. PII (email/phone/DOB/medical) lives in player_private (P1-3).
+
+create table public.players (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid unique references auth.users(id) on delete set null,
+  first_name text not null check (btrim(first_name) <> ''),
+  last_name text not null check (btrim(last_name) <> ''),
+  is_junior boolean not null default false,
+  batting_style text,
+  bowling_style text,
+  playing_role text,
+  jersey_number int check (jersey_number is null or jersey_number between 0 and 999),
+  is_active boolean not null default true,
+  archived_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- user_id is already indexed by its UNIQUE constraint.
+create trigger players_set_updated_at before update on public.players
+  for each row execute function private.set_updated_at();
+alter table public.players enable row level security;
+
+create table public.player_private (
+  player_id uuid primary key references public.players(id) on delete cascade,
+  email text,
+  phone text,
+  date_of_birth date,
+  emergency_contact_name text,
+  emergency_contact_phone text,
+  medical_notes text
+);
+alter table public.player_private enable row level security;
+
+create table public.player_guardians (
+  guardian_user_id uuid not null references auth.users(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete cascade,
+  relationship text not null default 'parent' check (relationship in ('parent','guardian','other')),
+  created_at timestamptz not null default now(),
+  created_by uuid references auth.users(id) on delete set null,
+  primary key (guardian_user_id, player_id)
+);
+create index player_guardians_player_idx on public.player_guardians (player_id);
+create index player_guardians_created_by_idx on public.player_guardians (created_by);
+create trigger player_guardians_set_created_by before insert on public.player_guardians
+  for each row execute function private.set_created_by();
+alter table public.player_guardians enable row level security;
+
+create table public.consents (
+  id uuid primary key default gen_random_uuid(),
+  subject_player_id uuid not null references public.players(id) on delete cascade,
+  given_by_user_id uuid references auth.users(id) on delete set null,
+  kind text not null check (kind in ('privacy_notice','guardian_consent','photo','marketing')),
+  version text not null check (btrim(version) <> ''),
+  given_at timestamptz not null default now(),
+  withdrawn_at timestamptz
+);
+create index consents_subject_idx on public.consents (subject_player_id);
+create index consents_given_by_idx on public.consents (given_by_user_id);
+alter table public.consents enable row level security;
+
+-- Consents are append-only evidence: the only permitted change is stamping withdrawn_at once.
+create function private.consents_immutable()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (new.id, new.subject_player_id, new.given_by_user_id, new.kind, new.version, new.given_at)
+       is distinct from (old.id, old.subject_player_id, old.given_by_user_id, old.kind, old.version, old.given_at)
+     or (old.withdrawn_at is not null and new.withdrawn_at is distinct from old.withdrawn_at) then
+    raise exception using errcode = 'P0001', message = 'INVALID_INPUT', detail = 'Consents can only be withdrawn.';
+  end if;
+  return new;
+end;
+$$;
+create trigger consents_immutable before update on public.consents
+  for each row execute function private.consents_immutable();
+
+-- Every player gets a (possibly empty) private row so owners only ever UPDATE it.
+create function private.create_player_private()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.player_private (player_id) values (new.id) on conflict do nothing;
+  return new;
+end;
+$$;
+create trigger players_create_private after insert on public.players
+  for each row execute function private.create_player_private();
+
+-- Scope helpers. guardian_player_ids = READ scope (own + every dependant, even once claimed).
+-- actable_player_ids = ACT scope (own + dependants that are still unclaimed). Semantics as old migration 035.
+create function private.current_player_id()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id from public.players p where p.user_id = (select auth.uid());
+$$;
+
+create function private.guardian_player_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id from public.players p where p.user_id = (select auth.uid())
+  union
+  select pg.player_id from public.player_guardians pg where pg.guardian_user_id = (select auth.uid());
+$$;
+
+create function private.actable_player_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id from public.players p where p.user_id = (select auth.uid())
+  union
+  select pg.player_id
+    from public.player_guardians pg
+    join public.players p on p.id = pg.player_id
+   where pg.guardian_user_id = (select auth.uid()) and p.user_id is null;
+$$;
+
+-- public_players row source. Design choice (anon): anon has NO privilege on public.players at all, so
+-- the security_invoker view reads through this SECURITY DEFINER set-returning function, which applies
+-- the club's junior_display rule at read time and never returns last names / PII of juniors beyond the rule.
+-- (Column-level grants would not work: the view needs first/last name, which anon must not read directly.)
+create function private.public_players_rows()
+returns table (
+  id uuid, display_name text, is_junior boolean, playing_role text,
+  batting_style text, bowling_style text, jersey_number int, is_active boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with s as (select junior_display from public.club_settings limit 1)
+  select p.id,
+         case when p.is_junior and (select junior_display from s) = 'first_name_initial'
+                then p.first_name || ' ' || left(p.last_name, 1) || '.'
+              else p.first_name || ' ' || p.last_name end,
+         p.is_junior, p.playing_role, p.batting_style, p.bowling_style, p.jersey_number, p.is_active
+    from public.players p
+   where p.archived_at is null
+     and not (p.is_junior and (select junior_display from s) = 'hidden');
+$$;
+
+create view public.public_players with (security_invoker = true) as
+  select id, display_name, is_junior, playing_role, batting_style, bowling_style, jersey_number, is_active
+    from private.public_players_rows();
+
+grant execute on function private.public_players_rows() to anon, authenticated, service_role;
+grant execute on function private.current_player_id() to authenticated, service_role;
+grant execute on function private.guardian_player_ids() to authenticated, service_role;
+grant execute on function private.actable_player_ids() to authenticated, service_role;
+grant select on public.public_players to anon, authenticated, service_role;
+
+-- players: authenticated reads all rows staff/self/guardian may see, plus active ADULT squad rows;
+-- juniors reach other users only through public_players (junior display rule). No delete: archive instead.
+grant select on public.players to authenticated;
+grant insert (first_name, last_name, is_junior, batting_style, bowling_style, playing_role, jersey_number, is_active, archived_at)
+  on public.players to authenticated;
+grant update (first_name, last_name, is_junior, batting_style, bowling_style, playing_role, jersey_number, is_active, archived_at)
+  on public.players to authenticated;
+grant select, insert, update, delete on public.players to service_role;
+create policy players_select on public.players for select to authenticated
+  using ((select private.has_capability('admin')) or (select private.has_capability('coach'))
+         or id in (select private.guardian_player_ids())
+         or (is_active and archived_at is null and not is_junior));
+create policy players_insert on public.players for insert to authenticated
+  with check (((select private.has_capability('admin')) or (select private.has_capability('coach')))
+              and (select private.club_writable())
+              and (not is_junior or (select private.feature_enabled('juniors'))));
+create policy players_update on public.players for update to authenticated
+  using (((select private.has_capability('admin')) or (select private.has_capability('coach')))
+         and (select private.club_writable()))
+  with check (((select private.has_capability('admin')) or (select private.has_capability('coach')))
+              and (select private.club_writable())
+              and (not is_junior or (select private.feature_enabled('juniors'))));
+
+-- player_private: read self/guardians/coach/admin; write actable ids (own + unclaimed dependants) and admin.
+grant select, insert on public.player_private to authenticated;
+grant update (email, phone, date_of_birth, emergency_contact_name, emergency_contact_phone, medical_notes)
+  on public.player_private to authenticated;
+grant select, insert, update, delete on public.player_private to service_role;
+create policy player_private_select on public.player_private for select to authenticated
+  using (player_id in (select private.guardian_player_ids())
+         or (select private.has_capability('coach')) or (select private.has_capability('admin')));
+create policy player_private_insert on public.player_private for insert to authenticated
+  with check ((select private.has_capability('admin')) and (select private.club_writable()));
+create policy player_private_update on public.player_private for update to authenticated
+  using ((player_id in (select private.actable_player_ids()) or (select private.has_capability('admin')))
+         and (select private.club_writable()))
+  with check ((player_id in (select private.actable_player_ids()) or (select private.has_capability('admin')))
+              and (select private.club_writable()));
+
+-- player_guardians: read own links (coach/admin read all); admin writes. Normal creation via add_dependant().
+grant select on public.player_guardians to authenticated;
+grant insert, delete on public.player_guardians to authenticated;
+grant update (relationship) on public.player_guardians to authenticated;
+grant select, insert, update, delete on public.player_guardians to service_role;
+create policy player_guardians_select on public.player_guardians for select to authenticated
+  using (guardian_user_id = (select auth.uid())
+         or (select private.has_capability('coach')) or (select private.has_capability('admin')));
+create policy player_guardians_insert on public.player_guardians for insert to authenticated
+  with check ((select private.has_capability('admin')) and (select private.club_writable()));
+create policy player_guardians_update on public.player_guardians for update to authenticated
+  using ((select private.has_capability('admin')) and (select private.club_writable()))
+  with check ((select private.has_capability('admin')) and (select private.club_writable()));
+create policy player_guardians_delete on public.player_guardians for delete to authenticated
+  using ((select private.has_capability('admin')) and (select private.club_writable()));
+
+-- consents: read-only to clients; all writes via RPC.
+grant select on public.consents to authenticated;
+grant select, insert, update, delete on public.consents to service_role;
+create policy consents_select on public.consents for select to authenticated
+  using (subject_player_id in (select private.guardian_player_ids())
+         or given_by_user_id = (select auth.uid())
+         or (select private.has_capability('coach')) or (select private.has_capability('admin')));
+
+-- RPCs ─────────────────────────────────────────────────────────────────────────────────────────────
+create function private.add_dependant_impl(first_name text, last_name text, date_of_birth date, relationship text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := (select auth.uid());
+  pid uuid;
+begin
+  perform private.begin_rpc('add_dependant');
+  if uid is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  perform private.assert_writable('juniors');
+  if coalesce(btrim(first_name), '') = '' or coalesce(btrim(last_name), '') = '' then
+    perform private.raise_error('INVALID_INPUT', 'First and last name are required.');
+  end if;
+  if date_of_birth is null or date_of_birth > current_date or date_of_birth <= current_date - interval '18 years' then
+    perform private.raise_error('INVALID_INPUT', 'A dependant must be under 18.');
+  end if;
+  if relationship is null or relationship not in ('parent','guardian','other') then
+    perform private.raise_error('INVALID_INPUT', 'Relationship must be parent, guardian or other.');
+  end if;
+  insert into public.players (first_name, last_name, is_junior)
+  values (btrim(first_name), btrim(last_name), true) returning id into pid;
+  update public.player_private set date_of_birth = add_dependant_impl.date_of_birth where player_id = pid;
+  insert into public.player_guardians (guardian_user_id, player_id, relationship)
+  values (uid, pid, relationship);
+  return pid;
+end;
+$$;
+
+create function private.update_my_player_private_impl(player_id uuid, patch jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  k text;
+begin
+  perform private.begin_rpc('update_my_player_private');
+  if (select auth.uid()) is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  perform private.assert_writable();
+  if patch is null or jsonb_typeof(patch) <> 'object' then
+    perform private.raise_error('INVALID_INPUT', 'patch must be a JSON object.');
+  end if;
+  if not exists (select 1 from private.actable_player_ids() a(id) where a.id = update_my_player_private_impl.player_id) then
+    perform private.raise_error('FORBIDDEN', 'You cannot edit this player.');
+  end if;
+  for k in select jsonb_object_keys(patch) loop
+    if k not in ('email','phone','date_of_birth','emergency_contact_name','emergency_contact_phone','medical_notes') then
+      perform private.raise_error('INVALID_INPUT', 'Unknown field: ' || k);
+    end if;
+  end loop;
+  update public.player_private pp set
+    email = case when patch ? 'email' then patch ->> 'email' else pp.email end,
+    phone = case when patch ? 'phone' then patch ->> 'phone' else pp.phone end,
+    date_of_birth = case when patch ? 'date_of_birth' then (patch ->> 'date_of_birth')::date else pp.date_of_birth end,
+    emergency_contact_name = case when patch ? 'emergency_contact_name' then patch ->> 'emergency_contact_name' else pp.emergency_contact_name end,
+    emergency_contact_phone = case when patch ? 'emergency_contact_phone' then patch ->> 'emergency_contact_phone' else pp.emergency_contact_phone end,
+    medical_notes = case when patch ? 'medical_notes' then patch ->> 'medical_notes' else pp.medical_notes end
+  where pp.player_id = update_my_player_private_impl.player_id;
+end;
+$$;
+
+create function private.give_consent_impl(player_id uuid, kind text, version text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.begin_rpc('give_consent');
+  if (select auth.uid()) is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  perform private.assert_writable();
+  if kind is null or kind not in ('privacy_notice','guardian_consent','photo','marketing')
+     or coalesce(btrim(version), '') = '' then
+    perform private.raise_error('INVALID_INPUT', 'Unknown consent kind or missing version.');
+  end if;
+  if not exists (select 1 from private.actable_player_ids() a(id) where a.id = give_consent_impl.player_id) then
+    perform private.raise_error('FORBIDDEN', 'You cannot give consent for this player.');
+  end if;
+  insert into public.consents (subject_player_id, given_by_user_id, kind, version)
+  values (player_id, (select auth.uid()), kind, version);
+end;
+$$;
+
+-- Deliberately no assert_writable: consent withdrawal (POPIA) works while the club is suspended.
+create function private.withdraw_consent_impl(consent_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c public.consents;
+begin
+  perform private.begin_rpc('withdraw_consent');
+  if (select auth.uid()) is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  select * into c from public.consents x where x.id = withdraw_consent_impl.consent_id;
+  if not found or not (
+       c.given_by_user_id = (select auth.uid())
+       or c.subject_player_id in (select private.actable_player_ids())) then
+    perform private.raise_error('NOT_FOUND', 'Consent not found.');
+  end if;
+  update public.consents set withdrawn_at = now() where id = c.id and withdrawn_at is null;
+end;
+$$;
+
+create function public.add_dependant(first_name text, last_name text, date_of_birth date, relationship text)
+returns uuid language sql security invoker set search_path = ''
+as $$ select private.add_dependant_impl(first_name, last_name, date_of_birth, relationship); $$;
+create function public.update_my_player_private(player_id uuid, patch jsonb)
+returns void language sql security invoker set search_path = ''
+as $$ select private.update_my_player_private_impl(player_id, patch); $$;
+create function public.give_consent(player_id uuid, kind text, version text)
+returns void language sql security invoker set search_path = ''
+as $$ select private.give_consent_impl(player_id, kind, version); $$;
+create function public.withdraw_consent(consent_id uuid)
+returns void language sql security invoker set search_path = ''
+as $$ select private.withdraw_consent_impl(consent_id); $$;
+
+grant execute on function private.add_dependant_impl(text, text, date, text) to authenticated;
+grant execute on function private.update_my_player_private_impl(uuid, jsonb) to authenticated;
+grant execute on function private.give_consent_impl(uuid, text, text) to authenticated;
+grant execute on function private.withdraw_consent_impl(uuid) to authenticated;
+grant execute on function public.add_dependant(text, text, date, text) to authenticated;
+grant execute on function public.update_my_player_private(uuid, jsonb) to authenticated;
+grant execute on function public.give_consent(uuid, text, text) to authenticated;
+grant execute on function public.withdraw_consent(uuid) to authenticated;

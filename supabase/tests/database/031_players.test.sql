@@ -1,0 +1,96 @@
+begin;
+select plan(26);
+
+select tests.make_persona('player');
+select tests.make_persona('other_player');
+select tests.make_persona('guardian');
+select tests.make_persona('coach');
+select tests.make_persona('scorer');
+select tests.make_persona('shop');
+select tests.make_persona('admin');
+
+insert into public.player_private (player_id, email, phone, date_of_birth)
+  values (tests.player_id('junior'), 'sam@test.local', '0820000000', '2015-01-01')
+  on conflict (player_id) do update set email = excluded.email, phone = excluded.phone, date_of_birth = excluded.date_of_birth;
+update public.player_private set email = 'pat@test.local', phone = '0821111111' where player_id = tests.player_id('player');
+
+-- anon
+select tests.authenticate_as_anon();
+select throws_ok($$select * from public.players$$, '42501', null, 'anon_cannot_select_players_table');
+select throws_ok($$select * from public.player_private$$, '42501', null, 'anon_cannot_select_player_private');
+select cmp_ok((select count(*) from public.public_players), '>=', 3::bigint, 'anon_reads_public_players');
+select is((select display_name from public.public_players where id = tests.player_id('player')), 'Pat Player', 'adult_shown_in_full');
+select is((select display_name from public.public_players where id = tests.player_id('junior')), 'Sam S.', 'junior_shown_as_first_name_initial');
+select tests.clear_authentication();
+
+update public.club_settings set junior_display = 'hidden';
+select tests.authenticate_as_anon();
+select is((select count(*) from public.public_players where id = tests.player_id('junior')), 0::bigint, 'junior_hidden_when_hidden');
+select tests.authenticate_as_persona('player');
+select is((select count(*) from public.public_players where id = tests.player_id('junior')), 0::bigint, 'junior_hidden_from_players_when_hidden');
+select tests.authenticate_as_persona('guardian');
+select is((select first_name from public.players where id = tests.player_id('junior')), 'Sam', 'guardian_sees_full_name_when_hidden');
+select tests.clear_authentication();
+update public.club_settings set junior_display = 'full';
+select tests.authenticate_as_anon();
+select is((select display_name from public.public_players where id = tests.player_id('junior')), 'Sam Smith', 'junior_shown_full');
+select tests.clear_authentication();
+update public.club_settings set junior_display = 'first_name_initial';
+
+-- private reads
+select tests.authenticate_as_persona('other_player');
+select is((select count(*) from public.player_private where player_id <> tests.player_id('other_player')), 0::bigint, 'other_player_cannot_read_private');
+select is((select count(*) from public.players where id = tests.player_id('junior')), 0::bigint, 'other_player_cannot_read_junior_base_row');
+select cmp_ok((select count(*) from public.players), '>=', 2::bigint, 'authenticated_reads_active_adult_players');
+select tests.authenticate_as_persona('player');
+select is((select email from public.player_private where player_id = tests.player_id('player')), 'pat@test.local', 'player_reads_own_private');
+select tests.authenticate_as_persona('guardian');
+select is((select email from public.player_private where player_id = tests.player_id('junior')), 'sam@test.local', 'guardian_reads_dependant_private');
+select tests.authenticate_as_persona('coach');
+select is((select count(*) from public.player_private), 3::bigint, 'coach_reads_private');
+select tests.authenticate_as_persona('scorer');
+select is((select count(*) from public.player_private), 0::bigint, 'scorer_cannot_read_private');
+select tests.authenticate_as_persona('shop');
+select is((select count(*) from public.player_private), 0::bigint, 'shop_cannot_read_private');
+
+-- writes
+select tests.authenticate_as_persona('guardian');
+update public.player_private set phone = '0830000000' where player_id = tests.player_id('junior');
+select is((select phone from public.player_private where player_id = tests.player_id('junior')), '0830000000', 'guardian_edits_unclaimed_dependant');
+select tests.authenticate_as_persona('scorer');
+update public.players set jersey_number = 99 where id = tests.player_id('player');
+select tests.clear_authentication();
+select is((select jersey_number from public.players where id = tests.player_id('player')), null, 'scorer_cannot_update_players');
+select tests.authenticate_as_persona('coach');
+select throws_ok(format($$update public.players set user_id = %L where id = tests.player_id('junior')$$, tests.user_id('other_player')), '42501', null, 'coach_cannot_set_user_id');
+select tests.clear_authentication();
+update public.players set user_id = tests.user_id('shop') where id = tests.player_id('junior');
+select tests.authenticate_as_persona('guardian');
+update public.player_private set phone = '0840000000' where player_id = tests.player_id('junior');
+select is((select phone from public.player_private where player_id = tests.player_id('junior')), '0830000000', 'guardian_cannot_edit_claimed_dependant');
+select tests.clear_authentication();
+update public.players set user_id = null where id = tests.player_id('junior');
+
+-- add_dependant
+select tests.authenticate_as_persona('player');
+select lives_ok($$select public.add_dependant('Kid', 'Player', '2014-05-05', 'parent')$$, 'add_dependant_runs');
+select is((select count(*) from public.player_guardians where guardian_user_id = tests.user_id('player')), 1::bigint, 'add_dependant_creates_guardian_link');
+select tests.clear_authentication();
+update public.club_entitlements set features = '{"juniors":false}';
+select tests.authenticate_as_persona('player');
+select tests.expect_error($$select public.add_dependant('Kid2', 'Player', '2014-05-05', 'parent')$$, 'FEATURE_DISABLED');
+select tests.clear_authentication();
+update public.club_entitlements set features = '{"juniors":true}';
+
+-- consents
+select tests.authenticate_as_persona('guardian');
+select tests.expect_error(format($$select public.give_consent(%L, 'photo', 'v1')$$, tests.player_id('player')), 'FORBIDDEN');
+select public.give_consent(tests.player_id('junior'), 'photo', 'v1');
+select tests.clear_authentication();
+update public.club_entitlements set billing_status = 'suspended';
+select tests.authenticate_as_persona('guardian');
+select lives_ok(format($$select public.withdraw_consent(%L)$$, (select id from public.consents limit 1)), 'withdraw_consent_allowed_when_suspended');
+select tests.clear_authentication();
+
+select * from finish();
+rollback;
