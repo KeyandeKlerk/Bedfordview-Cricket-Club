@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(43);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -19,6 +19,10 @@ create temp table t (k text primary key, v uuid);
 grant select, insert on t to anon, authenticated;
 insert into t values ('m', tests.seed_upcoming_match(11));
 insert into t select 'season', season_id from public.matches where id = (select v from t where k = 'm');
+
+create function pg_temp.rows_changed(sql text) returns bigint language plpgsql as $$
+declare n bigint; begin execute sql; get diagnostics n = row_count; return n; end $$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
 
 -- Windows: open (w1), second open (w2), closed (wc), created by postgres (notification trigger fires here).
 insert into public.availability_windows (id, season_id, title, starts_on, ends_on, deadline) values
@@ -72,12 +76,12 @@ select tests.expect_error($$select public.submit_availability('00000000-0000-000
 
 -- cannot_move_response_between_windows + submitted_by cannot be spoofed
 select throws_ok($$update public.player_availability set window_id = '00000000-0000-0000-0000-0000000a0002'
-  where player_id = tests.player_id('player')$$, '42501', null, 'cannot_move_response_between_windows');
+  where player_id = tests.player_id('player')$$, '42501', null, 'column_grant_blocks_window_id_update');
 select throws_ok($$update public.player_availability set submitted_by = tests.user_id('coach')
-  where player_id = tests.player_id('player')$$, '42501', null, 'cannot_spoof_submitted_by_on_update');
+  where player_id = tests.player_id('player')$$, '42501', null, 'column_grant_blocks_submitted_by_update');
 select throws_ok($$insert into public.player_availability (window_id, player_id, status, submitted_by)
   values ('00000000-0000-0000-0000-0000000a0002', tests.player_id('player'), 'available', tests.user_id('coach'))$$,
-  '42501', null, 'cannot_spoof_submitted_by_on_insert');
+  '42501', null, 'column_grant_blocks_submitted_by_insert');
 select lives_ok($$insert into public.player_availability (window_id, player_id, status)
   values ('00000000-0000-0000-0000-0000000a0002', tests.player_id('player'), 'available')$$, 'direct_insert_own_allowed');
 select is((select submitted_by from public.player_availability
@@ -107,6 +111,57 @@ select throws_ok($$insert into public.availability_windows (season_id, title, st
   values ((select v from t where k = 'season'), 'Nope', current_date, current_date, now() + interval '1 day')$$,
   '42501', null, 'player_cannot_create_window');
 select tests.clear_authentication();
+
+-- guardian reads dependants; once the child claims their account the guardian can read but not act
+select tests.authenticate_as_persona('guardian');
+select is((select count(*) from public.player_availability where player_id = tests.player_id('junior')), 1::bigint, 'guardian_reads_dependant_availability');
+select is((select count(*) from public.player_reliability where player_id = tests.player_id('junior')), 1::bigint, 'guardian_reads_dependant_reliability');
+select tests.clear_authentication();
+select tests.create_user('junior_claimant');
+update public.players set user_id = tests.user_id('junior_claimant') where id = tests.player_id('junior');
+select tests.authenticate_as_persona('guardian');
+select tests.expect_error($$select public.submit_availability('00000000-0000-0000-0000-0000000a0002', tests.player_id('junior'), 'available', null)$$, 'FORBIDDEN');
+select throws_ok($$insert into public.player_availability (window_id, player_id, status)
+  values ('00000000-0000-0000-0000-0000000a0002', tests.player_id('junior'), 'available')$$, '42501', null, 'guardian_direct_insert_blocked_once_claimed');
+select is((select count(*) from public.player_availability where player_id = tests.player_id('junior')), 1::bigint, 'guardian_still_reads_claimed_dependant_availability');
+select tests.clear_authentication();
+
+-- the guard trigger itself (reached as postgres, bypassing column grants)
+select throws_ok($$update public.player_availability set window_id = '00000000-0000-0000-0000-0000000a0002'
+  where window_id = '00000000-0000-0000-0000-0000000a0001' and player_id = tests.player_id('player')$$, '42501', 'window_id and player_id are immutable', 'guard_trigger_blocks_window_move');
+select throws_ok($$update public.player_availability set player_id = tests.player_id('other_player')
+  where window_id = '00000000-0000-0000-0000-0000000a0001' and player_id = tests.player_id('player')$$, '42501', 'window_id and player_id are immutable', 'guard_trigger_blocks_player_change');
+update public.player_availability set note = 'admin tweak'
+ where window_id = '00000000-0000-0000-0000-0000000a0001' and player_id = tests.player_id('player');
+select is((select submitted_by from public.player_availability where window_id = '00000000-0000-0000-0000-0000000a0001' and player_id = tests.player_id('player')),
+  tests.user_id('player'), 'guard_trigger_keeps_submitted_by_without_caller');
+
+-- direct writes after the deadline
+select tests.authenticate_as_persona('player');
+select throws_ok($$insert into public.player_availability (window_id, player_id, status)
+  values ('00000000-0000-0000-0000-0000000a0003', tests.player_id('player'), 'available')$$, '42501', null, 'direct_insert_after_deadline_denied');
+select tests.clear_authentication();
+insert into public.player_availability (window_id, player_id, status) values ('00000000-0000-0000-0000-0000000a0003', tests.player_id('player'), 'available');
+select tests.authenticate_as_persona('player');
+select is(pg_temp.rows_changed($q$update public.player_availability set status = 'unavailable'
+   where window_id = '00000000-0000-0000-0000-0000000a0003' and player_id = tests.player_id('player')$q$),
+  0::bigint, 'direct_update_after_deadline_changes_nothing');
+select tests.clear_authentication();
+select is((select status from public.player_availability where window_id = '00000000-0000-0000-0000-0000000a0003' and player_id = tests.player_id('player')),
+  'available', 'closed_window_response_unchanged');
+
+-- suspended club: RPC and direct writes are refused
+update public.club_entitlements set billing_status = 'suspended';
+select tests.authenticate_as_persona('player');
+select tests.expect_error($$select public.submit_availability('00000000-0000-0000-0000-0000000a0001', tests.player_id('player'), 'available', null)$$, 'CLUB_SUSPENDED');
+select is(pg_temp.rows_changed($q$update public.player_availability set status = 'available'
+   where window_id = '00000000-0000-0000-0000-0000000a0001' and player_id = tests.player_id('player')$q$),
+  0::bigint, 'suspended_direct_update_changes_nothing');
+select tests.authenticate_as_persona('other_player');
+select throws_ok($$insert into public.player_availability (window_id, player_id, status)
+  values ('00000000-0000-0000-0000-0000000a0001', tests.player_id('other_player'), 'available')$$, '42501', null, 'suspended_direct_insert_denied');
+select tests.clear_authentication();
+update public.club_entitlements set billing_status = 'active';
 
 -- reminders: window due within 24h; only non-responders are reminded; cron registered hourly
 insert into public.availability_windows (id, season_id, title, starts_on, ends_on, deadline) values

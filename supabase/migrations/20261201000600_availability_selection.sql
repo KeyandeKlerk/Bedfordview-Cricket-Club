@@ -118,6 +118,9 @@ create table public.selections (
   confirmed_by uuid references auth.users(id) on delete set null,
   withdrawn_at timestamptz,
   withdrawn_reason text check (withdrawn_reason is null or length(withdrawn_reason) <= 500),
+  -- Who ended the selection: the player/guardian (counts against commitment) or the coach (does not).
+  withdrawal_kind text check (withdrawal_kind in ('player','coach')),
+  withdrawn_by uuid references auth.users(id) on delete set null,
   selected_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -126,6 +129,7 @@ create table public.selections (
 create index selections_player_id_idx on public.selections (player_id);
 create index selections_selected_by_idx on public.selections (selected_by);
 create index selections_confirmed_by_idx on public.selections (confirmed_by);
+create index selections_withdrawn_by_idx on public.selections (withdrawn_by);
 create trigger selections_updated_at before update on public.selections
   for each row execute function private.set_updated_at();
 alter table public.selections enable row level security;
@@ -351,6 +355,8 @@ begin
           announced_at = case when s.status = 'withdrawn' then null else s.announced_at end,
           withdrawn_at = case when s.status = 'withdrawn' then null else s.withdrawn_at end,
           withdrawn_reason = case when s.status = 'withdrawn' then null else s.withdrawn_reason end,
+          withdrawal_kind = case when s.status = 'withdrawn' then null else s.withdrawal_kind end,
+          withdrawn_by = case when s.status = 'withdrawn' then null else s.withdrawn_by end,
           confirmed_at = case when s.status = 'withdrawn' then null else s.confirmed_at end,
           confirmed_by = case when s.status = 'withdrawn' then null else s.confirmed_by end;
     n := n + 1;
@@ -360,7 +366,8 @@ begin
   delete from public.selections s
    where s.match_id = m.id and s.announced_at is null and s.player_id <> all (seen);
   update public.selections s
-     set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = 'Removed by coach'
+     set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = 'Removed by coach',
+         withdrawal_kind = 'coach', withdrawn_by = uid
    where s.match_id = m.id and s.player_id <> all (seen) and s.status in ('selected','confirmed');
   return n;
 end;
@@ -460,7 +467,8 @@ begin
       perform private.raise_error('INVALID_TRANSITION', 'This selection cannot be withdrawn.');
     end if;
     update public.selections x
-       set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = nullif(btrim(reason), '')
+       set status = 'withdrawn', withdrawn_at = now(), withdrawn_reason = nullif(btrim(reason), ''),
+           withdrawal_kind = 'player', withdrawn_by = uid
      where x.match_id = s.match_id and x.player_id = s.player_id;
   end if;
 end;
@@ -518,8 +526,7 @@ grant execute on function public.withdraw_selection(uuid, uuid, text) to authent
 
 -- ══ player_reliability ═════════════════════════════════════════════════════════════════════════════
 -- security_invoker: rows are exactly those the caller may read from player_availability (own, guardian's
--- dependants, coach, admin). Commitment rate counts announced selections: (announced - withdrawn -
--- did_not_play) / announced.
+-- dependants, coach, admin).
 create view public.player_reliability with (security_invoker = true) as
 with window_totals as (
   select pa.player_id, aw.season_id,
@@ -532,6 +539,8 @@ with window_totals as (
    group by pa.player_id, aw.season_id
 ),
 selection_totals as (
+  -- Counted: announced selections, except coach removals (not the player's doing) and did_not_play rows the
+  -- player never confirmed (they may not have known; neutral).
   select s.player_id, m.season_id,
          count(*) as times_selected,
          count(*) filter (where s.status = 'withdrawn') as times_withdrawn,
@@ -539,6 +548,8 @@ selection_totals as (
     from public.selections s
     join public.matches m on m.id = s.match_id
    where s.announced_at is not null
+     and s.withdrawal_kind is distinct from 'coach'
+     and not (s.status = 'did_not_play' and s.confirmed_at is null)
    group by s.player_id, m.season_id
 )
 select p.id as player_id,
@@ -554,4 +565,6 @@ select p.id as player_id,
   from window_totals t
   join public.players p on p.id = t.player_id
   left join selection_totals st on st.player_id = t.player_id and st.season_id = t.season_id;
+comment on view public.player_reliability is
+  'Per player per season. availability_rate = available / responded windows. commitment_rate = (times_selected - times_withdrawn - times_did_not_play) / times_selected, over announced selections; coach removals (withdrawal_kind = coach) are excluded entirely, and did_not_play counts only if the player had confirmed.';
 grant select on public.player_reliability to authenticated, service_role;

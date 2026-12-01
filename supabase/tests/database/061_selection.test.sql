@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(52);
 
 -- Membership rule (§7.13): require_membership_for_selection / MEMBERSHIP_REQUIRED / override_with_reason_succeeds
 -- are tested in Task 12, when private.has_active_membership stops being a stub (a test now would be vacuous).
@@ -88,6 +88,9 @@ select is(public.announce_selection(pg_temp.m()), 0, 'announce_second_call_is_no
 select tests.clear_authentication();
 select is((select count(*) from notif_log), (select c from n1), 'announce_is_idempotent');
 
+select tests.authenticate_as_persona('player');
+select is((select count(*) from public.selections), 1::bigint, 'player_reads_own_announced_selection');
+select tests.clear_authentication();
 -- anon_sees_announced_selections_only
 select public.save_selection(pg_temp.m(), jsonb_build_array(
     jsonb_build_object('player_id', tests.player_id('player'), 'position', 1),
@@ -117,6 +120,9 @@ select is(pg_temp.sel(pg_temp.m(), tests.player_id('player')), 'confirmed', 'sta
 select tests.expect_error($$select public.confirm_selection(pg_temp.m(), tests.player_id('player'))$$, 'INVALID_TRANSITION');
 select lives_ok($$select public.withdraw_selection(pg_temp.m(), tests.player_id('player'), 'injured')$$, 'confirmed_player_withdraws');
 select is(pg_temp.sel(pg_temp.m(), tests.player_id('player')), 'withdrawn', 'status_withdrawn');
+select is((select withdrawal_kind || '/' || withdrawn_by::text from public.selections
+            where match_id = pg_temp.m() and player_id = tests.player_id('player')),
+  'player/' || tests.user_id('player')::text, 'player_withdrawal_kind_recorded');
 select tests.expect_error($$select public.confirm_selection(pg_temp.m(), tests.player_id('player'))$$, 'INVALID_TRANSITION');
 select tests.expect_error($$select public.withdraw_selection(pg_temp.m(), tests.player_id('player'), null)$$, 'INVALID_TRANSITION');
 select tests.expect_error($$select public.save_selection(pg_temp.m(), '[]')$$, 'FORBIDDEN');
@@ -134,6 +140,22 @@ select public.save_selection(pg_temp.m(), jsonb_build_array(jsonb_build_object('
 select is(pg_temp.sel(pg_temp.m(), tests.player_id('player')), 'selected', 'coach_can_repick_withdrawn_player');
 select is((select count(*) from public.selections where match_id = pg_temp.m() and status = 'withdrawn'), 2::bigint,
   'announced_players_dropped_by_coach_marked_withdrawn');
+select is((select count(*) from public.selections where match_id = pg_temp.m() and withdrawal_kind = 'coach'
+            and withdrawn_by = tests.user_id('coach')), 2::bigint, 'coach_removal_recorded_as_coach_kind');
+select is((select count(*) from public.selections where match_id = pg_temp.m() and player_id = tests.player_id('player') and withdrawal_kind is not null),
+  0::bigint, 'repick_clears_withdrawal_kind');
+
+-- suspended club: every selection RPC is refused
+select tests.clear_authentication();
+update public.club_entitlements set billing_status = 'suspended';
+select tests.authenticate_as_persona('coach');
+select tests.expect_error($$select public.save_selection(pg_temp.m(), '[]')$$, 'CLUB_SUSPENDED');
+select tests.expect_error($$select public.announce_selection(pg_temp.m())$$, 'CLUB_SUSPENDED');
+select tests.authenticate_as_persona('guardian');
+select tests.expect_error($$select public.confirm_selection(pg_temp.jm(), tests.player_id('junior'))$$, 'CLUB_SUSPENDED');
+select tests.expect_error($$select public.withdraw_selection(pg_temp.jm(), tests.player_id('junior'), null)$$, 'CLUB_SUSPENDED');
+select tests.clear_authentication();
+update public.club_entitlements set billing_status = 'active';
 
 -- completion_marks_did_not_play / confirm_after_match_start
 select tests.clear_authentication();
@@ -156,6 +178,38 @@ update public.matches set status = 'completed' where id = pg_temp.m();
 select private.on_match_completed(pg_temp.m());
 select is(pg_temp.sel(pg_temp.m(), tests.player_id('player')), 'did_not_play', 'completion_marks_did_not_play');
 select is(pg_temp.sel(pg_temp.m(), tests.squad_player(pg_temp.m(), 1)), 'confirmed', 'completion_keeps_players_who_played');
+
+-- player_reliability: coach removals excluded, unconfirmed did_not_play neutral, confirmed did_not_play counted.
+-- Player sq5 over five matches in the season: m1 coach-removed, m2 player-withdrew, m3 dnp confirmed,
+-- m4 dnp unconfirmed, m5 played (confirmed). Counted: m2, m3, m5 -> selected 3, withdrawn 1, dnp 1, rate 33.3.
+insert into public.availability_windows (id, season_id, title, starts_on, ends_on, deadline)
+  select '00000000-0000-0000-0000-0000000b0001', season_id, 'Rel', current_date, current_date, now() + interval '1 day'
+    from public.matches where id = pg_temp.m();
+insert into public.player_availability (window_id, player_id, status)
+  values ('00000000-0000-0000-0000-0000000b0001', tests.squad_player(pg_temp.m(), 5), 'available');
+do $$
+declare mid uuid;
+begin
+  for n in 1 .. 5 loop
+    insert into public.matches (season_id, competition_id, opponent_id, match_date)
+      select season_id, competition_id, opponent_id, match_date + n * interval '1 day'
+        from public.matches where id = pg_temp.m()
+      returning id into mid;
+    insert into t values ('r' || n, mid);
+  end loop;
+end $$;
+insert into public.selections (match_id, player_id, status, announced_at, confirmed_at, withdrawal_kind)
+  select v, tests.squad_player(pg_temp.m(), 5),
+         case k when 'r1' then 'withdrawn' when 'r2' then 'withdrawn' when 'r3' then 'did_not_play' when 'r4' then 'did_not_play' else 'confirmed' end,
+         now(),
+         case when k in ('r3','r5') then now() end,
+         case k when 'r1' then 'coach' when 'r2' then 'player' end
+    from t where k like 'r_';
+select tests.authenticate_as_persona('coach');
+select is((select times_selected || '/' || times_withdrawn || '/' || times_did_not_play || '/' || commitment_rate
+             from public.player_reliability where player_id = tests.squad_player(pg_temp.m(), 5)),
+  '3/1/1/33.3', 'reliability_excludes_coach_removals_and_unconfirmed_dnp');
+select tests.clear_authentication();
 
 select * from finish();
 rollback;
