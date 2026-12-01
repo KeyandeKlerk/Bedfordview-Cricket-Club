@@ -446,6 +446,7 @@ as $$
 declare
   m public.matches;
   prev public.innings;
+  pend public.innings;
   bat_side public.team_side;
   striker_side public.team_side;
   non_striker_side public.team_side;
@@ -496,6 +497,13 @@ begin
     return prev.id;
   end if;
 
+  -- end_innings / declare_innings leave the next innings 'pending' (holding its target): start that row.
+  if found and prev.status = 'pending' then
+    pend := prev;
+    select * into prev from public.innings i
+     where i.match_id = m.id and i.innings_number = pend.innings_number - 1 for update;
+  end if;
+
   if start_innings_impl.innings_no is distinct from coalesce(prev.innings_number, 0) + 1
      or start_innings_impl.innings_no > 4 then
     perform private.raise_error('INVALID_INPUT', format('The next innings is number %s.', coalesce(prev.innings_number, 0) + 1));
@@ -515,11 +523,21 @@ begin
     perform private.raise_error('INVALID_INPUT', 'The second innings is batted by the other side.');
   end if;
 
-  insert into public.innings (match_id, innings_number, batting_side, status,
-                              opening_striker_id, opening_non_striker_id, opening_bowler_id)
-  values (m.id, start_innings_impl.innings_no, bat_side, 'in_progress',
-          start_innings_impl.striker_id, start_innings_impl.non_striker_id, start_innings_impl.bowler_id)
-  returning id into result;
+  if pend.id is not null then
+    update public.innings i
+       set batting_side = bat_side, status = 'in_progress',
+           opening_striker_id = start_innings_impl.striker_id,
+           opening_non_striker_id = start_innings_impl.non_striker_id,
+           opening_bowler_id = start_innings_impl.bowler_id
+     where i.id = pend.id
+    returning i.id into result;
+  else
+    insert into public.innings (match_id, innings_number, batting_side, status,
+                                opening_striker_id, opening_non_striker_id, opening_bowler_id)
+    values (m.id, start_innings_impl.innings_no, bat_side, 'in_progress',
+            start_innings_impl.striker_id, start_innings_impl.non_striker_id, start_innings_impl.bowler_id)
+    returning id into result;
+  end if;
   if m.status = 'innings_break' then
     update public.matches x set status = 'in_progress' where x.id = m.id;
   end if;
@@ -581,7 +599,8 @@ comment on function public.start_innings(uuid, int, uuid, uuid, uuid) is
   'Lock holder only. Starts innings innings_no (next in sequence, previous completed/declared) with '
   'match_players ids: striker and non-striker from the batting side, bowler from the other side. Innings 1 '
   'must follow the toss; innings 2 is batted by the other side. Repeating the call for the current innings '
-  'before its first ball replaces the openers. Returns the innings id.';
+  'before its first ball replaces the openers. A pending innings left by end_innings / declare_innings '
+  '(holding the chase target) is started in place. Returns the innings id.';
 
 grant execute on function
   private.acquire_scoring_lock_impl(uuid, uuid),
@@ -628,7 +647,9 @@ select cron.schedule('scoring-session-reaper', '*/5 * * * *',
 --   was a no-ball: it persists through wides and no-balls until a legal delivery), out_player_ids
 --   (dismissed by a team wicket; retired hurt batters are not out). Null when the innings does not exist.
 -- Penalties and retirements (is_non_delivery) never count as deliveries anywhere here.
-create function private.innings_state(innings_id uuid)
+-- innings_state_at(innings_id, before_sequence) is the same state as the ball with that sequence_number saw it
+-- (only earlier balls); correct_ball uses it to re-validate an innings ball by ball. Null = all balls.
+create function private.innings_state_at(innings_id uuid, before_sequence int)
 returns jsonb
 language sql
 stable
@@ -637,14 +658,15 @@ as $$
   with i as (
     select x.id, m.free_hit_on_no_ball
       from public.innings x join public.matches m on m.id = x.match_id
-     where x.id = innings_state.innings_id
+     where x.id = innings_state_at.innings_id
   ), b as (
     select e.sequence_number, e.bowler_id, e.extras_type, e.is_non_delivery, e.dismissal_type, e.dismissed_player_id,
            private.is_legal_delivery(e.extras_type, e.is_non_delivery) as legal,
            coalesce(count(*) filter (where private.is_legal_delivery(e.extras_type, e.is_non_delivery))
              over (order by e.sequence_number rows between unbounded preceding and 1 preceding), 0)::int / 6 as ov
       from public.ball_events e
-     where e.innings_id = innings_state.innings_id
+     where e.innings_id = innings_state_at.innings_id
+       and (innings_state_at.before_sequence is null or e.sequence_number < innings_state_at.before_sequence)
   ), lb as (
     select count(*) filter (where b.legal)::int as n from b
   )
@@ -670,6 +692,15 @@ as $$
                                  where private.is_team_wicket(b.dismissal_type)), '[]'::jsonb))
   from i, lb;
 $$;
+
+create function private.innings_state(innings_id uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select private.innings_state_at(innings_state.innings_id, null);
+$$;
 -- No grants: called only from SECURITY DEFINER functions owned by postgres.
 
 create function private.invalid_ball(reason text, detail text)
@@ -682,26 +713,27 @@ begin
 end;
 $$;
 
--- The only write path for ball_events. Order: scorer capability → idempotent replay (a read-only no-op with
--- no further checks, so an offline replay succeeds even after the lock moved on, the club was suspended or
--- an entitlement changed) → billing + Tier-2 feature (assert_writable) → match row → session row
--- FOR SHARE → innings row FOR UPDATE (lock order shared with amend_match_setup and start_innings) →
--- in-progress → expected_sequence → validation → insert. The innings FOR UPDATE serialises concurrent
--- callers on one innings, so of two calls with the same expected_sequence exactly one succeeds.
-create function private.record_ball_impl(ball jsonb, expected_sequence int, session_id uuid)
-returns public.ball_events
+-- Ids removed by undo_last_ball. record_ball refuses them (INVALID_BALL / UNDONE) so an offline replay of an
+-- undone ball cannot resurrect it (Review Focus 2).
+create table private.undone_balls (
+  id uuid primary key,
+  innings_id uuid not null references public.innings(id) on delete cascade,
+  undone_at timestamptz not null default now()
+);
+create index undone_balls_innings_id_idx on private.undone_balls (innings_id);
+alter table private.undone_balls enable row level security;
+-- No grants: only the SECURITY DEFINER scoring functions touch it.
+
+-- The ball rules, shared by record_ball (one new ball) and correct_ball (every ball of the innings, each
+-- against the state before it). r carries server-owned columns already defaulted; st is
+-- private.innings_state_at(innings, r.sequence_number) (= innings_state for a new ball). Raises INVALID_BALL.
+create function private.validate_ball(r public.ball_events, inn public.innings, m public.matches, st jsonb)
+returns void
 language plpgsql
-security definer
 set search_path = ''
 as $$
 declare
-  r public.ball_events;
-  existing public.ball_events;
-  inn public.innings;
-  m public.matches;
-  st jsonb;
-  mid uuid;
-  bat_side public.team_side;
+  bat_side public.team_side := inn.batting_side;
   side_size int;
   wickets int;
   all_out boolean;
@@ -710,89 +742,9 @@ declare
   either_end constant public.dismissal_type[] := array['run_out', 'obstructing_field', 'retired_hurt', 'retired_out', 'timed_out']::public.dismissal_type[];
   no_ball_outs constant public.dismissal_type[] := array['run_out', 'obstructing_field', 'handled_ball']::public.dismissal_type[];
   retirements constant public.dismissal_type[] := array['retired_hurt', 'retired_out', 'timed_out']::public.dismissal_type[];
-  cname text;
 begin
-  perform private.begin_rpc('record_ball');
-  perform private.assert_scorer_capability();
-
-  if jsonb_typeof(record_ball_impl.ball) is distinct from 'object' then
-    perform private.raise_error('INVALID_INPUT', 'ball must be a JSON object.');
-  end if;
-  begin
-    r := jsonb_populate_record(null::public.ball_events, record_ball_impl.ball);
-  exception when data_exception then
-    perform private.raise_error('INVALID_INPUT', 'ball contains a malformed value: ' || sqlerrm);
-  end;
-  if r.id is null or r.innings_id is null then
-    perform private.raise_error('INVALID_INPUT', 'ball.id (client-generated uuid) and ball.innings_id are required.');
-  end if;
-
-  -- Idempotent replay: the stored row, unchanged, with no billing, feature, lock or sequence checks.
-  select * into existing from public.ball_events b where b.id = r.id;
-  if found then
-    if existing.innings_id <> r.innings_id then
-      perform private.raise_error('INVALID_INPUT', 'This ball id is already used in another innings.');
-    end if;
-    return existing;
-  end if;
-
-  -- A new ball is a write: club writable, and Tier-2 annotations need professional_scoring.
-  if r.wagon_x is not null or r.wagon_y is not null or r.pitch_length is not null or r.pitch_line is not null
-     or r.shot_type is not null or r.bowling_type is not null or r.execution_quality is not null
-     or r.decision_quality is not null then
-    perform private.assert_writable('professional_scoring');
-  else
-    perform private.assert_writable();
-  end if;
-
-  select i.match_id into mid from public.innings i where i.id = r.innings_id;
-  if mid is null then
-    perform private.raise_error('NOT_FOUND', 'Innings not found.');
-  end if;
-  if record_ball_impl.session_id is null then
-    perform private.raise_error('INVALID_INPUT', 'session_id is required.');
-  end if;
-  m := private.lock_match(mid);
-  perform private.assert_lock_holder(m.id, record_ball_impl.session_id);
-  select * into inn from public.innings i where i.id = r.innings_id and i.match_id = m.id for update;
-  if not found then
-    -- Removed by amend_match_setup while this call waited for the match row.
-    perform private.raise_error('NOT_FOUND', 'The innings no longer exists; the match setup was amended.');
-  end if;
-  -- A concurrent replay of the same id may have committed while this call waited.
-  select * into existing from public.ball_events b where b.id = r.id;
-  if found then
-    if existing.innings_id <> r.innings_id then
-      perform private.raise_error('INVALID_INPUT', 'This ball id is already used in another innings.');
-    end if;
-    return existing;
-  end if;
-  if inn.status <> 'in_progress' or m.status <> 'in_progress' then
-    perform private.raise_error('INNINGS_NOT_IN_PROGRESS', 'This innings is not in progress.');
-  end if;
-
-  st := private.innings_state(inn.id);
-  if record_ball_impl.expected_sequence is distinct from (st ->> 'next_sequence')::int then
-    perform private.raise_error('SEQUENCE_CONFLICT', format('Expected sequence %s; current max is %s.',
-      coalesce(record_ball_impl.expected_sequence::text, 'null'), (st ->> 'next_sequence')::int - 1));
-  end if;
-
-  -- Server-owned columns; client values are ignored.
-  r.match_id := m.id;
-  r.sequence_number := (st ->> 'next_sequence')::int;
-  r.over_number := (st ->> 'over_number')::int;
-  r.ball_in_over := (st ->> 'ball_in_over')::int;  -- a non-delivery shares the slot of the next delivery
-  r.created_at := now();
-  r.runs_off_bat := coalesce(r.runs_off_bat, 0);
-  r.extras_runs := coalesce(r.extras_runs, 0);
-  r.is_boundary_four := coalesce(r.is_boundary_four, false);
-  r.is_boundary_six := coalesce(r.is_boundary_six, false);
-  r.is_non_delivery := coalesce(r.is_non_delivery, false);
-  r.penalty_to_fielding := coalesce(r.penalty_to_fielding, false);
-
   -- Innings complete. Penalty events are exempt: MCC Law 41 penalty runs may be awarded after the final
   -- ball or wicket. Retirements are not exempt.
-  bat_side := inn.batting_side;
   select count(*) into side_size from public.match_players mp
    where mp.match_id = m.id and mp.side = bat_side and not mp.is_substitute;
   wickets := (st ->> 'team_wickets')::int;
@@ -883,6 +835,122 @@ begin
       perform private.invalid_ball('bowler_over_limit', format('This bowler has bowled the maximum of %s overs.', m.max_overs_per_bowler));
     end if;
   end if;
+end;
+$$;
+-- No grants: called only from SECURITY DEFINER functions owned by postgres.
+
+-- The only write path for ball_events. Order: scorer capability → idempotent replay (a read-only no-op with
+-- no further checks, so an offline replay succeeds even after the lock moved on, the club was suspended or
+-- an entitlement changed) / undone id (INVALID_BALL UNDONE: never re-inserted) → billing + Tier-2 feature
+-- (assert_writable) → match row (match in progress) → session row FOR SHARE → innings row FOR UPDATE (lock
+-- order shared with amend_match_setup, start_innings and the Task 10 RPCs) → in-progress →
+-- expected_sequence → private.validate_ball → insert. The innings FOR UPDATE serialises concurrent callers
+-- on one innings, so of two calls with the same expected_sequence exactly one succeeds.
+create function private.record_ball_impl(ball jsonb, expected_sequence int, session_id uuid)
+returns public.ball_events
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r public.ball_events;
+  existing public.ball_events;
+  inn public.innings;
+  m public.matches;
+  st jsonb;
+  mid uuid;
+  cname text;
+begin
+  perform private.begin_rpc('record_ball');
+  perform private.assert_scorer_capability();
+
+  if jsonb_typeof(record_ball_impl.ball) is distinct from 'object' then
+    perform private.raise_error('INVALID_INPUT', 'ball must be a JSON object.');
+  end if;
+  begin
+    r := jsonb_populate_record(null::public.ball_events, record_ball_impl.ball);
+  exception when data_exception then
+    perform private.raise_error('INVALID_INPUT', 'ball contains a malformed value: ' || sqlerrm);
+  end;
+  if r.id is null or r.innings_id is null then
+    perform private.raise_error('INVALID_INPUT', 'ball.id (client-generated uuid) and ball.innings_id are required.');
+  end if;
+
+  -- Idempotent replay: the stored row, unchanged, with no billing, feature, lock or sequence checks.
+  select * into existing from public.ball_events b where b.id = r.id;
+  if found then
+    if existing.innings_id <> r.innings_id then
+      perform private.raise_error('INVALID_INPUT', 'This ball id is already used in another innings.');
+    end if;
+    return existing;
+  end if;
+  -- An undone ball is never re-inserted by a replay.
+  if exists (select 1 from private.undone_balls u where u.id = r.id) then
+    perform private.invalid_ball('UNDONE', 'This ball was undone and cannot be recorded again; send a new ball id.');
+  end if;
+
+  -- A new ball is a write: club writable, and Tier-2 annotations need professional_scoring.
+  if r.wagon_x is not null or r.wagon_y is not null or r.pitch_length is not null or r.pitch_line is not null
+     or r.shot_type is not null or r.bowling_type is not null or r.execution_quality is not null
+     or r.decision_quality is not null then
+    perform private.assert_writable('professional_scoring');
+  else
+    perform private.assert_writable();
+  end if;
+
+  select i.match_id into mid from public.innings i where i.id = r.innings_id;
+  if mid is null then
+    perform private.raise_error('NOT_FOUND', 'Innings not found.');
+  end if;
+  if record_ball_impl.session_id is null then
+    perform private.raise_error('INVALID_INPUT', 'session_id is required.');
+  end if;
+  m := private.lock_match(mid);
+  -- A finished (or abandoned) match: say so before the lock check, so a stale device stops retrying.
+  if m.status <> 'in_progress' then
+    perform private.raise_error('INNINGS_NOT_IN_PROGRESS', 'This match is not in progress.');
+  end if;
+  perform private.assert_lock_holder(m.id, record_ball_impl.session_id);
+  select * into inn from public.innings i where i.id = r.innings_id and i.match_id = m.id for update;
+  if not found then
+    -- Removed by amend_match_setup while this call waited for the match row.
+    perform private.raise_error('NOT_FOUND', 'The innings no longer exists; the match setup was amended.');
+  end if;
+  -- A concurrent replay of the same id may have committed while this call waited, or an undo of it.
+  select * into existing from public.ball_events b where b.id = r.id;
+  if found then
+    if existing.innings_id <> r.innings_id then
+      perform private.raise_error('INVALID_INPUT', 'This ball id is already used in another innings.');
+    end if;
+    return existing;
+  end if;
+  if exists (select 1 from private.undone_balls u where u.id = r.id) then
+    perform private.invalid_ball('UNDONE', 'This ball was undone and cannot be recorded again; send a new ball id.');
+  end if;
+  if inn.status <> 'in_progress' then
+    perform private.raise_error('INNINGS_NOT_IN_PROGRESS', 'This innings is not in progress.');
+  end if;
+
+  st := private.innings_state(inn.id);
+  if record_ball_impl.expected_sequence is distinct from (st ->> 'next_sequence')::int then
+    perform private.raise_error('SEQUENCE_CONFLICT', format('Expected sequence %s; current max is %s.',
+      coalesce(record_ball_impl.expected_sequence::text, 'null'), (st ->> 'next_sequence')::int - 1));
+  end if;
+
+  -- Server-owned columns; client values are ignored.
+  r.match_id := m.id;
+  r.sequence_number := (st ->> 'next_sequence')::int;
+  r.over_number := (st ->> 'over_number')::int;
+  r.ball_in_over := (st ->> 'ball_in_over')::int;  -- a non-delivery shares the slot of the next delivery
+  r.created_at := now();
+  r.runs_off_bat := coalesce(r.runs_off_bat, 0);
+  r.extras_runs := coalesce(r.extras_runs, 0);
+  r.is_boundary_four := coalesce(r.is_boundary_four, false);
+  r.is_boundary_six := coalesce(r.is_boundary_six, false);
+  r.is_non_delivery := coalesce(r.is_non_delivery, false);
+  r.penalty_to_fielding := coalesce(r.penalty_to_fielding, false);
+
+  perform private.validate_ball(r, inn, m, st);
 
   begin
     insert into public.ball_events select r.*;
@@ -906,7 +974,9 @@ comment on function public.record_ball(jsonb, int, uuid) is
   'ball: a ball_events row as JSON with a client-generated "id" and "innings_id"; sequence_number, '
   'over_number, ball_in_over and match_id are computed by the server (client values ignored). '
   'Idempotent: an id already recorded in this innings returns the stored row unchanged (no lock or sequence '
-  'checks), in another innings raises INVALID_INPUT. expected_sequence must be the current max + 1, else '
+  'checks), in another innings raises INVALID_INPUT; an id removed by undo_last_ball raises INVALID_BALL '
+  '(reason UNDONE) and is never re-inserted. A match not in progress raises INNINGS_NOT_IN_PROGRESS before '
+  'the lock check. expected_sequence must be the current max + 1, else '
   'SEQUENCE_CONFLICT (DETAIL has the current max). Other errors: NOT_LOCK_HOLDER, NOT_FOUND, '
   'INNINGS_NOT_IN_PROGRESS, FEATURE_DISABLED (Tier-2 columns without professional_scoring), INVALID_BALL '
   '(DETAIL "<reason>: text"; reasons overs_complete, all_out, non_delivery_mismatch, batter_not_batting_side, '
@@ -919,4 +989,573 @@ comment on function public.record_ball(jsonb, int, uuid) is
 grant execute on function
   private.record_ball_impl(jsonb, int, uuid),
   public.record_ball(jsonb, int, uuid)
+  to authenticated;
+
+-- ── Undo, corrections, innings end, match completion (Task 10) ───────────────
+-- Lock order everywhere: matches row (private.lock_match) → scoring_sessions row FOR SHARE
+-- (private.assert_lock_holder) → innings row(s) FOR UPDATE. Never innings before match.
+
+-- Runs of an innings: bat runs + extras of every event (wides, no-balls, byes, penalty events awarded to the
+-- batting side) + innings.bonus_runs. Penalty events awarded to the fielding side (penalty_to_fielding) are
+-- not this innings' runs. Reused by the stats views.
+create function private.innings_runs(innings_id uuid)
+returns int
+language sql
+stable
+set search_path = ''
+as $$
+  select (coalesce((select sum(e.runs_off_bat + e.extras_runs) from public.ball_events e
+                     where e.innings_id = innings_runs.innings_id
+                       and not (e.extras_type is not distinct from 'penalty' and e.penalty_to_fielding)), 0)
+          + coalesce((select i.bonus_runs from public.innings i where i.id = innings_runs.innings_id), 0))::int;
+$$;
+
+-- Innings per match: 4 for a test (two each), 2 for every limited-overs format.
+create function private.max_innings(match_format public.match_format)
+returns int
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when max_innings.match_format = 'test' then 4 else 2 end;
+$$;
+
+-- Chase target of a 2-innings match: innings 1 runs + 1 on innings 2 (left alone once set by DLS).
+-- 4-innings formats get no target. Callers hold the innings rows.
+create function private.set_next_target(innings_id uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  update public.innings n
+     set target = private.innings_runs(i.id) + 1
+    from public.innings i
+    join public.matches m on m.id = i.match_id
+   where i.id = set_next_target.innings_id
+     and i.innings_number = 1 and i.status in ('completed', 'declared')
+     and private.max_innings(m.match_format) = 2
+     and n.match_id = i.match_id and n.innings_number = 2 and not n.is_dls
+     and n.target is distinct from private.innings_runs(i.id) + 1;
+$$;
+
+-- Structured result of a finished match from its completed/declared innings (no writes). Keys: result_type,
+-- winning_side, margin_runs, margin_wickets, result_text. no_result when fewer than 2 innings had a legal
+-- ball. The side batting last chases: ahead → wins by wickets (side size - 1 - wickets lost; - 0 with last
+-- man stands), behind → the other side wins by runs, level → tie. A DLS chase compares against target - 1.
+-- Four-innings matches are drawn unless the fourth innings finishes the match or the side batting third is
+-- all out still behind (an innings win).
+create function private.match_result(match_id uuid)
+returns jsonb
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  m public.matches;
+  last public.innings;
+  played int;
+  chase public.team_side;
+  chase_runs int;
+  other_runs int;
+  side_size int;
+  wkts int;
+  spare int;
+  all_out boolean;
+  four boolean;
+  winner public.team_side;
+  mr int;
+  mw int;
+  rtype public.match_result_type;
+  txt text;
+  innings_win boolean := false;
+begin
+  select * into m from public.matches x where x.id = match_result.match_id;
+  select count(*) into played from public.innings i
+   where i.match_id = m.id and i.status in ('completed', 'declared')
+     and exists (select 1 from public.ball_events b
+                  where b.innings_id = i.id and private.is_legal_delivery(b.extras_type, b.is_non_delivery));
+  if played < 2 then
+    return jsonb_build_object('result_type', 'no_result', 'winning_side', null, 'margin_runs', null,
+                              'margin_wickets', null, 'result_text', 'No result');
+  end if;
+
+  select * into last from public.innings i
+   where i.match_id = m.id and i.status in ('completed', 'declared')
+     and exists (select 1 from public.ball_events b
+                  where b.innings_id = i.id and private.is_legal_delivery(b.extras_type, b.is_non_delivery))
+   order by i.innings_number desc limit 1;
+  chase := last.batting_side;
+  select coalesce(sum(private.innings_runs(i.id)), 0) into chase_runs from public.innings i
+   where i.match_id = m.id and i.batting_side = chase and i.status in ('completed', 'declared');
+  select coalesce(sum(private.innings_runs(i.id)), 0) into other_runs from public.innings i
+   where i.match_id = m.id and i.batting_side <> chase and i.status in ('completed', 'declared');
+  four := private.max_innings(m.match_format) = 4;
+  if not four and last.is_dls and last.target is not null then
+    other_runs := last.target - 1;
+  end if;
+  select count(*) into side_size from public.match_players mp
+   where mp.match_id = m.id and mp.side = chase and not mp.is_substitute;
+  select count(*) into wkts from public.ball_events b
+   where b.innings_id = last.id and private.is_team_wicket(b.dismissal_type);
+  spare := side_size - (case when m.last_man_stands then 0 else 1 end);
+  all_out := last.status = 'completed' and wkts >= spare;
+
+  if not four or last.innings_number = 4 then
+    if chase_runs > other_runs then
+      winner := chase;
+      mw := greatest(spare - wkts, 0);
+    elsif four and not all_out then
+      rtype := 'draw';
+    elsif chase_runs < other_runs then
+      winner := case chase when 'home' then 'away'::public.team_side else 'home'::public.team_side end;
+      mr := other_runs - chase_runs;
+    else
+      rtype := 'tie';
+    end if;
+  elsif last.innings_number = 3 and all_out and chase_runs < other_runs then
+    winner := case chase when 'home' then 'away'::public.team_side else 'home'::public.team_side end;
+    mr := other_runs - chase_runs;
+    innings_win := true;
+  else
+    rtype := 'draw';
+  end if;
+
+  if winner is not null then
+    rtype := case when winner = m.our_team_side then 'win'::public.match_result_type else 'loss'::public.match_result_type end;
+    txt := case when winner = m.our_team_side
+                then (select s.short_name from public.club_settings s)
+                else (select o.canonical_name from public.opponents o where o.id = m.opponent_id) end
+           || ' won by '
+           || case when mw is not null then mw || ' wicket' || case when mw = 1 then '' else 's' end
+                   else case when innings_win then 'an innings and ' else '' end
+                        || mr || ' run' || case when mr = 1 then '' else 's' end end
+           || case when not four and last.is_dls then ' (DLS method)' else '' end;
+  else
+    txt := case rtype when 'tie' then 'Match tied' else 'Match drawn' end;
+  end if;
+  return jsonb_build_object('result_type', rtype, 'winning_side', winner, 'margin_runs', mr,
+                            'margin_wickets', mw, 'result_text', txt);
+end;
+$$;
+
+-- Writes private.match_result onto the match row and returns it. Caller holds the match row.
+create function private.apply_match_result(match_id uuid)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  res jsonb := private.match_result(apply_match_result.match_id);
+begin
+  update public.matches x
+     set result_type = (res ->> 'result_type')::public.match_result_type,
+         winning_side = (res ->> 'winning_side')::public.team_side,
+         margin_runs = (res ->> 'margin_runs')::int,
+         margin_wickets = (res ->> 'margin_wickets')::int,
+         result_text = res ->> 'result_text'
+   where x.id = apply_match_result.match_id;
+  return res;
+end;
+$$;
+
+-- Recomputes over_number / ball_in_over of every ball of an innings from sequence order (the same rule
+-- record_ball uses for a new ball). Caller holds the innings row.
+create function private.renumber_innings(innings_id uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  update public.ball_events x
+     set over_number = q.ov, ball_in_over = q.bio
+    from (
+      select o.id, o.ov,
+             coalesce(count(*) filter (where not o.is_non_delivery)
+               over (partition by o.ov order by o.sequence_number rows between unbounded preceding and 1 preceding), 0)::int as bio
+        from (select e.id, e.sequence_number, e.is_non_delivery,
+                     coalesce(count(*) filter (where private.is_legal_delivery(e.extras_type, e.is_non_delivery))
+                       over (order by e.sequence_number rows between unbounded preceding and 1 preceding), 0)::int / 6 as ov
+                from public.ball_events e
+               where e.innings_id = renumber_innings.innings_id) o
+    ) q
+   where x.id = q.id and (x.over_number, x.ball_in_over) is distinct from (q.ov, q.bio);
+$$;
+
+-- Task 11 replaces this (marks selected-but-absent players did_not_play).
+create function private.on_match_completed(match_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select where false and match_id is not null;
+$$;
+-- No grants on the helpers above: called only from SECURITY DEFINER functions owned by postgres.
+
+create function private.undo_last_ball_impl(innings_id uuid, session_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  mid uuid;
+  m public.matches;
+  inn public.innings;
+  bid uuid;
+begin
+  perform private.begin_rpc('undo_last_ball');
+  perform private.assert_scorer();
+  select i.match_id into mid from public.innings i where i.id = undo_last_ball_impl.innings_id;
+  if mid is null then
+    perform private.raise_error('NOT_FOUND', 'Innings not found.');
+  end if;
+  if undo_last_ball_impl.session_id is null then
+    perform private.raise_error('INVALID_INPUT', 'session_id is required.');
+  end if;
+  m := private.lock_match(mid);
+  if m.status <> 'in_progress' then
+    perform private.raise_error('INNINGS_NOT_IN_PROGRESS', 'This match is not in progress.');
+  end if;
+  perform private.assert_lock_holder(m.id, undo_last_ball_impl.session_id);
+  select * into inn from public.innings i where i.id = undo_last_ball_impl.innings_id and i.match_id = m.id for update;
+  if not found then
+    perform private.raise_error('NOT_FOUND', 'Innings not found.');
+  end if;
+  if inn.status <> 'in_progress' then
+    -- Re-opening a finished innings is not supported in P1.
+    perform private.raise_error('INNINGS_NOT_IN_PROGRESS', 'This innings is not in progress.');
+  end if;
+  delete from public.ball_events b
+   where b.innings_id = inn.id
+     and b.sequence_number = (select max(x.sequence_number) from public.ball_events x where x.innings_id = inn.id)
+  returning b.id into bid;
+  if bid is null then
+    perform private.raise_error('INVALID_TRANSITION', 'There is no ball to undo in this innings.');
+  end if;
+  insert into private.undone_balls (id, innings_id) values (bid, inn.id);
+  return bid;
+end;
+$$;
+
+create function private.correct_ball_impl(ball_id uuid, patch jsonb, session_id uuid)
+returns public.ball_events
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  allowed constant text[] := array['runs_off_bat', 'extras_type', 'extras_runs', 'noball_runs_type',
+    'is_boundary_four', 'is_boundary_six', 'dismissal_type', 'dismissed_player_id', 'fielder_id',
+    'fielder_substitute_name', 'batter_id', 'non_striker_id', 'bowler_id', 'commentary',
+    'wagon_x', 'wagon_y', 'pitch_length', 'pitch_line', 'shot_type', 'bowling_type', 'execution_quality',
+    'decision_quality'];
+  tier2 constant text[] := array['wagon_x', 'wagon_y', 'pitch_length', 'pitch_line', 'shot_type', 'bowling_type',
+    'execution_quality', 'decision_quality'];
+  bad text;
+  old public.ball_events;
+  r public.ball_events;
+  b public.ball_events;
+  m public.matches;
+  inn public.innings;
+  cname text;
+begin
+  perform private.begin_rpc('correct_ball');
+  perform private.assert_scorer_capability();
+  if jsonb_typeof(correct_ball_impl.patch) is distinct from 'object' or correct_ball_impl.patch = '{}'::jsonb then
+    perform private.raise_error('INVALID_INPUT', 'patch must be a non-empty JSON object.');
+  end if;
+  select string_agg(k, ', ' order by k) into bad from jsonb_object_keys(correct_ball_impl.patch) k where k <> all (allowed);
+  if bad is not null then
+    perform private.raise_error('INVALID_INPUT', 'Only these fields may be corrected: '
+      || array_to_string(allowed, ', ') || ' (not ' || bad || ').');
+  end if;
+  if exists (select 1 from jsonb_each(correct_ball_impl.patch) e where e.key = any (tier2) and e.value <> 'null'::jsonb) then
+    perform private.assert_writable('professional_scoring');
+  else
+    perform private.assert_writable();
+  end if;
+
+  select * into old from public.ball_events x where x.id = correct_ball_impl.ball_id;
+  if not found then
+    perform private.raise_error('NOT_FOUND', 'Ball not found.');
+  end if;
+  m := private.lock_match(old.match_id);
+  if m.status in ('completed', 'abandoned') then
+    -- After the match: admin only, no lock, flagged in the audit trail by its own source.
+    if not private.has_capability('admin') then
+      perform private.raise_error('FORBIDDEN', 'Only an admin can correct a ball once the match has finished.');
+    end if;
+    perform private.begin_rpc('correct_ball_post_completion');
+  else
+    if correct_ball_impl.session_id is null then
+      perform private.raise_error('INVALID_INPUT', 'session_id is required.');
+    end if;
+    perform private.assert_lock_holder(m.id, correct_ball_impl.session_id);
+  end if;
+  select * into inn from public.innings i where i.id = old.innings_id for update;
+  -- Re-read under the innings lock: an undo may have removed the ball while this call waited.
+  select * into old from public.ball_events x where x.id = correct_ball_impl.ball_id;
+  if not found then
+    perform private.raise_error('NOT_FOUND', 'Ball not found.');
+  end if;
+
+  begin
+    r := jsonb_populate_record(old, correct_ball_impl.patch);
+  exception when data_exception then
+    perform private.raise_error('INVALID_INPUT', 'patch contains a malformed value: ' || sqlerrm);
+  end;
+
+  begin
+    update public.ball_events x
+       set runs_off_bat = r.runs_off_bat, extras_type = r.extras_type, extras_runs = r.extras_runs,
+           noball_runs_type = r.noball_runs_type, is_boundary_four = r.is_boundary_four,
+           is_boundary_six = r.is_boundary_six, dismissal_type = r.dismissal_type,
+           dismissed_player_id = r.dismissed_player_id, fielder_id = r.fielder_id,
+           fielder_substitute_name = r.fielder_substitute_name, batter_id = r.batter_id,
+           non_striker_id = r.non_striker_id, bowler_id = r.bowler_id, commentary = r.commentary,
+           wagon_x = r.wagon_x, wagon_y = r.wagon_y, pitch_length = r.pitch_length, pitch_line = r.pitch_line,
+           shot_type = r.shot_type, bowling_type = r.bowling_type, execution_quality = r.execution_quality,
+           decision_quality = r.decision_quality
+     where x.id = old.id;
+  exception
+    when check_violation or not_null_violation or foreign_key_violation then
+      get stacked diagnostics cname = constraint_name;
+      perform private.invalid_ball('constraint', coalesce(cname, sqlerrm) || ' violated.');
+  end;
+
+  -- Over numbers follow from sequence order; then every ball is re-validated against the state before it.
+  -- Any violation raises, rolling back the whole correction.
+  perform private.renumber_innings(inn.id);
+  for b in select * from public.ball_events e where e.innings_id = inn.id order by e.sequence_number loop
+    perform private.validate_ball(b, inn, m, private.innings_state_at(inn.id, b.sequence_number));
+  end loop;
+
+  perform private.set_next_target(inn.id);
+  if m.status = 'completed' then
+    perform private.apply_match_result(m.id);
+  end if;
+  select * into r from public.ball_events x where x.id = old.id;
+  return r;
+end;
+$$;
+
+-- Shared by end_innings / declare_innings: closes the live innings; if another innings follows, creates it
+-- as 'pending' (2-innings formats: with the chase target) and puts the match in innings_break.
+create function private.close_innings(innings_id uuid, new_status public.innings_status, reason text, session_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  mid uuid;
+  m public.matches;
+  inn public.innings;
+begin
+  perform private.assert_scorer();
+  select i.match_id into mid from public.innings i where i.id = close_innings.innings_id;
+  if mid is null then
+    perform private.raise_error('NOT_FOUND', 'Innings not found.');
+  end if;
+  if close_innings.session_id is null then
+    perform private.raise_error('INVALID_INPUT', 'session_id is required.');
+  end if;
+  m := private.lock_match(mid);
+  perform private.assert_lock_holder(m.id, close_innings.session_id);
+  select * into inn from public.innings i where i.id = close_innings.innings_id and i.match_id = m.id for update;
+  if not found then
+    perform private.raise_error('NOT_FOUND', 'Innings not found.');
+  end if;
+  if inn.status <> 'in_progress' or m.status <> 'in_progress' then
+    perform private.raise_error('INNINGS_NOT_IN_PROGRESS', 'This innings is not in progress.');
+  end if;
+  update public.innings i set status = close_innings.new_status, end_reason = close_innings.reason
+   where i.id = inn.id;
+  if inn.innings_number < private.max_innings(m.match_format) then
+    -- The next side is provisional (a test's third innings may be a follow-on): start_innings sets it.
+    insert into public.innings (match_id, innings_number, batting_side, status)
+    values (m.id, inn.innings_number + 1,
+            case inn.batting_side when 'home' then 'away'::public.team_side else 'home'::public.team_side end,
+            'pending');
+    perform private.set_next_target(inn.id);
+    update public.matches x set status = 'innings_break' where x.id = m.id;
+  end if;
+end;
+$$;
+
+create function private.end_innings_impl(innings_id uuid, reason text, session_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  why text := btrim(coalesce(end_innings_impl.reason, ''));
+begin
+  perform private.begin_rpc('end_innings');
+  perform private.assert_scorer();
+  if length(why) not between 1 and 200 then
+    perform private.raise_error('INVALID_INPUT', 'A reason (1-200 characters) is required to end an innings.');
+  end if;
+  perform private.close_innings(end_innings_impl.innings_id, 'completed', why, end_innings_impl.session_id);
+end;
+$$;
+
+create function private.declare_innings_impl(innings_id uuid, session_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.begin_rpc('declare_innings');
+  perform private.assert_scorer();
+  perform private.close_innings(declare_innings_impl.innings_id, 'declared', 'Declared', declare_innings_impl.session_id);
+end;
+$$;
+
+create function private.complete_match_impl(match_id uuid, session_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  m public.matches;
+  res jsonb;
+  uid uuid;
+begin
+  perform private.begin_rpc('complete_match');
+  perform private.assert_scorer();
+  if complete_match_impl.session_id is null then
+    perform private.raise_error('INVALID_INPUT', 'session_id is required.');
+  end if;
+  m := private.lock_match(complete_match_impl.match_id);
+  perform private.assert_lock_holder(m.id, complete_match_impl.session_id);
+  if m.status not in ('in_progress', 'innings_break') then
+    perform private.raise_error('INVALID_TRANSITION', 'Only a match in progress can be completed.');
+  end if;
+  perform 1 from public.innings i where i.match_id = m.id for update;
+  if exists (select 1 from public.innings i where i.match_id = m.id and i.status = 'in_progress') then
+    perform private.raise_error('INVALID_TRANSITION', 'End or declare the current innings first.');
+  end if;
+  -- An innings that never started (pending, no balls) was not played.
+  delete from public.innings i
+   where i.match_id = m.id and i.status = 'pending'
+     and not exists (select 1 from public.ball_events b where b.innings_id = i.id);
+
+  update public.matches x set status = 'completed' where x.id = m.id;
+  res := private.apply_match_result(m.id);
+  delete from private.scoring_sessions s where s.match_id = m.id;
+  perform private.on_match_completed(m.id);
+  for uid in
+    select distinct p.user_id from public.match_players mp join public.players p on p.id = mp.player_id
+     where mp.match_id = m.id and p.user_id is not null
+  loop
+    perform private.notify(uid, 'match_completed', 'Match result', res ->> 'result_text',
+      jsonb_build_object('match_id', m.id), 'match_completed:' || m.id || ':' || uid);
+  end loop;
+  return res;
+end;
+$$;
+
+create function private.abandon_match_impl(match_id uuid, reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  why text := btrim(coalesce(abandon_match_impl.reason, ''));
+  m public.matches;
+begin
+  perform private.begin_rpc('abandon_match');
+  if (select auth.uid()) is null then
+    perform private.raise_error('NOT_AUTHENTICATED', 'Sign in required.');
+  end if;
+  if not (private.has_capability('scorer') or private.has_capability('coach') or private.has_capability('admin')) then
+    perform private.raise_error('FORBIDDEN', 'Abandoning a match requires the scorer, coach or admin capability.');
+  end if;
+  perform private.assert_writable();
+  if length(why) not between 1 and 200 then
+    perform private.raise_error('INVALID_INPUT', 'A reason (1-200 characters) is required to abandon a match.');
+  end if;
+  m := private.lock_match(abandon_match_impl.match_id);
+  if m.status not in ('upcoming', 'in_progress', 'innings_break') then
+    perform private.raise_error('INVALID_TRANSITION', 'Only an upcoming or live match can be abandoned.');
+  end if;
+  update public.innings i set status = 'completed', end_reason = 'Match abandoned: ' || why
+   where i.match_id = m.id and i.status = 'in_progress';
+  delete from public.innings i
+   where i.match_id = m.id and i.status = 'pending'
+     and not exists (select 1 from public.ball_events b where b.innings_id = i.id);
+  update public.matches x
+     set status = 'abandoned', result_type = 'abandoned', winning_side = null, margin_runs = null,
+         margin_wickets = null, result_text = 'Match abandoned: ' || why
+   where x.id = m.id;
+  delete from private.scoring_sessions s where s.match_id = m.id;
+end;
+$$;
+
+create function public.undo_last_ball(innings_id uuid, session_id uuid)
+returns uuid language sql security invoker set search_path = ''
+as $$ select private.undo_last_ball_impl(innings_id, session_id); $$;
+create function public.correct_ball(ball_id uuid, patch jsonb, session_id uuid)
+returns public.ball_events language sql security invoker set search_path = ''
+as $$ select private.correct_ball_impl(ball_id, patch, session_id); $$;
+create function public.end_innings(innings_id uuid, reason text, session_id uuid)
+returns void language sql security invoker set search_path = ''
+as $$ select private.end_innings_impl(innings_id, reason, session_id); $$;
+create function public.declare_innings(innings_id uuid, session_id uuid)
+returns void language sql security invoker set search_path = ''
+as $$ select private.declare_innings_impl(innings_id, session_id); $$;
+create function public.complete_match(match_id uuid, session_id uuid)
+returns jsonb language sql security invoker set search_path = ''
+as $$ select private.complete_match_impl(match_id, session_id); $$;
+create function public.abandon_match(match_id uuid, reason text)
+returns void language sql security invoker set search_path = ''
+as $$ select private.abandon_match_impl(match_id, reason); $$;
+
+comment on function public.undo_last_ball(uuid, uuid) is
+  'Lock holder only. Deletes the highest-sequence ball of an in-progress innings and returns its id; the id '
+  'is remembered so a later record_ball replay of it raises INVALID_BALL (reason UNDONE) instead of '
+  're-inserting. INNINGS_NOT_IN_PROGRESS once the innings or match has ended (re-opening is not supported).';
+comment on function public.correct_ball(uuid, jsonb, uuid) is
+  'Patches one ball. Patchable keys: runs_off_bat, extras_type, extras_runs, noball_runs_type, '
+  'is_boundary_four, is_boundary_six, dismissal_type, dismissed_player_id, fielder_id, fielder_substitute_name, '
+  'batter_id, non_striker_id, bowler_id, commentary and the Tier-2 columns (need professional_scoring); any '
+  'other key raises INVALID_INPUT. Over numbers are recomputed and every ball of the innings is re-validated '
+  'against the state before it (INVALID_BALL with the record_ball reasons; nothing changes). Live match: lock '
+  'holder with session_id. Completed/abandoned match: admin only, no lock (session_id ignored), audit source '
+  'rpc:correct_ball_post_completion, result recomputed. The chase target follows a corrected first innings. '
+  'Returns the corrected row.';
+comment on function public.end_innings(uuid, text, uuid) is
+  'Lock holder only. Completes the live innings with reason (1-200 characters, stored in end_reason). If '
+  'another innings follows (2 per match, 4 in a test) it is created as pending (2-innings formats: target = '
+  'innings runs incl. extras, penalties to the batting side and bonus_runs, + 1) and the match goes to '
+  'innings_break; start it with start_innings.';
+comment on function public.declare_innings(uuid, uuid) is
+  'Lock holder only. As end_innings, with status declared.';
+comment on function public.complete_match(uuid, uuid) is
+  'Lock holder only. Every started innings must be completed or declared (never-started pending innings are '
+  'removed). Writes result_type (win/loss from the club side, tie, draw, no_result when fewer than 2 innings '
+  'had a legal ball), winning_side, margin_runs / margin_wickets and result_text, sets status completed, '
+  'releases the scoring lock and notifies linked club players. Returns the result as JSON.';
+comment on function public.abandon_match(uuid, text) is
+  'Scorer, coach or admin; no scoring lock needed. Abandons an upcoming or live match: status and result_type '
+  'abandoned, result_text "Match abandoned: <reason>" (1-200 characters), live innings closed, lock released.';
+
+grant execute on function
+  private.undo_last_ball_impl(uuid, uuid),
+  private.correct_ball_impl(uuid, jsonb, uuid),
+  private.end_innings_impl(uuid, text, uuid),
+  private.declare_innings_impl(uuid, uuid),
+  private.complete_match_impl(uuid, uuid),
+  private.abandon_match_impl(uuid, text),
+  public.undo_last_ball(uuid, uuid),
+  public.correct_ball(uuid, jsonb, uuid),
+  public.end_innings(uuid, text, uuid),
+  public.declare_innings(uuid, uuid),
+  public.complete_match(uuid, uuid),
+  public.abandon_match(uuid, text)
   to authenticated;
