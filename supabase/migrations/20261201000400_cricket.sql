@@ -188,8 +188,9 @@ create table public.match_players (
   is_keeper boolean not null default false,
   is_substitute boolean not null default false,
   created_at timestamptz not null default now(),
-  -- Opposition players have no players row, so they need a name.
-  check (player_id is not null or display_name is not null)
+  -- display_name is only for opposition players (no players row); club players are named via players, so the
+  -- junior display rule cannot be bypassed through free text.
+  check ((player_id is null) = (display_name is not null))
 );
 create index match_players_match_id_idx on public.match_players (match_id);
 create index match_players_player_id_idx on public.match_players (player_id);
@@ -249,9 +250,11 @@ create table public.ball_events (
   constraint ball_penalty_is_non_delivery check (extras_type is distinct from 'penalty' or is_non_delivery),
   constraint ball_noball_runs_type_only_no_ball check (noball_runs_type is null or extras_type = 'no_ball'),
   constraint ball_wide_dismissal_restriction
-    check (not (extras_type = 'wide' and dismissal_type is not null and dismissal_type not in ('run_out', 'stumped'))),
+    check (not (extras_type = 'wide' and dismissal_type is not null
+      and dismissal_type not in ('run_out', 'stumped', 'hit_wicket', 'obstructing_field', 'handled_ball'))),
   constraint ball_no_ball_dismissal_restriction
-    check (not (extras_type = 'no_ball' and dismissal_type is not null and dismissal_type <> 'run_out')),
+    check (not (extras_type = 'no_ball' and dismissal_type is not null
+      and dismissal_type not in ('run_out', 'obstructing_field', 'handled_ball'))),
   constraint ball_bye_legbye_dismissal_restriction
     check (not (extras_type in ('bye', 'leg_bye') and dismissal_type in ('caught', 'bowled', 'lbw', 'hit_wicket'))),
   constraint ball_fielder_required_for_dismissal
@@ -289,10 +292,12 @@ alter table public.ball_events enable row level security;
 
 create policy matches_select on public.matches for select to anon, authenticated using (true);
 create policy innings_select on public.innings for select to anon, authenticated using (true);
-create policy match_players_select on public.match_players for select to anon, authenticated using (true);
+create policy match_players_select on public.match_players for select to authenticated using (true);
 create policy ball_events_select on public.ball_events for select to anon, authenticated using (true);
 
-grant select on public.matches, public.innings, public.match_players, public.ball_events to anon, authenticated;
+grant select on public.matches, public.innings, public.ball_events to anon, authenticated;
+-- match_players exposes player_id; anon reads it only through public.public_match_players (junior display rule).
+grant select on public.match_players to authenticated;
 grant select, insert, update, delete on public.matches, public.innings, public.match_players, public.ball_events to service_role;
 
 -- Fixture metadata only: status, toss and result columns are written by scoring RPCs.
@@ -311,3 +316,37 @@ create policy matches_update on public.matches for update to authenticated
   with check (status = 'upcoming' and (select private.has_capability('coach')) and (select private.club_writable()));
 create policy matches_delete on public.matches for delete to authenticated
   using (status = 'upcoming' and (select private.has_capability('admin')) and (select private.club_writable()));
+
+-- ── public_match_players: anon-safe view (same pattern as public_players) ──────────────────────
+-- Club players are named per the club's junior_display rule; hidden juniors become 'Junior player' with a
+-- null player_id; opposition players pass their display_name through.
+create function private.public_match_players_rows()
+returns table (
+  id uuid, match_id uuid, side public.team_side, player_id uuid, display_name text, batting_order int,
+  actual_batting_position int, is_captain boolean, is_keeper boolean, is_substitute boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with s as (select junior_display from public.club_settings limit 1)
+  select mp.id, mp.match_id, mp.side,
+         case when p.is_junior and (select junior_display from s) = 'hidden' then null else mp.player_id end,
+         case when mp.player_id is null then mp.display_name
+              when p.is_junior and (select junior_display from s) = 'hidden' then 'Junior player'
+              when p.is_junior and (select junior_display from s) = 'first_name_initial'
+                then p.first_name || ' ' || left(p.last_name, 1) || '.'
+              else p.first_name || ' ' || p.last_name end,
+         mp.batting_order, mp.actual_batting_position, mp.is_captain, mp.is_keeper, mp.is_substitute
+    from public.match_players mp
+    left join public.players p on p.id = mp.player_id;
+$$;
+
+create view public.public_match_players with (security_invoker = true) as
+  select id, match_id, side, player_id, display_name, batting_order, actual_batting_position,
+         is_captain, is_keeper, is_substitute
+    from private.public_match_players_rows();
+
+grant execute on function private.public_match_players_rows() to anon, authenticated, service_role;
+grant select on public.public_match_players to anon, authenticated, service_role;

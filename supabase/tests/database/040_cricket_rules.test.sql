@@ -1,5 +1,5 @@
 begin;
-select plan(58);
+select plan(71);
 
 select tests.make_persona('scorer');
 select tests.make_persona('coach');
@@ -22,7 +22,10 @@ with fx(name, extras_type, is_non_delivery, dismissal_type, runs_off_bat, extras
   ('retired_out', null, true, 'retired_out', 0, 0, null, false, false, true, false, 0, false),
   ('bowled', null, false, 'bowled', 0, 0, null, true, true, true, true, 0, false),
   ('caught', null, false, 'caught', 0, 0, null, true, true, true, true, 0, false),
-  ('run_out_off_wide', 'wide', false, 'run_out', 0, 1, null, false, false, true, false, 1, true)
+  ('run_out_off_wide', 'wide', false, 'run_out', 0, 1, null, false, false, true, false, 1, true),
+  ('wide_stumped', 'wide', false, 'stumped', 0, 1, null, false, false, true, true, 1, true),
+  ('wide_hit_wicket', 'wide', false, 'hit_wicket', 0, 1, null, false, false, true, true, 1, true),
+  ('no_ball_run_out', 'no_ball', false, 'run_out', 0, 1, null, false, true, true, false, 1, true)
 )
 select is(
   row(
@@ -63,6 +66,11 @@ insert into public.match_players (id, match_id, side, display_name, batting_orde
   ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000001', 'home', 'Bat One', 1),
   ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-000000000001', 'home', 'Bat Two', 2),
   ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-000000000001', 'away', 'Bowler', 1);
+select tests.make_persona('player');
+select tests.make_persona('guardian');
+insert into public.match_players (id, match_id, side, player_id) values
+  ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-000000000001', 'home', tests.player_id('junior')),
+  ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-000000000001', 'home', tests.player_id('player'));
 
 -- helper: a ball insert statement with overrides (columns after the fixed ones)
 create function pg_temp.ball(seq int, cols text default '', vals text default '') returns text language sql as $f$
@@ -91,6 +99,8 @@ select throws_ok(pg_temp.ball(4, ', extras_type, extras_runs, runs_off_bat', ', 
 select lives_ok(pg_temp.ball(5, ', extras_type, extras_runs', ', ''wide'', 1'), 'wide_accepted');
 select throws_ok(pg_temp.ball(6, ', dismissal_type, dismissed_player_id', ', ''caught'', ''00000000-0000-0000-0000-0000000000f1'''), '23514', null, 'caught_without_fielder_rejected');
 select lives_ok(pg_temp.ball(7, ', dismissal_type, dismissed_player_id, fielder_substitute_name', ', ''caught'', ''00000000-0000-0000-0000-0000000000f1'', ''Sub'''), 'caught_with_substitute_fielder_accepted');
+select throws_ok($q$insert into public.match_players (match_id, side, player_id, display_name)
+  values ('00000000-0000-0000-0000-000000000001', 'home', tests.player_id('player'), 'Typed Name')$q$, '23514', null, 'club_player_with_display_name_rejected');
 select throws_ok(pg_temp.ball(8, ', runs_off_bat', ', 8'), '23514', null, 'runs_off_bat_above_7_rejected');
 select throws_ok(pg_temp.ball(9, ', runs_off_bat', ', -1'), '23514', null, 'negative_bat_runs_rejected');
 select throws_ok(pg_temp.ball(10, ', extras_runs', ', 8'), '23514', null, 'extras_runs_above_7_rejected');
@@ -103,6 +113,12 @@ select throws_ok(pg_temp.ball(16, ', is_boundary_four, runs_off_bat', ', true, 3
 select throws_ok(pg_temp.ball(17, ', pitch_length', ', ''banana'''), '23514', null, 'tier2_pitch_length_checked');
 select throws_ok(pg_temp.ball(18, ', extras_type, extras_runs, dismissal_type, dismissed_player_id', ', ''bye'', 1, ''bowled'', ''00000000-0000-0000-0000-0000000000f1'''), '23514', null, 'bowled_on_bye_rejected');
 
+select lives_ok(pg_temp.ball(19, ', extras_type, extras_runs, dismissal_type, dismissed_player_id, fielder_substitute_name', ', ''wide'', 1, ''stumped'', ''00000000-0000-0000-0000-0000000000f1'', ''Sub'''), 'wide_stumped_accepted');
+select lives_ok(pg_temp.ball(20, ', extras_type, extras_runs, dismissal_type, dismissed_player_id', ', ''wide'', 1, ''hit_wicket'', ''00000000-0000-0000-0000-0000000000f1'''), 'wide_hit_wicket_accepted');
+select lives_ok(pg_temp.ball(21, ', extras_type, extras_runs, dismissal_type, dismissed_player_id, fielder_substitute_name', ', ''no_ball'', 1, ''run_out'', ''00000000-0000-0000-0000-0000000000f1'', ''Sub'''), 'no_ball_run_out_accepted');
+select throws_ok(pg_temp.ball(22, ', extras_type, extras_runs, dismissal_type, dismissed_player_id', ', ''no_ball'', 1, ''bowled'', ''00000000-0000-0000-0000-0000000000f1'''), '23514', null, 'no_ball_bowled_rejected');
+select throws_ok(pg_temp.ball(23, ', extras_type, extras_runs, dismissal_type, dismissed_player_id, fielder_substitute_name', ', ''wide'', 1, ''caught'', ''00000000-0000-0000-0000-0000000000f1'', ''Sub'''), '23514', null, 'wide_caught_rejected');
+
 select ok((select bool_and(convalidated) from pg_constraint where conrelid = 'public.ball_events'::regclass and contype = 'c'), 'all_ball_check_constraints_validated');
 
 -- ── RLS / grants ──
@@ -110,7 +126,14 @@ select tests.authenticate_as_anon();
 select cmp_ok((select count(*) from public.ball_events), '>', 0::bigint, 'anon_reads_ball_events');
 select cmp_ok((select count(*) from public.matches), '=', 2::bigint, 'anon_reads_matches');
 select cmp_ok((select count(*) from public.innings), '=', 2::bigint, 'anon_reads_innings');
-select cmp_ok((select count(*) from public.match_players), '=', 3::bigint, 'anon_reads_match_players');
+select throws_ok($q$select * from public.match_players$q$, '42501', null, 'anon_cannot_select_match_players');
+select is((select display_name from public.public_match_players where id = '00000000-0000-0000-0000-0000000000f4'), 'Sam S.', 'anon_sees_junior_first_name_initial');
+select is((select display_name from public.public_match_players where id = '00000000-0000-0000-0000-0000000000f3'), 'Bowler', 'opposition_name_passes_through');
+select tests.clear_authentication();
+update public.club_settings set junior_display = 'hidden';
+select tests.authenticate_as_anon();
+select is((select display_name from public.public_match_players where id = '00000000-0000-0000-0000-0000000000f4'), 'Junior player', 'hidden_junior_named_junior_player');
+select is((select player_id from public.public_match_players where id = '00000000-0000-0000-0000-0000000000f4'), null::uuid, 'hidden_junior_player_id_null');
 select throws_ok($q$delete from public.ball_events$q$, '42501', null, 'anon_cannot_delete_ball_events');
 select tests.clear_authentication();
 

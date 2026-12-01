@@ -253,5 +253,56 @@
       "bowler_runs": 1,
       "breaks_maiden": true
     }
+  },
+  {
+    "name": "wide_stumped",
+    "extras_type": "wide",
+    "is_non_delivery": false,
+    "dismissal_type": "stumped",
+    "runs_off_bat": 0,
+    "extras_runs": 1,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": true,
+      "bowler_wicket": true,
+      "bowler_runs": 1,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "wide_hit_wicket",
+    "extras_type": "wide",
+    "is_non_delivery": false,
+    "dismissal_type": "hit_wicket",
+    "runs_off_bat": 0,
+    "extras_runs": 1,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": true,
+      "bowler_wicket": true,
+      "bowler_runs": 1,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "no_ball_run_out",
+    "extras_type": "no_ball",
+    "is_non_delivery": false,
+    "dismissal_type": "run_out",
+    "runs_off_bat": 0,
+    "extras_runs": 1,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": true,
+      "team_wicket": true,
+      "bowler_wicket": false,
+      "bowler_runs": 1,
+      "breaks_maiden": true
+    }
   }
 ]
