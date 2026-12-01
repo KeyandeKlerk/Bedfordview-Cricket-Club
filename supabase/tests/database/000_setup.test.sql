@@ -26,6 +26,20 @@
 --                                       entry 1 is captain, entry 2 (or 1 if n = 1) keeper, batting_order = i.
 --   tests.match_player_id(match_id, side team_side, batting_order int)
 --                                       match_players.id at that batting position after start_match.
+--   tests.seed_match() returns uuid     a COMPLETED mini-match built through the real RPCs (acquire_scoring_lock,
+--                                       start_match, start_innings, record_ball, end_innings, complete_match) as
+--                                       the 'scorer' persona, so stats views see real data. Call it as the
+--                                       superuser BEFORE authenticating (it authenticates as the scorer and
+--                                       clears authentication when done). Club = home, 11 a side, squad
+--                                       'Squad P<n>' = batting order n; opposition 'Opp <n>'.
+--                                       Innings 1 (home bats, 21 runs, 24 legal balls, bowled by Opp 11 / Opp 10):
+--                                         P1 11 (13 b, 4+6) bowled; P2 run out as NON-striker having faced 0 balls;
+--                                         P3 1 (5 b) retired hurt (not out); P4 never faces (not out); P5 2 (6 b) not
+--                                         out; over 0 is a maiden for Opp 11 with a bye; a wide in over 1; a 5-run
+--                                         penalty (non-delivery) in over 3.
+--                                       Innings 2 (away bats, 2 runs): P11 bowls over 0 (2 wickets: P5 catch,
+--                                         P11 caught-and-bowled; a wide so no maiden), P10 bowls over 1 (a maiden
+--                                         with a bye). Home wins by 19 runs.
 -- tests.user_id / tests.user_email are SECURITY DEFINER so persona switches work from any current role.
 create extension if not exists pgtap;
 -- Re-runnable: the harness is reinstalled on every `supabase test db` run.
@@ -160,7 +174,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl']::text[];
+  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs']::text[];
 $$;
 
 create function tests.make_persona(kind text)
@@ -234,6 +248,71 @@ begin
     insert into public.players (first_name, last_name) values ('Squad', 'P' || i) returning id into pid;
     insert into tests.match_squads values (mid, i, pid);
   end loop;
+  return mid;
+end;
+$$;
+
+create function tests.seed_match()
+returns uuid
+language plpgsql
+as $$
+declare
+  mid uuid := tests.seed_upcoming_match(11);
+  sess uuid := gen_random_uuid();
+  inn uuid;
+  seq int;
+  spec jsonb;
+  patch jsonb;
+  ball jsonb;
+  bat_side public.team_side;
+  fld_side public.team_side;
+  -- [innings, batter, non_striker, bowler, patch]; patch keys: dismissed ('b'|'n'), fielder (fielding order), rest = ball columns
+  balls constant jsonb := '[
+    [1,1,2,11,{}],[1,1,2,11,{}],[1,1,2,11,{"extras_type":"bye","extras_runs":1}],[1,1,2,11,{}],[1,1,2,11,{}],[1,1,2,11,{}],
+    [1,1,2,10,{"runs_off_bat":4,"is_boundary_four":true}],[1,1,2,10,{"runs_off_bat":6,"is_boundary_six":true}],
+    [1,1,2,10,{"runs_off_bat":1}],[1,1,2,10,{"extras_type":"wide","extras_runs":1}],[1,1,2,10,{}],[1,1,2,10,{}],[1,1,2,10,{}],
+    [1,1,2,11,{"dismissal_type":"bowled","dismissed":"b"}],[1,3,2,11,{}],
+    [1,3,2,11,{"runs_off_bat":1,"dismissal_type":"run_out","dismissed":"n","fielder":3}],
+    [1,3,4,11,{}],[1,3,4,11,{}],[1,3,4,11,{}],
+    [1,3,4,10,{"extras_type":"penalty","extras_runs":5,"is_non_delivery":true}],
+    [1,3,4,10,{"dismissal_type":"retired_hurt","dismissed":"b","is_non_delivery":true}],
+    [1,5,4,10,{"runs_off_bat":2}],[1,5,4,10,{}],[1,5,4,10,{}],[1,5,4,10,{}],[1,5,4,10,{}],[1,5,4,10,{}],
+    [2,1,2,11,{}],[2,1,2,11,{"dismissal_type":"caught","dismissed":"b","fielder":5}],
+    [2,3,2,11,{"dismissal_type":"caught","dismissed":"b","fielder":11}],
+    [2,4,2,11,{"extras_type":"wide","extras_runs":1}],[2,4,2,11,{}],[2,4,2,11,{}],[2,4,2,11,{}],
+    [2,4,2,10,{"extras_type":"bye","extras_runs":1}],[2,4,2,10,{}],[2,4,2,10,{}],[2,4,2,10,{}],[2,4,2,10,{}],[2,4,2,10,{}]
+  ]'::jsonb;
+begin
+  perform tests.make_persona('scorer');
+  perform tests.authenticate_as_persona('scorer');
+  perform public.acquire_scoring_lock(mid, sess);
+  perform public.start_match(mid, tests.xi_json(mid, true), tests.xi_json(mid, false), 'home', 'bat');
+  for n in 1 .. 2 loop
+    bat_side := (case n when 1 then 'home' else 'away' end)::public.team_side;
+    fld_side := (case n when 1 then 'away' else 'home' end)::public.team_side;
+    inn := public.start_innings(mid, n, tests.match_player_id(mid, bat_side, 1),
+      tests.match_player_id(mid, bat_side, 2), tests.match_player_id(mid, fld_side, 11));
+    seq := 1;
+    for spec in select e from jsonb_array_elements(balls) e where (e ->> 0)::int = n loop
+      patch := spec -> 4;
+      ball := jsonb_build_object('id', gen_random_uuid(), 'innings_id', inn,
+        'batter_id', tests.match_player_id(mid, bat_side, (spec ->> 1)::int),
+        'non_striker_id', tests.match_player_id(mid, bat_side, (spec ->> 2)::int),
+        'bowler_id', tests.match_player_id(mid, fld_side, (spec ->> 3)::int)) || (patch - 'dismissed' - 'fielder');
+      if patch ? 'dismissed' then
+        ball := ball || jsonb_build_object('dismissed_player_id', tests.match_player_id(mid, bat_side,
+          case patch ->> 'dismissed' when 'b' then (spec ->> 1)::int else (spec ->> 2)::int end));
+      end if;
+      if patch ? 'fielder' then
+        ball := ball || jsonb_build_object('fielder_id', tests.match_player_id(mid, fld_side, (patch ->> 'fielder')::int));
+      end if;
+      perform public.record_ball(ball, seq, sess);
+      seq := seq + 1;
+    end loop;
+    perform public.end_innings(inn, 'Test innings', sess);
+  end loop;
+  perform public.complete_match(mid, sess);
+  perform tests.clear_authentication();
   return mid;
 end;
 $$;
