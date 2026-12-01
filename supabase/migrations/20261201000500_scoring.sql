@@ -844,6 +844,10 @@ begin
          and not ((m.last_man_stands and wickets = side_size - 1) or (is_penalty and all_out))) then
     perform private.invalid_ball('batter_already_out', 'A dismissed batter cannot be at the crease.');
   end if;
+  -- A placeholder non-striker (above) is already out and cannot be dismissed again.
+  if r.dismissed_player_id = any (outs) then
+    perform private.invalid_ball('batter_already_out', 'This player is already out.');
+  end if;
 
   -- Dismissals.
   if r.dismissal_type is not null and r.dismissed_player_id is not null then

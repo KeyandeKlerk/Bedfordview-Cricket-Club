@@ -1,5 +1,5 @@
 begin;
-select plan(81);
+select plan(82);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -269,6 +269,9 @@ select pg_temp.rec('lms', jsonb_build_object('dismissal_type', 'bowled', 'dismis
 select pg_temp.rec('lms', jsonb_build_object('batter_id', pg_temp.p('lms', 'h', 3), 'dismissal_type', 'bowled', 'dismissed_player_id', pg_temp.p('lms', 'h', 3)));
 select is(pg_temp.err('lms', jsonb_build_object('batter_id', pg_temp.p('lms', 'h', 2), 'non_striker_id', pg_temp.p('lms', 'h', 3))),
   'ok', 'last_man_stands_allows_tenth_wicket_partner_absent');
+select is(pg_temp.err('lms', jsonb_build_object('batter_id', pg_temp.p('lms', 'h', 2), 'non_striker_id', pg_temp.p('lms', 'h', 3),
+  'dismissal_type', 'run_out', 'dismissed_player_id', pg_temp.p('lms', 'h', 3), 'fielder_id', pg_temp.p('lms', 'a', 1))),
+  'INVALID_BALL:batter_already_out', 'last_man_stands_placeholder_cannot_be_dismissed_again');
 select is(pg_temp.err('lms', jsonb_build_object('batter_id', pg_temp.p('lms', 'h', 3), 'non_striker_id', pg_temp.p('lms', 'h', 2))),
   'INVALID_BALL:batter_already_out', 'last_man_stands_striker_must_be_not_out');
 select pg_temp.rec('lms', jsonb_build_object('batter_id', pg_temp.p('lms', 'h', 2), 'non_striker_id', pg_temp.p('lms', 'h', 3),
