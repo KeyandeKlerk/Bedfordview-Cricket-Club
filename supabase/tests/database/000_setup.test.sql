@@ -1,4 +1,13 @@
 -- Test harness: installed once (persisted, no begin/rollback) and used by every later test.
+--
+-- Persona convention (use consistently in later tasks):
+--   tests.make_persona(kind)            idempotent per transaction; user identifier = kind;
+--                                       kinds: scorer, coach, shop, admin, admin_without_mfa
+--                                       (admin_without_mfa holds the admin role but authenticates aal1).
+--   tests.authenticate_as_persona(kind) authenticates with the persona's default aal:
+--                                       aal2 for admin and shop, aal1 for everything else.
+--   tests.authenticate_as(id, aal)      generic form; aal defaults to 'aal1' (override explicitly).
+-- tests.user_id / tests.user_email are SECURITY DEFINER so persona switches work from any current role.
 create extension if not exists pgtap;
 -- Re-runnable: the harness is reinstalled on every `supabase test db` run.
 drop schema if exists tests cascade;
@@ -30,8 +39,20 @@ create function tests.user_id(identifier text)
 returns uuid
 language sql
 stable
+security definer
+set search_path = ''
 as $$
   select id from auth.users where raw_user_meta_data ->> 'test_identifier' = identifier;
+$$;
+
+create function tests.user_email(uid uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select email::text from auth.users where id = uid;
 $$;
 
 create function tests.authenticate_as(identifier text, aal text default 'aal1')
@@ -40,12 +61,11 @@ language plpgsql
 as $$
 declare
   uid uuid := tests.user_id(identifier);
-  em text;
+  em text := tests.user_email(tests.user_id(identifier));
 begin
   if uid is null then
     raise exception 'tests.authenticate_as: unknown test user %', identifier;
   end if;
-  select u.email into em from auth.users u where u.id = uid;
   perform set_config('request.jwt.claims', jsonb_build_object(
     'sub', uid, 'email', em, 'role', 'authenticated', 'aal', aal)::text, true);
   perform set_config('request.jwt.claim.sub', uid::text, true);
@@ -108,7 +128,36 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable']::text[];
+  select array['club_writable','feature_enabled','assert_writable','has_capability']::text[];
+$$;
+
+create function tests.make_persona(kind text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := tests.user_id(kind);
+begin
+  if kind not in ('scorer','coach','shop','admin','admin_without_mfa') then
+    raise exception 'tests.make_persona: unknown persona %', kind;
+  end if;
+  if uid is not null then
+    return uid;
+  end if;
+  uid := tests.create_user(kind);
+  insert into public.user_roles (user_id, role)
+  values (uid, case when kind = 'admin_without_mfa' then 'admin' else kind end::public.capability);
+  return uid;
+end;
+$$;
+
+create function tests.authenticate_as_persona(kind text)
+returns void
+language sql
+as $$
+  select tests.authenticate_as(kind, case when kind in ('admin','shop') then 'aal2' else 'aal1' end);
 $$;
 
 -- Test roles must be able to call the helpers.
