@@ -38,9 +38,28 @@ supabase db push
 
 Locally: `npm run db:start`, then `npm run db:reset` (migrations plus the dev-only `supabase/seed.sql`).
 
+> **Never run `supabase db reset --linked` or `supabase db push --include-seed`
+> against a real project.** `db reset --linked` wipes the hosted database. The seed creates confirmed users
+> `admin@local.test` … `guardian@local.test` with the public password `Password123!`, and `admin@local.test`
+> holds the `admin` capability — on a hosted project that is a known-credential admin account. Use plain
+> `supabase db push` only. If a seed was ever applied to a hosted project, delete those users immediately.
+
+### 2a. Apply auth settings
+
+Hosted auth settings are not migrations: they must match `supabase/config.jsonc` (signup, email confirmation,
+password rules, MFA, redirect URLs, rate limits). Push them from the repo and review the diff before confirming:
+
+```bash
+supabase config diff     # preview what differs on the linked project
+supabase config push     # apply the declared properties (asks once; --yes for CI)
+```
+
+Without the CLI, set the same values in the Dashboard → Authentication settings, using `config.jsonc` as the
+checklist. Re-run `supabase config diff` after any dashboard change so drift is visible.
+
 ### 3. Configure the club
 
-`supabase/seed.sql` is never applied to a real project. Club settings and the first admin are set by the service-role-only function `private.bootstrap_club(settings jsonb, admin_user_id uuid)` (for example `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC"}`). Plan, features and billing status live in `club_entitlements`, writable by `service_role` only.
+`supabase/seed.sql` is never applied to a real project. Club settings and the first admin are set by the service-role-only function `private.bootstrap_club(settings jsonb, admin_user_id uuid)` (for example `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true}`). `settings` is strict: every key must be a `club_settings` column with the right JSON type (booleans as `true`/`false`, not strings), otherwise the call fails with `INVALID_INPUT` — a typo cannot silently leave MFA off. Plan, features and billing status live in `club_entitlements`, writable by `service_role` only; bootstrap can set them through an optional `"entitlements"` key, e.g. `{"entitlements":{"plan":"standard","features":{"shop":true,"juniors":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`. Without it the migration's default row stays (all features on, `trial`). `billing_status = 'past_due'` requires `grace_ends_at`.
 
 ### 4. Create the first admin user
 

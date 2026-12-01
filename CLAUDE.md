@@ -201,7 +201,7 @@ All require a Bearer token + admin role check (except `/api/auth/register`):
 
 ## Edge Functions
 
-**All retired.** `supabase/functions/` is empty. Notifications are created in the database (`private.notify`, with `idempotency_key` in the format `{type}:{entity_id}:{user_id}` to prevent duplicates) by triggers/RPCs (availability window created, selection announced, match completed) and pg_cron jobs. Order-paid membership activation happens inside `mark_order_paid`; ball validation lives in `record_ball`. There is no outbox/email delivery yet (planned for P4). App routes under `app/api/*` that proxy to the retired functions are P2 work.
+**All retired.** `supabase/functions/` is empty. Notifications are created in the database (`private.notify`, with `idempotency_key` in the format `{type}:{entity_id}:{user_id}` to prevent duplicates; selection keys also carry the announcement version) by triggers/RPCs (availability window created, selection announced or removed, match completed) and pg_cron jobs. Order-paid membership activation happens inside `mark_order_paid`; ball validation lives in `record_ball`. There is no outbox/email delivery yet (planned for P4). App routes under `app/api/*` that proxy to the retired functions are P2 work.
 
 ## Professional Scoring Mode
 
