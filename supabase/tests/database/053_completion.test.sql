@@ -1,5 +1,5 @@
 begin;
-select plan(99);
+select plan(106);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -181,6 +181,15 @@ select is(pg_temp.fix('u', 'u2', jsonb_build_object('bowler_id', pg_temp.p('u', 
   'correct_ball_revalidates_bowling_rules');
 select is(pg_temp.fix('u', 'u2', '{"shot_type": "drive"}'), 'FEATURE_DISABLED:This feature is not included in the club''s plan.', 'correct_tier2_needs_feature');
 select is(pg_temp.fix('u', 'u2', '{"commentary": "Played and missed."}'), 'ok', 'correct_commentary');
+-- Second fielder is a dismissal field: the last ball becomes a two-fielder run-out of the non-striker.
+select is(pg_temp.fix('u', 'u8', jsonb_build_object('dismissal_type', 'run_out', 'dismissed_player_id', pg_temp.p('u', 'h', 2),
+  'fielder_id', pg_temp.p('u', 'a', 3), 'fielder2_id', pg_temp.p('u', 'a', 4))), 'ok', 'correct_two_fielder_run_out');
+select is((select row(dismissal_type, dismissed_player_id, fielder_id, fielder2_id)::text from public.ball_events where id = pg_temp.v('u8')),
+  row('run_out', pg_temp.p('u', 'h', 2), pg_temp.p('u', 'a', 3), pg_temp.p('u', 'a', 4))::text, 'two_fielder_run_out_stored');
+select is(pg_temp.fix('u', 'u8', jsonb_build_object('fielder2_id', null, 'fielder2_substitute_name', 'Sub fielder')), 'ok',
+  'correct_second_fielder_substitute');
+select is(pg_temp.fix('u', 'u8', jsonb_build_object('fielder2_id', pg_temp.p('u', 'h', 5), 'fielder2_substitute_name', null)),
+  'INVALID_BALL:fielder_not_fielding_side', 'second_fielder_revalidated');
 -- A replay of a corrected ball returns the corrected row (no resurrection of the original values).
 select is((select runs_off_bat from public.record_ball(pg_temp.b('u', 1, jsonb_build_object('id', pg_temp.v('u1'), 'runs_off_bat', 1)), 1, pg_temp.v('s1'))),
   4, 'replay_after_correction_returns_corrected_row');
@@ -233,6 +242,9 @@ insert into t values ('r2a', (pg_temp.rec('r', 2, '{"runs_off_bat": 6, "is_bound
 insert into t values ('r2b', (pg_temp.rec('r', 2, '{"runs_off_bat": 2}')).id);
 select pg_temp.end_inn('r', 2, 'Overs complete');
 select is((select status::text from public.matches where id = pg_temp.v('r')), 'in_progress', 'last_innings_end_no_break');
+select tests.expect_error(format('select public.start_innings(%L, 3, %L, %L, %L)', pg_temp.v('r'), pg_temp.p('r', 'h', 1),
+  pg_temp.p('r', 'h', 2), pg_temp.p('r', 'a', 11)), 'INVALID_TRANSITION');
+select is((select count(*) from public.innings where match_id = pg_temp.v('r')), 2::bigint, 'no_third_innings_in_limited_overs_match');
 select is(pg_temp.complete('r') ->> 'result_type', 'win', 'complete_match_returns_result');
 select is(pg_temp.result('r'), '(completed,win,home,5,,"BCC won by 5 runs")', 'complete_match_win_by_runs');
 select is(pg_temp.seat('r'), 0::bigint, 'complete_match_releases_session');
@@ -279,6 +291,14 @@ select pg_temp.rec('t', 2, '{"runs_off_bat": 1}');
 select pg_temp.end_inn('t', 2);
 select pg_temp.complete('t');
 select is(pg_temp.result('t'), '(completed,tie,,,,"Match tied")', 'complete_match_tie');
+-- Defensive: a stray third innings in a 2-innings match (written behind the RPCs' back) is ignored.
+select tests.clear_authentication();
+insert into public.innings (match_id, innings_number, batting_side, status) values (pg_temp.v('t'), 3, 'home', 'completed');
+insert into public.ball_events (innings_id, match_id, sequence_number, over_number, ball_in_over, batter_id, non_striker_id, bowler_id,
+  runs_off_bat, is_boundary_six)
+values (pg_temp.i('t', 3), pg_temp.v('t'), 1, 0, 0, pg_temp.p('t', 'h', 1), pg_temp.p('t', 'h', 2), pg_temp.p('t', 'a', 11), 6, true);
+select is(private.match_result(pg_temp.v('t')) ->> 'result_text', 'Match tied', 'match_result_ignores_innings_beyond_format');
+select tests.authenticate_as_persona('scorer');
 
 -- ── No result: the second innings never got a legal ball ──
 select pg_temp.rec('n', 1, '{"runs_off_bat": 2}');

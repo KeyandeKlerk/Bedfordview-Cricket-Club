@@ -504,8 +504,13 @@ begin
      where i.match_id = m.id and i.innings_number = pend.innings_number - 1 for update;
   end if;
 
-  if start_innings_impl.innings_no is distinct from coalesce(prev.innings_number, 0) + 1
-     or start_innings_impl.innings_no > 4 then
+  -- 2 innings per match, 4 in a test: nothing follows the last one (complete_match ends the match).
+  if coalesce(prev.innings_number, 0) >= private.max_innings(m.match_format)
+     or start_innings_impl.innings_no > private.max_innings(m.match_format) then
+    perform private.raise_error('INVALID_TRANSITION', format('A %s match has at most %s innings.',
+      m.match_format, private.max_innings(m.match_format)));
+  end if;
+  if start_innings_impl.innings_no is distinct from coalesce(prev.innings_number, 0) + 1 then
     perform private.raise_error('INVALID_INPUT', format('The next innings is number %s.', coalesce(prev.innings_number, 0) + 1));
   end if;
   if prev.id is not null and prev.status not in ('completed', 'declared') then
@@ -599,7 +604,8 @@ comment on function public.start_innings(uuid, int, uuid, uuid, uuid) is
   'Lock holder only. Starts innings innings_no (next in sequence, previous completed/declared) with '
   'match_players ids: striker and non-striker from the batting side, bowler from the other side. Innings 1 '
   'must follow the toss; innings 2 is batted by the other side. Repeating the call for the current innings '
-  'before its first ball replaces the openers. A pending innings left by end_innings / declare_innings '
+  'before its first ball replaces the openers. INVALID_TRANSITION beyond the format''s last innings (2, or 4 in a '
+  'test). A pending innings left by end_innings / declare_innings '
   '(holding the chase target) is started in place. Returns the innings id.';
 
 grant execute on function
@@ -1040,7 +1046,7 @@ $$;
 
 -- Structured result of a finished match from its completed/declared innings (no writes). Keys: result_type,
 -- winning_side, margin_runs, margin_wickets, result_text. no_result when fewer than 2 innings had a legal
--- ball. The side batting last chases: ahead → wins by wickets (side size - 1 - wickets lost; - 0 with last
+-- ball. Only innings up to private.max_innings count (defensive; start_innings refuses more). The side batting last chases: ahead → wins by wickets (side size - 1 - wickets lost; - 0 with last
 -- man stands), behind → the other side wins by runs, level → tie. A DLS chase compares against target - 1.
 -- Four-innings matches are drawn unless the fourth innings finishes the match or the side batting third is
 -- all out still behind (an innings win).
@@ -1072,6 +1078,7 @@ begin
   select * into m from public.matches x where x.id = match_result.match_id;
   select count(*) into played from public.innings i
    where i.match_id = m.id and i.status in ('completed', 'declared')
+     and i.innings_number <= private.max_innings(m.match_format)
      and exists (select 1 from public.ball_events b
                   where b.innings_id = i.id and private.is_legal_delivery(b.extras_type, b.is_non_delivery));
   if played < 2 then
@@ -1081,14 +1088,17 @@ begin
 
   select * into last from public.innings i
    where i.match_id = m.id and i.status in ('completed', 'declared')
+     and i.innings_number <= private.max_innings(m.match_format)
      and exists (select 1 from public.ball_events b
                   where b.innings_id = i.id and private.is_legal_delivery(b.extras_type, b.is_non_delivery))
    order by i.innings_number desc limit 1;
   chase := last.batting_side;
   select coalesce(sum(private.innings_runs(i.id)), 0) into chase_runs from public.innings i
-   where i.match_id = m.id and i.batting_side = chase and i.status in ('completed', 'declared');
+   where i.match_id = m.id and i.batting_side = chase and i.status in ('completed', 'declared')
+     and i.innings_number <= private.max_innings(m.match_format);
   select coalesce(sum(private.innings_runs(i.id)), 0) into other_runs from public.innings i
-   where i.match_id = m.id and i.batting_side <> chase and i.status in ('completed', 'declared');
+   where i.match_id = m.id and i.batting_side <> chase and i.status in ('completed', 'declared')
+     and i.innings_number <= private.max_innings(m.match_format);
   four := private.max_innings(m.match_format) = 4;
   if not four and last.is_dls and last.target is not null then
     other_runs := last.target - 1;
@@ -1246,7 +1256,8 @@ as $$
 declare
   allowed constant text[] := array['runs_off_bat', 'extras_type', 'extras_runs', 'noball_runs_type',
     'is_boundary_four', 'is_boundary_six', 'dismissal_type', 'dismissed_player_id', 'fielder_id',
-    'fielder_substitute_name', 'batter_id', 'non_striker_id', 'bowler_id', 'commentary',
+    'fielder_substitute_name', 'fielder2_id', 'fielder2_substitute_name', 'batter_id', 'non_striker_id',
+    'bowler_id', 'commentary',
     'wagon_x', 'wagon_y', 'pitch_length', 'pitch_line', 'shot_type', 'bowling_type', 'execution_quality',
     'decision_quality'];
   tier2 constant text[] := array['wagon_x', 'wagon_y', 'pitch_length', 'pitch_line', 'shot_type', 'bowling_type',
@@ -1311,7 +1322,8 @@ begin
            noball_runs_type = r.noball_runs_type, is_boundary_four = r.is_boundary_four,
            is_boundary_six = r.is_boundary_six, dismissal_type = r.dismissal_type,
            dismissed_player_id = r.dismissed_player_id, fielder_id = r.fielder_id,
-           fielder_substitute_name = r.fielder_substitute_name, batter_id = r.batter_id,
+           fielder_substitute_name = r.fielder_substitute_name, fielder2_id = r.fielder2_id,
+           fielder2_substitute_name = r.fielder2_substitute_name, batter_id = r.batter_id,
            non_striker_id = r.non_striker_id, bowler_id = r.bowler_id, commentary = r.commentary,
            wagon_x = r.wagon_x, wagon_y = r.wagon_y, pitch_length = r.pitch_length, pitch_line = r.pitch_line,
            shot_type = r.shot_type, bowling_type = r.bowling_type, execution_quality = r.execution_quality,
@@ -1523,7 +1535,7 @@ comment on function public.undo_last_ball(uuid, uuid) is
 comment on function public.correct_ball(uuid, jsonb, uuid) is
   'Patches one ball. Patchable keys: runs_off_bat, extras_type, extras_runs, noball_runs_type, '
   'is_boundary_four, is_boundary_six, dismissal_type, dismissed_player_id, fielder_id, fielder_substitute_name, '
-  'batter_id, non_striker_id, bowler_id, commentary and the Tier-2 columns (need professional_scoring); any '
+  'fielder2_id, fielder2_substitute_name, batter_id, non_striker_id, bowler_id, commentary and the Tier-2 columns (need professional_scoring); any '
   'other key raises INVALID_INPUT. Over numbers are recomputed and every ball of the innings is re-validated '
   'against the state before it (INVALID_BALL with the record_ball reasons; nothing changes). Live match: lock '
   'holder with session_id. Completed/abandoned match: admin only, no lock (session_id ignored), audit source '
