@@ -108,7 +108,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array[]::text[];
+  select array['club_writable','feature_enabled','assert_writable']::text[];
 $$;
 
 -- Test roles must be able to call the helpers.
