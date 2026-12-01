@@ -1,5 +1,5 @@
 begin;
-select plan(54);
+select plan(55);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -69,9 +69,9 @@ select is(jsonb_array_length(public.get_order_by_token(pg_temp.tv('guest')::json
 select is(public.get_order_by_token(pg_temp.tv('guest')::jsonb ->> 'guest_access_token') -> 'order' ? 'guest_token_hash', false, 'token_read_omits_hash');
 select ok((public.get_order_by_token(pg_temp.tv('guest')::jsonb ->> 'guest_access_token') -> 'bank') ? 'account_number', 'token_read_includes_bank_details');
 select is(public.get_order_by_token(pg_temp.tv('guest')::jsonb ->> 'guest_access_token') ->> 'currency', 'ZAR', 'token_read_includes_currency');
-select tests.expect_error($$select public.get_order_by_token('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')$$, 'NOT_FOUND');
-select tests.expect_error($$select public.get_order_by_token('short')$$, 'NOT_FOUND');
-select tests.expect_error($$select public.get_order_by_token(null)$$, 'NOT_FOUND');
+select is(public.get_order_by_token('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), null::jsonb, 'wrong_token_returns_null');
+select is(public.get_order_by_token('short'), null::jsonb, 'malformed_token_returns_null');
+select is(public.get_order_by_token(null), null::jsonb, 'null_token_returns_null');
 select throws_ok($$select * from public.orders$$, '42501', null, 'anon_has_no_direct_order_access');
 select tests.clear_authentication();
 
@@ -161,6 +161,13 @@ select tests.authenticate_as_anon();
 select public.create_order(format('[{"product_id":"%s","qty":1}]', pg_temp.p('Cap'))::jsonb, '{"name":"A","email":"a@b.co"}'::jsonb)
   from generate_series(1, 10);
 select tests.expect_error(format($$select public.create_order('[{"product_id":"%s","qty":1}]', '{"name":"A","email":"a@b.co"}')$$, pg_temp.p('Cap')), 'RATE_LIMITED');
+select tests.clear_authentication();
+
+-- failed_token_lookups_count_toward_limit: 30 wrong tokens, the 31st call is blocked
+select tests.set_client_ip('10.0.0.77');
+select tests.authenticate_as_anon();
+select public.get_order_by_token('wrong-' || n) from generate_series(1, 30) n;
+select tests.expect_error($$select public.get_order_by_token('wrong-31')$$, 'RATE_LIMITED');
 select tests.clear_authentication();
 
 select * from finish();

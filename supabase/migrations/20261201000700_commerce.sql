@@ -365,7 +365,8 @@ begin
    where x.guest_token_hash = private.hash_guest_token(coalesce(token, ''))
      and x.guest_token_hash is not null;
   if not found then
-    perform private.raise_error('NOT_FOUND', 'Order not found.');
+    -- Return NULL rather than raising: an exception would roll back the rate-limit increment above.
+    return null;
   end if;
   select * into s from public.club_settings limit 1;
   return jsonb_build_object(
@@ -386,6 +387,9 @@ begin
     'currency', s.currency);
 end;
 $$;
+
+comment on function private.get_order_by_token_impl(text) is
+  'Returns the order, items, bank details and currency for a guest token, or NULL for an unknown or malformed token (never raises NOT_FOUND, so failed lookups still count toward the 30/hour rate limit and RATE_LIMITED is the only error).';
 
 -- ══ State transitions ══════════════════════════════════════════════════════════════════════════════
 -- Shared guard: signed in, holds the capability, club writable. Returns the locked order.
