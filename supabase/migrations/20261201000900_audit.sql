@@ -73,7 +73,7 @@ begin
     case when uid is null then '{}'::text[] else private.my_roles()::text[] end,
     kind,
     coalesce(nullif(current_setting('app.source', true), ''), 'unknown'),
-    case when hdr is not null and pg_input_is_valid(hdr, 'jsonb') then hdr::jsonb ->> 'x-request-id' end,
+    case when hdr is not null and pg_input_is_valid(hdr, 'jsonb') then left(hdr::jsonb ->> 'x-request-id', 128) end,
     write.table_name, write.record_id, write.action, write.old_values, write.new_values, write.changed_fields);
 end;
 $$;
@@ -289,7 +289,8 @@ select cron.schedule('audit-retention', '0 3 1 * *',
 
 -- ---------------------------------------------------------------------------------------------- POPIA erasure
 
-create function audit.redact_pii(v jsonb)
+-- PII keys nulled in rows whose data subject is being erased.
+create function audit.redact_pii(v jsonb, table_name text)
 returns jsonb
 language sql
 immutable
@@ -297,59 +298,94 @@ set search_path = ''
 as $$
   select case when v is null then null else coalesce(
     (select jsonb_object_agg(e.key, case
-              when e.key ~ '^(email|phone|date_of_birth|emergency_contact_.*|medical_notes|customer_.*|shipping_address|first_name|last_name)$'
+              when e.key ~ '((^|_)email$|(^|_)phone$|^emergency_contact_|^customer_)'
+                or e.key in ('first_name', 'last_name', 'display_name', 'date_of_birth', 'medical_notes', 'shipping_address')
+                or (redact_pii.table_name = 'enquiries' and e.key in ('name', 'message'))
                 then 'null'::jsonb
               else e.value end)
        from jsonb_each(v) e),
     '{}'::jsonb) end;
 $$;
 
--- Erasure (P4): rows the subject acted in get a stable pseudonymous actor_user_id (first 16 bytes of
--- sha256, as a uuid); rows about the subject (any audited record whose id, or any logged value, is the
--- subject's user or player id) have PII keys nulled. The fact of each change is kept. Returns rows changed.
-create function audit.pseudonymise_subject(user_id uuid, player_id uuid)
+-- Erasure (P4). One random pseudonym per call; the mapping is not stored anywhere.
+--  1. Every occurrence of the subject's user_id / player_id (actor_user_id, record_id components, and any
+--     value anywhere in old_values/new_values) is replaced with the pseudonym.
+--  2. PII keys are nulled only in records whose DATA SUBJECT is this person, found through the per-table
+--     subject-key map below (or, for enquiries, lower(email) = subject_email). Actor columns
+--     (created_by, reviewed_by, handled_by, invited_by, granted_by, holder_user_id, handover_to, ...) are
+--     pseudonymised but never make a record "about" the subject, so other people's data is kept.
+--     order_items is not mapped: it holds no PII (product, size, qty, price) and is only reachable via its order.
+-- Returns the number of audit rows changed.
+create function audit.pseudonymise_subject(user_id uuid, player_id uuid, subject_email text default null)
 returns int
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  subject_keys constant jsonb := '{
+    "players": ["id", "user_id"],
+    "player_private": ["player_id"],
+    "player_guardians": ["guardian_user_id", "player_id"],
+    "player_claims": ["user_id", "player_id"],
+    "player_claim_invites": ["player_id"],
+    "orders": ["user_id", "player_id"],
+    "memberships": ["user_id", "player_id"],
+    "consents": ["subject_player_id", "given_by_user_id"],
+    "notifications": ["user_id"],
+    "user_roles": ["user_id"],
+    "match_players": ["player_id"]
+  }'::jsonb;
+  uid_t text := coalesce(pseudonymise_subject.user_id::text, '');
+  pid_t text := coalesce(pseudonymise_subject.player_id::text, '');
   subject text[] := array_remove(array[pseudonymise_subject.user_id::text, pseudonymise_subject.player_id::text], null);
-  pseudonym uuid;
+  email_l text := nullif(lower(btrim(coalesce(subject_email, ''))), '');
+  pseudonym text := gen_random_uuid()::text;
   n int;
 begin
   -- Operator only: service_role (or a direct owner connection); EXECUTE is granted to service_role alone.
   if coalesce((select auth.jwt()) ->> 'role', 'service_role') <> 'service_role' then
     perform private.raise_error('FORBIDDEN', 'Operator only.');
   end if;
-  if cardinality(subject) = 0 then
-    perform private.raise_error('INVALID_INPUT', 'A user_id or player_id is required.');
-  end if;
-  if pseudonymise_subject.user_id is not null then
-    pseudonym := encode(substring(extensions.digest('audit-pseudonym:' || pseudonymise_subject.user_id::text, 'sha256')
-                                  from 1 for 16), 'hex')::uuid;
+  if cardinality(subject) = 0 and email_l is null then
+    perform private.raise_error('INVALID_INPUT', 'A user_id, player_id or subject_email is required.');
   end if;
 
   perform set_config('app.audit_maintenance', 'on', true);
   with about as (
+    -- Records (table, record_id) whose data subject is this person, judged on the original ids.
     select distinct a.table_name, a.record_id
       from audit.log a
-     where a.record_id = any (subject)
-        or exists (select 1 from jsonb_each_text(coalesce(a.old_values, '{}'::jsonb) || coalesce(a.new_values, '{}'::jsonb)) e
-                    where e.value = any (subject))
+     where (subject_keys ? a.table_name
+            and (exists (select 1 from unnest(string_to_array(a.record_id, ':')) c where c = any (subject))
+                 or exists (select 1 from jsonb_array_elements_text(subject_keys -> a.table_name) k
+                             where a.old_values ->> k = any (subject) or a.new_values ->> k = any (subject))))
+        or (a.table_name = 'enquiries' and email_l is not null
+            and (lower(a.old_values ->> 'email') = email_l or lower(a.new_values ->> 'email') = email_l))
+  ),
+  target as (
+    select l.id, (l.table_name, l.record_id) in (select * from about) as is_about
+      from audit.log l
+     where (l.table_name, l.record_id) in (select * from about)
+        or exists (select 1 from unnest(subject) s
+                    where l.actor_user_id::text = s
+                       or strpos(l.record_id, s) > 0
+                       or strpos(coalesce(l.old_values::text, ''), s) > 0
+                       or strpos(coalesce(l.new_values::text, ''), s) > 0)
   )
   update audit.log l
-     set actor_user_id = case when l.actor_user_id = pseudonymise_subject.user_id then pseudonym else l.actor_user_id end,
-         old_values = case when (l.table_name, l.record_id) in (select * from about) then audit.redact_pii(l.old_values)
-                           else l.old_values end,
-         new_values = case when (l.table_name, l.record_id) in (select * from about) then audit.redact_pii(l.new_values)
-                           else l.new_values end
-   where l.actor_user_id = pseudonymise_subject.user_id
-      or (l.table_name, l.record_id) in (select * from about);
+     set actor_user_id = case when l.actor_user_id::text = any (subject) then pseudonym::uuid else l.actor_user_id end,
+         record_id = replace(replace(l.record_id, uid_t, pseudonym), pid_t, pseudonym),
+         old_values = replace(replace((case when t.is_about then audit.redact_pii(l.old_values, l.table_name)
+                                            else l.old_values end)::text, uid_t, pseudonym), pid_t, pseudonym)::jsonb,
+         new_values = replace(replace((case when t.is_about then audit.redact_pii(l.new_values, l.table_name)
+                                            else l.new_values end)::text, uid_t, pseudonym), pid_t, pseudonym)::jsonb
+    from target t
+   where t.id = l.id;
   get diagnostics n = row_count;
   perform set_config('app.audit_maintenance', 'off', true);
   return n;
 end;
 $$;
 
-grant execute on function audit.pseudonymise_subject(uuid, uuid) to service_role;
+grant execute on function audit.pseudonymise_subject(uuid, uuid, text) to service_role;
