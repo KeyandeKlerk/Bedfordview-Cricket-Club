@@ -1,0 +1,257 @@
+[
+  {
+    "name": "dot",
+    "extras_type": null,
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 0,
+    "extras_runs": 0,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": true,
+      "ball_faced": true,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "single",
+    "extras_type": null,
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 1,
+    "extras_runs": 0,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": true,
+      "ball_faced": true,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 1,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "four",
+    "extras_type": null,
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 4,
+    "extras_runs": 0,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": true,
+      "ball_faced": true,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 4,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "wide_0",
+    "extras_type": "wide",
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 0,
+    "extras_runs": 1,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 1,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "wide_2",
+    "extras_type": "wide",
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 0,
+    "extras_runs": 3,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 3,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "no_ball_4_bat",
+    "extras_type": "no_ball",
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 4,
+    "extras_runs": 1,
+    "noball_runs_type": "bat",
+    "expect": {
+      "legal": false,
+      "ball_faced": true,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 5,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "no_ball_2_byes",
+    "extras_type": "no_ball",
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 0,
+    "extras_runs": 3,
+    "noball_runs_type": "bye",
+    "expect": {
+      "legal": false,
+      "ball_faced": true,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 1,
+      "breaks_maiden": true
+    }
+  },
+  {
+    "name": "bye_1",
+    "extras_type": "bye",
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 0,
+    "extras_runs": 1,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": true,
+      "ball_faced": true,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "leg_bye_4",
+    "extras_type": "leg_bye",
+    "is_non_delivery": false,
+    "dismissal_type": null,
+    "runs_off_bat": 0,
+    "extras_runs": 4,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": true,
+      "ball_faced": true,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "penalty_5",
+    "extras_type": "penalty",
+    "is_non_delivery": true,
+    "dismissal_type": null,
+    "runs_off_bat": 0,
+    "extras_runs": 5,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "retired_hurt",
+    "extras_type": null,
+    "is_non_delivery": true,
+    "dismissal_type": "retired_hurt",
+    "runs_off_bat": 0,
+    "extras_runs": 0,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": false,
+      "bowler_wicket": false,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "retired_out",
+    "extras_type": null,
+    "is_non_delivery": true,
+    "dismissal_type": "retired_out",
+    "runs_off_bat": 0,
+    "extras_runs": 0,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": true,
+      "bowler_wicket": false,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "bowled",
+    "extras_type": null,
+    "is_non_delivery": false,
+    "dismissal_type": "bowled",
+    "runs_off_bat": 0,
+    "extras_runs": 0,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": true,
+      "ball_faced": true,
+      "team_wicket": true,
+      "bowler_wicket": true,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "caught",
+    "extras_type": null,
+    "is_non_delivery": false,
+    "dismissal_type": "caught",
+    "runs_off_bat": 0,
+    "extras_runs": 0,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": true,
+      "ball_faced": true,
+      "team_wicket": true,
+      "bowler_wicket": true,
+      "bowler_runs": 0,
+      "breaks_maiden": false
+    }
+  },
+  {
+    "name": "run_out_off_wide",
+    "extras_type": "wide",
+    "is_non_delivery": false,
+    "dismissal_type": "run_out",
+    "runs_off_bat": 0,
+    "extras_runs": 1,
+    "noball_runs_type": null,
+    "expect": {
+      "legal": false,
+      "ball_faced": false,
+      "team_wicket": true,
+      "bowler_wicket": false,
+      "bowler_runs": 1,
+      "breaks_maiden": true
+    }
+  }
+]
