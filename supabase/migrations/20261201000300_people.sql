@@ -439,6 +439,46 @@ create policy consents_select on public.consents for select to authenticated
          or given_by_user_id = (select auth.uid())
          or (select private.has_capability('coach')) or (select private.has_capability('admin')));
 
+-- Validation for BOTH write paths (RPC and the column-granted direct UPDATE).
+create function private.validate_player_private()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  junior boolean;
+begin
+  if new.email is not null and (length(new.email) > 254 or new.email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then
+    perform private.raise_error('INVALID_INPUT', 'Invalid email address.');
+  end if;
+  if new.phone is not null and new.phone !~ '^[0-9+()./ -]{3,32}$' then
+    perform private.raise_error('INVALID_INPUT', 'Invalid phone number.');
+  end if;
+  if new.emergency_contact_phone is not null and new.emergency_contact_phone !~ '^[0-9+()./ -]{3,32}$' then
+    perform private.raise_error('INVALID_INPUT', 'Invalid emergency contact phone number.');
+  end if;
+  if length(coalesce(new.emergency_contact_name, '')) > 200 or length(coalesce(new.medical_notes, '')) > 4000 then
+    perform private.raise_error('INVALID_INPUT', 'Text value too long.');
+  end if;
+  if new.date_of_birth is not null
+     and (tg_op = 'INSERT' or new.date_of_birth is distinct from old.date_of_birth) then
+    if new.date_of_birth > current_date then
+      perform private.raise_error('INVALID_INPUT', 'Date of birth cannot be in the future.');
+    end if;
+    select p.is_junior into junior from public.players p where p.id = new.player_id;
+    if coalesce(junior, false) and new.date_of_birth <= current_date - interval '18 years'
+       and not (private.has_capability('admin') or private.has_capability('coach'))
+       and coalesce(current_setting('request.jwt.claims', true), '') <> '' then
+      perform private.raise_error('INVALID_INPUT', 'A junior must be under 18.');
+    end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger player_private_validate before insert or update on public.player_private
+  for each row execute function private.validate_player_private();
+
 -- RPCs ─────────────────────────────────────────────────────────────────────────────────────────────
 create function private.add_dependant_impl(first_name text, last_name text, date_of_birth date, relationship text)
 returns uuid
@@ -497,15 +537,22 @@ begin
     if k not in ('email','phone','date_of_birth','emergency_contact_name','emergency_contact_phone','medical_notes') then
       perform private.raise_error('INVALID_INPUT', 'Unknown field: ' || k);
     end if;
+    if jsonb_typeof(patch -> k) not in ('string','null') then
+      perform private.raise_error('INVALID_INPUT', 'Field ' || k || ' must be a string or null.');
+    end if;
   end loop;
-  update public.player_private pp set
-    email = case when patch ? 'email' then patch ->> 'email' else pp.email end,
-    phone = case when patch ? 'phone' then patch ->> 'phone' else pp.phone end,
-    date_of_birth = case when patch ? 'date_of_birth' then (patch ->> 'date_of_birth')::date else pp.date_of_birth end,
-    emergency_contact_name = case when patch ? 'emergency_contact_name' then patch ->> 'emergency_contact_name' else pp.emergency_contact_name end,
-    emergency_contact_phone = case when patch ? 'emergency_contact_phone' then patch ->> 'emergency_contact_phone' else pp.emergency_contact_phone end,
-    medical_notes = case when patch ? 'medical_notes' then patch ->> 'medical_notes' else pp.medical_notes end
-  where pp.player_id = update_my_player_private_impl.player_id;
+  begin
+    update public.player_private pp set
+      email = case when patch ? 'email' then patch ->> 'email' else pp.email end,
+      phone = case when patch ? 'phone' then patch ->> 'phone' else pp.phone end,
+      date_of_birth = case when patch ? 'date_of_birth' then (patch ->> 'date_of_birth')::date else pp.date_of_birth end,
+      emergency_contact_name = case when patch ? 'emergency_contact_name' then patch ->> 'emergency_contact_name' else pp.emergency_contact_name end,
+      emergency_contact_phone = case when patch ? 'emergency_contact_phone' then patch ->> 'emergency_contact_phone' else pp.emergency_contact_phone end,
+      medical_notes = case when patch ? 'medical_notes' then patch ->> 'medical_notes' else pp.medical_notes end
+    where pp.player_id = update_my_player_private_impl.player_id;
+  exception when invalid_datetime_format or datetime_field_overflow or invalid_text_representation then
+    perform private.raise_error('INVALID_INPUT', 'Invalid date of birth.');
+  end;
 end;
 $$;
 

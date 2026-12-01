@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(51);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -58,9 +58,9 @@ select tests.authenticate_as_persona('guardian');
 update public.player_private set phone = '0830000000' where player_id = tests.player_id('junior');
 select is((select phone from public.player_private where player_id = tests.player_id('junior')), '0830000000', 'guardian_edits_unclaimed_dependant');
 select tests.authenticate_as_persona('scorer');
-update public.players set jersey_number = 99 where id = tests.player_id('player');
+select is_empty($$update public.players set jersey_number = 99 where id = tests.player_id('player') returning id$$, 'scorer_cannot_update_players');
 select tests.clear_authentication();
-select is((select jersey_number from public.players where id = tests.player_id('player')), null, 'scorer_cannot_update_players');
+select is((select jersey_number from public.players where id = tests.player_id('player')), null, 'scorer_update_leaves_row_unchanged');
 select tests.authenticate_as_persona('coach');
 select throws_ok(format($$update public.players set user_id = %L where id = tests.player_id('junior')$$, tests.user_id('other_player')), '42501', null, 'coach_cannot_set_user_id');
 select tests.clear_authentication();
@@ -85,11 +85,53 @@ update public.club_entitlements set features = '{"juniors":true}';
 -- consents
 select tests.authenticate_as_persona('guardian');
 select tests.expect_error(format($$select public.give_consent(%L, 'photo', 'v1')$$, tests.player_id('player')), 'FORBIDDEN');
-select public.give_consent(tests.player_id('junior'), 'photo', 'v1');
+select lives_ok(format($$select public.give_consent(%L, 'photo', 'v1')$$, tests.player_id('junior')), 'give_consent_for_dependant');
+select is((select count(*) from public.consents where subject_player_id = tests.player_id('junior') and given_by_user_id = tests.user_id('guardian') and withdrawn_at is null), 1::bigint, 'give_consent_records_row');
 select tests.clear_authentication();
 update public.club_entitlements set billing_status = 'suspended';
 select tests.authenticate_as_persona('guardian');
 select lives_ok(format($$select public.withdraw_consent(%L)$$, (select id from public.consents limit 1)), 'withdraw_consent_allowed_when_suspended');
+select tests.clear_authentication();
+update public.club_entitlements set billing_status = 'active';
+
+-- withdraw details
+select tests.authenticate_as_persona('guardian');
+select lives_ok(format($$select public.withdraw_consent(%L)$$, (select id from public.consents limit 1)), 'withdraw_consent_runs');
+select ok((select withdrawn_at is not null from public.consents limit 1), 'withdraw_sets_withdrawn_at');
+select lives_ok(format($$select public.withdraw_consent(%L)$$, (select id from public.consents limit 1)), 'second_withdrawal_is_noop');
+select ok((select withdrawn_at is not null from public.consents limit 1), 'withdrawn_at_still_set_after_second_withdrawal');
+select tests.authenticate_as_persona('other_player');
+select tests.expect_error(format($$select public.withdraw_consent(%L)$$, (select id from public.consents limit 1)), 'NOT_FOUND');
+select tests.clear_authentication();
+select throws_ok($$update public.consents set kind = 'marketing'$$, 'P0001', 'INVALID_INPUT', 'consents_immutable_except_withdrawn_at');
+select tests.authenticate_as_persona('guardian');
+select throws_ok(format($$insert into public.consents (subject_player_id, kind, version) values (%L, 'photo', 'v1')$$, tests.player_id('junior')), '42501', null, 'direct_insert_consents_denied');
+select throws_ok(format($$insert into public.player_guardians (guardian_user_id, player_id) values (%L, %L)$$, tests.user_id('guardian'), tests.player_id('player')), '42501', null, 'direct_insert_player_guardians_denied');
+
+-- update_my_player_private
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"bogus":"x"}')$$, tests.player_id('junior')), 'INVALID_INPUT');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"player_id":"x"}')$$, tests.player_id('junior')), 'INVALID_INPUT');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"email":5}')$$, tests.player_id('junior')), 'INVALID_INPUT');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"email":"not-an-email"}')$$, tests.player_id('junior')), 'INVALID_INPUT');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"phone":"abc"}')$$, tests.player_id('junior')), 'INVALID_INPUT');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"date_of_birth":"nope"}')$$, tests.player_id('junior')), 'INVALID_INPUT');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"date_of_birth":"1990-01-01"}')$$, tests.player_id('junior')), 'INVALID_INPUT');
+select throws_ok(format($$update public.player_private set date_of_birth = '1990-01-01' where player_id = %L$$, tests.player_id('junior')), 'P0001', 'INVALID_INPUT', 'direct_update_adult_dob_rejected');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"phone":"0831234567"}')$$, tests.player_id('player')), 'FORBIDDEN');
+select lives_ok(format($$select public.update_my_player_private(%L, '{"email":"sam2@test.local","medical_notes":"none"}')$$, tests.player_id('junior')), 'update_my_player_private_valid');
+select is((select email from public.player_private where player_id = tests.player_id('junior')), 'sam2@test.local', 'update_my_player_private_applied');
+select tests.clear_authentication();
+update public.players set user_id = tests.user_id('shop') where id = tests.player_id('junior');
+select tests.authenticate_as_persona('guardian');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"phone":"0831234567"}')$$, tests.player_id('junior')), 'FORBIDDEN');
+select tests.clear_authentication();
+update public.players set user_id = null where id = tests.player_id('junior');
+
+-- suspended
+update public.club_entitlements set billing_status = 'suspended';
+select tests.authenticate_as_persona('guardian');
+select tests.expect_error(format($$select public.update_my_player_private(%L, '{"phone":"0831234567"}')$$, tests.player_id('junior')), 'CLUB_SUSPENDED');
+select tests.expect_error(format($$select public.give_consent(%L, 'photo', 'v2')$$, tests.player_id('junior')), 'CLUB_SUSPENDED');
 select tests.clear_authentication();
 
 select * from finish();
