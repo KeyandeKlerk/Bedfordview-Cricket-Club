@@ -50,7 +50,7 @@ select tests.clear_authentication();
 select tests.authenticate_as_persona('scorer');
 select throws_ok(format($$select public.submit_claim(%L, null)$$, tests.player_id('junior')), 'P0001', 'FORBIDDEN', 'non_guardian_cannot_claim_junior');
 select tests.authenticate_as_persona('guardian');
-select throws_ok(format($$select public.submit_claim(%L, null)$$, tests.player_id('junior')), 'P0001', 'FORBIDDEN', 'guardian_can_claim_junior_on_behalf_rejected');
+select throws_ok(format($$select public.submit_claim(%L, null)$$, tests.player_id('junior')), 'P0001', 'FORBIDDEN', 'uninvited_guardian_cannot_claim_junior');
 -- only a guardian may invite
 select tests.authenticate_as_persona('scorer');
 select throws_ok(format($$select public.invite_dependant_claim(%L, 'sam.child@test.local')$$, tests.player_id('junior')), 'P0001', 'FORBIDDEN', 'non_guardian_cannot_invite');
