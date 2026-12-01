@@ -643,6 +643,7 @@ create table public.player_claims (
 );
 create unique index player_claims_one_pending_idx on public.player_claims (player_id) where status = 'pending';
 create index player_claims_user_idx on public.player_claims (user_id);
+create unique index player_claims_one_pending_per_user_idx on public.player_claims (user_id) where status = 'pending';
 create index player_claims_reviewed_by_idx on public.player_claims (reviewed_by);
 alter table public.player_claims enable row level security;
 
@@ -669,13 +670,11 @@ create policy player_claim_invites_select on public.player_claim_invites for sel
 -- Notification stub: Task 13 replaces the body with the real notification insert.
 create function private.notify(user_id uuid, type text, title text, body text, data jsonb, idempotency_key text)
 returns void
-language plpgsql
+language sql
 security definer
 set search_path = ''
 as $$
-begin
-  null;
-end;
+  select where false and (user_id, type, title, body, data, idempotency_key) is not null;
 $$;
 
 create function private.invite_dependant_claim_impl(player_id uuid, invitee_email text)
@@ -695,6 +694,9 @@ begin
   perform private.assert_writable();
   if length(em) > 254 or em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     perform private.raise_error('INVALID_INPUT', 'Invalid email address.');
+  end if;
+  if em = lower(coalesce((select auth.email()), '')) then
+    perform private.raise_error('INVALID_INPUT', 'Invite someone other than yourself.');
   end if;
   if not exists (
     select 1 from public.player_guardians pg
@@ -735,21 +737,26 @@ begin
   if not found then
     perform private.raise_error('NOT_FOUND', 'Player not found.');
   end if;
-  if p.user_id is not null
-     or exists (select 1 from public.players x where x.user_id = uid)
-     or exists (select 1 from public.player_claims c where c.player_id = p.id and c.status = 'pending') then
-    perform private.raise_error('CLAIM_EXISTS', 'This player or account is already linked or has a pending claim.');
+  if p.user_id is not null or exists (select 1 from public.players x where x.user_id = uid) then
+    perform private.raise_error('CLAIM_EXISTS', 'This player or account is already linked.');
+  end if;
+  if exists (select 1 from public.player_guardians g where g.player_id = p.id and g.guardian_user_id = uid) then
+    perform private.raise_error('FORBIDDEN', 'Guardians cannot claim their own dependant.');
   end if;
   if p.is_junior and not exists (
     select 1 from public.player_claim_invites i where i.player_id = p.id and i.invitee_email = em) then
     perform private.raise_error('FORBIDDEN', 'Juniors can only be claimed by the person their guardian invited.');
+  end if;
+  if exists (select 1 from public.player_claims c
+              where c.status = 'pending' and (c.player_id = p.id or c.user_id = uid)) then
+    perform private.raise_error('CLAIM_EXISTS', 'This player or account already has a pending claim.');
   end if;
   begin
     insert into public.player_claims (player_id, user_id, claimant_email, status, note)
     values (p.id, uid, em, 'pending', nullif(btrim(note), ''))
     returning id into cid;
   exception when unique_violation then
-    perform private.raise_error('CLAIM_EXISTS', 'This player already has a pending claim.');
+    perform private.raise_error('CLAIM_EXISTS', 'This player or account already has a pending claim.');
   end;
   return cid;
 end;

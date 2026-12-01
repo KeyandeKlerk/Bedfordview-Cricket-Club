@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(37);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -56,6 +56,7 @@ select tests.authenticate_as_persona('scorer');
 select throws_ok(format($$select public.invite_dependant_claim(%L, 'sam.child@test.local')$$, tests.player_id('junior')), 'P0001', 'FORBIDDEN', 'non_guardian_cannot_invite');
 select tests.authenticate_as_persona('guardian');
 select throws_ok(format($$select public.invite_dependant_claim(%L, 'not-an-email')$$, tests.player_id('junior')), 'P0001', 'INVALID_INPUT', 'invite_validates_email');
+select throws_ok(format($$select public.invite_dependant_claim(%L, 'GUARDIAN@test.local')$$, tests.player_id('junior')), 'P0001', 'INVALID_INPUT', 'guardian_cannot_invite_own_email');
 select public.invite_dependant_claim(tests.player_id('junior'), 'someone.else@test.local');
 select public.invite_dependant_claim(tests.player_id('junior'), ' Sam.Child@Test.Local ');
 select is((select invitee_email from public.player_claim_invites where player_id = tests.player_id('junior')), 'sam.child@test.local', 'reinvite_replaces_and_lowercases');
@@ -64,6 +65,13 @@ select tests.authenticate_as_persona('scorer');
 select is((select count(*) from public.player_claim_invites), 0::bigint, 'non_guardian_cannot_read_invite');
 -- uninvited email still refused
 select throws_ok(format($$select public.submit_claim(%L, null)$$, tests.player_id('junior')), 'P0001', 'FORBIDDEN', 'uninvited_email_cannot_claim_junior');
+
+-- guardian with a matching invite (planted directly) still cannot claim their own dependant
+select tests.clear_authentication();
+update public.player_claim_invites set invitee_email = 'guardian@test.local' where player_id = tests.player_id('junior');
+select tests.authenticate_as_persona('guardian');
+select throws_ok(format($$select public.submit_claim(%L, null)$$, tests.player_id('junior')), 'P0001', 'FORBIDDEN', 'guardian_with_matching_invite_cannot_claim_own_dependant');
+select public.invite_dependant_claim(tests.player_id('junior'), 'sam.child@test.local');
 
 -- invited child claims; admin approves
 select tests.authenticate_as('child');
@@ -76,7 +84,7 @@ select is((select count(*) from public.player_claim_invites), 0::bigint, 'approv
 -- admin approves adult
 select public.review_claim((select id from public.player_claims where player_id = '00000000-0000-0000-0000-0000000000a1' and status = 'pending'), true, null);
 select is((select user_id from public.players where id = '00000000-0000-0000-0000-0000000000a1'), tests.user_id('scorer'), 'admin_approve_links_user');
-select is((select status from public.player_claims where player_id = '00000000-0000-0000-0000-0000000000a1' and status <> 'cancelled'), 'approved', 'approved_status_and_reviewer_set');
+select is((select status from public.player_claims where player_id = '00000000-0000-0000-0000-0000000000a1' and status <> 'cancelled'), 'approved', 'approved_status_set');
 select throws_ok(format($$select public.review_claim(%L, false, null)$$, (select id from public.player_claims where status = 'approved' limit 1)), 'P0001', 'INVALID_TRANSITION', 'review_non_pending_rejected');
 select tests.clear_authentication();
 
@@ -106,6 +114,10 @@ select tests.authenticate_as_persona('player');
 select throws_ok(format($$select public.review_claim(%L, true, null)$$, (select id from public.player_claims where status = 'pending' limit 1)), 'P0001', 'FORBIDDEN', 'player_cannot_review');
 select tests.authenticate_as_persona('shop');
 select throws_ok(format($$select public.review_claim(%L, true, null)$$, (select id from public.player_claims where status = 'pending' limit 1)), 'P0001', 'FORBIDDEN', 'claimant_cannot_review_own_claim');
+
+-- one pending claim per user
+select tests.authenticate_as_persona('shop');
+select throws_ok($$select public.submit_claim('00000000-0000-0000-0000-0000000000a3', null)$$, 'P0001', 'CLAIM_EXISTS', 'one_pending_claim_per_user');
 
 -- anon and suspended
 select tests.authenticate_as_anon();
