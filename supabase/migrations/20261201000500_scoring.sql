@@ -67,6 +67,11 @@ end;
 $$;
 
 -- Caller holds an unexpired lock on the match (and, when given, with this session).
+-- FOR SHARE keeps the session row locked until the caller's transaction ends, so a takeover or handover
+-- (which update that row) waits for an in-flight write instead of letting a stale holder write after it;
+-- if the row changed first, the re-checked WHERE fails and the caller gets NOT_LOCK_HOLDER.
+-- Lock order everywhere: matches row (private.lock_match) first, then the scoring_sessions row.
+-- renew/release touch only the session row and never wait on the match row, so no cycle exists.
 create function private.assert_lock_holder(match_id uuid, session_id uuid default null)
 returns void
 language plpgsql
@@ -74,12 +79,13 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not exists (
-    select 1 from private.scoring_sessions s
-     where s.match_id = assert_lock_holder.match_id
-       and s.holder_user_id = (select auth.uid())
-       and (assert_lock_holder.session_id is null or s.session_id = assert_lock_holder.session_id)
-       and s.heartbeat_at >= now() - interval '2 minutes') then
+  perform 1 from private.scoring_sessions s
+   where s.match_id = assert_lock_holder.match_id
+     and s.holder_user_id = (select auth.uid())
+     and (assert_lock_holder.session_id is null or s.session_id = assert_lock_holder.session_id)
+     and s.heartbeat_at >= now() - interval '2 minutes'
+     for share;
+  if not found then
     perform private.raise_error('NOT_LOCK_HOLDER', 'You do not hold the scoring lock for this match.');
   end if;
 end;
@@ -140,9 +146,8 @@ begin
   if acquire_scoring_lock_impl.session_id is null then
     perform private.raise_error('INVALID_INPUT', 'session_id is required.');
   end if;
-  if not exists (select 1 from public.matches m where m.id = acquire_scoring_lock_impl.match_id) then
-    perform private.raise_error('NOT_FOUND', 'Match not found.');
-  end if;
+  -- Match row first (lock order), so a takeover waits for an in-flight setup write.
+  perform private.lock_match(acquire_scoring_lock_impl.match_id);
   -- Single statement: a concurrent acquirer blocks on the conflicting row and then re-evaluates the WHERE
   -- against the committed winner, so at most one of two racing acquirers gets a row back.
   insert into private.scoring_sessions as s (match_id, holder_user_id, session_id, heartbeat_at, acquired_at)
@@ -220,6 +225,7 @@ as $$
 begin
   perform private.begin_rpc('request_handover');
   perform private.assert_scorer();
+  perform private.lock_match(request_handover_impl.match_id);
   perform private.assert_lock_holder(request_handover_impl.match_id);
   -- The target's own capability is re-checked (with its MFA state) when it accepts.
   if request_handover_impl.to_user_id is null
@@ -248,6 +254,7 @@ begin
   if accept_handover_impl.session_id is null then
     perform private.raise_error('INVALID_INPUT', 'session_id is required.');
   end if;
+  perform private.lock_match(accept_handover_impl.match_id);
   select * into s from private.scoring_sessions x where x.match_id = accept_handover_impl.match_id for update;
   if not found or s.handover_to is null then
     perform private.raise_error('INVALID_TRANSITION', 'No handover is pending for this match.');
@@ -398,6 +405,9 @@ begin
   perform private.assert_scorer();
   m := private.lock_match(amend_match_setup_impl.match_id);
   perform private.assert_lock_holder(m.id);
+  -- Lock the innings rows before looking for balls: record_ball locks its innings row FOR UPDATE, so a ball
+  -- being recorded concurrently either commits first (and is seen below) or waits until this amend ends.
+  perform 1 from public.innings i where i.match_id = m.id for update;
   if exists (select 1 from public.ball_events b where b.match_id = m.id) then
     perform private.raise_error('MATCH_STARTED', 'The first ball has been bowled; the setup can no longer be amended.');
   end if;

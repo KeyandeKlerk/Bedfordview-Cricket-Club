@@ -1,5 +1,5 @@
 begin;
-select plan(61);
+select plan(68);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -90,6 +90,19 @@ select lives_ok(format($$select public.amend_match_setup(%L, %L::jsonb, %L::json
   'amend_before_first_ball');
 select is((select display_name from public.match_players where match_id = pg_temp.v('m') and side = 'away' and is_captain), 'Opp 6', 'amend_replaces_setup');
 select is((select count(*) from public.match_players where match_id = pg_temp.v('m') and side = 'away'), 11::bigint, 'amend_replaces_short_side');
+-- Amend after openers are picked (no ball yet): the openers-only innings is removed, match stays in progress,
+-- and start_innings works again with the new match_players.
+select isnt(public.start_innings(pg_temp.v('m'), 1, tests.match_player_id(pg_temp.v('m'), 'home', 1),
+  tests.match_player_id(pg_temp.v('m'), 'home', 2), tests.match_player_id(pg_temp.v('m'), 'away', 11)), null, 'start_innings_before_amend');
+select lives_ok(format($$select public.amend_match_setup(%L, %L::jsonb, %L::jsonb)$$, pg_temp.v('m'),
+  tests.xi_json(pg_temp.v('m'), true), tests.xi_json(pg_temp.v('m'), false)), 'amend_after_openers_before_first_ball');
+select is((select count(*) from public.innings where match_id = pg_temp.v('m')), 0::bigint, 'amend_removes_openers_only_innings');
+select is((select status from public.matches where id = pg_temp.v('m')), 'in_progress'::public.match_status, 'amend_keeps_match_in_progress');
+select isnt(public.start_innings(pg_temp.v('m'), 1, tests.match_player_id(pg_temp.v('m'), 'home', 1),
+  tests.match_player_id(pg_temp.v('m'), 'home', 2), tests.match_player_id(pg_temp.v('m'), 'away', 11)), null, 'start_innings_works_after_amend');
+select lives_ok(format($$select public.amend_match_setup(%L, %L::jsonb, %L::jsonb)$$, pg_temp.v('m'),
+  tests.xi_json(pg_temp.v('m'), true), tests.xi_json(pg_temp.v('m'), false)), 'amend_again_clears_innings');
+select is((select count(*) from public.innings where match_id = pg_temp.v('m')), 0::bigint, 'second_amend_removes_innings');
 select tests.expect_error(format($$select public.amend_match_setup(%L, %L::jsonb, %L::jsonb)$$, pg_temp.v('m'),
   tests.xi_json(pg_temp.v('m'), true, 10), tests.xi_json(pg_temp.v('m'), false)), 'INVALID_INPUT');
 select tests.expect_error(format($$select public.amend_match_setup(%L, %L::jsonb, %L::jsonb)$$, pg_temp.v('away'),
