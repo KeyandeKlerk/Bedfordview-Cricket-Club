@@ -1,5 +1,5 @@
 begin;
-select plan(51);
+select plan(61);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -75,6 +75,40 @@ update public.players set user_id = null where id = tests.player_id('junior');
 select tests.authenticate_as_persona('player');
 select lives_ok($$select public.add_dependant('Kid', 'Player', '2014-05-05', 'parent')$$, 'add_dependant_runs');
 select is((select count(*) from public.player_guardians where guardian_user_id = tests.user_id('player')), 1::bigint, 'add_dependant_creates_guardian_link');
+-- Final review (Important 2): a new dependant starts inactive; the guardian still sees and edits it.
+create temp table dep as select g.player_id from public.player_guardians g where g.guardian_user_id = tests.user_id('player');
+grant select on dep to anon, authenticated;
+select is((select is_active from public.players where id = (select player_id from dep)), false, 'new_dependant_is_inactive');
+select lives_ok(format($$select public.update_my_player_private(%L, '{"phone":"0845555555"}')$$, (select player_id from dep)),
+  'guardian_edits_inactive_dependant');
+select is((select phone from public.player_private where player_id = (select player_id from dep)), '0845555555',
+  'guardian_sees_inactive_dependant_private');
+-- Cap: 10 dependants per guardian (one exists; nine more succeed, the eleventh is rejected).
+select lives_ok($$select public.add_dependant('Kid' || n, 'Player', '2014-05-05', 'parent') from generate_series(2, 10) n$$,
+  'add_dependant_up_to_cap');
+select tests.expect_error($$select public.add_dependant('Kid11', 'Player', '2014-05-05', 'parent')$$, 'INVALID_INPUT');
+select tests.clear_authentication();
+select tests.authenticate_as_anon();
+select is((select count(*) from public.public_players where id = (select player_id from dep)), 0::bigint,
+  'inactive_dependant_not_in_public_players');
+select is((select count(*) from public.public_player_names where id = (select player_id from dep)), 0::bigint,
+  'never_active_dependant_not_in_public_player_names');
+select tests.clear_authentication();
+-- Not selectable until activated (junior competition so only the active flag is in play).
+create temp table jm as select tests.seed_upcoming_match(2) as id;
+grant select on jm to authenticated;
+update public.competitions set category = 'junior'
+ where id = (select competition_id from public.matches where id = (select id from jm));
+select tests.authenticate_as_persona('coach');
+select tests.expect_error(format($$select public.save_selection(%L, '[{"player_id":"%s","position":1}]')$$,
+  (select id from jm), (select player_id from dep)), 'INVALID_INPUT');
+update public.players set is_active = true where id = (select player_id from dep);
+select lives_ok(format($$select public.save_selection(%L, '[{"player_id":"%s","position":1}]')$$,
+  (select id from jm), (select player_id from dep)), 'activated_dependant_selectable');
+select tests.clear_authentication();
+select tests.authenticate_as_anon();
+select is((select display_name from public.public_players where id = (select player_id from dep)), 'Kid P.',
+  'activated_dependant_in_public_players');
 select tests.clear_authentication();
 update public.club_entitlements set features = '{"juniors":false}';
 select tests.authenticate_as_persona('player');

@@ -341,7 +341,10 @@ as $$
    where pg.guardian_user_id = (select auth.uid()) and p.user_id is null;
 $$;
 
--- public_players row source. Design choice (anon): anon has NO privilege on public.players at all, so
+-- public_players row source: the current squad, i.e. active, unarchived players only. Inactive players (e.g. a
+-- dependant added by a guardian, which starts inactive until a coach/admin activates it) are never listed, so a
+-- stranger cannot put a name on the public squad page. Design choice (anon): anon has NO privilege on
+-- public.players at all, so
 -- the security_invoker view reads through this SECURITY DEFINER set-returning function, which applies
 -- the club's junior_display rule at read time and never returns last names / PII of juniors beyond the rule.
 -- (Column-level grants would not work: the view needs first/last name, which anon must not read directly.)
@@ -363,6 +366,7 @@ as $$
          p.is_junior, p.playing_role, p.batting_style, p.bowling_style, p.jersey_number, p.is_active
     from public.players p
    where p.archived_at is null
+     and p.is_active
      and not (p.is_junior and (select junior_display from s) = 'hidden');
 $$;
 
@@ -504,8 +508,15 @@ begin
   if relationship is null or relationship not in ('parent','guardian','other') then
     perform private.raise_error('INVALID_INPUT', 'Relationship must be parent, guardian or other.');
   end if;
-  insert into public.players (first_name, last_name, is_junior)
-  values (btrim(first_name), btrim(last_name), true) returning id into pid;
+  -- Signup is open, so cap what one account can add (serialised per guardian so the cap holds under races).
+  perform pg_advisory_xact_lock(hashtextextended('add_dependant:' || uid::text, 0));
+  if (select count(*) from public.player_guardians g where g.guardian_user_id = uid) >= 10 then
+    perform private.raise_error('INVALID_INPUT', 'A guardian can add at most 10 dependants.');
+  end if;
+  -- A new dependant starts INACTIVE: not on public_players, not selectable, not notified, until a coach or admin
+  -- activates it (players.is_active update). The guardian still sees and edits it (guardian_player_ids).
+  insert into public.players (first_name, last_name, is_junior, is_active)
+  values (btrim(first_name), btrim(last_name), true, false) returning id into pid;
   update public.player_private set date_of_birth = add_dependant_impl.date_of_birth where player_id = pid;
   insert into public.player_guardians (guardian_user_id, player_id, relationship)
   values (uid, pid, relationship);

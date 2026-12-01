@@ -30,8 +30,9 @@
 
 grant execute on function private.innings_runs(uuid) to anon, authenticated, service_role;
 
--- Name source for historical stats: like public.public_players but archived and inactive players are kept
--- (their records stay), with the same junior display rule; hidden juniors are excluded. Names only.
+-- Name source for historical stats: like public.public_players but archived players are kept (their records
+-- stay), and inactive players are kept only when they have match history (match_players), so a never-activated
+-- dependant is not exposed. Same junior display rule; hidden juniors are excluded. Names only.
 create function private.player_names_rows()
 returns table (id uuid, display_name text, is_junior boolean)
 language sql
@@ -46,7 +47,8 @@ as $$
               else p.first_name || ' ' || p.last_name end,
          p.is_junior
     from public.players p
-   where not (p.is_junior and (select junior_display from s) = 'hidden');
+   where not (p.is_junior and (select junior_display from s) = 'hidden')
+     and (p.is_active or exists (select 1 from public.match_players mp where mp.player_id = p.id));
 $$;
 grant execute on function private.player_names_rows() to anon, authenticated, service_role;
 
