@@ -436,6 +436,7 @@ declare
   o public.orders;
   mem public.memberships;
   cur public.memberships;
+  mem_player uuid;
   start_at timestamptz;
   ref text := nullif(btrim(coalesce(payment_ref, '')), '');
 begin
@@ -449,13 +450,19 @@ begin
   end if;
   update public.orders x set status = 'paid', paid_at = now(), payment_ref = ref where x.id = o.id;
 
-  select * into mem from public.memberships m where m.order_id = o.id and m.status = 'pending' for update;
-  if found then
-    -- Serialise concurrent payments for the same player, then extend from the current expiry.
-    perform pg_advisory_xact_lock(hashtext('membership:' || mem.player_id::text));
+  -- Lock order (both here and in refund_order): order row → per-player advisory lock → membership rows. The
+  -- advisory lock is taken BEFORE any membership row lock, so a concurrent payment and refund for the same player
+  -- cannot deadlock. The player is read unlocked first (the order row lock pins this order's membership).
+  select m.player_id into mem_player from public.memberships m where m.order_id = o.id and m.status = 'pending';
+  if mem_player is not null then
+    perform pg_advisory_xact_lock(hashtext('membership:' || mem_player::text));
+    select * into mem from public.memberships m where m.order_id = o.id and m.status = 'pending' for update;
+  end if;
+  if mem.id is not null then
+    -- Serialised per player: extend from the current expiry.
     select * into cur from public.memberships m where m.player_id = mem.player_id and m.status = 'active' for update;
     start_at := greatest(now(), coalesce(cur.valid_until, now()));
-    if found then
+    if cur.id is not null then
       update public.memberships m set status = 'expired' where m.id = cur.id;
     end if;
     update public.memberships m
@@ -520,6 +527,7 @@ declare
   o public.orders;
   note text := nullif(btrim(coalesce(reason, '')), '');
   mem public.memberships;
+  mem_player uuid;
   prev public.memberships;
 begin
   perform private.begin_rpc('refund_order');
@@ -530,9 +538,15 @@ begin
   if o.status not in ('paid', 'fulfilled') then
     perform private.raise_error('INVALID_TRANSITION', 'Only a paid or fulfilled order can be refunded.');
   end if;
-  select * into mem from public.memberships m where m.order_id = o.id and m.status in ('pending','active','expired') for update;
-  if found then
-    perform pg_advisory_xact_lock(hashtext('membership:' || mem.player_id::text));
+  -- Advisory lock before any membership row lock (same order as mark_order_paid).
+  select m.player_id into mem_player from public.memberships m
+   where m.order_id = o.id and m.status in ('pending','active','expired');
+  if mem_player is not null then
+    perform pg_advisory_xact_lock(hashtext('membership:' || mem_player::text));
+    select * into mem from public.memberships m
+     where m.order_id = o.id and m.status in ('pending','active','expired') for update;
+  end if;
+  if mem.id is not null then
     -- Only the latest membership in a renewal chain can be refunded; later renewals go first.
     if exists (select 1 from public.memberships m where m.renews_membership_id = mem.id and m.status <> 'cancelled') then
       perform private.raise_error('INVALID_TRANSITION', 'Refund the later renewal first.');

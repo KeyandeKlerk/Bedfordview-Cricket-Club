@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(42);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -147,6 +147,15 @@ select is((select count(*) from private.scoring_sessions where match_id = pg_tem
 update private.scoring_sessions set heartbeat_at = now() - interval '11 minutes' where match_id = pg_temp.v('m');
 select private.reap_scoring_sessions();
 select is((select count(*) from private.scoring_sessions where match_id = pg_temp.v('m')), 0::bigint, 'reaper_deletes_stale_sessions');
+
+-- Final review (12): deleting the user a handover is pending for clears the whole handover request.
+select tests.create_user('handover_target');
+insert into private.scoring_sessions (match_id, holder_user_id, session_id, handover_to, handover_requested_at)
+values (pg_temp.v('m'), tests.user_id('scorer'), gen_random_uuid(), tests.user_id('handover_target'), now());
+select lives_ok(format($$delete from auth.users where id = %L$$, tests.user_id('handover_target')),
+  'delete_user_with_pending_handover');
+select is((select row(handover_to, handover_requested_at)::text from private.scoring_sessions where match_id = pg_temp.v('m')),
+  '(,)', 'pending_handover_cleared_on_user_delete');
 
 select * from finish();
 rollback;

@@ -181,27 +181,12 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  merged public.club_settings;
 begin
   perform private.begin_rpc('bootstrap_club');
   if not exists (select 1 from auth.users u where u.id = admin_user_id) then
     perform private.raise_error('NOT_FOUND', 'Admin user does not exist in auth.users.');
   end if;
-  merged := jsonb_populate_record(
-    null::public.club_settings,
-    (select to_jsonb(s) from public.club_settings s) || coalesce(settings, '{}'::jsonb));
-  update public.club_settings set
-    name = merged.name, short_name = merged.short_name,
-    primary_colour = merged.primary_colour, secondary_colour = merged.secondary_colour,
-    logo_url = merged.logo_url, favicon_url = merged.favicon_url,
-    contact_email = merged.contact_email, timezone = merged.timezone, currency = merged.currency,
-    bank_name = merged.bank_name, bank_account_name = merged.bank_account_name,
-    bank_account_number = merged.bank_account_number, bank_branch_code = merged.bank_branch_code,
-    order_ref_prefix = merged.order_ref_prefix, default_scoring_mode = merged.default_scoring_mode,
-    junior_display = merged.junior_display, default_xi_size = merged.default_xi_size,
-    require_admin_mfa = merged.require_admin_mfa,
-    require_membership_for_selection = merged.require_membership_for_selection;
+  perform private.bootstrap_apply(settings);
   insert into public.user_roles (user_id, role, granted_by)
   values (admin_user_id, 'admin', admin_user_id)
   on conflict (user_id, role) do nothing;

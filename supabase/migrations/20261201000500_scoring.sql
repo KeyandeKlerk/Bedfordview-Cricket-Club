@@ -17,6 +17,23 @@ create table private.scoring_sessions (
 create index scoring_sessions_holder_user_id_idx on private.scoring_sessions (holder_user_id);
 create index scoring_sessions_handover_to_idx on private.scoring_sessions (handover_to);
 create index scoring_sessions_heartbeat_at_idx on private.scoring_sessions (heartbeat_at);
+-- Deleting the user a handover was requested for sets handover_to NULL (FK action); handover_requested_at must
+-- follow or the pairing CHECK fails and the user delete is rejected. ON DELETE SET NULL (column list) may only
+-- name FK columns, so a BEFORE UPDATE trigger (fired by the FK action) clears the timestamp instead.
+create function private.scoring_sessions_clear_handover()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.handover_to is null then
+    new.handover_requested_at := null;
+  end if;
+  return new;
+end;
+$$;
+create trigger scoring_sessions_clear_handover before update of handover_to on private.scoring_sessions
+  for each row execute function private.scoring_sessions_clear_handover();
 alter table private.scoring_sessions enable row level security;
 -- No grants to anon/authenticated: only the SECURITY DEFINER functions below touch it.
 comment on table private.scoring_sessions is

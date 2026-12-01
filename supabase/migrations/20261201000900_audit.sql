@@ -258,7 +258,9 @@ grant execute on function private.audit_events_rows() to authenticated;
 
 -- ---------------------------------------------------------------------------------------------- retention
 
--- club_settings.audit_retention_years: {"commerce": 7, "default": 2}; never less than one year.
+-- club_settings.audit_retention_years: {"commerce": 7, "default": 2}. A CHECK enforces the floors (commerce >= 7,
+-- default >= 1); the job is still defensive: a missing, non-numeric or out-of-range value falls back to the floor
+-- (commerce 7) / the default (2) instead of failing or purging early, and values are clamped to [floor, 100].
 create function private.audit_retention()
 returns bigint
 language plpgsql
@@ -271,8 +273,10 @@ declare
   n bigint;
 begin
   select s.audit_retention_years into yrs from public.club_settings s limit 1;
-  commerce_years := greatest(1, coalesce((yrs ->> 'commerce')::int, 7));
-  default_years := greatest(1, coalesce((yrs ->> 'default')::int, 2));
+  commerce_years := case when jsonb_typeof(yrs -> 'commerce') = 'number'
+                         then least(100, greatest(7, floor((yrs ->> 'commerce')::numeric)))::int else 7 end;
+  default_years := case when jsonb_typeof(yrs -> 'default') = 'number'
+                        then least(100, greatest(1, floor((yrs ->> 'default')::numeric)))::int else 2 end;
   perform set_config('app.audit_maintenance', 'on', true);
   delete from audit.log l
    where l.occurred_at < now() - make_interval(years => case

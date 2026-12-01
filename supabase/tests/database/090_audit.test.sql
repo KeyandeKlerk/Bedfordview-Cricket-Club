@@ -1,5 +1,5 @@
 begin;
-select plan(60);
+select plan(61);
 
 select tests.make_persona('coach');
 select tests.make_persona('shop');
@@ -213,6 +213,17 @@ select private.audit_retention();
 select is((select array_agg(record_id order by record_id) from audit.log where record_id in ('old-match','old-order','ancient-order')),
   array['old-order'], 'retention_purges_by_category');
 select is((select schedule from cron.job where jobname = 'audit-retention'), '0 3 1 * *', 'audit_retention_cron_scheduled');
+-- Final review (11): the job tolerates bad values (CHECK dropped in this transaction to simulate legacy data) and
+-- never purges commerce rows younger than 7 years.
+insert into audit.log (occurred_at, actor_kind, source, table_name, record_id, action)
+values (now() - interval '6 years', 'system', 'test', 'orders', 'six-year-order', 'INSERT');
+alter table public.club_settings drop constraint club_settings_audit_retention_years_valid;
+update public.club_settings set audit_retention_years = '{"commerce":"x","default":-5}';
+select private.audit_retention();
+update public.club_settings set audit_retention_years = '{"commerce":1,"default":1}';
+select private.audit_retention();
+select is((select count(*) from audit.log where record_id = 'six-year-order'), 1::bigint,
+  'retention_tolerates_bad_values_and_keeps_commerce_floor');
 
 -- ---------------------------------------------------------------- POPIA pseudonymisation
 -- Subject = persona 'player' (user + claimed player). Unrelated subject = 'other_player'.

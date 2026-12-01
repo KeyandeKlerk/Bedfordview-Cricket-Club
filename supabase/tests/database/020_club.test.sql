@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(38);
 
 -- anon_reads_club_settings
 select tests.authenticate_as_anon();
@@ -28,7 +28,7 @@ select ok(private.feature_enabled('shop'), 'feature_enabled_true_when_key_true')
 select ok(not private.feature_enabled('analytics'), 'feature_enabled_false_when_key_false');
 
 -- club_writable true for trial/active/past_due
-update public.club_entitlements set billing_status = 'past_due';
+update public.club_entitlements set billing_status = 'past_due', grace_ends_at = now() + interval '7 days';
 select ok(private.club_writable(), 'club_writable_true_when_past_due');
 
 -- assert_writable_raises_feature_disabled
@@ -63,12 +63,29 @@ select throws_ok($$update public.club_settings set default_scoring_mode = 'basic
 select ok((select command ~ 'app\.source' from cron.job where jobname = 'billing-suspend-after-grace'), 'cron_command_sets_app_source');
 
 -- suspension function edge cases
-update public.club_entitlements set billing_status = 'past_due', grace_ends_at = null;
+-- Final review (8): past_due must carry a grace end (else the suspend cron would never fire).
+select throws_ok($$update public.club_entitlements set billing_status = 'past_due', grace_ends_at = null$$,
+  '23514', null, 'past_due_requires_grace_ends_at');
+update public.club_entitlements set billing_status = 'past_due', grace_ends_at = now() + interval '1 day';
 select private.billing_suspend_after_grace();
-select is((select billing_status from public.club_entitlements), 'past_due', 'null_grace_left_alone');
+select is((select billing_status from public.club_entitlements), 'past_due', 'future_grace_left_alone');
 update public.club_entitlements set billing_status = 'suspended', grace_ends_at = null;
 select private.billing_suspend_after_grace();
 select is((select billing_status from public.club_entitlements), 'suspended', 'suspended_stays_suspended');
+
+-- Final review (7): bootstrap settings are strict; unknown keys and type errors are INVALID_INPUT.
+select tests.create_user('boot_admin');
+select tests.expect_error(format($$select private.bootstrap_club('{"require_admin_mfa_":true}', %L)$$, tests.user_id('boot_admin')), 'INVALID_INPUT');
+select tests.expect_error(format($$select private.bootstrap_club('{"require_admin_mfa":"yes"}', %L)$$, tests.user_id('boot_admin')), 'INVALID_INPUT');
+select tests.expect_error(format($$select private.bootstrap_club('{"default_xi_size":"eleven"}', %L)$$, tests.user_id('boot_admin')), 'INVALID_INPUT');
+select tests.expect_error(format($$select private.bootstrap_club('{"order_ref_prefix":"bad prefix"}', %L)$$, tests.user_id('boot_admin')), 'INVALID_INPUT');
+select tests.expect_error(format($$select private.bootstrap_club('{"name":null}', %L)$$, tests.user_id('boot_admin')), 'INVALID_INPUT');
+-- Final review (11): the retention floor holds through bootstrap and direct writes.
+select tests.expect_error(format($$select private.bootstrap_club('{"audit_retention_years":{"commerce":5,"default":2}}', %L)$$, tests.user_id('boot_admin')), 'INVALID_INPUT');
+select throws_ok($$update public.club_settings set audit_retention_years = '{"commerce":7}'$$, '23514', null, 'retention_requires_default_key');
+select throws_ok($$update public.club_settings set audit_retention_years = '{"commerce":"7","default":2}'$$, '23514', null, 'retention_commerce_must_be_number');
+select throws_ok($$update public.club_settings set audit_retention_years = '{"commerce":7,"default":0}'$$, '23514', null, 'retention_default_at_least_one');
+select lives_ok($$update public.club_settings set audit_retention_years = '{"commerce":10,"default":3}'$$, 'retention_valid_value_accepted');
 
 -- bootstrap not executable by anon/authenticated
 select tests.authenticate_as_anon();

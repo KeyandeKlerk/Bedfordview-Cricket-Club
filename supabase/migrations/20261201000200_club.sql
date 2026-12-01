@@ -23,7 +23,17 @@ create table public.club_settings (
   default_xi_size int not null default 11 check (default_xi_size between 2 and 15),
   require_admin_mfa boolean not null default false,
   require_membership_for_selection boolean not null default false,
-  audit_retention_years jsonb not null default '{"commerce":7,"default":2}',
+  -- Retention floor (POPIA / financial records): commerce >= 7 years, everything else >= 1 year; whole years only.
+  audit_retention_years jsonb not null default '{"commerce":7,"default":2}'
+    constraint club_settings_audit_retention_years_valid check (
+      case when jsonb_typeof(audit_retention_years) = 'object'
+             and jsonb_typeof(audit_retention_years -> 'commerce') = 'number'
+             and jsonb_typeof(audit_retention_years -> 'default') = 'number'
+           then (audit_retention_years ->> 'commerce')::numeric between 7 and 100
+            and (audit_retention_years ->> 'default')::numeric between 1 and 100
+            and (audit_retention_years ->> 'commerce')::numeric % 1 = 0
+            and (audit_retention_years ->> 'default')::numeric % 1 = 0
+           else false end),
   updated_at timestamptz not null default now()
 );
 create trigger club_settings_updated_at before update on public.club_settings
@@ -49,7 +59,9 @@ create table public.club_entitlements (
     check (billing_status in ('trial','active','past_due','suspended')),
   trial_ends_at timestamptz,
   grace_ends_at timestamptz,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- past_due without a grace end would never be suspended by the billing cron.
+  constraint club_entitlements_past_due_needs_grace check (billing_status <> 'past_due' or grace_ends_at is not null)
 );
 create trigger club_entitlements_updated_at before update on public.club_entitlements
   for each row execute function private.set_updated_at();
@@ -105,33 +117,116 @@ grant execute on function private.feature_enabled(text) to anon, authenticated, 
 grant execute on function private.assert_writable(text) to anon, authenticated, service_role;
 
 -- ── Bootstrap (operator / provisioning only) ────────────────────────────────
-create function private.bootstrap_club(settings jsonb, admin_user_id uuid)
+-- Strict JSON → singleton row merge used by bootstrap_club. Every key must be a writable column of tbl (else
+-- INVALID_INPUT: a typo such as "require_admin_mfa_" must not silently leave MFA off), each value must have the
+-- column's JSON type (boolean / number / object / string; null only for nullable columns), and any cast, CHECK
+-- or NOT NULL failure is reported as INVALID_INPUT instead of a raw SQL error.
+create function private.bootstrap_validate(tbl regclass, patch jsonb, what text)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  k text;
+  v jsonb;
+  typ text;
+  required boolean;
+  want text;
+begin
+  if jsonb_typeof(patch) is distinct from 'object' then
+    perform private.raise_error('INVALID_INPUT', what || ' must be a JSON object.');
+  end if;
+  for k, v in select e.key, e.value from jsonb_each(patch) e loop
+    select pg_catalog.format_type(a.atttypid, a.atttypmod), a.attnotnull into typ, required
+      from pg_catalog.pg_attribute a
+     where a.attrelid = tbl and a.attname = k and a.attnum > 0 and not a.attisdropped
+       and a.attname not in ('id', 'updated_at');
+    if not found then
+      perform private.raise_error('INVALID_INPUT', 'Unknown ' || what || ' key: ' || k || '.');
+    end if;
+    want := case when typ = 'boolean' then 'boolean'
+                 when typ in ('integer', 'smallint', 'bigint', 'numeric') then 'number'
+                 when typ = 'jsonb' then 'object'
+                 else 'string' end;
+    if jsonb_typeof(v) = 'null' then
+      if required then
+        perform private.raise_error('INVALID_INPUT', what || ' key ' || k || ' cannot be null.');
+      end if;
+    elsif jsonb_typeof(v) <> want then
+      perform private.raise_error('INVALID_INPUT', what || ' key ' || k || ' must be a JSON ' || want || '.');
+    end if;
+  end loop;
+end;
+$$;
+revoke execute on function private.bootstrap_validate(regclass, jsonb, text) from public, anon, authenticated;
+
+create function private.bootstrap_apply(settings jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  patch jsonb := coalesce(settings, '{}'::jsonb);
+  ent jsonb;
   merged public.club_settings;
+  merged_ent public.club_entitlements;
+begin
+  if jsonb_typeof(patch) <> 'object' then
+    perform private.raise_error('INVALID_INPUT', 'settings must be a JSON object.');
+  end if;
+  -- Optional "entitlements": {plan, features, billing_status, trial_ends_at, grace_ends_at} for the operator row.
+  ent := patch -> 'entitlements';
+  patch := patch - 'entitlements';
+  perform private.bootstrap_validate('public.club_settings'::regclass, patch, 'settings');
+  if ent is not null then
+    perform private.bootstrap_validate('public.club_entitlements'::regclass, ent, 'entitlements');
+    if ent ? 'features' and exists (select 1 from jsonb_each(ent -> 'features') f where jsonb_typeof(f.value) <> 'boolean') then
+      perform private.raise_error('INVALID_INPUT', 'entitlements.features values must be JSON booleans.');
+    end if;
+  end if;
+  begin
+    merged := jsonb_populate_record(null::public.club_settings,
+      (select to_jsonb(s) from public.club_settings s) || patch);
+    update public.club_settings set
+      name = merged.name, short_name = merged.short_name,
+      primary_colour = merged.primary_colour, secondary_colour = merged.secondary_colour,
+      logo_url = merged.logo_url, favicon_url = merged.favicon_url,
+      contact_email = merged.contact_email, timezone = merged.timezone, currency = merged.currency,
+      bank_name = merged.bank_name, bank_account_name = merged.bank_account_name,
+      bank_account_number = merged.bank_account_number, bank_branch_code = merged.bank_branch_code,
+      order_ref_prefix = merged.order_ref_prefix, default_scoring_mode = merged.default_scoring_mode,
+      junior_display = merged.junior_display, default_xi_size = merged.default_xi_size,
+      require_admin_mfa = merged.require_admin_mfa,
+      require_membership_for_selection = merged.require_membership_for_selection,
+      audit_retention_years = merged.audit_retention_years;
+    if ent is not null then
+      merged_ent := jsonb_populate_record(null::public.club_entitlements,
+        (select to_jsonb(e) from public.club_entitlements e) || ent);
+      update public.club_entitlements set
+        plan = merged_ent.plan, features = merged_ent.features, billing_status = merged_ent.billing_status,
+        trial_ends_at = merged_ent.trial_ends_at, grace_ends_at = merged_ent.grace_ends_at;
+    end if;
+  exception when data_exception or integrity_constraint_violation then
+    perform private.raise_error('INVALID_INPUT', 'Invalid bootstrap settings: ' || sqlerrm);
+  end;
+end;
+$$;
+revoke execute on function private.bootstrap_apply(jsonb) from public, anon, authenticated;
+
+create function private.bootstrap_club(settings jsonb, admin_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
 begin
   perform private.begin_rpc('bootstrap_club');
   if not exists (select 1 from auth.users u where u.id = admin_user_id) then
     perform private.raise_error('NOT_FOUND', 'Admin user does not exist in auth.users.');
   end if;
-  merged := jsonb_populate_record(
-    null::public.club_settings,
-    (select to_jsonb(s) from public.club_settings s) || coalesce(settings, '{}'::jsonb));
-  update public.club_settings set
-    name = merged.name, short_name = merged.short_name,
-    primary_colour = merged.primary_colour, secondary_colour = merged.secondary_colour,
-    logo_url = merged.logo_url, favicon_url = merged.favicon_url,
-    contact_email = merged.contact_email, timezone = merged.timezone, currency = merged.currency,
-    bank_name = merged.bank_name, bank_account_name = merged.bank_account_name,
-    bank_account_number = merged.bank_account_number, bank_branch_code = merged.bank_branch_code,
-    order_ref_prefix = merged.order_ref_prefix, default_scoring_mode = merged.default_scoring_mode,
-    junior_display = merged.junior_display, default_xi_size = merged.default_xi_size,
-    require_admin_mfa = merged.require_admin_mfa,
-    require_membership_for_selection = merged.require_membership_for_selection;
+  perform private.bootstrap_apply(settings);
   -- Task 4 extends this function to grant the admin role to admin_user_id.
 end;
 $$;

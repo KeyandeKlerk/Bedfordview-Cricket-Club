@@ -1,5 +1,5 @@
 begin;
-select plan(56);
+select plan(57);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -169,6 +169,15 @@ select ok((select command like '%app.source%' from cron.job where jobname = 'mem
 update public.memberships set valid_from = now() - interval '2 years', valid_until = now() - interval '1 day' where order_id = pg_temp.oid('mj');
 select private.expire_memberships();
 select is((select status from public.memberships where order_id = pg_temp.oid('mj')), 'expired', 'expiry_marks_lapsed_membership');
+
+-- Final review (9): payment and refund take the per-player advisory lock before any membership row lock, so a
+-- concurrent payment and refund for the same player cannot deadlock.
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+    where p.oid in ('private.mark_order_paid_impl(uuid, text)'::regprocedure, 'private.refund_order_impl(uuid, text)'::regprocedure)
+      and not (strpos(p.prosrc, 'pg_advisory_xact_lock') between 1 and strpos(p.prosrc, 'for update'))),
+  null,
+  'membership_advisory_lock_precedes_row_locks');
 
 select * from finish();
 rollback;
