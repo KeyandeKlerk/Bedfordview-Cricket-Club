@@ -1,0 +1,23 @@
+name: db
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - run: supabase start
+      - run: supabase db reset
+      - run: supabase test db
+      - run: npm ci
+      - run: npm run db:lint
+      - name: Types are up to date
+        run: |
+          supabase gen types typescript --local > /tmp/t.ts
+          diff -u lib/database.types.ts /tmp/t.ts
