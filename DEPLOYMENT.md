@@ -25,31 +25,26 @@ The script guides you through creating a Supabase project, running migrations, a
 
 Go to [supabase.com](https://supabase.com) → New project. Note the project ref, URL, anon key, and service role key.
 
-### 2. Run migrations
+### 2. Apply migrations
 
-In the Supabase SQL Editor, run each file from `supabase/migrations/` in order (001 → 033). Copy-paste each file's contents and execute. Stop if any migration fails.
+> The app has not yet been migrated to the new database schema (P2); a deployment will not work end-to-end until then. Automated provisioning is also P3 work, so `scripts/provision-tenant.sh` is out of date.
 
-### 3. Configure club_config
+Link the CLI to the project and push the migrations (never use the SQL Editor):
 
-```sql
-UPDATE club_config SET
-  club_name = 'Your Club Name',
-  club_short_name = 'YCC',
-  plan = 'club',   -- or 'pro'
-  is_demo = false;
+```bash
+supabase link --project-ref <ref>
+supabase db push
 ```
+
+Locally: `npm run db:start`, then `npm run db:reset` (migrations plus the dev-only `supabase/seed.sql`).
+
+### 3. Configure the club
+
+`supabase/seed.sql` is never applied to a real project. Club settings and the first admin are set by the service-role-only function `private.bootstrap_club(settings jsonb, admin_user_id uuid)` (for example `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC"}`). Plan, features and billing status live in `club_entitlements`, writable by `service_role` only.
 
 ### 4. Create the first admin user
 
-In the Supabase Dashboard → Authentication → Users → Invite user. Then grant admin role:
-
-```sql
-INSERT INTO user_roles (user_id, role)
-VALUES ('<auth-user-uuid>', 'admin')
-ON CONFLICT (user_id, role) DO NOTHING;
-```
-
-Find the UUID: `SELECT id, email FROM auth.users;`
+In the Supabase Dashboard → Authentication → Users → Invite user, then pass that user's id to `bootstrap_club` (above), which grants the `admin` role. Later roles are granted by an admin with `select public.grant_role('<auth-user-uuid>', 'coach');` (capabilities: `admin`, `coach`, `scorer`, `shop`).
 
 ### 5. Deploy to Vercel
 
@@ -65,8 +60,7 @@ Set these environment variables when prompted:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-only) |
 | `NEXT_PUBLIC_SITE_URL` | Your deployed app URL |
-| `WEBHOOK_SECRET` | Shared secret checked by `on-selection-announced` and `on-order-paid` — must also be set as a Supabase Edge Function secret with the same value, and configured as the `x-webhook-secret` custom header on the `on-order-paid` DB Webhook |
-| `CRON_SECRET` | Shared secret for `reset-demo` (demo instances only) and `availability-deadline-reminder` crons — must also be set as a Supabase Edge Function secret with the same value |
+| `CRON_SECRET` | Shared secret for the `reset-demo` Vercel cron (demo instances only). Edge functions are retired; scheduled work runs in pg_cron. |
 
 ### 6. Verify deployment
 
@@ -102,13 +96,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEMO_SERVICE_ROLE_KEY }}
 ```
 
-## Upgrading a tenant from Club to Pro
+## Changing a tenant's plan
 
-```sql
-UPDATE club_config SET plan = 'pro', default_scoring_mode = 'professional';
-```
-
-Analytics routes and professional scoring mode activate immediately.
+Plan and feature flags are in `club_entitlements` and are changed by the operator with the service role (club admins can read but not write them). Provisioning and fleet rollout automation is P3.
 
 ## Troubleshooting
 
@@ -116,11 +106,7 @@ Analytics routes and professional scoring mode activate immediately.
 Check that `middleware.ts` is not overriding Supabase cookie options with `httpOnly: true`. The browser Supabase client must be able to read auth cookies.
 
 **`/live` not showing in-progress match**
-Check: (1) scorer has a row in `user_roles`; (2) `innings.status = 'in_progress'`; (3) `matches.status = 'in_progress'`. Fix with:
-```sql
-UPDATE matches SET status = 'in_progress'
-WHERE id IN (SELECT match_id FROM innings WHERE status = 'in_progress');
-```
+Live state comes from the `live_match_state` view (app rebuild is P2). Check that the scorer has the `scorer` capability (`select public.my_capabilities()`), holds the scoring lock, and `matches.status = 'in_progress'`.
 
 **RLS blocking data reads**
-Ensure `club_config` public read policy exists. Run: `SELECT * FROM pg_policies WHERE tablename = 'club_config';`
+Inspect policies with `select * from pg_policies where tablename = '<table>';`. Anonymous readers must use the `public_*` views for anything touching players.

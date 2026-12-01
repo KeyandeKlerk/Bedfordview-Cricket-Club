@@ -8,7 +8,9 @@ A full-featured cricket club management platform built with Next.js 15 and Supab
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FYOUR_ORG%2FYOUR_REPO&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,NEXT_PUBLIC_SITE_URL&envDescription=Required%20Supabase%20and%20site%20configuration&project-name=bcc-cricket)
 
-> After deploying, run all migrations (`supabase/migrations/001` → `033`) in your Supabase SQL Editor. See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide.
+> After deploying, apply the migrations with the Supabase CLI (`supabase db push`). See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide.
+>
+> **Status:** the database was rebuilt in P1 and the app has not yet been migrated to the new schema (P2); expect the app to be broken against it until then.
 
 ---
 
@@ -40,21 +42,21 @@ Fill in:
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `NEXT_PUBLIC_SITE_URL`
 
-### 3. Run migrations
+### 3. Apply migrations
 
-In the Supabase SQL Editor, run all files in `supabase/migrations/` in numeric order (001 → 031).
+Migrations in `supabase/migrations/` are managed by the Supabase CLI — never paste them into the SQL Editor.
+
+```bash
+npm run db:start      # local Supabase (Docker)
+npm run db:reset      # apply all migrations + dev seed (supabase/seed.sql; local only)
+supabase link --project-ref <ref> && supabase db push   # remote project
+```
+
+The app has not yet been migrated to the new schema (P2); it is expected to be broken against it until then.
 
 ### 4. Grant admin access
 
-After registering, find your auth UUID and insert a role:
-
-```sql
-SELECT id, email FROM auth.users;
-
-INSERT INTO user_roles (user_id, role)
-VALUES ('<your-uuid>', 'admin')
-ON CONFLICT (user_id, role) DO NOTHING;
-```
+The first admin is set up by `private.bootstrap_club(settings, admin_user_id)` (service role). Afterwards an admin grants roles with `select public.grant_role('<auth-user-uuid>', 'coach');` (capabilities: `admin`, `coach`, `scorer`, `shop`). Locally, the seed creates `admin@local.test` (password `Password123!`) and other personas.
 
 ### 5. Run locally
 
@@ -90,7 +92,7 @@ Add the same environment variables in the Vercel dashboard.
 - Seven analytics SQL views: `batter_bowler_matchups`, `phase_batting_stats`, `phase_bowling_stats`, `partnership_stats`, `dismissal_analysis`, `scoring_intent`, `bowling_pair_stats`
 
 ### Club management
-- Availability windows — collect player availability per weekend; edge function notifies all active players
+- Availability windows — collect player availability per weekend; a database trigger notifies all active players
 - Coach XI selection — filter by competition category, override unavailable players, announce to squad
 - Player confirmations — 1-tap accept/withdraw via `/selection/[matchId]`
 - Notifications — real-time in-app feed with idempotency-keyed deduplication
@@ -143,6 +145,7 @@ lib/
   stats/              ← Formatters and TypeScript types for stats views
 
 supabase/
-  migrations/         ← 031 migrations (run in order)
-  functions/          ← Edge functions for notifications, validation, stats refresh
+  migrations/         ← domain-ordered migrations (applied by `supabase db push` / `db reset`)
+  tests/database/     ← pgTAP tests (`npm run db:test`)
+  seed.sql            ← local/dev seed only
 ```

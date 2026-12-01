@@ -13,8 +13,11 @@ jobs:
         with:
           version: 3.4.0
       - run: supabase start
-      - run: supabase db reset
+      # Tests assume an empty club, so they run against an unseeded reset; seed.sql is verified afterwards.
+      - run: supabase db reset --no-seed
       - run: supabase test db
+      - name: Dev seed applies cleanly
+        run: supabase db reset
       - run: npm ci
       - run: npm run db:lint
       - name: Types are up to date

@@ -13,7 +13,7 @@
     "test:e2e:report": "playwright show-report",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "db:test": "supabase test db",
+    "db:test": "supabase db reset --no-seed && supabase test db",
     "db:lint": "supabase db lint --level warning --fail-on warning",
     "db:types": "supabase gen types typescript --local > lib/database.types.ts"
   },
