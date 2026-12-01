@@ -52,7 +52,7 @@ create table public.orders (
   id uuid primary key default gen_random_uuid(),
   reference text not null unique,
   user_id uuid references auth.users(id) on delete set null,
-  player_id uuid references public.players(id) on delete set null,
+  player_id uuid references public.players(id) on delete restrict,
   customer_name text not null check (btrim(customer_name) <> '' and length(customer_name) <= 120),
   customer_email text not null check (length(customer_email) <= 254),
   customer_phone text check (customer_phone is null or length(customer_phone) <= 40),
@@ -67,8 +67,11 @@ create table public.orders (
   fulfilled_at timestamptz,
   cancelled_at timestamptz,
   refunded_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
+create trigger orders_updated_at before update on public.orders
+  for each row execute function private.set_updated_at();
 create index orders_user_id_idx on public.orders (user_id);
 create index orders_player_id_idx on public.orders (player_id);
 create index orders_status_idx on public.orders (status);
@@ -106,7 +109,7 @@ create policy order_items_select on public.order_items for select to authenticat
 create table public.memberships (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users(id) on delete set null,
-  player_id uuid not null references public.players(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete restrict,
   order_id uuid references public.orders(id) on delete set null,
   tier text not null check (btrim(tier) <> ''),
   status text not null default 'pending' check (status in ('pending','active','expired','cancelled')),
@@ -115,9 +118,12 @@ create table public.memberships (
   -- A renewal records the period it superseded so a refund can restore it.
   renews_membership_id uuid references public.memberships(id) on delete set null,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   check (status not in ('active','expired') or (valid_from is not null and valid_until is not null)),
   check (valid_until is null or valid_from is null or valid_until > valid_from)
 );
+create trigger memberships_updated_at before update on public.memberships
+  for each row execute function private.set_updated_at();
 create unique index memberships_one_active_per_player on public.memberships (player_id) where status = 'active';
 create unique index memberships_order_id_key on public.memberships (order_id) where order_id is not null;
 create index memberships_user_id_idx on public.memberships (user_id);
@@ -232,6 +238,7 @@ declare
   tz_year int;
   oid uuid := gen_random_uuid();
   ref text;
+  seq_n bigint;
   token text;
   pl uuid := create_order_impl.player_id;
 begin
@@ -327,7 +334,8 @@ begin
 
   select * into s from public.club_settings limit 1;
   tz_year := extract(year from (now() at time zone s.timezone))::int;
-  ref := s.order_ref_prefix || '-' || tz_year || '-' || lpad(nextval('public.order_reference_seq')::text, 5, '0');
+  seq_n := nextval('public.order_reference_seq');
+  ref := s.order_ref_prefix || '-' || tz_year || '-' || (case when seq_n < 100000 then lpad(seq_n::text, 5, '0') else seq_n::text end);
   if uid is null then
     token := private.base64url(extensions.gen_random_bytes(32));
   end if;
@@ -509,6 +517,7 @@ declare
   o public.orders;
   note text := nullif(btrim(coalesce(reason, '')), '');
   mem public.memberships;
+  prev public.memberships;
 begin
   o := private.lock_order_for('refund_order', 'admin', order_id);
   if length(coalesce(note, '')) > 500 then
@@ -517,16 +526,27 @@ begin
   if o.status not in ('paid', 'fulfilled') then
     perform private.raise_error('INVALID_TRANSITION', 'Only a paid or fulfilled order can be refunded.');
   end if;
-  update public.orders x set status = 'refunded', refunded_at = now(), status_note = note where x.id = o.id;
   select * into mem from public.memberships m where m.order_id = o.id and m.status in ('pending','active','expired') for update;
   if found then
     perform pg_advisory_xact_lock(hashtext('membership:' || mem.player_id::text));
+    -- Only the latest membership in a renewal chain can be refunded; later renewals go first.
+    if exists (select 1 from public.memberships m where m.renews_membership_id = mem.id and m.status <> 'cancelled') then
+      perform private.raise_error('INVALID_TRANSITION', 'Refund the later renewal first.');
+    end if;
+  end if;
+  update public.orders x set status = 'refunded', refunded_at = now(), status_note = note where x.id = o.id;
+  if mem.id is not null then
     update public.memberships m set status = 'cancelled' where m.id = mem.id;
-    -- Undo a renewal: the period it superseded is valid again if it has not lapsed.
-    if mem.renews_membership_id is not null and not exists (
-         select 1 from public.memberships a where a.player_id = mem.player_id and a.status = 'active') then
-      update public.memberships m set status = 'active'
-       where m.id = mem.renews_membership_id and m.status = 'expired' and m.valid_until > now();
+    -- Undo a renewal: walk past cancelled links to the nearest live predecessor and restore it if unlapsed.
+    prev.id := mem.renews_membership_id;
+    while prev.id is not null loop
+      select * into prev from public.memberships m where m.id = prev.id;
+      exit when prev.status <> 'cancelled';
+      prev.id := prev.renews_membership_id;
+    end loop;
+    if prev.id is not null and prev.status = 'expired' and prev.valid_until > now()
+       and not exists (select 1 from public.memberships a where a.player_id = mem.player_id and a.status = 'active') then
+      update public.memberships m set status = 'active' where m.id = prev.id;
     end if;
   end if;
   perform private.notify_order(o, 'refunded', 'Order refunded', 'Order ' || o.reference || ' was refunded.');

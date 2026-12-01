@@ -1,5 +1,5 @@
 begin;
-select plan(48);
+select plan(56);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -137,6 +137,31 @@ select is((select is_member from public.player_membership_status where player_id
 select tests.authenticate_as_persona('player');
 select throws_ok($$update public.memberships set valid_until = now() + interval '50 years'$$, '42501', null, 'no_direct_membership_update');
 select tests.clear_authentication();
+
+-- renewal chain A <- B <- C: refunds only from the latest backwards, coverage right at each step
+select tests.authenticate_as_persona('other_player');
+select pg_temp.buy('ca', 'Senior membership', tests.player_id('other_player'));
+select pg_temp.buy('cb', 'Senior membership', tests.player_id('other_player'));
+select pg_temp.buy('cc', 'Senior membership', tests.player_id('other_player'));
+select tests.authenticate_as_persona('shop');
+select public.mark_order_paid(pg_temp.oid('ca'), 'A');
+select public.mark_order_paid(pg_temp.oid('cb'), 'B');
+select public.mark_order_paid(pg_temp.oid('cc'), 'C');
+select tests.authenticate_as_persona('admin');
+select tests.expect_error($$select public.refund_order(pg_temp.oid('cb'), 'x')$$, 'INVALID_TRANSITION');
+select tests.expect_error($$select public.refund_order(pg_temp.oid('ca'), 'x')$$, 'INVALID_TRANSITION');
+select lives_ok($$select public.refund_order(pg_temp.oid('cc'), 'x')$$, 'chain_refund_latest_first');
+select tests.clear_authentication();
+select is((select status from public.memberships where order_id = pg_temp.oid('cb')), 'active', 'chain_refund_c_restores_b');
+select tests.authenticate_as_persona('admin');
+select lives_ok($$select public.refund_order(pg_temp.oid('cb'), 'x')$$, 'chain_refund_b');
+select tests.clear_authentication();
+select is((select status || '/' || valid_until::text from public.memberships where order_id = pg_temp.oid('ca')),
+  'active/' || (now() + interval '1 year')::text, 'chain_refund_b_restores_a');
+select tests.authenticate_as_persona('admin');
+select lives_ok($$select public.refund_order(pg_temp.oid('ca'), 'x')$$, 'chain_refund_a');
+select tests.clear_authentication();
+select ok(not private.has_active_membership(tests.player_id('other_player')), 'chain_fully_refunded_no_membership');
 
 -- expiry cron
 select is((select schedule from cron.job where jobname = 'membership-expiry'), '30 0 * * *', 'expiry_cron_registered');

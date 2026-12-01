@@ -1,5 +1,5 @@
 begin;
-select plan(55);
+select plan(58);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -169,6 +169,21 @@ select tests.authenticate_as_anon();
 select public.get_order_by_token('wrong-' || n) from generate_series(1, 30) n;
 select tests.expect_error($$select public.get_order_by_token('wrong-31')$$, 'RATE_LIMITED');
 select tests.clear_authentication();
+
+-- players are archived, never deleted: commerce records restrict deletion (23503)
+select throws_ok($$delete from public.players where id = tests.player_id('player')$$, '23503', null, 'player_with_order_cannot_be_deleted');
+insert into public.memberships (player_id, tier) values (tests.player_id('other_player'), 'senior');
+select throws_ok($$delete from public.players where id = tests.player_id('other_player')$$, '23503', null, 'player_with_membership_cannot_be_deleted');
+
+-- reference_width_is_a_minimum: past 99999 the reference grows instead of truncating
+create temp table seq_save as select last_value, is_called from public.order_reference_seq;
+select setval('public.order_reference_seq', 99999);
+select tests.set_client_ip('10.0.0.55');
+select tests.authenticate_as_anon();
+insert into t select 'big', public.create_order(format('[{"product_id":"%s","qty":1}]', pg_temp.p('Cap'))::jsonb, '{"name":"A","email":"a@b.co"}'::jsonb)::text;
+select tests.clear_authentication();
+select matches(pg_temp.tv('big')::jsonb ->> 'reference', '^CLUB-\d{4}-100000$', 'reference_not_truncated_past_99999');
+select setval('public.order_reference_seq', (select last_value from seq_save), (select is_called from seq_save));
 
 select * from finish();
 rollback;
