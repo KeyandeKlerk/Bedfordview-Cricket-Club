@@ -48,8 +48,9 @@ as $$
     'Scorer');
 $$;
 
--- Caller must be signed in with the scorer capability (admin implies it; coach does not), club writable.
-create function private.assert_scorer()
+-- Caller must be signed in with the scorer capability (admin implies it; coach does not). Identity only:
+-- record_ball uses it alone before its read-only replay path, then checks billing itself.
+create function private.assert_scorer_capability()
 returns void
 language plpgsql
 security definer
@@ -62,6 +63,18 @@ begin
   if not private.has_capability('scorer') then
     perform private.raise_error('FORBIDDEN', 'Scoring requires the scorer capability.');
   end if;
+end;
+$$;
+
+-- Scorer capability and club writable (every scoring write).
+create function private.assert_scorer()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_scorer_capability();
   perform private.assert_writable();
 end;
 $$;
@@ -669,8 +682,9 @@ begin
 end;
 $$;
 
--- The only write path for ball_events. Order: identity/billing → Tier-2 feature → idempotent replay (no
--- further checks, so an offline replay succeeds even after the lock moved on) → match row → session row
+-- The only write path for ball_events. Order: scorer capability → idempotent replay (a read-only no-op with
+-- no further checks, so an offline replay succeeds even after the lock moved on, the club was suspended or
+-- an entitlement changed) → billing + Tier-2 feature (assert_writable) → match row → session row
 -- FOR SHARE → innings row FOR UPDATE (lock order shared with amend_match_setup and start_innings) →
 -- in-progress → expected_sequence → validation → insert. The innings FOR UPDATE serialises concurrent
 -- callers on one innings, so of two calls with the same expected_sequence exactly one succeeds.
@@ -690,6 +704,8 @@ declare
   bat_side public.team_side;
   side_size int;
   wickets int;
+  all_out boolean;
+  is_penalty boolean;
   outs uuid[];
   either_end constant public.dismissal_type[] := array['run_out', 'obstructing_field', 'retired_hurt', 'retired_out', 'timed_out']::public.dismissal_type[];
   no_ball_outs constant public.dismissal_type[] := array['run_out', 'obstructing_field', 'handled_ball']::public.dismissal_type[];
@@ -697,7 +713,7 @@ declare
   cname text;
 begin
   perform private.begin_rpc('record_ball');
-  perform private.assert_scorer();
+  perform private.assert_scorer_capability();
 
   if jsonb_typeof(record_ball_impl.ball) is distinct from 'object' then
     perform private.raise_error('INVALID_INPUT', 'ball must be a JSON object.');
@@ -710,19 +726,23 @@ begin
   if r.id is null or r.innings_id is null then
     perform private.raise_error('INVALID_INPUT', 'ball.id (client-generated uuid) and ball.innings_id are required.');
   end if;
-  if r.wagon_x is not null or r.wagon_y is not null or r.pitch_length is not null or r.pitch_line is not null
-     or r.shot_type is not null or r.bowling_type is not null or r.execution_quality is not null
-     or r.decision_quality is not null then
-    perform private.assert_writable('professional_scoring');
-  end if;
 
-  -- Idempotent replay: the stored row, unchanged, with no lock or sequence checks.
+  -- Idempotent replay: the stored row, unchanged, with no billing, feature, lock or sequence checks.
   select * into existing from public.ball_events b where b.id = r.id;
   if found then
     if existing.innings_id <> r.innings_id then
       perform private.raise_error('INVALID_INPUT', 'This ball id is already used in another innings.');
     end if;
     return existing;
+  end if;
+
+  -- A new ball is a write: club writable, and Tier-2 annotations need professional_scoring.
+  if r.wagon_x is not null or r.wagon_y is not null or r.pitch_length is not null or r.pitch_line is not null
+     or r.shot_type is not null or r.bowling_type is not null or r.execution_quality is not null
+     or r.decision_quality is not null then
+    perform private.assert_writable('professional_scoring');
+  else
+    perform private.assert_writable();
   end if;
 
   select i.match_id into mid from public.innings i where i.id = r.innings_id;
@@ -770,16 +790,21 @@ begin
   r.is_non_delivery := coalesce(r.is_non_delivery, false);
   r.penalty_to_fielding := coalesce(r.penalty_to_fielding, false);
 
-  -- Innings complete.
+  -- Innings complete. Penalty events are exempt: MCC Law 41 penalty runs may be awarded after the final
+  -- ball or wicket. Retirements are not exempt.
   bat_side := inn.batting_side;
   select count(*) into side_size from public.match_players mp
    where mp.match_id = m.id and mp.side = bat_side and not mp.is_substitute;
   wickets := (st ->> 'team_wickets')::int;
-  if (st ->> 'legal_balls')::int >= 6 * coalesce(inn.total_overs_override, m.overs_per_innings) then
-    perform private.invalid_ball('overs_complete', 'All overs in this innings have been bowled.');
-  end if;
-  if wickets >= side_size - (case when m.last_man_stands then 0 else 1 end) then
-    perform private.invalid_ball('all_out', 'The batting side is all out.');
+  all_out := wickets >= side_size - (case when m.last_man_stands then 0 else 1 end);
+  is_penalty := r.is_non_delivery and r.extras_type is not distinct from 'penalty';
+  if not is_penalty then
+    if (st ->> 'legal_balls')::int >= 6 * coalesce(inn.total_overs_override, m.overs_per_innings) then
+      perform private.invalid_ball('overs_complete', 'All overs in this innings have been bowled.');
+    end if;
+    if all_out then
+      perform private.invalid_ball('all_out', 'The batting side is all out.');
+    end if;
   end if;
 
   -- Non-deliveries: a penalty, or a retirement / timed out, with no runs.
@@ -812,9 +837,11 @@ begin
     perform private.invalid_ball('fielder_not_fielding_side', 'Fielders must be fielding-side players in this match.');
   end if;
   outs := array(select jsonb_array_elements_text(st -> 'out_player_ids')::uuid);
-  -- Last man stands: once only one batter is left, the non-striker column names the departed partner.
+  -- Once only one batter is left (last man stands, or a penalty after all out), the non-striker column
+  -- names the departed partner.
   if r.batter_id = any (outs)
-     or (r.non_striker_id = any (outs) and not (m.last_man_stands and wickets = side_size - 1)) then
+     or (r.non_striker_id = any (outs)
+         and not ((m.last_man_stands and wickets = side_size - 1) or (is_penalty and all_out))) then
     perform private.invalid_ball('batter_already_out', 'A dismissed batter cannot be at the crease.');
   end if;
 
@@ -881,7 +908,8 @@ comment on function public.record_ball(jsonb, int, uuid) is
   '(DETAIL "<reason>: text"; reasons overs_complete, all_out, non_delivery_mismatch, batter_not_batting_side, '
   'batters_not_distinct, bowler_not_fielding_side, fielder_not_fielding_side, batter_already_out, '
   'dismissed_not_at_crease, wide_dismissal, no_ball_dismissal, bye_dismissal, free_hit_dismissal, '
-  'bowler_consecutive_overs, bowler_over_limit, constraint). Penalties and retirements are '
+  'bowler_consecutive_overs, bowler_over_limit, constraint; penalties are exempt from overs_complete and '
+  'all_out). A replay also succeeds while the club is suspended. Penalties and retirements are '
   'is_non_delivery events: they never count as balls and share ball_in_over with the next delivery.';
 
 grant execute on function

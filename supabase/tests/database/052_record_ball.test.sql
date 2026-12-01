@@ -1,5 +1,5 @@
 begin;
-select plan(74);
+select plan(81);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -247,12 +247,22 @@ select is(pg_temp.err('bo', jsonb_build_object('bowler_id', pg_temp.p('bo', 'a',
 -- ── Innings complete ──
 select pg_temp.dots('oc', 6);
 select is(pg_temp.err('oc', jsonb_build_object('bowler_id', pg_temp.p('oc', 'a', 10))), 'INVALID_BALL:overs_complete', 'overs_complete_rejected');
+-- MCC Law 41: penalty runs may still be awarded after the final ball; retirements may not be recorded.
+select is(pg_temp.err('oc', jsonb_build_object('bowler_id', pg_temp.p('oc', 'a', 10), 'extras_type', 'penalty', 'extras_runs', 5,
+  'is_non_delivery', true)), 'ok', 'penalty_after_overs_complete_accepted');
+select is(pg_temp.err('oc', jsonb_build_object('bowler_id', pg_temp.p('oc', 'a', 10), 'is_non_delivery', true,
+  'dismissal_type', 'retired_out', 'dismissed_player_id', pg_temp.p('oc', 'h', 1))), 'INVALID_BALL:overs_complete', 'retirement_after_overs_complete_rejected');
 
 -- XI of 3 without last man stands: all out after 2 wickets.
 select pg_temp.rec('ao', jsonb_build_object('dismissal_type', 'bowled', 'dismissed_player_id', pg_temp.p('ao', 'h', 1)));
 select pg_temp.rec('ao', jsonb_build_object('batter_id', pg_temp.p('ao', 'h', 3), 'dismissal_type', 'bowled', 'dismissed_player_id', pg_temp.p('ao', 'h', 3)));
 select is(pg_temp.err('ao', jsonb_build_object('batter_id', pg_temp.p('ao', 'h', 2), 'non_striker_id', pg_temp.p('ao', 'h', 3))),
   'INVALID_BALL:all_out', 'all_out_rejected');
+select is(pg_temp.err('ao', jsonb_build_object('batter_id', pg_temp.p('ao', 'h', 2), 'non_striker_id', pg_temp.p('ao', 'h', 3),
+  'extras_type', 'penalty', 'extras_runs', 5, 'is_non_delivery', true)), 'ok', 'penalty_after_all_out_accepted');
+select is(pg_temp.err('ao', jsonb_build_object('batter_id', pg_temp.p('ao', 'h', 2), 'non_striker_id', pg_temp.p('ao', 'h', 3),
+  'is_non_delivery', true, 'dismissal_type', 'retired_out', 'dismissed_player_id', pg_temp.p('ao', 'h', 2))),
+  'INVALID_BALL:all_out', 'retirement_after_all_out_rejected');
 
 -- Last man stands: the last batter bats on alone; non_striker_id names the departed partner (column is NOT NULL).
 select pg_temp.rec('lms', jsonb_build_object('dismissal_type', 'bowled', 'dismissed_player_id', pg_temp.p('lms', 'h', 1)));
@@ -274,6 +284,15 @@ select tests.clear_authentication();
 update public.club_entitlements set features = features || '{"professional_scoring": true}';
 select tests.authenticate_as_persona('scorer');
 select is(pg_temp.err('pro', '{"shot_type": "drive", "pitch_length": "full"}'), 'ok', 'tier2_columns_with_feature');
+insert into t values ('t2', gen_random_uuid());
+select is((select id from public.record_ball(pg_temp.b('pro', jsonb_build_object('id', pg_temp.v('t2'), 'wagon_x', 0.2, 'wagon_y', 0.3)),
+  pg_temp.next_seq('pro'), pg_temp.v('s1'))), pg_temp.v('t2'), 'tier2_ball_recorded');
+select tests.clear_authentication();
+update public.club_entitlements set features = features - 'professional_scoring';
+select tests.authenticate_as_persona('scorer');
+-- Replay of an already-recorded annotated ball succeeds after the entitlement is removed.
+select is((select row(id, wagon_x)::text from public.record_ball(pg_temp.b('pro', jsonb_build_object('id', pg_temp.v('t2'), 'wagon_x', 0.2, 'wagon_y', 0.3)),
+  1, pg_temp.v('s1'))), row(pg_temp.v('t2'), 0.2::real)::text, 'tier2_replay_after_feature_removed');
 
 -- ── Innings / club state ──
 select tests.clear_authentication();
@@ -286,6 +305,9 @@ update public.club_entitlements set billing_status = 'suspended';
 select tests.authenticate_as_persona('scorer');
 select throws_ok(format($$select public.record_ball(%L::jsonb, %s, %L)$$, pg_temp.b('m'), pg_temp.next_seq('m'), pg_temp.v('s1')),
   'P0001', 'CLUB_SUSPENDED', 'suspended_club_rejected');
+-- Replay is a read-only no-op: it still returns the stored row while suspended.
+select is((select id from public.record_ball(pg_temp.b('m', jsonb_build_object('id', pg_temp.v('b1'))), 1, pg_temp.v('s1'))),
+  pg_temp.v('b1'), 'replay_while_suspended_returns_row');
 select tests.clear_authentication();
 update public.club_entitlements set billing_status = 'active';
 
