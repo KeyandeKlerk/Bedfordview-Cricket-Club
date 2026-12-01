@@ -72,6 +72,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  if old.role = 'admin' then
+    -- Serialise concurrent admin removals so two admins cannot revoke each other.
+    perform pg_advisory_xact_lock(hashtext('user_roles_admin'));
+  end if;
   if old.role = 'admin' and (tg_op = 'DELETE' or new.role <> 'admin' or new.user_id <> old.user_id)
      and not exists (select 1 from public.user_roles ur
                       where ur.role = 'admin' and ur.user_id <> old.user_id) then

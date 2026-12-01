@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(33);
 
 select tests.make_persona('scorer');
 select tests.make_persona('coach');
@@ -97,6 +97,8 @@ select lives_ok($$insert into public.competitions (name, season_id) select 'Leag
 select throws_ok($$insert into public.seasons (name, start_date, end_date) values ('x','2027-09-01','2028-04-30')$$, '42501', null, 'coach_cannot_write_seasons');
 select tests.authenticate_as_persona('scorer');
 select throws_ok($$insert into public.grounds (name) values ('g')$$, '42501', null, 'scorer_cannot_write_grounds');
+
+select matches(pg_get_functiondef('private.protect_last_admin()'::regprocedure), 'pg_advisory_xact_lock', 'protect_last_admin_takes_advisory_lock');
 
 select * from finish();
 rollback;
