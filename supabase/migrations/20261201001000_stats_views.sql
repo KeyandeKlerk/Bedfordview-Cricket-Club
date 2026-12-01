@@ -74,7 +74,7 @@ select s.innings_id, i.match_id, m.season_id, m.competition_id, c.category as te
        coalesce(mp.actual_batting_position,
                 (row_number() over (partition by s.innings_id order by s.first_key))::int) as actual_batting_position,
        b.runs, b.balls_faced, b.fours, b.sixes,
-       d.dismissal_type, d.commentary as dismissal_text,
+       d.dismissal_type, coalesce(d.dismissal_text, 'not out') as dismissal_text,
        coalesce(d.is_out, false) as is_out
   from seen s
   join public.innings i on i.id = s.innings_id
@@ -89,8 +89,33 @@ select s.innings_id, i.match_id, m.season_id, m.competition_id, c.category as te
       from public.ball_events e
      where e.innings_id = s.innings_id and e.batter_id = s.mp_id) b
   left join lateral (
-    select e.dismissal_type, e.commentary, private.is_team_wicket(e.dismissal_type) as is_out
+    -- dismissal_text is rebuilt from structured fields only (names via public_match_players, a substitute
+    -- fielder is just "sub"): scorer free text (commentary, substitute names) is never shown to anon and is not
+    -- even referenced here, because anon has no column privilege on it.
+    select e.dismissal_type,
+           case e.dismissal_type
+             when 'bowled' then 'b ' || bw.display_name
+             when 'caught' then
+               case when e.fielder_id = e.bowler_id then 'c & b ' || bw.display_name
+                    else 'c ' || coalesce(f1.display_name, 'sub') || ' b ' || bw.display_name end
+             when 'lbw' then 'lbw b ' || bw.display_name
+             when 'stumped' then 'st ' || coalesce(f1.display_name, 'sub') || ' b ' || bw.display_name
+             when 'hit_wicket' then 'hit wicket b ' || bw.display_name
+             when 'run_out' then 'run out ('
+               || coalesce(f1.display_name, 'sub')
+               || coalesce('/' || f2.display_name, '')
+               || ')'
+             when 'handled_ball' then 'handled the ball'
+             when 'obstructing_field' then 'obstructing the field'
+             when 'timed_out' then 'timed out'
+             when 'retired_hurt' then 'retired hurt'
+             when 'retired_out' then 'retired out'
+           end as dismissal_text,
+           private.is_team_wicket(e.dismissal_type) as is_out
       from public.ball_events e
+      left join public.public_match_players bw on bw.id = e.bowler_id
+      left join public.public_match_players f1 on f1.id = e.fielder_id
+      left join public.public_match_players f2 on f2.id = e.fielder2_id
      where e.innings_id = s.innings_id and e.dismissed_player_id = s.mp_id
      order by private.is_team_wicket(e.dismissal_type) desc, e.sequence_number desc
      limit 1) d on true;

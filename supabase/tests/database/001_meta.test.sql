@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(20);
 
 select is(
   (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity),
@@ -138,6 +138,27 @@ select is(
   null,
   'anon_name_functions_apply_junior_rule'
 );
+
+-- Final review (13): RLS without a policy silently denies everything; every public table states its policies.
+select is(
+  (select array_agg(c.relname::text order by c.relname) from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+      and not exists (select 1 from pg_policy p where p.polrelid = c.oid)),
+  null,
+  'every_public_table_has_a_policy');
+
+-- Final review (Important 1): scorer / user free text can carry junior names frozen at write time, so no
+-- anon-readable column (table or view) may be in this free-text denylist. P2: render from structured data.
+select is(
+  (select array_agg(c.relname || '.' || a.attname order by c.relname, a.attname)
+     from pg_attribute a join pg_class c on c.oid = a.attrelid
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
+      and a.attnum > 0 and not a.attisdropped
+      and has_column_privilege('anon', c.oid, a.attnum, 'select')
+      and (a.attname in ('commentary', 'penalty_reason', 'end_reason', 'note', 'notes', 'message', 'body')
+           or a.attname like '%substitute\_name')),
+  null,
+  'no_anon_readable_free_text_columns');
 
 -- Review Focus 4: every write RPC is blocked while the club is suspended (allowlist in 000_setup).
 update public.club_entitlements set billing_status = 'suspended';

@@ -1,5 +1,5 @@
 begin;
-select plan(41);
+select plan(45);
 
 -- Fixture: tests.seed_match() (see 000_setup header): a completed mini-match scored through the real RPCs.
 create temp table t (k text primary key, v uuid);
@@ -255,6 +255,24 @@ select is(
   (select player_name from public.career_batting_stats where player_id = pg_temp.sq(1)),
   'Squad P.',
   'archived_junior_shows_initial_only');
+select tests.clear_authentication();
+
+-- ── Scorer free text is never shown to anon (final review, Important 1) ──
+-- dismissal_text is rebuilt from structured fields: bowler / fielder names via public_match_players.
+select tests.authenticate_as_anon();
+select is(
+  (select array_agg(b.dismissal_text order by i.innings_number, b.actual_batting_position)
+     from public.batting_scorecard b join public.innings i on i.id = b.innings_id where b.match_id = pg_temp.m()),
+  array['b Opp 11', 'run out (Opp 3)', 'retired hurt', 'not out', 'not out', 'c Squad P5 b Squad P11', 'not out',
+        'c & b Squad P11', 'not out'],
+  'dismissal_text_built_from_structured_fields');
+select throws_ok($q$select commentary from public.ball_events limit 1$q$, '42501', null, 'anon_cannot_read_commentary');
+select throws_ok($q$select end_reason from public.innings limit 1$q$, '42501', null, 'anon_cannot_read_innings_end_reason');
+select tests.clear_authentication();
+select tests.make_persona('player');
+select tests.authenticate_as_persona('player');
+select lives_ok($q$select commentary, fielder_substitute_name, penalty_reason from public.ball_events limit 1$q$,
+  'authenticated_reads_commentary');
 select tests.clear_authentication();
 
 -- ── Meta: no stats view reads player names or the players table ──

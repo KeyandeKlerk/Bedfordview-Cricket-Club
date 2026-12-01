@@ -295,7 +295,19 @@ create policy innings_select on public.innings for select to anon, authenticated
 create policy match_players_select on public.match_players for select to authenticated using (true);
 create policy ball_events_select on public.ball_events for select to anon, authenticated using (true);
 
-grant select on public.matches, public.innings, public.ball_events to anon, authenticated;
+grant select on public.matches, public.innings, public.ball_events to authenticated;
+-- anon: every column except scorer-written free text (commentary, substitute fielder names, penalty reason,
+-- innings end reason). Free text is frozen at write time and can carry junior names, bypassing the junior display
+-- rule; anon-facing pages render from structured fields (batting_scorecard.dismissal_text is built that way).
+-- Pinned by the anon free-text denylist meta-test (001_meta).
+grant select on public.matches to anon;
+grant select (id, match_id, innings_number, batting_side, status, target, bonus_runs, is_dls, total_overs_override,
+              created_at, updated_at) on public.innings to anon;
+grant select (id, innings_id, match_id, sequence_number, over_number, ball_in_over, batter_id, non_striker_id,
+              bowler_id, runs_off_bat, extras_type, extras_runs, noball_runs_type, is_boundary_four,
+              is_boundary_six, is_non_delivery, dismissal_type, dismissed_player_id, fielder_id, fielder2_id,
+              penalty_to_fielding, wagon_x, wagon_y, pitch_length, pitch_line, shot_type, bowling_type,
+              execution_quality, decision_quality, created_at) on public.ball_events to anon;
 -- match_players exposes player_id; anon reads it only through public.public_match_players (junior display rule).
 grant select on public.match_players to authenticated;
 grant select, insert, update, delete on public.matches, public.innings, public.match_players, public.ball_events to service_role;
