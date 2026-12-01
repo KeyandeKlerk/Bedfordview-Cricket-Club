@@ -198,8 +198,12 @@ as $$ select private.submit_enquiry_impl(name, email, phone, subject, message); 
 grant execute on function private.submit_enquiry_impl(text, text, text, text, text) to anon, authenticated;
 grant execute on function public.submit_enquiry(text, text, text, text, text) to anon, authenticated;
 
--- ══ Rate limiting: trusted client-IP precedence + cleanup ═════════════════════════════════════════
+-- ══ Rate limiting: caller identity, then trusted client-IP precedence + cleanup ═══════════════════
+-- A signed-in caller is keyed on its user id ('u:<uid>'), so one account cannot dodge the limit by changing IP
+-- and many users behind one NAT / server IP do not share a budget. Anonymous callers are keyed on the client IP:
 -- Supabase's edge sets cf-connecting-ip; x-client-ip is only honoured when the edge headers are absent (local dev).
+-- P2 contract: call the anon RPCs (create_order guest, get_order_by_token, submit_enquiry) from the browser, not
+-- from Next.js server code, or every guest shares the server's IP budget.
 create or replace function private.check_rate_limit(bucket text, max_per_window int, win interval)
 returns void
 language plpgsql
@@ -218,7 +222,8 @@ begin
   exception when others then
     headers := null;
   end;
-  ip := coalesce(nullif(headers ->> 'cf-connecting-ip', ''), nullif(headers ->> 'x-real-ip', ''),
+  ip := coalesce('u:' || (select auth.uid())::text,
+                 nullif(headers ->> 'cf-connecting-ip', ''), nullif(headers ->> 'x-real-ip', ''),
                  nullif(headers ->> 'x-client-ip', ''), 'global');
   k := bucket || ':' || ip;
   ws := date_bin(win, now(), timestamptz 'epoch');

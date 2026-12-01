@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(48);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -112,6 +112,21 @@ select tests.expect_error($$select private.check_rate_limit('prec', 1, '1 hour')
 select set_config('request.headers', '{"x-real-ip":"4.4.4.4","x-client-ip":"2.2.2.2"}', true);
 select lives_ok($$select private.check_rate_limit('prec', 1, '1 hour')$$, 'rate_key_x_real_ip_beats_x_client_ip');
 select ok((select count(*) = 1 from private.rate_limits where key = 'prec:4.4.4.4'), 'rate_key_uses_real_ip_value');
+-- Final review (Important 3): a signed-in caller is keyed on its user id, whatever IP it presents.
+-- (check_rate_limit is not executable by API roles, so the JWT subject is set directly as the test superuser.)
+select set_config('request.jwt.claim.sub', tests.user_id('player')::text, true),
+       set_config('request.jwt.claims', jsonb_build_object('sub', tests.user_id('player'), 'role', 'authenticated')::text, true),
+       set_config('request.headers', '{"cf-connecting-ip":"5.5.5.5"}', true);
+select lives_ok($$select private.check_rate_limit('uid', 1, '1 hour')$$, 'rate_key_user_first_call');
+select set_config('request.headers', '{"cf-connecting-ip":"6.6.6.6"}', true);
+select tests.expect_error($$select private.check_rate_limit('uid', 1, '1 hour')$$, 'RATE_LIMITED');
+select ok((select count(*) = 1 from private.rate_limits where key = 'uid:u:' || tests.user_id('player')),
+  'rate_key_uses_user_id');
+-- An anonymous caller on the same IP is not charged to that user's budget.
+select set_config('request.jwt.claim.sub', '', true),
+       set_config('request.jwt.claims', '{"role":"anon"}', true);
+select lives_ok($$select private.check_rate_limit('uid', 1, '1 hour')$$, 'rate_key_anon_keyed_on_ip');
+select ok((select count(*) = 1 from private.rate_limits where key = 'uid:6.6.6.6'), 'rate_key_anon_uses_ip_value');
 
 select ok(exists (select 1 from cron.job where jobname = 'rate-limit-cleanup' and schedule = '15 * * * *'
   and command like '%app.source%'), 'rate_limit_cleanup_cron');
