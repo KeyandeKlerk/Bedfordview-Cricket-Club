@@ -1,8 +1,7 @@
 begin;
-select plan(52);
+select plan(56);
 
--- Membership rule (§7.13): require_membership_for_selection / MEMBERSHIP_REQUIRED / override_with_reason_succeeds
--- are tested in Task 12, when private.has_active_membership stops being a stub (a test now would be vacuous).
+-- Membership rule (§7.13) tests are at the end of this file (membership_required_when_flag_on, override_with_reason_succeeds).
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -210,6 +209,30 @@ select is((select times_selected || '/' || times_withdrawn || '/' || times_did_n
              from public.player_reliability where player_id = tests.squad_player(pg_temp.m(), 5)),
   '3/1/1/33.3', 'reliability_excludes_coach_removals_and_unconfirmed_dnp');
 select tests.clear_authentication();
+
+-- Membership rule (§7.13): off by default; when on, a pick needs an active membership or an override reason.
+select tests.clear_authentication();
+insert into t values ('mm', tests.seed_upcoming_match(11));
+create function pg_temp.mm() returns uuid language sql stable as $$ select v from t where k = 'mm' $$;
+grant execute on function pg_temp.mm() to authenticated;
+select tests.authenticate_as_persona('coach');
+select lives_ok(format($$select public.save_selection(pg_temp.mm(), '[{"player_id":"%s"}]')$$, tests.squad_player(pg_temp.mm(), 1)),
+  'membership_not_required_when_flag_off');
+select tests.clear_authentication();
+update public.club_settings set require_membership_for_selection = true;
+select tests.authenticate_as_persona('coach');
+select tests.expect_error(format($$select public.save_selection(pg_temp.mm(), '[{"player_id":"%s"}]')$$, tests.squad_player(pg_temp.mm(), 1)),
+  'MEMBERSHIP_REQUIRED');  -- membership_required_when_flag_on
+select lives_ok(format($$select public.save_selection(pg_temp.mm(), '[{"player_id":"%s","override_reason":"trial player"}]')$$, tests.squad_player(pg_temp.mm(), 1)),
+  'override_with_reason_succeeds');
+select tests.clear_authentication();
+insert into public.memberships (player_id, tier, status, valid_from, valid_until)
+  values (tests.squad_player(pg_temp.mm(), 2), 'senior', 'active', now() - interval '1 day', now() + interval '1 year');
+select tests.authenticate_as_persona('coach');
+select lives_ok(format($$select public.save_selection(pg_temp.mm(), '[{"player_id":"%s"}]')$$, tests.squad_player(pg_temp.mm(), 2)),
+  'active_membership_satisfies_requirement');
+select tests.clear_authentication();
+update public.club_settings set require_membership_for_selection = false;
 
 select * from finish();
 rollback;
