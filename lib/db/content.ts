@@ -85,12 +85,15 @@ export async function markNotificationsRead(db: Db, ids: string[]): Promise<numb
 let channelSeq = 0
 
 /** Realtime inserts for one user. Unique topic per call (realtime-js reuses channels by topic). Returns a sync unsubscribe. */
-export function subscribeNotifications(db: Db, userId: string, onInsert: (n: Notification) => void): () => void {
+/** `onStatus` reports the channel state (`SUBSCRIBED` once inserts will be delivered; `CHANNEL_ERROR` / `TIMED_OUT` / `CLOSED`). */
+export function subscribeNotifications(
+  db: Db, userId: string, onInsert: (n: Notification) => void, onStatus?: (status: string) => void,
+): () => void {
   const channel = db
     .channel(`notifications:${userId}:${++channelSeq}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
       (p) => onInsert(p.new as Notification))
-    .subscribe()
+    .subscribe((status) => onStatus?.(status))
   return () => { void db.removeChannel(channel) }
 }
 
