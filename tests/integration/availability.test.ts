@@ -3,12 +3,28 @@ import { anonDb, signInAs } from './helpers'
 import { isDbError } from '@/lib/db/errors'
 import { listSeasons } from '@/lib/db/club'
 import { listSquad } from '@/lib/db/people'
-import { listFixtures } from '@/lib/db/cricket'
+import { createFixture, deleteFixture } from '@/lib/db/cricket'
+import { listCompetitions, listGrounds, listOpponents } from '@/lib/db/club'
+import type { Db } from '@/lib/db/types'
 import {
   listWindows, createWindow, updateWindow, getWindowResponses, getMyAvailability, submitAvailability,
   getSelection, saveSelection, announceSelection, confirmSelection, withdrawSelection, reliability, membershipStatus,
 } from '@/lib/db/availability'
 import { listMyDependants } from '@/lib/db/people'
+
+/** A fresh upcoming fixture on the seeded competition, so selection tests never share state across runs. */
+async function withFreshFixture(coach: Db, fn: (matchId: string) => Promise<void>) {
+  const db = anonDb()
+  const competition = (await listCompetitions(db)).find((c) => c.name === 'Dev League')!
+  const [opponent] = await listOpponents(db)
+  const [ground] = await listGrounds(db)
+  const m = await createFixture(coach, {
+    season_id: competition.season_id, competition_id: competition.id, opponent_id: opponent.id, ground_id: ground.id,
+    match_date: new Date(Date.now() + 30 * 86400_000).toISOString(), match_format: competition.match_format,
+    scoring_mode: 'club', overs_per_innings: 20, xi_size: 11, last_man_stands: false,
+  })
+  try { await fn(m.id) } finally { await deleteFixture(await signInAs('admin'), m.id) }
+}
 
 async function seededWindowId() {
   const w = (await listWindows(await signInAs('coach'))).find((x) => x.title === 'Next fixture availability')
@@ -59,7 +75,8 @@ describe('availability', () => {
 
   it('coach_saves_and_announces', async () => {
     const coach = await signInAs('coach')
-    const [match] = await listFixtures(coach)
+    await withFreshFixture(coach, async (matchId) => {
+    const match = { id: matchId }
     const squad = (await listSquad(coach)).filter((p) => !p.is_junior)
     const picks = squad.slice(0, 3).map((p, i) => ({ player_id: p.id!, position: i + 1, override_reason: 'test' }))
     expect(await saveSelection(coach, match.id, picks)).toBe(3)
@@ -73,11 +90,13 @@ describe('availability', () => {
     expect(await announceSelection(coach, match.id)).toBe(0)
     const player = await signInAs('player')
     await expect(saveSelection(player, match.id, picks)).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
+    })
   })
 
   it('player_confirms_selection', async () => {
     const coach = await signInAs('coach')
-    const [match] = await listFixtures(coach)
+    await withFreshFixture(coach, async (matchId) => {
+    const match = { id: matchId }
     const player = await signInAs('player')
     const [mine] = (await listSquad(player)).filter((p) => p.display_name?.startsWith('Pat'))
     await saveSelection(coach, match.id, [{ player_id: mine.id!, position: 1, override_reason: 'test' }])
@@ -88,6 +107,7 @@ describe('availability', () => {
     const own = (await getSelection(player, match.id)).find((s) => s.player_id === mine.id)
     expect(own).toMatchObject({ status: 'withdrawn', withdrawn_reason: 'injured' })
     await expect(confirmSelection(player, match.id, mine.id!)).rejects.toSatisfy((e) => isDbError(e, 'INVALID_TRANSITION'))
+    })
   })
 
   it('membership_status_visible_to_coach', async () => {
