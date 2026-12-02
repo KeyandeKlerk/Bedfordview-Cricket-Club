@@ -10,10 +10,12 @@ import { useSession } from '@/components/layout/SessionProvider'
 const NAV_LINKS = [
   { href: '/fixtures', label: 'Fixtures' },
   { href: '/results',  label: 'Results' },
+  { href: '/squad',    label: 'Squad' },
   { href: '/stats',    label: 'Stats' },
   { href: '/records',  label: 'Records' },
   { href: '/news',     label: 'News' },
   { href: '/shop',     label: 'Shop' },
+  { href: '/contact',  label: 'Contact' },
 ]
 
 export interface NavClub {
@@ -401,7 +403,7 @@ export default function Nav({ club }: NavProps) {
           padding: 12px 8px 4px;
         }
 
-        @media (max-width: 1100px) {
+        @media (max-width: 1240px) {
           .nav-links, .nav-right { display: none; }
           .nav-hamburger { display: flex; }
           .nav-inner { padding: 0 16px; gap: 12px; }
