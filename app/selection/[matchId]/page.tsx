@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession } from '@/components/layout/SessionProvider'
+import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   confirmSelection, getSelection, membershipStatus, withdrawSelection,
   type MembershipStatus, type SelectionEntry,
@@ -46,6 +47,7 @@ export default function SelectionConfirmPage() {
   const { matchId } = useParams<{ matchId: string }>()
   const router = useRouter()
   const session = useSession()
+  const { readOnly } = useClubStatus()
 
   const [match, setMatch] = useState<MatchWithRefs | null>(null)
   const [selectionsByPlayer, setSelectionsByPlayer] = useState<Record<string, Selection>>({})
@@ -261,7 +263,8 @@ export default function SelectionConfirmPage() {
             <div style={{ display: 'flex', gap: 10 }}>
               <button
                 style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#fca5a5', cursor: 'pointer', fontWeight: 700 }}
-                disabled={withdrawing}
+                disabled={withdrawing || readOnly}
+                title={readOnly ? READ_ONLY_HINT : undefined}
                 onClick={handleWithdraw}
               >
                 {withdrawing ? 'Withdrawing…' : 'Yes, Withdraw'}
@@ -369,7 +372,8 @@ export default function SelectionConfirmPage() {
               ) : (
                 <button
                   className="confirm-btn"
-                  disabled={confirming}
+                  disabled={confirming || readOnly}
+                  title={readOnly ? READ_ONLY_HINT : undefined}
                   onClick={handleConfirm}
                 >
                   {confirming ? 'Confirming…' : "✅  CONFIRM I'LL PLAY"}
@@ -390,6 +394,8 @@ export default function SelectionConfirmPage() {
                 <div style={{ textAlign: 'center', marginBottom: 24 }}>
                   <button
                     style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                    disabled={readOnly}
+                    title={readOnly ? READ_ONLY_HINT : undefined}
                     onClick={() => setWithdrawConfirm(true)}
                   >
                     Withdraw from this match

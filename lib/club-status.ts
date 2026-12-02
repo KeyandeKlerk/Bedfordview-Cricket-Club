@@ -23,3 +23,20 @@ export function selectBanner(
   }
   return null
 }
+
+export type ClubState = 'ok' | 'past_due' | 'suspended'
+export type ClubStatus = { state: ClubState; graceEndsAt: string | null; readOnly: boolean }
+
+export const CLUB_OK: ClubStatus = { state: 'ok', graceEndsAt: null, readOnly: false }
+export const READ_ONLY_HINT = 'The club is read-only right now'
+
+/** Club status for the signed-in user (anon -> ok). Only `suspended` makes the app read-only. */
+export function clubStatusFrom(
+  signedIn: boolean,
+  ent: { billing_status: string; grace_ends_at: string | null } | null,
+): ClubStatus {
+  if (!signedIn || !ent) return CLUB_OK
+  if (ent.billing_status === 'suspended') return { state: 'suspended', graceEndsAt: ent.grace_ends_at, readOnly: true }
+  if (ent.billing_status === 'past_due') return { state: 'past_due', graceEndsAt: ent.grace_ends_at, readOnly: false }
+  return CLUB_OK
+}

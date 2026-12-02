@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession } from '@/components/layout/SessionProvider'
+import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   getMyAvailability, getWindow, listWindowMatches, submitAvailability,
   type AvailabilityWindow, type WindowMatch,
@@ -43,6 +44,7 @@ export default function AvailabilityPage() {
   const { windowId } = useParams<{ windowId: string }>()
   const router = useRouter()
   const session = useSession()
+  const { readOnly } = useClubStatus()
 
   const [window, setWindow] = useState<Window | null>(null)
   const [matches, setMatches] = useState<WindowMatch[]>([])
@@ -360,7 +362,8 @@ export default function AvailabilityPage() {
                 <button
                   key={status}
                   className="status-btn"
-                  disabled={isExpired || saving !== null}
+                  disabled={isExpired || readOnly || saving !== null}
+                  title={readOnly ? READ_ONLY_HINT : undefined}
                   onClick={() => submit(status)}
                   style={{
                     background: isActive ? cfg.activeBg : cfg.bg,
@@ -403,7 +406,8 @@ export default function AvailabilityPage() {
                     <button
                       className="btn btn-primary"
                       style={{ width: '100%', justifyContent: 'center' }}
-                      disabled={saving !== null}
+                      disabled={readOnly || saving !== null}
+                      title={readOnly ? READ_ONLY_HINT : undefined}
                       onClick={() => submit(saved)}
                     >
                       Save Note

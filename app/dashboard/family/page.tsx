@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession } from '@/components/layout/SessionProvider'
+import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   addDependant, getPlayerPrivate, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
   type Dependant, type PlayerPrivate,
@@ -18,6 +19,8 @@ const EMPTY_EDIT = { phone: '', email: '', emergency_contact_name: '', emergency
 export default function FamilyPage() {
   const router = useRouter()
   const { userId } = useSession()
+  const { readOnly } = useClubStatus()
+  const roTitle = readOnly ? READ_ONLY_HINT : undefined
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -212,12 +215,12 @@ export default function FamilyPage() {
 
                   {!isClaimed && (
                     <div className="fam-actions">
-                      <button className="btn btn-ghost" style={{ fontSize: 12, padding: '6px 12px' }}
+                      <button className="btn btn-ghost" style={{ fontSize: 12, padding: '6px 12px' }} disabled={readOnly} title={roTitle}
                         onClick={() => editFor === p.id ? setEditFor(null) : openEdit({ dep, priv })}>
                         {editFor === p.id ? 'Close details' : 'Edit details'}
                       </button>
                       {canClaim && (
-                        <button className="btn btn-ghost" style={{ fontSize: 12, padding: '6px 12px' }}
+                        <button className="btn btn-ghost" style={{ fontSize: 12, padding: '6px 12px' }} disabled={readOnly} title={roTitle}
                           onClick={() => setInviteFor(inviteFor === p.id ? null : p.id)}>
                           Invite to claim their own login
                         </button>
@@ -232,7 +235,7 @@ export default function FamilyPage() {
                         <input className="input" style={{ width: '100%' }} type="email" value={inviteEmail}
                           onChange={e => setInviteEmail(e.target.value)} />
                       </div>
-                      <button className="btn btn-primary" disabled={!inviteEmail.trim()} onClick={() => handleInviteClaim(p.id)}>Send invite</button>
+                      <button className="btn btn-primary" disabled={readOnly || !inviteEmail.trim()} title={roTitle} onClick={() => handleInviteClaim(p.id)}>Send invite</button>
                     </div>
                   )}
 
@@ -250,7 +253,7 @@ export default function FamilyPage() {
                         </div>
                       ))}
                       <div style={{ display: 'flex', gap: 10 }}>
-                        <button className="btn btn-primary" onClick={() => handleSaveEdit(p.id)}>Save</button>
+                        <button className="btn btn-primary" disabled={readOnly} title={roTitle} onClick={() => handleSaveEdit(p.id)}>Save</button>
                         <button className="btn btn-ghost" onClick={() => setEditFor(null)}>Cancel</button>
                       </div>
                     </div>
@@ -291,14 +294,14 @@ export default function FamilyPage() {
                 </select>
               </div>
               <div style={{ display: 'flex', gap: 10 }}>
-                <button className="btn btn-primary" disabled={saving} onClick={handleAddDependent}>
+                <button className="btn btn-primary" disabled={saving || readOnly} title={roTitle} onClick={handleAddDependent}>
                   {saving ? 'Adding…' : 'Add Child'}
                 </button>
                 <button className="btn btn-ghost" onClick={() => setShowAddForm(false)}>Cancel</button>
               </div>
             </div>
           ) : (
-            <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => setShowAddForm(true)}>
+            <button className="btn btn-primary" style={{ marginTop: 12 }} disabled={readOnly} title={roTitle} onClick={() => setShowAddForm(true)}>
               + Add Child
             </button>
           )}

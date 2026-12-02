@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { createMyPlayer } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
 import { isAdultDob, type ProfileCardState } from '@/lib/profile-state'
 
 const UNDER_18_HINT = 'A parent or guardian can add you from their account.'
@@ -12,6 +14,7 @@ const UNDER_18_HINT = 'A parent or guardian can add you from their account.'
 /** Dashboard card: create my player profile / awaiting club approval. `state` comes from profileCardState(). */
 export default function CreateProfileCard({ state }: { state: Exclude<ProfileCardState, 'none'> }) {
   const router = useRouter()
+  const { readOnly } = useClubStatus()
   const [form, setForm] = useState({ first: '', last: '', dob: '', phone: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -79,7 +82,7 @@ export default function CreateProfileCard({ state }: { state: Exclude<ProfileCar
       {input('dob', 'Date of birth', 'date')}
       {input('phone', 'Phone (optional)', 'tel')}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-        <button className="btn btn-primary" disabled={saving} onClick={submit}>{saving ? 'Creating…' : 'Create my player profile'}</button>
+        <button className="btn btn-primary" disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined} onClick={submit}>{saving ? 'Creating…' : 'Create my player profile'}</button>
         <Link href="/claim-profile" style={{ color: 'var(--blue-mid)', fontSize: 13, fontWeight: 600 }}>Claim an existing profile</Link>
       </div>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>

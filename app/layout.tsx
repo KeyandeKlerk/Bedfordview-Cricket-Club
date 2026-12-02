@@ -4,7 +4,9 @@ import Nav from '@/components/layout/Nav'
 import SessionProvider from '@/components/layout/SessionProvider'
 import { createServerDb } from '@/lib/supabase/server'
 import { getSession } from '@/lib/db/session'
-import { getClubSettings, type ClubSettingsPublic } from '@/lib/db/club'
+import { getClubSettings, getEntitlements, type ClubSettingsPublic } from '@/lib/db/club'
+import { clubStatusFrom } from '@/lib/club-status'
+import ClubStatusBanner from '@/components/layout/ClubStatusBanner'
 import { hexToRgb } from '@/lib/club-colour'
 
 export const dynamic = 'force-dynamic'
@@ -41,6 +43,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     getClubSettings(db).catch(() => null),
     getSession(db).catch(() => ({ userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] })),
   ])
+  const ent = session.userId ? await getEntitlements(db).catch(() => null) : null
+  const clubStatus = clubStatusFrom(!!session.userId, ent)
   const primary = settings?.primary_colour ?? '#2563eb'
   const highlight = HIGHLIGHT // secondary_colour is a brand accent (default yellow), not the UI sky highlight
   const club = {
@@ -80,8 +84,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {settings?.favicon_url && <link rel="icon" href={settings.favicon_url} />}
       </head>
       <body>
-        <SessionProvider session={session} club={club}>
+        <SessionProvider session={session} club={club} clubStatus={clubStatus}>
           <Nav club={club} />
+          <ClubStatusBanner />
           {children}
         </SessionProvider>
       </body>

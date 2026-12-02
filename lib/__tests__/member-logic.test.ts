@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { selectBanner } from '../club-status'
+import { selectBanner, clubStatusFrom } from '../club-status'
 import { profileCardState, isAwaitingApproval, isAdultDob } from '../profile-state'
 
 describe('selectBanner', () => {
@@ -49,5 +49,18 @@ describe('isAdultDob', () => {
   it('rejects under 18 and garbage', () => {
     expect(isAdultDob('2008-12-03', today)).toBe(false)
     expect(isAdultDob('', today)).toBe(false)
+  })
+})
+
+describe('clubStatusFrom', () => {
+  it('anon or missing entitlements -> ok', () => {
+    expect(clubStatusFrom(false, { billing_status: 'suspended', grace_ends_at: null }).state).toBe('ok')
+    expect(clubStatusFrom(true, null).readOnly).toBe(false)
+  })
+  it('suspended is read-only; past_due is not', () => {
+    expect(clubStatusFrom(true, { billing_status: 'suspended', grace_ends_at: null })).toEqual({ state: 'suspended', graceEndsAt: null, readOnly: true })
+    const p = clubStatusFrom(true, { billing_status: 'past_due', grace_ends_at: '2026-12-20T00:00:00Z' })
+    expect(p).toEqual({ state: 'past_due', graceEndsAt: '2026-12-20T00:00:00Z', readOnly: false })
+    expect(clubStatusFrom(true, { billing_status: 'active', grace_ends_at: null }).state).toBe('ok')
   })
 })

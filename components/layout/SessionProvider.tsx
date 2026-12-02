@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import type { Session } from '@/lib/db/session'
+import { CLUB_OK, type ClubStatus } from '@/lib/club-status'
 
 export interface ClubIdentity {
   name: string
@@ -11,10 +12,11 @@ export interface ClubIdentity {
 }
 
 const SessionContext = createContext<Session | null>(null)
+const ClubStatusContext = createContext<ClubStatus>(CLUB_OK)
 const ClubContext = createContext<ClubIdentity>({ name: 'Cricket Club', shortName: 'CC', logoUrl: null })
 
 /** Server-resolved session (from app/layout.tsx); refreshes server components on auth changes. */
-export default function SessionProvider({ session, club, children }: { session: Session; club: ClubIdentity; children: React.ReactNode }) {
+export default function SessionProvider({ session, club, clubStatus = CLUB_OK, children }: { session: Session; club: ClubIdentity; clubStatus?: ClubStatus; children: React.ReactNode }) {
   const router = useRouter()
 
   useEffect(() => {
@@ -28,7 +30,9 @@ export default function SessionProvider({ session, club, children }: { session: 
 
   return (
     <SessionContext.Provider value={session}>
-      <ClubContext.Provider value={club}>{children}</ClubContext.Provider>
+      <ClubContext.Provider value={club}>
+        <ClubStatusContext.Provider value={clubStatus}>{children}</ClubStatusContext.Provider>
+      </ClubContext.Provider>
     </SessionContext.Provider>
   )
 }
@@ -41,4 +45,8 @@ export function useSession(): Session {
 
 export function useClub(): ClubIdentity {
   return useContext(ClubContext)
+}
+
+export function useClubStatus(): ClubStatus {
+  return useContext(ClubStatusContext)
 }
