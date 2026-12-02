@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   getMyAvailability, getWindow, listWindowMatches, submitAvailability,
@@ -44,6 +44,7 @@ export default function AvailabilityPage() {
   const { windowId } = useParams<{ windowId: string }>()
   const router = useRouter()
   const session = useSession()
+  const club = useClub()
   const { readOnly } = useClubStatus()
 
   const [window, setWindow] = useState<Window | null>(null)
@@ -333,7 +334,7 @@ export default function AvailabilityPage() {
                   <div key={match.id} className="match-row">
                     <div className="match-row-info">
                       <div className="match-row-vs">
-                        BCC vs {match.opponent?.canonical_name ?? 'Unknown'}
+                        {club.shortName} vs {match.opponent?.canonical_name ?? 'Unknown'}
                       </div>
                       <div className="match-row-meta">
                         <span>{formatDate(match.match_date)}</span>

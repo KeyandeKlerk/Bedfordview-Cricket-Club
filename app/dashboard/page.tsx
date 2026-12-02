@@ -428,7 +428,7 @@ export default async function DashboardPage() {
                 <div className="live-card">
                   <div className="live-pill"><span className="live-dot" /> Match in progress</div>
                   <div className="live-teams">
-                    BCC <span className="live-vs">vs</span> {liveMatch.opponent?.canonical_name ?? 'Unknown'}
+                    {settings.short_name} <span className="live-vs">vs</span> {liveMatch.opponent?.canonical_name ?? 'Unknown'}
                   </div>
                   <div className="live-actions">
                     <Link href={`/matches/${liveMatch.id}`} className="btn btn-ghost">Watch Live</Link>
@@ -460,7 +460,7 @@ export default async function DashboardPage() {
                       <div className="match-card-accent" />
                       <div className="match-card-body">
                         <div className="match-card-info">
-                          <div className="match-vs">BCC vs {m.opponent?.canonical_name ?? 'TBC'}</div>
+                          <div className="match-vs">{settings.short_name} vs {m.opponent?.canonical_name ?? 'TBC'}</div>
                           <div className="match-meta">
                             {formatDate(m.match_date)}
                             <span className="match-meta-sep" />
@@ -627,7 +627,7 @@ export default async function DashboardPage() {
                       <div className="match-card-accent" style={{ background: 'linear-gradient(180deg, #0ea5e9, #6366f1)' }} />
                       <div className="match-card-body">
                         <div className="match-card-info">
-                          <div className="match-vs">BCC vs {m.opponent?.canonical_name ?? 'Unknown'}</div>
+                          <div className="match-vs">{settings.short_name} vs {m.opponent?.canonical_name ?? 'Unknown'}</div>
                           <div className="match-meta">{formatDate(m.match_date)}</div>
                         </div>
                         {m.result_text && <span className="match-result">{m.result_text}</span>}

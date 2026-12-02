@@ -87,32 +87,34 @@ export function oversDisplay(legalBalls: number): string {
 }
 
 /**
- * Produces a human-readable match result string from BCC's perspective.
- * e.g. "BCC won by 20 runs" / "BCC lost by 6 wickets" / "Match tied"
+ * Produces a human-readable match result string from our club's perspective.
+ * e.g. "LDCC won by 20 runs" / "LDCC lost by 6 wickets" / "Match tied"
  *
  * @param inn1Runs      - first innings total runs
  * @param inn2Runs      - second innings total runs
  * @param inn2Wickets   - wickets fallen in second innings
- * @param bccBattedSecond - true if BCC was the chasing side
+ * @param bccBattedSecond - true if our club was the chasing side
+ * @param ourName       - our club's display name (club_settings.short_name)
  */
 export function deriveResultText(
   inn1Runs: number,
   inn2Runs: number,
   inn2Wickets: number,
   bccBattedSecond: boolean,
+  ourName = 'Our team',
 ): string {
   const target = inn1Runs + 1
   if (inn2Runs >= target) {
     const w = 10 - inn2Wickets
     return bccBattedSecond
-      ? `BCC won by ${w} wicket${w !== 1 ? 's' : ''}`
-      : `BCC lost by ${w} wicket${w !== 1 ? 's' : ''}`
+      ? `${ourName} won by ${w} wicket${w !== 1 ? 's' : ''}`
+      : `${ourName} lost by ${w} wicket${w !== 1 ? 's' : ''}`
   }
   if (inn2Runs === inn1Runs) return 'Match tied'
   const r = inn1Runs - inn2Runs
   return bccBattedSecond
-    ? `BCC lost by ${r} run${r !== 1 ? 's' : ''}`
-    : `BCC won by ${r} run${r !== 1 ? 's' : ''}`
+    ? `${ourName} lost by ${r} run${r !== 1 ? 's' : ''}`
+    : `${ourName} won by ${r} run${r !== 1 ? 's' : ''}`
 }
 
 // ── STRIKE ROTATION ───────────────────────────────────────────────────────────

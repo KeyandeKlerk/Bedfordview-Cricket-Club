@@ -41,7 +41,7 @@ function detectHatTricks(balls: BallEvent[]): Set<string> {
   return ht
 }
 
-async function getResultData(matchId: string) {
+async function getResultData(matchId: string, ourName: string) {
   const db = await createServerDb()
   const [match, card, article] = await Promise.all([
     getMatch(db, matchId),
@@ -72,7 +72,7 @@ async function getResultData(matchId: string) {
     const s1 = inningsWithState[0].state
     const s2 = inningsWithState[1].state
     const inn2Side = inningsWithState[1].inn.batting_side
-    resultText = deriveResultText(s1.totalRuns, s2.totalRuns, s2.wickets, inn2Side === match.our_team_side)
+    resultText = deriveResultText(s1.totalRuns, s2.totalRuns, s2.wickets, inn2Side === match.our_team_side, ourName)
   }
 
   return { match: { ...match, result_text: resultText }, inningsWithState, playerNameMap, article }
@@ -81,7 +81,9 @@ async function getResultData(matchId: string) {
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const db = await createServerDb()
-  const [settings, session, result] = await Promise.allSettled([getClubSettings(db), getSession(db), getResultData(id)])
+  const settingsP = getClubSettings(db)
+  const ourName = settingsP.then(st => st.short_name, () => 'Our team')
+  const [settings, session, result] = await Promise.allSettled([settingsP, getSession(db), ourName.then(n => getResultData(id, n))])
   if (result.status === 'rejected') notFound()
   const clubShortName = settings.status === 'fulfilled' ? settings.value.short_name : 'CC'
   const canEdit = session.status === 'fulfilled' && session.value.capabilities.includes('admin')

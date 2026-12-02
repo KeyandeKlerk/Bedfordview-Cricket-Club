@@ -148,7 +148,6 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 - Realtime helpers have no SUBSCRIBED readiness signal (tests wait on UI evidence instead).
 
 **Pages / UX**
-- Hard-coded "BCC" labels remain (dashboard, availability, selection, scorer setup/toss/penalty notices) — not caught by `no-hardcoded-club.test.ts` (it checks "Bedfordview" and "BCC-" only). Use `club_settings.short_name`. (P3-1)
 - Public `/matches/[id]` header does not name the opposition; `list_scorers` shows every scorer without a player profile as "Scorer" (indistinguishable in the handover list).
 - Admin nav can be stale after a soft navigation (`x-pathname` in a shared layout); a shop + coach user at aal1 is sent from the hub to MFA; audit "load more" race and hard-coded table list; deactivated vs never-activated players both shown as pending; invite error detail lost.
 - Article editor text is not locked while read-only (save is disabled); `/live` keeps polling while the tab is hidden; notification bell count does not drop when notifications are read elsewhere; N+1 `getPlayerPrivate` on the family page; availability error shown under "No Player Profile".
@@ -156,7 +155,7 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 
 **Tests / tooling**
 - CRUD tests missing for competition/ground/opponent deletes and the `seasonId` filter; non-owner reliability/membership RLS test; csv row test order-dependent.
-- E2E membership journey assumes a fresh `npm run db:reset` (the seeded player starts without a membership). Locally only one `next dev` can run per checkout — use `E2E_PROD=1` with a build when another dev server is up.
+- Locally only one `next dev` can run per checkout — use `E2E_PROD=1` with a build when another dev server is up.
 
 ## P2 — Application fixes (on the new schema)
 
@@ -199,13 +198,13 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 | P2-35 | Low | | Very large page files (900–1100 lines) — admin players/availability/orders/products, shop. | `app/admin/**`, `app/(public)/shop` | Split into components as touched. | Open | |
 | P2-36 | Low | | Maiden rule: engine says byes break a maiden; MCC Laws say they don't. | `engine.ts:436` | Align engine + views with Laws; test. | Open | |
 | P2-37 | Low | | DLS is a simplified formula, always sets `is_dls`. | scorer | Label "approximate" or integrate proper resource table; separate "revise target" from DLS. | Open | |
-| P2-38 | Medium | | E2E tests mock Supabase entirely → RLS, API auth, checkout never exercised. | `tests/e2e` | Add integration tier against local Supabase (`supabase start`) for critical flows. | Done | Mocked suite deleted; 16 Playwright journeys run against the real seeded local stack (personas via `/login`, fixtures via `lib/db`, Mailpit for auth email), plus the `lib/db` integration tier; CI runs both on `supabase start` + `db reset`. `2dbd8d1` |
+| P2-38 | Medium | | E2E tests mock Supabase entirely → RLS, API auth, checkout never exercised. | `tests/e2e` | Add integration tier against local Supabase (`supabase start`) for critical flows. | Done | CI also runs `npm run check:bundle` (no service-role code/key in client bundles) after the build. Mocked suite deleted; 16 Playwright journeys run against the real seeded local stack (personas via `/login`, fixtures via `lib/db`, Mailpit for auth email), plus the `lib/db` integration tier; CI runs both on `supabase start` + `db reset`. `2dbd8d1` |
 
 ## P3 — SaaS layer
 
 | ID | Sev | Finding / need | Fix | Status | Resolution |
 |----|-----|----------------|-----|--------|------------|
-| P3-1 | High | Hard-coded Bedfordview / "BCC-" references across ~20 files (login, contact, orders, OG images, report generator, CSV). | Every club-specific string from club settings; lint rule / test that greps for "Bedfordview". | In progress | P2a: club name, colours, contact, bank details and order prefix come from `club_settings`; `lib/__tests__/no-hardcoded-club.test.ts` fails on "Bedfordview"/"BCC-" in `app/`, `components/`, `lib/` (`eaf14fc`). Remaining: hard-coded "BCC" labels (see P2a follow-ups). |
+| P3-1 | High | Hard-coded Bedfordview / "BCC-" references across ~20 files (login, contact, orders, OG images, report generator, CSV). | Every club-specific string from club settings; lint rule / test that greps for "Bedfordview". | In progress | P2a: club name, colours, contact, bank details and order prefix come from `club_settings`; `lib/__tests__/no-hardcoded-club.test.ts` fails on "Bedfordview"/"BCC-" in `app/`, `components/`, `lib/` (`eaf14fc`). Task 16 review: remaining "BCC" labels (dashboard, availability, selection, scorer, result text) now use `club_settings.short_name`, and the guard test matches `\bBCC\b`. Remaining P3 scope: provisioning-time branding defaults. |
 | P3-2 | High | Provisioning is manual / old script assumes dashboard steps. | `scripts/provision-club` (Supabase Management API + Vercel API): project, secrets, Vault, migrations, first admin, domain. Idempotent. | Open | |
 | P3-3 | High | No fleet rollout of migrations/app updates. | GitHub Action: migrate each club project (from a fleet manifest), staged (canary club first), halt on failure. | Open | |
 | P3-4 | Medium | Entitlements (feature tiers) need operator-only control. | `club_entitlements` (P1) + `hasFeature()` server helper; UI shows upgrade prompt. | Open | |

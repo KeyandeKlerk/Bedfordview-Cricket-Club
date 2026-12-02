@@ -204,7 +204,7 @@ export default function ClubSettingsPage() {
                   </div>
                   <div>
                     <label className="field-label" htmlFor="s-short">Short Name / Abbreviation</label>
-                    <input id="s-short" className="settings-input" placeholder="e.g. BCC" value={form.short_name} maxLength={10} onChange={e => set('short_name', e.target.value)} />
+                    <input id="s-short" className="settings-input" placeholder="e.g. ABC CC" value={form.short_name} maxLength={10} onChange={e => set('short_name', e.target.value)} />
                   </div>
                 </div>
               </div>
@@ -274,7 +274,7 @@ export default function ClubSettingsPage() {
                       className="preview-stat"
                       style={{ background: form.primary_colour, color: '#ffffff' }}
                     >
-                      {form.short_name || 'BCC'} 142/6
+                      {form.short_name || 'Club'} 142/6
                     </span>
                     <span
                       className="preview-stat"

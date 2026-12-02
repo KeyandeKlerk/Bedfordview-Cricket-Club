@@ -40,7 +40,7 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
 
   if (!resultText && states.length === 2) {
     const [s1, s2] = states
-    resultText = deriveResultText(s1.total_runs ?? 0, s2.total_runs ?? 0, s2.wickets ?? 0, s2.batting_side === match?.our_team_side)
+    resultText = deriveResultText(s1.total_runs ?? 0, s2.total_runs ?? 0, s2.wickets ?? 0, s2.batting_side === match?.our_team_side, clubShort)
   }
 
   return new ImageResponse(

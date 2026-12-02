@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 const ROOT = path.resolve(__dirname, '..', '..')
 const DIRS = ['app', 'components', 'lib']
 const SKIP_DIRS = new Set(['__tests__', 'node_modules', '.next'])
-const PATTERN = /Bedfordview|BCC-/
+// Club identity comes from club_settings (short_name/name). Tests, docs, migrations and the seed are not scanned.
+const PATTERN = /Bedfordview|\bBCC\b/
 const CODE = /\.(ts|tsx|js|jsx|css)$/
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -21,7 +22,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('no hard-coded club identity', () => {
-  it('app/, components/ and lib/ contain no "Bedfordview" or "BCC-" strings', () => {
+  it('app/, components/ and lib/ contain no "Bedfordview" or "BCC" club labels', () => {
     const hits: string[] = []
     for (const d of DIRS) {
       for (const file of walk(path.join(ROOT, d))) {

@@ -16,7 +16,7 @@ import {
   type BallPatch, type BallRow, type ScorerInnings,
 } from '@/lib/db/scoring'
 import { clearQueue, enqueueBall, flushQueue, listQueued, pendingCount, resequenceQueue } from '@/lib/offline/queue'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClub, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { useScorerLock } from './useScorerLock'
 import {
@@ -188,6 +188,7 @@ function ScorerShellInner({
 
   const db = useMemo(() => createBrowserDb(), [])
   const club = useClubStatus()
+  const ourName = useClub().shortName
   const [matchStatus, setMatchStatus] = useState(match.status ?? 'upcoming')
   const finished = matchStatus === 'completed' || matchStatus === 'abandoned'
   // Lock lifecycle (§7.6): acquire on mount, renew every 30 s, release on pagehide/unmount.
@@ -710,11 +711,11 @@ function ScorerShellInner({
 
   // ── PHASE: setup_bcc_xi ───────────────────────────────────────
   if (phase === 'setup_bcc_xi') {
-    if (!canWrite) return readOnlySetup(1, 'BCC XI')
+    if (!canWrite) return readOnlySetup(1, `${ourName} XI`)
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={1} title="BCC XI" />
+        <SetupPhaseHeader step={1} title={`${ourName} XI`} />
         <SetupBccXi
           matchId={match.id}
           ourSide={match.our_team_side}
@@ -813,7 +814,7 @@ function ScorerShellInner({
             {(['home', 'away'] as const).map(side => (
               <button key={side} className={tossWonBy === side ? 'btn btn-primary' : 'btn btn-ghost'} disabled={matchStarted}
                 onClick={() => setTossWonBy(side)} style={{ flex: 1, justifyContent: 'center', minHeight: 52, fontSize: 15 }}>
-                {side === match.our_team_side ? 'BCC (us)' : 'Opposition'}
+                {side === match.our_team_side ? `${ourName} (us)` : 'Opposition'}
               </button>
             ))}
           </div>
@@ -834,7 +835,7 @@ function ScorerShellInner({
         {/* Summary pill — confirms the selection before proceeding */}
         {tossWonBy && tossDecision && (
           <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 20, fontSize: 14, color: 'var(--text)' }}>
-            {tossWonBy === match.our_team_side ? 'BCC' : 'Opposition'} won the toss and elected to <strong>{tossDecision}</strong>.
+            {tossWonBy === match.our_team_side ? ourName : 'Opposition'} won the toss and elected to <strong>{tossDecision}</strong>.
           </div>
         )}
 
@@ -928,7 +929,7 @@ function ScorerShellInner({
             Select Openers
           </div>
           <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>
-            Batting: <strong style={{ color: 'var(--text)' }}>{battingSide === match.our_team_side ? 'BCC' : 'Opposition'}</strong>
+            Batting: <strong style={{ color: 'var(--text)' }}>{battingSide === match.our_team_side ? ourName : 'Opposition'}</strong>
           </div>
         </div>
 
@@ -1435,7 +1436,7 @@ function ScorerShellInner({
     const fieldingSide = innings.batting_side === 'home' ? 'away' : 'home'
     const r = await runWrite(() => awardPenaltyRuns(db, match.id, fieldingSide, 5, reason, lock.sessionId()))
     if (r.ok) {
-      setNotice(`5 penalty runs awarded to ${fieldingSide === match.our_team_side ? 'BCC' : (match.opponentName ?? 'Opponents')}.`)
+      setNotice(`5 penalty runs awarded to ${fieldingSide === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')}.`)
       if (innings.innings_number === 1) void loadNextInnings(1)
     }
   }
@@ -2172,8 +2173,8 @@ function ScorerShellInner({
 
       {showPenaltyModal && innings && (
         <PenaltyModal
-          battingTeamName={innings.batting_side === match.our_team_side ? 'BCC' : (match.opponentName ?? 'Opponents')}
-          fieldingTeamName={innings.batting_side !== match.our_team_side ? 'BCC' : (match.opponentName ?? 'Opponents')}
+          battingTeamName={innings.batting_side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')}
+          fieldingTeamName={innings.batting_side !== match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')}
           onConfirm={handlePenalty}
           onClose={() => setShowPenaltyModal(false)}
           fieldingDisabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}

@@ -484,7 +484,7 @@ describe('setup', () => {
           innings={null} initialBalls={[]} allPlayers={[]} availablePlayers={roster} />
       )
     })
-    // BCC XI: short side of 8
+    // Our XI: short side of 8
     fireEvent.click(screen.getByTestId('short-side'))
     const boxes = screen.getAllByRole('checkbox').filter(b => b.getAttribute('data-testid') !== 'short-side')
     for (const b of boxes.slice(0, 8)) fireEvent.click(b)
@@ -499,7 +499,7 @@ describe('setup', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
     // Toss
-    fireEvent.click(screen.getByRole('button', { name: 'BCC (us)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'TCC (us)' }))
     fireEvent.click(screen.getByRole('button', { name: 'bat' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
     // Openers

@@ -124,6 +124,7 @@ npm run dev                  # Dev server at http://localhost:3000
 npm run build && npm start   # Production build + serve
 npm run lint                 # ESLint
 npx tsc --noEmit             # Typecheck
+npm run check:bundle         # After a build: no service-role code or key in client bundles
 ```
 
 ### Tests
@@ -138,7 +139,8 @@ npx tsc --noEmit             # Typecheck
 E2E starts the app on port 3100 (`next dev`; with `E2E_PROD=1` or in CI it serves `npm run build` output) and signs
 in the seeded personas through the real login page. Only one `next dev` can run per checkout — if one is already
 running, use `npm run build && E2E_PROD=1 npx playwright test`. CI (`.github/workflows/ci.yml`) runs unit, lint +
-typecheck, integration and e2e (the last two against a fresh `supabase start` + `db reset`); `db.yml` runs pgTAP,
+typecheck, integration and e2e (the last two against a fresh `supabase start` + `db reset`; the client-bundle check runs
+after the e2e build); `db.yml` runs pgTAP,
 schema lint and the types drift check.
 
 ---

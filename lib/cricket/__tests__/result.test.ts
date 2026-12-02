@@ -205,29 +205,29 @@ describe('computeMatchResult — margin field exclusivity', () => {
 
 describe('deriveResultText — BCC batted first (bccBattedSecond=false)', () => {
   it('BCC won by 50 runs', () => {
-    expect(deriveResultText(200, 150, 10, false)).toBe('BCC won by 50 runs')
+    expect(deriveResultText(200, 150, 10, false, 'BCC')).toBe('BCC won by 50 runs')
   })
 
   it('BCC won by 1 run — singular "run"', () => {
-    expect(deriveResultText(100, 99, 10, false)).toBe('BCC won by 1 run')
+    expect(deriveResultText(100, 99, 10, false, 'BCC')).toBe('BCC won by 1 run')
   })
 
   it('BCC won by 2 runs — plural "runs"', () => {
-    expect(deriveResultText(100, 98, 10, false)).toBe('BCC won by 2 runs')
+    expect(deriveResultText(100, 98, 10, false, 'BCC')).toBe('BCC won by 2 runs')
   })
 
   it('BCC lost by 6 wickets (opponent chased: inn2 >= target)', () => {
     // inn1=100, inn2=101, inn2Wickets=4 → 10-4=6 wickets remaining → opponent won by 6
-    expect(deriveResultText(100, 101, 4, false)).toBe('BCC lost by 6 wickets')
+    expect(deriveResultText(100, 101, 4, false, 'BCC')).toBe('BCC lost by 6 wickets')
   })
 
   it('BCC lost by 1 wicket — singular "wicket"', () => {
     // inn2Wickets=9 → 10-9=1 wicket remaining
-    expect(deriveResultText(100, 101, 9, false)).toBe('BCC lost by 1 wicket')
+    expect(deriveResultText(100, 101, 9, false, 'BCC')).toBe('BCC lost by 1 wicket')
   })
 
   it('BCC lost by 10 wickets', () => {
-    expect(deriveResultText(100, 101, 0, false)).toBe('BCC lost by 10 wickets')
+    expect(deriveResultText(100, 101, 0, false, 'BCC')).toBe('BCC lost by 10 wickets')
   })
 })
 
@@ -236,27 +236,27 @@ describe('deriveResultText — BCC batted first (bccBattedSecond=false)', () => 
 describe('deriveResultText — BCC batted second (bccBattedSecond=true)', () => {
   it('BCC won by 4 wickets (BCC chased successfully)', () => {
     // inn1=150, inn2=151, inn2Wickets=6 → 10-6=4 wickets remaining
-    expect(deriveResultText(150, 151, 6, true)).toBe('BCC won by 4 wickets')
+    expect(deriveResultText(150, 151, 6, true, 'BCC')).toBe('BCC won by 4 wickets')
   })
 
   it('BCC won by 1 wicket — singular', () => {
-    expect(deriveResultText(150, 151, 9, true)).toBe('BCC won by 1 wicket')
+    expect(deriveResultText(150, 151, 9, true, 'BCC')).toBe('BCC won by 1 wicket')
   })
 
   it('BCC won by 10 wickets', () => {
-    expect(deriveResultText(150, 151, 0, true)).toBe('BCC won by 10 wickets')
+    expect(deriveResultText(150, 151, 0, true, 'BCC')).toBe('BCC won by 10 wickets')
   })
 
   it('BCC lost by 30 runs (BCC failed chase)', () => {
-    expect(deriveResultText(200, 170, 10, true)).toBe('BCC lost by 30 runs')
+    expect(deriveResultText(200, 170, 10, true, 'BCC')).toBe('BCC lost by 30 runs')
   })
 
   it('BCC lost by 1 run — singular', () => {
-    expect(deriveResultText(100, 99, 10, true)).toBe('BCC lost by 1 run')
+    expect(deriveResultText(100, 99, 10, true, 'BCC')).toBe('BCC lost by 1 run')
   })
 
   it('BCC lost by 2 runs — plural', () => {
-    expect(deriveResultText(100, 98, 10, true)).toBe('BCC lost by 2 runs')
+    expect(deriveResultText(100, 98, 10, true, 'BCC')).toBe('BCC lost by 2 runs')
   })
 })
 
@@ -264,11 +264,11 @@ describe('deriveResultText — BCC batted second (bccBattedSecond=true)', () => 
 
 describe('deriveResultText — tie', () => {
   it('returns "Match tied" when inn2Runs === inn1Runs (BCC batted first)', () => {
-    expect(deriveResultText(100, 100, 8, false)).toBe('Match tied')
+    expect(deriveResultText(100, 100, 8, false, 'BCC')).toBe('Match tied')
   })
 
   it('returns "Match tied" when inn2Runs === inn1Runs (BCC batted second)', () => {
-    expect(deriveResultText(100, 100, 8, true)).toBe('Match tied')
+    expect(deriveResultText(100, 100, 8, true, 'BCC')).toBe('Match tied')
   })
 })
 
@@ -277,15 +277,22 @@ describe('deriveResultText — tie', () => {
 describe('deriveResultText — target boundary conditions', () => {
   it('inn2Runs === inn1Runs is a tie, not a win (target = inn1Runs + 1)', () => {
     // Target is 101. inn2Runs=100 does not reach 101 → tie, not win.
-    expect(deriveResultText(100, 100, 5, true)).toBe('Match tied')
+    expect(deriveResultText(100, 100, 5, true, 'BCC')).toBe('Match tied')
   })
 
   it('inn2Runs === inn1Runs + 1 is a chase win (exactly meets target)', () => {
     // Target is 101. inn2Runs=101 meets target → chase win.
-    expect(deriveResultText(100, 101, 5, true)).toBe('BCC won by 5 wickets')
+    expect(deriveResultText(100, 101, 5, true, 'BCC')).toBe('BCC won by 5 wickets')
   })
 
   it('inn2Runs one short of inn1Runs is a team1 win by 1 run, not a tie', () => {
-    expect(deriveResultText(100, 99, 10, false)).toBe('BCC won by 1 run')
+    expect(deriveResultText(100, 99, 10, false, 'BCC')).toBe('BCC won by 1 run')
+  })
+})
+
+describe('deriveResultText — club name', () => {
+  it('uses the club short name passed in, with a neutral default', () => {
+    expect(deriveResultText(200, 150, 10, false, 'LDCC')).toBe('LDCC won by 50 runs')
+    expect(deriveResultText(200, 150, 10, false)).toBe('Our team won by 50 runs')
   })
 })

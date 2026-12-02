@@ -1,4 +1,5 @@
 'use client'
+import { useClub } from '@/components/layout/SessionProvider'
 import { useState } from 'react'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize = 11, initialPlayerIds, initialShortSide = false, onComplete }: Props) {
+  const { shortName } = useClub()
   const isPrePopulated = !initialPlayerIds?.length && availablePlayers.some(p => p._preselected)
 
   const initialSelected = new Set(
@@ -86,7 +88,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
     <div style={{ paddingTop: 'var(--nav-h)', maxWidth: 560, margin: '0 auto', padding: '60px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: isPrePopulated ? 8 : 20 }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', margin: 0 }}>
-          BCC XI
+          {shortName} XI
         </h2>
         {selected.size > 0 && (
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--lime)' }}>{selected.size}/{xiSize}</span>

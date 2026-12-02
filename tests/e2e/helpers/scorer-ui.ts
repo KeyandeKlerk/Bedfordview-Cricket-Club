@@ -25,7 +25,7 @@ export async function setUpTwoASide(page: Page, home: [string, string], away: [s
   for (let i = 0; i < 4; i++) await selects.nth(i).selectOption({ index: (i % 2) + 1 })
   await page.getByRole('button', { name: 'Continue →' }).click()
 
-  await page.getByRole('button', { name: 'BCC (us)' }).click()
+  await page.getByRole('button', { name: 'LDCC (us)' }).click() // seeded club short name
   await page.getByRole('button', { name: 'bat', exact: true }).click()
   await page.getByRole('button', { name: 'Continue →' }).click()
 

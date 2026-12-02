@@ -143,6 +143,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Client bundle has no service-role code or secrets
+        run: npm run check:bundle
+
       - name: E2E tests
         # CI=true: playwright.config.ts serves the production build (`npm run start -p 3100`).
         run: npx playwright test

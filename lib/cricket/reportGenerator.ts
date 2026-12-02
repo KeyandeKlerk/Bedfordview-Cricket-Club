@@ -206,7 +206,7 @@ export function generateMatchReport(summary: MatchSummary): string {
 
   if (innings.length === 0) return p1
 
-  // Determine which innings is BCC's
+  // Determine which innings is our club's
   const bccInn = innings.find(i => i.battingSide === ourTeamSide)
   const oppInn = innings.find(i => i.battingSide !== ourTeamSide)
 

@@ -25,7 +25,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  retries: 0, // specs are serial and create state: a retry would mask the first failure
   workers: 1,
   reporter: [['html', { open: 'never' }], ['list']],
   timeout: 90_000,

@@ -15,6 +15,7 @@ npm run build             # Production build
 npm run start             # Serve the production build
 npm run lint              # ESLint (0 errors expected; CI gate)
 npx tsc --noEmit          # Typecheck (CI gate)
+npm run check:bundle      # After a build: fail if service-role code/keys reached .next/static (CI gate)
 ```
 
 ### Test tiers
@@ -27,7 +28,7 @@ npm run test:e2e:ui / test:e2e:report                 # Playwright UI / last HTM
 npm run db:test && npm run db:reset                   # pgTAP (resets WITHOUT seed), then restore the dev seed
 ```
 - **Integration** (`vitest.integration.config.ts`) signs in as seeded personas via `tests/integration/helpers.ts` (`signInAs`, `anonDb`, `serviceDb`, `loadAdminEnv` — always the local stack from `supabase status`).
-- **E2E** (`playwright.config.ts`) serves the app on **port 3100** (`next dev` locally; `npm run start` when `CI` or `E2E_PROD=1` — run `npm run build` first) with env from `supabase status`, and reuses a healthy server already on :3100 outside CI. Only one `next dev` may run per checkout: if another is running, use `npm run build && E2E_PROD=1 npx playwright test`. `auth.setup.ts` signs every persona in through `/login` and saves `tests/e2e/.auth/<persona>.json` (gitignored); project `anon` runs `tests/e2e/anon/**`, each persona project runs `tests/e2e/<persona>/**` with that storageState (journeys open extra contexts via `authFile(persona)`; pass `ANON_STATE` for an anonymous context — `browser.newContext()` otherwise inherits the project's session). The suite is serial (`workers: 1`); mutating specs create fresh fixtures through `lib/db` (`tests/e2e/helpers/{db,cricket}.ts`), never mutate seeded rows, and restore any `club_settings` / `club_entitlements` they change. Auth emails go to the stack's Mailpit (`tests/e2e/helpers/mail.ts`). Wait on UI evidence, never fixed sleeps; the scorer's 400ms tap debounce is cleared with Playwright's clock (`tests/e2e/helpers/scorer-ui.ts`).
+- **E2E** (`playwright.config.ts`) serves the app on **port 3100** (`next dev` locally; `npm run start` when `CI` or `E2E_PROD=1` — run `npm run build` first) with env from `supabase status`, and reuses a healthy server already on :3100 outside CI. Only one `next dev` may run per checkout: if another is running, use `npm run build && E2E_PROD=1 npx playwright test`. `auth.setup.ts` signs every persona in through `/login` and saves `tests/e2e/.auth/<persona>.json` (gitignored); project `anon` runs `tests/e2e/anon/**`, each persona project runs `tests/e2e/<persona>/**` with that storageState (journeys open extra contexts via `authFile(persona)`; pass `ANON_STATE` for an anonymous context — `browser.newContext()` otherwise inherits the project's session). The suite is serial (`workers: 1`, no retries); mutating specs create fresh fixtures through `lib/db` (`tests/e2e/helpers/{db,cricket}.ts`), never mutate seeded rows, and restore any `club_settings` / `club_entitlements` they change. Auth emails go to the stack's Mailpit (`tests/e2e/helpers/mail.ts`). Wait on UI evidence, never fixed sleeps; the scorer's 400ms tap debounce is cleared with Playwright's clock (`tests/e2e/helpers/scorer-ui.ts`).
 
 ## Environment Setup
 

@@ -58,7 +58,10 @@ export const cricket = {
 export const browser = { createBrowserDb: () => fakeDb }
 
 export const club: { status: ClubStatus } = { status: CLUB_OK }
-export const sessionProvider = { useClubStatus: () => club.status }
+export const sessionProvider = {
+  useClubStatus: () => club.status,
+  useClub: () => ({ name: 'Test Cricket Club', shortName: 'TCC', logoUrl: null }),
+}
 
 /** Restore default implementations after `vi.clearAllMocks()`-style resets between tests. */
 export function resetScorerMocks() {

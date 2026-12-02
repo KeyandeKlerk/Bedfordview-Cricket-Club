@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   confirmSelection, getSelection, membershipStatus, withdrawSelection,
@@ -47,6 +47,7 @@ export default function SelectionConfirmPage() {
   const { matchId } = useParams<{ matchId: string }>()
   const router = useRouter()
   const session = useSession()
+  const club = useClub()
   const { readOnly } = useClubStatus()
 
   const [match, setMatch] = useState<MatchWithRefs | null>(null)
@@ -282,7 +283,7 @@ export default function SelectionConfirmPage() {
           <div className="container">
             <div className="sel-eyebrow">Team Selection</div>
             <h1 className="sel-title">
-              BCC vs {match?.opponent?.canonical_name ?? '—'}
+              {club.shortName} vs {match?.opponent?.canonical_name ?? '—'}
             </h1>
             <div className="sel-sub">
               {match && `${formatDate(match.match_date)} · ${formatTime(match.match_date)}`}
