@@ -82,12 +82,12 @@ async function remove(id: string): Promise<void> {
   }
 }
 
-/** Queued balls, oldest first (optionally for one match): for optimistic display and the next expected sequence. */
-export async function listQueued(matchId?: string): Promise<QueuedBall[]> {
+/** One match's queued balls, oldest first: for optimistic display and the next expected sequence. */
+export async function listQueued(matchId: string): Promise<QueuedBall[]> {
   return all(matchId)
 }
 
-export async function pendingCount(matchId?: string): Promise<number> {
+export async function pendingCount(matchId: string): Promise<number> {
   return (await all(matchId)).length
 }
 
@@ -96,7 +96,7 @@ export async function pendingCount(matchId?: string): Promise<number> {
  * { warned } from QUEUE_WARN_THRESHOLD queued balls; { blocked } (nothing stored) at QUEUE_HARD_CAP.
  */
 export async function enqueueBall(input: EnqueueInput): Promise<{ warned: boolean; blocked: boolean }> {
-  const count = await pendingCount()
+  const count = (await all()).length // the cap is per device, across matches
   if (count >= QUEUE_HARD_CAP) return { warned: false, blocked: true }
   const row: QueuedBall = {
     id: input.ball.id, matchId: input.matchId, inningsId: input.inningsId,
@@ -111,21 +111,26 @@ export async function enqueueBall(input: EnqueueInput): Promise<{ warned: boolea
   return { warned: count + 1 >= QUEUE_WARN_THRESHOLD, blocked: false }
 }
 
-let inFlight: Promise<FlushResult> | null = null
+const inFlight = new Map<string, Promise<FlushResult>>()
 
 /**
- * Replays queued balls oldest first, strictly one at a time, through record_ball. Each success (or idempotent
- * replay) is removed. Pauses (item kept, nothing after it sent) on SEQUENCE_CONFLICT → onConflict,
- * NOT_LOCK_HOLDER → onLockLost, or any other error → onError. An undone ball (INVALID_BALL / UNDONE) is dropped.
- * A flush already running is shared: a concurrent call gets its result and its hooks are not called.
+ * Replays one match's queued balls (the lock is per match) oldest first, strictly one at a time, through
+ * record_ball. Each success (or idempotent replay) is removed. Pauses (item kept, nothing after it sent) on
+ * SEQUENCE_CONFLICT → onConflict, NOT_LOCK_HOLDER → onLockLost, or any other error → onError. An undone ball
+ * (INVALID_BALL / UNDONE) is dropped. Other matches' items are never sent, so a pause never blocks them.
+ * A flush already running for the match is shared: a concurrent call gets its result and its hooks are not called.
  */
-export function flushQueue(db: Db, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
-  inFlight ??= runFlush(db, sessionId, hooks).finally(() => { inFlight = null })
-  return inFlight
+export function flushQueue(db: Db, matchId: string, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
+  let p = inFlight.get(matchId)
+  if (!p) {
+    p = runFlush(db, matchId, sessionId, hooks).finally(() => inFlight.delete(matchId))
+    inFlight.set(matchId, p)
+  }
+  return p
 }
 
-async function runFlush(db: Db, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
-  for (const item of await all()) {
+async function runFlush(db: Db, matchId: string, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
+  for (const item of await all(matchId)) {
     let row: BallRow
     try {
       row = await recordBall(db, item.ball, item.expectedSequence, sessionId)
@@ -146,13 +151,19 @@ async function runFlush(db: Db, sessionId: string, hooks: FlushHooks): Promise<F
   return 'done'
 }
 
-/** Remove queued balls (one match, or all). */
-export async function clearQueue(matchId?: string): Promise<void> {
+/**
+ * Discards one match's queued balls (e.g. "discard unsynced balls" after INNINGS_NOT_IN_PROGRESS once the match
+ * finished); with no matchId, every match's. Returns how many were removed.
+ */
+export async function clearQueue(matchId?: string): Promise<number> {
+  const n = (await all(matchId)).length
   memoryQueue = matchId ? memoryQueue.filter((b) => b.matchId !== matchId) : []
   const d = await getDb()
-  if (!d) return
-  try {
-    if (matchId) await d.pendingBalls.where('matchId').equals(matchId).delete()
-    else await d.pendingBalls.clear()
-  } catch { /* ignore */ }
+  if (d) {
+    try {
+      if (matchId) await d.pendingBalls.where('matchId').equals(matchId).delete()
+      else await d.pendingBalls.clear()
+    } catch { /* ignore */ }
+  }
+  return n
 }
