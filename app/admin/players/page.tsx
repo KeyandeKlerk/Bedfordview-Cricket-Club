@@ -1,47 +1,11 @@
 'use client'
-import { useEffect, useState, useCallback, useMemo } from 'react'
-import { supabase } from '@/lib/supabase/client'
-
-// ── Types ────────────────────────────────────────────────────────────────────
-
-const ALL_ROLES = ['player', 'shop', 'scorer', 'coach', 'admin'] as const
-type Role = (typeof ALL_ROLES)[number]
-
-const ROLE_BADGE: Record<Role, string> = {
-  player: 'badge-blue',
-  shop:   'badge-gold',
-  scorer: 'badge-gold',
-  coach:  'badge-lime',
-  admin:  'badge-lime',
-}
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  nickname: string | null
-  batting_style: string | null
-  bowling_style: string | null
-  is_active: boolean
-  user_id: string | null
-  email: string | null
-}
-
-interface RoleEntry { id: string; role: string; assigned_at: string }
-interface PendingClaim {
-  id: string
-  player_id: string
-  user_id: string
-  claimant_email: string
-  created_at: string
-}
-interface AuthUser {
-  id: string
-  email: string
-  full_name: string | null
-  created_at: string
-  roles: RoleEntry[]
-}
+import { useEffect, useState, useCallback } from 'react'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { archivePlayer, createPlayer, listPlayersAdmin, setPlayerActive, updatePlayer, type Player, type PlayerStatus } from '@/lib/db/people'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -52,6 +16,8 @@ const BOWLING_STYLES = [
   'Left-arm fast', 'Left-arm fast-medium', 'Left-arm medium',
   'Left-arm orthodox', 'Left-arm unorthodox',
 ]
+
+type Tab = Extract<PlayerStatus, 'active' | 'pending'>
 
 function getInitials(p: Player) {
   return ((p.first_name[0] ?? '') + (p.last_name[0] ?? '')).toUpperCase()
@@ -73,13 +39,16 @@ function PlayerSkeleton() {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function AdminPlayersPage() {
+  const { readOnly } = useClubStatus()
+  const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
+  const [tab, setTab]               = useState<Tab>('active')
   const [players, setPlayers]       = useState<Player[]>([])
-  const [authUsers, setAuthUsers]   = useState<AuthUser[]>([])
-  const [pendingClaims, setPendingClaims] = useState<PendingClaim[]>([])
+  const [pendingCount, setPendingCount] = useState(0)
   const [loading, setLoading]       = useState(true)
-  const [isAdmin, setIsAdmin]       = useState(false)
-  const [claimActioning, setClaimActioning] = useState<string | null>(null)
-  const [claimError, setClaimError] = useState<string | null>(null)
+  const [hasMore, setHasMore]       = useState(false)
+  const [page, setPage]             = useState(0)
+  const [listError, setListError]   = useState<string | null>(null)
+  const [actioning, setActioning]   = useState<string | null>(null)
 
   // Edit / new player modal
   const [editPlayer, setEditPlayer] = useState<Player | null | 'new'>(null)
@@ -91,160 +60,32 @@ export default function AdminPlayersPage() {
   const [deactivateTarget, setDeactivateTarget] = useState<Player | null>(null)
   const [deactivating, setDeactivating]         = useState(false)
 
-  // Delete account confirmation
-  const [deleteAccountTarget, setDeleteAccountTarget] = useState<Player | null>(null)
-  const [deletingAccount, setDeletingAccount]         = useState(false)
-  const [deleteError, setDeleteError]                 = useState<string | null>(null)
+  const [search, setSearch] = useState('')
 
-  // Role management
-  const [pendingRoles, setPendingRoles] = useState<Record<string, Role>>({})
-  const [roleSaving, setRoleSaving]     = useState<string | null>(null)
-  const [roleError, setRoleError]       = useState<string | null>(null)
-
-  // Filters
-  const [search, setSearch]           = useState('')
-  const [showInactive, setShowInactive] = useState(false)
-
-  const getToken = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession()
-    return session?.access_token ?? ''
+  const load = useCallback(async (t: Tab, p: number) => {
+    setLoading(true); setListError(null)
+    try {
+      const db = createBrowserDb()
+      const rows = await listPlayersAdmin(db, { status: t, page: p })
+      setHasMore(rows.length === PAGE_SIZE)
+      setPlayers(prev => p === 0 ? rows : [...prev, ...rows.filter(r => !prev.some(x => x.id === r.id))])
+    } catch (e) { setListError(toDbError(e).message) }
+    setLoading(false)
   }, [])
 
-  useEffect(() => {
-    async function load() {
-      const token = await getToken()
-      const [playersResult, authRes] = await Promise.all([
-        supabase
-          .from('players')
-          .select('id, first_name, last_name, nickname, batting_style, bowling_style, is_active, user_id, email')
-          .order('last_name'),
-        fetch('/api/admin/users', { headers: { Authorization: `Bearer ${token}` } }),
-      ])
+  const loadPendingCount = useCallback(async () => {
+    try { setPendingCount((await listPlayersAdmin(createBrowserDb(), { status: 'pending' })).length) } catch { /* badge only */ }
+  }, [])
 
-      if (playersResult.data) setPlayers(playersResult.data)
-
-      if (authRes.ok) {
-        setAuthUsers(await authRes.json())
-        setIsAdmin(true)
-        const { data: claims } = await supabase
-          .from('player_claims')
-          .select('id, player_id, user_id, claimant_email, created_at')
-          .eq('status', 'pending')
-          .order('created_at')
-        setPendingClaims(claims ?? [])
-      }
-      setLoading(false)
-    }
-    load()
-  }, [getToken])
-
-  const authMap = useMemo(
-    () => new Map(authUsers.map(u => [u.id, u])),
-    [authUsers]
-  )
-
-  // ── Claim handlers ────────────────────────────────────────────────────────
-
-  async function handleClaim(claimId: string, action: 'approve' | 'reject') {
-    setClaimActioning(`${action}:${claimId}`)
-    setClaimError(null)
-    const token = await getToken()
-    const res = await fetch('/api/admin/claims', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ claimId, action }),
-    })
-    const result = await res.json()
-    setClaimActioning(null)
-    if (!res.ok) { setClaimError(result.error); return }
-
-    if (action === 'approve') {
-      const claim = pendingClaims.find(c => c.id === claimId)
-      if (claim) {
-        setPlayers(prev => prev.map(p =>
-          p.id === claim.player_id ? { ...p, user_id: claim.user_id, email: claim.claimant_email } : p
-        ))
-        const token2 = await getToken()
-        const refreshed = await fetch('/api/admin/users', { headers: { Authorization: `Bearer ${token2}` } })
-        if (refreshed.ok) setAuthUsers(await refreshed.json())
-      }
-    }
-    setPendingClaims(prev => prev.filter(c => c.id !== claimId))
-  }
-
-  // ── Role handlers ──────────────────────────────────────────────────────────
-
-  function availableRolesFor(userId: string) {
-    const auth = authMap.get(userId)
-    if (!auth) return [...ALL_ROLES]
-    return ALL_ROLES.filter(r => !auth.roles.some(er => er.role === r))
-  }
-
-  async function handleAssignRole(userId: string) {
-    const available = availableRolesFor(userId)
-    const role = pendingRoles[userId] ?? available[0]
-    if (!role) return
-    setRoleSaving(`assign:${userId}`)
-    setRoleError(null)
-    const token = await getToken()
-    const res = await fetch('/api/admin/set-role', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ userId, role }),
-    })
-    const result = await res.json()
-    setRoleSaving(null)
-    if (!res.ok) { setRoleError(result.error); return }
-
-    // Refresh auth data for this user
-    const token2 = await getToken()
-    const refreshed = await fetch('/api/admin/users', { headers: { Authorization: `Bearer ${token2}` } })
-    if (refreshed.ok) setAuthUsers(await refreshed.json())
-    setPendingRoles(prev => { const n = { ...prev }; delete n[userId]; return n })
-  }
-
-  async function handleRevokeRole(userId: string, roleEntry: RoleEntry) {
-    setRoleSaving(`revoke:${roleEntry.id}`)
-    setRoleError(null)
-    const { error: err } = await supabase.from('user_roles').delete().eq('id', roleEntry.id)
-    if (err) { setRoleError(err.message); setRoleSaving(null); return }
-    await supabase.from('audit_log').insert({
-      action: 'role_revoked', entity_type: 'user_roles', entity_id: roleEntry.id,
-      old_data: { user_id: userId, role: roleEntry.role },
-    })
-    setRoleSaving(null)
-    setAuthUsers(prev => prev.map(u =>
-      u.id === userId ? { ...u, roles: u.roles.filter(r => r.id !== roleEntry.id) } : u
-    ))
-  }
-
-  // ── Delete account handler ─────────────────────────────────────────────────
-
-  async function handleDeleteAccount() {
-    if (!deleteAccountTarget?.user_id) return
-    setDeletingAccount(true)
-    setDeleteError(null)
-    const token = await getToken()
-    const res = await fetch(`/api/admin/users/${deleteAccountTarget.user_id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    const result = await res.json()
-    setDeletingAccount(false)
-    if (!res.ok) { setDeleteError(result.error); return }
-
-    const uid = deleteAccountTarget.user_id
-    setPlayers(prev => prev.map(p =>
-      p.user_id === uid ? { ...p, user_id: null, is_active: false } : p
-    ))
-    setAuthUsers(prev => prev.filter(u => u.id !== uid))
-    setDeleteAccountTarget(null)
-  }
+  /* eslint-disable react-hooks/set-state-in-effect -- initial loads; state is set after awaited fetches */
+  useEffect(() => { setPage(0); load(tab, 0) }, [tab, load])
+  useEffect(() => { loadPendingCount() }, [loadPendingCount])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // ── Player CRUD ────────────────────────────────────────────────────────────
 
   function openNew() {
-    setForm({ first_name: '', last_name: '', nickname: '', batting_style: '', bowling_style: '', is_active: true })
+    setForm({ first_name: '', last_name: '', batting_style: '', bowling_style: '', is_junior: false })
     setEditPlayer('new')
     setFormError(null)
   }
@@ -263,41 +104,25 @@ export default function AdminPlayersPage() {
       return
     }
     setSaving(true); setFormError(null)
+    const fields = {
+      first_name: form.first_name.trim(),
+      last_name: form.last_name.trim(),
+      batting_style: form.batting_style || null,
+      bowling_style: form.bowling_style || null,
+      is_junior: !!form.is_junior,
+    }
     try {
+      const db = createBrowserDb()
       if (editPlayer === 'new') {
-        const { data, error } = await supabase
-          .from('players')
-          .insert({
-            first_name: form.first_name.trim(),
-            last_name: form.last_name.trim(),
-            nickname: form.nickname?.trim() || null,
-            batting_style: form.batting_style || null,
-            bowling_style: form.bowling_style || null,
-            is_active: true,
-          })
-          .select()
-          .single()
-        if (error) throw error
-        setPlayers(prev => [...prev, data].sort((a, b) => a.last_name.localeCompare(b.last_name)))
+        const data = await createPlayer(db, { ...fields, is_active: true })
+        if (tab === 'active') setPlayers(prev => [...prev, data].sort((a, b) => a.last_name.localeCompare(b.last_name)))
       } else if (editPlayer) {
-        const { error } = await supabase
-          .from('players')
-          .update({
-            first_name: form.first_name.trim(),
-            last_name: form.last_name.trim(),
-            nickname: form.nickname?.trim() || null,
-            batting_style: form.batting_style || null,
-            bowling_style: form.bowling_style || null,
-          })
-          .eq('id', (editPlayer as Player).id)
-        if (error) throw error
-        setPlayers(prev => prev.map(p =>
-          p.id === (editPlayer as Player).id ? { ...p, ...form } as Player : p
-        ))
+        const data = await updatePlayer(db, (editPlayer as Player).id, fields)
+        setPlayers(prev => prev.map(p => p.id === data.id ? data : p))
       }
       closeModal()
-    } catch (e: unknown) {
-      setFormError(e instanceof Error ? e.message : 'Unknown error')
+    } catch (e) {
+      setFormError(toDbError(e).message)
     } finally {
       setSaving(false)
     }
@@ -306,31 +131,39 @@ export default function AdminPlayersPage() {
   async function confirmDeactivate() {
     if (!deactivateTarget) return
     setDeactivating(true)
-    const { error } = await supabase.from('players').update({ is_active: false }).eq('id', deactivateTarget.id)
+    try {
+      await setPlayerActive(createBrowserDb(), deactivateTarget.id, false)
+      setPlayers(prev => prev.filter(p => p.id !== deactivateTarget.id))
+      setDeactivateTarget(null)
+      loadPendingCount()
+    } catch (e) { setListError(toDbError(e).message); setDeactivateTarget(null) }
     setDeactivating(false)
-    if (!error) setPlayers(prev => prev.map(p => p.id === deactivateTarget!.id ? { ...p, is_active: false } : p))
-    setDeactivateTarget(null)
   }
 
-  // ── Filtering ──────────────────────────────────────────────────────────────
+  async function activate(p: Player) {
+    setActioning(`activate:${p.id}`); setListError(null)
+    try {
+      await setPlayerActive(createBrowserDb(), p.id, true)
+      setPlayers(prev => prev.filter(x => x.id !== p.id))
+      setPendingCount(n => Math.max(0, n - 1))
+    } catch (e) { setListError(toDbError(e).message) }
+    setActioning(null)
+  }
+
+  async function reject(p: Player) {
+    setActioning(`reject:${p.id}`); setListError(null)
+    try {
+      await archivePlayer(createBrowserDb(), p.id)
+      setPlayers(prev => prev.filter(x => x.id !== p.id))
+      setPendingCount(n => Math.max(0, n - 1))
+    } catch (e) { setListError(toDbError(e).message) }
+    setActioning(null)
+  }
 
   const visiblePlayers = players.filter(p => {
-    if (!showInactive && !p.is_active) return false
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      const authUser = p.user_id ? authMap.get(p.user_id) : null
-      return (
-        `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
-        (p.nickname ?? '').toLowerCase().includes(q) ||
-        (authUser?.email ?? p.email ?? '').toLowerCase().includes(q)
-      )
-    }
-    return true
+    const q = search.trim().toLowerCase()
+    return !q || `${p.first_name} ${p.last_name}`.toLowerCase().includes(q)
   })
-
-  const activePlayers   = players.filter(p => p.is_active)
-  const inactivePlayers = players.filter(p => !p.is_active)
-  const linkedPlayers   = players.filter(p => p.user_id)
   const isNew = editPlayer === 'new'
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -632,64 +465,19 @@ export default function AdminPlayersPage() {
                 <div className="ap-eyebrow">Admin</div>
                 <div className="ap-title">Players</div>
               </div>
-              <button className="btn btn-primary" onClick={openNew}>+ Add Player</button>
+              <button className="btn btn-primary" onClick={openNew} {...ro}>+ Add Player</button>
             </div>
           </div>
         </div>
 
         <div className="container" style={{ paddingTop: 24 }}>
 
-          {/* Pending claims banner */}
-          {isAdmin && pendingClaims.length > 0 && (
-            <div className="ap-claims-banner">
-              <div className="ap-claims-title">
-                ⏳ Pending Profile Claims ({pendingClaims.length})
-              </div>
-              {claimError && <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 8 }}>{claimError}</div>}
-              {pendingClaims.map(claim => {
-                const player = players.find(p => p.id === claim.player_id)
-                return (
-                  <div key={claim.id} className="ap-claim-row">
-                    <div>
-                      <div className="ap-claim-player">
-                        {player ? `${player.first_name} ${player.last_name}` : 'Unknown player'}
-                      </div>
-                      <div className="ap-claim-email">claimed by {claim.claimant_email}</div>
-                    </div>
-                    <div className="ap-claim-date">
-                      {new Date(claim.created_at).toLocaleDateString()}
-                    </div>
-                    <div className="ap-claim-actions">
-                      <button
-                        className="btn btn-primary"
-                        style={{ fontSize: 12, padding: '5px 14px', minHeight: 30 }}
-                        disabled={!!claimActioning}
-                        onClick={() => handleClaim(claim.id, 'approve')}
-                      >
-                        {claimActioning === `approve:${claim.id}` ? '…' : 'Approve'}
-                      </button>
-                      <button
-                        className="ap-row-btn danger"
-                        style={{ fontSize: 12, padding: '5px 12px', minHeight: 30 }}
-                        disabled={!!claimActioning}
-                        onClick={() => handleClaim(claim.id, 'reject')}
-                      >
-                        {claimActioning === `reject:${claim.id}` ? '…' : 'Reject'}
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {!loading && (
-            <div className="ap-stats">
-              <div className="ap-stat-pill"><strong>{activePlayers.length}</strong>Active</div>
-              {inactivePlayers.length > 0 && <div className="ap-stat-pill"><strong>{inactivePlayers.length}</strong>Inactive</div>}
-              {isAdmin && <div className="ap-stat-pill"><strong>{linkedPlayers.length}</strong>Linked accounts</div>}
-            </div>
-          )}
+          <div className="ap-stats" role="tablist">
+            <button role="tab" aria-selected={tab === 'active'} className={`ap-toggle${tab === 'active' ? ' active' : ''}`} onClick={() => setTab('active')}>Active</button>
+            <button role="tab" aria-selected={tab === 'pending'} className={`ap-toggle${tab === 'pending' ? ' active' : ''}`} onClick={() => setTab('pending')}>
+              Pending approval{pendingCount > 0 ? ` (${pendingCount})` : ''}
+            </button>
+          </div>
 
           <div className="ap-controls">
             <div className="ap-search-wrap">
@@ -697,43 +485,35 @@ export default function AdminPlayersPage() {
               <input
                 className="ap-search"
                 type="search"
-                placeholder="Search by name or email…"
+                placeholder="Search by name…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
-            {inactivePlayers.length > 0 && (
-              <button className={`ap-toggle${showInactive ? ' active' : ''}`} onClick={() => setShowInactive(v => !v)}>
-                {showInactive ? 'Hide inactive' : 'Show inactive'}
-              </button>
-            )}
           </div>
 
-          {roleError && <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 12 }}>{roleError}</div>}
+          {listError && <div role="alert" style={{ fontSize: 12, color: '#fca5a5', marginBottom: 12 }}>{listError}</div>}
 
           {loading ? (
             <>{[...Array(5)].map((_, i) => <PlayerSkeleton key={i} />)}</>
           ) : visiblePlayers.length === 0 ? (
             <div className="ap-empty">
-              {search
+              {tab === 'pending' ? <>No players awaiting approval.</>
+                : search
                 ? <>No players match &ldquo;{search}&rdquo;.</>
-                : <><button onClick={openNew} style={{ color: 'var(--blue-mid)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Add the first player →</button></>
+                : <><button onClick={openNew} {...ro} style={{ color: 'var(--blue-mid)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Add the first player →</button></>
               }
             </div>
           ) : (
             visiblePlayers.map(p => {
-              const authData = p.user_id ? authMap.get(p.user_id) : null
-              const email = authData?.email ?? p.email ?? null
-              const available = p.user_id ? availableRolesFor(p.user_id) : []
-
               return (
-                <div key={p.id} className={`ap-player-row${p.is_active ? '' : ' inactive'}`}>
+                <div key={p.id} data-testid="player-row" className={`ap-player-row${p.is_active ? '' : ' inactive'}`}>
                   <div className="ap-avatar">{getInitials(p)}</div>
 
                   <div className="ap-player-info">
                     <div className="ap-player-name">
                       {p.first_name} {p.last_name}
-                      {p.nickname && <span className="ap-player-nick"> &ldquo;{p.nickname}&rdquo;</span>}
+                      {p.is_junior && <span className="ap-player-nick"> (junior)</span>}
                     </div>
                     <div className="ap-player-meta">
                       {p.batting_style && <span>{p.batting_style}</span>}
@@ -742,67 +522,32 @@ export default function AdminPlayersPage() {
                       {!p.batting_style && !p.bowling_style && <span style={{ opacity: 0.45 }}>No style set</span>}
                     </div>
 
-                    {/* Account & roles section */}
-                    {isAdmin && (
-                      authData ? (
-                        <div className="ap-account">
-                          <span className="ap-account-email">{email}</span>
-                          <div className="ap-role-list">
-                            {authData.roles.length === 0 && (
-                              <span style={{ fontSize: 11, color: 'var(--muted)' }}>no roles</span>
-                            )}
-                            {authData.roles.map(r => (
-                              <span key={r.id} className={`ap-role-chip badge ${ROLE_BADGE[r.role as Role] ?? 'badge-blue'}`}>
-                                {r.role}
-                                <button
-                                  title={`Revoke ${r.role}`}
-                                  disabled={roleSaving === `revoke:${r.id}`}
-                                  onClick={() => handleRevokeRole(authData.id, r)}
-                                >×</button>
-                              </span>
-                            ))}
-                          </div>
-                          {available.length > 0 && (
-                            <div className="ap-add-role">
-                              <select
-                                className="ap-role-select"
-                                value={pendingRoles[authData.id] ?? available[0]}
-                                onChange={e => setPendingRoles(prev => ({ ...prev, [authData.id]: e.target.value as Role }))}
-                              >
-                                {available.map(r => <option key={r} value={r}>{r}</option>)}
-                              </select>
-                              <button
-                                className="btn btn-primary"
-                                style={{ fontSize: 11, padding: '3px 10px', minHeight: 26 }}
-                                disabled={roleSaving === `assign:${authData.id}`}
-                                onClick={() => handleAssignRole(authData.id)}
-                              >
-                                {roleSaving === `assign:${authData.id}` ? '…' : 'Assign'}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="ap-no-account">No linked account</div>
-                      )
-                    )}
                   </div>
 
                   <div className="ap-player-actions">
-                    {!p.is_active && <span className="badge badge-muted" style={{ marginRight: 4 }}>Inactive</span>}
-                    <button className="ap-row-btn" onClick={() => openEdit(p)}>Edit</button>
-                    {p.is_active && (
-                      <button className="ap-row-btn danger" onClick={() => setDeactivateTarget(p)}>Deactivate</button>
-                    )}
-                    {isAdmin && authData && (
-                      <button className="ap-row-btn danger" onClick={() => { setDeleteAccountTarget(p); setDeleteError(null) }}>
-                        Delete Account
-                      </button>
+                    {tab === 'pending' ? (
+                      <>
+                        <button className="btn btn-primary" style={{ fontSize: 12, padding: '5px 14px', minHeight: 30 }}
+                          disabled={readOnly || !!actioning} title={readOnly ? READ_ONLY_HINT : undefined} onClick={() => activate(p)}>
+                          {actioning === `activate:${p.id}` ? '…' : 'Activate'}
+                        </button>
+                        <button className="ap-row-btn danger" disabled={readOnly || !!actioning} title={readOnly ? READ_ONLY_HINT : undefined} onClick={() => reject(p)}>
+                          {actioning === `reject:${p.id}` ? '…' : 'Reject'}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button className="ap-row-btn" onClick={() => openEdit(p)} {...ro}>Edit</button>
+                        <button className="ap-row-btn danger" onClick={() => setDeactivateTarget(p)} {...ro}>Deactivate</button>
+                      </>
                     )}
                   </div>
                 </div>
               )
             })
+          )}
+          {hasMore && !loading && (
+            <button className="btn btn-ghost" style={{ marginTop: 16 }} onClick={() => { setPage(page + 1); load(tab, page + 1) }}>Load more</button>
           )}
         </div>
       </div>
@@ -828,8 +573,9 @@ export default function AdminPlayersPage() {
                 </div>
               </div>
               <div className="ap-field">
-                <label className="ap-label">Nickname</label>
-                <input className="ap-input" placeholder="Optional" value={form.nickname ?? ''} onChange={e => setForm(p => ({ ...p, nickname: e.target.value }))} />
+                <label className="ap-label" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="checkbox" checked={!!form.is_junior} onChange={e => setForm(p => ({ ...p, is_junior: e.target.checked }))} /> Junior player
+                </label>
               </div>
               <div className="ap-form-row">
                 <div className="ap-field">
@@ -850,7 +596,7 @@ export default function AdminPlayersPage() {
               {formError && <div className="ap-form-error">{formError}</div>}
               <div className="ap-form-actions">
                 <button className="ap-btn-cancel" onClick={closeModal}>Cancel</button>
-                <button className="ap-btn-save" onClick={handleSave} disabled={saving}>
+                <button className="ap-btn-save" onClick={handleSave} disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
                   {saving ? 'Saving…' : isNew ? 'Add Player' : 'Save Changes'}
                 </button>
               </div>
@@ -870,7 +616,7 @@ export default function AdminPlayersPage() {
             </div>
             <div className="ap-conf-actions">
               <button className="ap-conf-cancel" onClick={() => setDeactivateTarget(null)}>Cancel</button>
-              <button className="ap-conf-btn-warn" onClick={confirmDeactivate} disabled={deactivating}>
+              <button className="ap-conf-btn-warn" onClick={confirmDeactivate} disabled={deactivating || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
                 {deactivating ? 'Deactivating…' : 'Deactivate'}
               </button>
             </div>
@@ -878,25 +624,6 @@ export default function AdminPlayersPage() {
         </div>
       )}
 
-      {/* Delete account confirmation */}
-      {deleteAccountTarget && (
-        <div className="ap-conf-overlay" onClick={e => { if (e.target === e.currentTarget) { if (!deletingAccount) setDeleteAccountTarget(null) } }}>
-          <div className="ap-conf-modal danger">
-            <div className="ap-conf-title">Delete account?</div>
-            <div className="ap-conf-body">
-              <strong style={{ color: 'var(--text)' }}>{deleteAccountTarget.first_name} {deleteAccountTarget.last_name}</strong>{' '}
-              will lose all login access and their roles will be removed. Their player record and cricket history are preserved. This cannot be undone.
-            </div>
-            {deleteError && <div className="ap-conf-error">{deleteError}</div>}
-            <div className="ap-conf-actions">
-              <button className="ap-conf-cancel" disabled={deletingAccount} onClick={() => setDeleteAccountTarget(null)}>Cancel</button>
-              <button className="ap-conf-btn-danger" onClick={handleDeleteAccount} disabled={deletingAccount}>
-                {deletingAccount ? 'Deleting…' : 'Delete Account'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   )
 }

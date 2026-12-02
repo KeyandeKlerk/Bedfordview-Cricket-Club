@@ -1,6 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { createOpponent, deleteOpponent, listOpponents, updateOpponent } from '@/lib/db/club'
 
 interface Opponent {
   id: string
@@ -16,12 +20,10 @@ export default function AdminOpponentsPage() {
   const [form, setForm]           = useState({ canonical_name: '', short_name: '', aliases: '' })
   const [saving, setSaving]       = useState(false)
   const [error, setError]         = useState<string | null>(null)
+  const { readOnly } = useClubStatus()
 
   useEffect(() => {
-    supabase.from('opponents').select('*').order('canonical_name').then(({ data }) => {
-      if (data) setOpponents(data)
-      setLoading(false)
-    })
+    listOpponents(createBrowserDb()).then(setOpponents).catch(e => setError(toDbError(e).message)).finally(() => setLoading(false))
   }, [])
 
   function startEdit(o: Opponent | null) {
@@ -43,24 +45,26 @@ export default function AdminOpponentsPage() {
       short_name: form.short_name.trim() || null,
       aliases: form.aliases.split(',').map(s => s.trim()).filter(Boolean),
     }
-    if (editId === 'new') {
-      const { data, error } = await supabase.from('opponents').insert(payload).select().single()
-      if (error) { setError(error.message); setSaving(false); return }
-      setOpponents(prev => [...prev, data].sort((a, b) => a.canonical_name.localeCompare(b.canonical_name)))
-    } else {
-      const { error } = await supabase.from('opponents').update(payload).eq('id', editId!)
-      if (error) { setError(error.message); setSaving(false); return }
-      setOpponents(prev => prev.map(o => o.id === editId ? { ...o, ...payload } : o))
-    }
+    const db = createBrowserDb()
+    try {
+      if (editId === 'new') {
+        const data = await createOpponent(db, payload)
+        setOpponents(prev => [...prev, data].sort((a, b) => a.canonical_name.localeCompare(b.canonical_name)))
+      } else {
+        await updateOpponent(db, editId!, payload)
+        setOpponents(prev => prev.map(o => o.id === editId ? { ...o, ...payload } : o))
+      }
+      setEditId(null)
+    } catch (e) { setError(toDbError(e).message) }
     setSaving(false)
-    setEditId(null)
   }
 
   async function handleDelete(id: string) {
     if (!confirm('Delete this opponent? This cannot be undone if matches reference it.')) return
-    const { error } = await supabase.from('opponents').delete().eq('id', id)
-    if (error) { setError(error.message); return }
-    setOpponents(prev => prev.filter(o => o.id !== id))
+    try {
+      await deleteOpponent(createBrowserDb(), id)
+      setOpponents(prev => prev.filter(o => o.id !== id))
+    } catch (e) { setError(toDbError(e).message) }
   }
 
   return (
@@ -74,7 +78,7 @@ export default function AdminOpponentsPage() {
 
       <div className="container" style={{ paddingTop: 32, maxWidth: 720 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
-          <button className="btn btn-primary" onClick={() => startEdit(null)}>+ Add Opponent</button>
+          <button className="btn btn-primary" onClick={() => startEdit(null)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>+ Add Opponent</button>
         </div>
 
         {editId && (
@@ -105,7 +109,7 @@ export default function AdminOpponentsPage() {
             {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 10 }}>
               <button className="btn btn-ghost" onClick={() => setEditId(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>{saving ? 'Saving...' : 'Save'}</button>
             </div>
           </div>
         )}
@@ -128,8 +132,8 @@ export default function AdminOpponentsPage() {
                     <td style={{ color: 'var(--muted)', fontSize: 12 }}>{o.aliases.length ? o.aliases.join(', ') : '—'}</td>
                     <td>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <button className="btn btn-ghost" onClick={() => startEdit(o)} style={{ fontSize: 12, padding: '4px 10px' }}>Edit</button>
-                        <button className="btn btn-ghost" onClick={() => handleDelete(o.id)} style={{ fontSize: 12, padding: '4px 10px', color: 'var(--red)' }}>Delete</button>
+                        <button className="btn btn-ghost" onClick={() => startEdit(o)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px' }}>Edit</button>
+                        <button className="btn btn-ghost" onClick={() => handleDelete(o.id)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px', color: 'var(--red)' }}>Delete</button>
                       </div>
                     </td>
                   </tr>

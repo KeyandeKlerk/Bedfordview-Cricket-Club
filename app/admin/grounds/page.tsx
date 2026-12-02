@@ -1,6 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { createGround, deleteGround, listGrounds, updateGround } from '@/lib/db/club'
 
 interface Ground {
   id: string
@@ -15,12 +19,10 @@ export default function AdminGroundsPage() {
   const [form, setForm]       = useState({ name: '', location: '' })
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
+  const { readOnly } = useClubStatus()
 
   useEffect(() => {
-    supabase.from('grounds').select('*').order('name').then(({ data }) => {
-      if (data) setGrounds(data)
-      setLoading(false)
-    })
+    listGrounds(createBrowserDb()).then(setGrounds).catch(e => setError(toDbError(e).message)).finally(() => setLoading(false))
   }, [])
 
   function startEdit(g: Ground | null) {
@@ -41,24 +43,26 @@ export default function AdminGroundsPage() {
       name: form.name.trim(),
       location: form.location.trim() || null,
     }
-    if (editId === 'new') {
-      const { data, error } = await supabase.from('grounds').insert(payload).select().single()
-      if (error) { setError(error.message); setSaving(false); return }
-      setGrounds(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
-    } else {
-      const { error } = await supabase.from('grounds').update(payload).eq('id', editId!)
-      if (error) { setError(error.message); setSaving(false); return }
-      setGrounds(prev => prev.map(g => g.id === editId ? { ...g, ...payload } : g))
-    }
+    const db = createBrowserDb()
+    try {
+      if (editId === 'new') {
+        const data = await createGround(db, payload)
+        setGrounds(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
+      } else {
+        await updateGround(db, editId!, payload)
+        setGrounds(prev => prev.map(g => g.id === editId ? { ...g, ...payload } : g))
+      }
+      setEditId(null)
+    } catch (e) { setError(toDbError(e).message) }
     setSaving(false)
-    setEditId(null)
   }
 
   async function handleDelete(id: string) {
     if (!confirm('Delete this ground? Matches linked to it will lose their venue.')) return
-    const { error } = await supabase.from('grounds').delete().eq('id', id)
-    if (error) { setError(error.message); return }
-    setGrounds(prev => prev.filter(g => g.id !== id))
+    try {
+      await deleteGround(createBrowserDb(), id)
+      setGrounds(prev => prev.filter(g => g.id !== id))
+    } catch (e) { setError(toDbError(e).message) }
   }
 
   return (
@@ -72,7 +76,7 @@ export default function AdminGroundsPage() {
 
       <div className="container" style={{ paddingTop: 32, maxWidth: 720 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
-          <button className="btn btn-primary" onClick={() => startEdit(null)}>+ Add Ground</button>
+          <button className="btn btn-primary" onClick={() => startEdit(null)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>+ Add Ground</button>
         </div>
 
         {editId && (
@@ -97,7 +101,7 @@ export default function AdminGroundsPage() {
             {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 10 }}>
               <button className="btn btn-ghost" onClick={() => setEditId(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>{saving ? 'Saving...' : 'Save'}</button>
             </div>
           </div>
         )}
@@ -119,8 +123,8 @@ export default function AdminGroundsPage() {
                     <td style={{ color: 'var(--muted)' }}>{g.location || '—'}</td>
                     <td>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <button className="btn btn-ghost" onClick={() => startEdit(g)} style={{ fontSize: 12, padding: '4px 10px' }}>Edit</button>
-                        <button className="btn btn-ghost" onClick={() => handleDelete(g.id)} style={{ fontSize: 12, padding: '4px 10px', color: 'var(--red)' }}>Delete</button>
+                        <button className="btn btn-ghost" onClick={() => startEdit(g)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px' }}>Edit</button>
+                        <button className="btn btn-ghost" onClick={() => handleDelete(g.id)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px', color: 'var(--red)' }}>Delete</button>
                       </div>
                     </td>
                   </tr>

@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ADMIN_SECTIONS, sectionForPath, sectionsFor, canAccessPath, mfaRedirectNeeded,
+} from '../sections'
+
+const keys = (caps: Parameters<typeof sectionsFor>[0]) => sectionsFor(caps).map((s) => s.key).sort()
+
+describe('admin sections', () => {
+  it('admin_sees_all', () => {
+    expect(keys(['admin'])).toEqual(ADMIN_SECTIONS.map((s) => s.key).sort())
+    expect(keys(['admin'])).toEqual(expect.arrayContaining([
+      'users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries',
+      'competitions', 'players', 'availability', 'selection', 'matches', 'scoring', 'orders', 'products',
+    ]))
+  })
+
+  it('coach_sections', () => {
+    expect(keys(['coach'])).toEqual(['availability', 'competitions', 'matches', 'players', 'selection'])
+  })
+
+  it('scorer_only_scoring', () => {
+    expect(keys(['scorer'])).toEqual(['scoring'])
+  })
+
+  it('shop_only_orders_products', () => {
+    expect(keys(['shop'])).toEqual(['orders', 'products'])
+  })
+
+  it('no capabilities sees nothing', () => {
+    expect(sectionsFor([])).toEqual([])
+  })
+
+  it('maps paths to sections', () => {
+    expect(sectionForPath('/admin/users')?.key).toBe('users')
+    expect(sectionForPath('/admin/news/abc')?.key).toBe('news')
+    expect(sectionForPath('/admin/matches/abc/score')?.key).toBe('scoring')
+    expect(sectionForPath('/admin/matches/abc/select')?.key).toBe('selection')
+    expect(sectionForPath('/admin/matches')?.key).toBe('matches')
+    expect(sectionForPath('/admin')).toBeNull()
+    expect(sectionForPath('/admin/userspace')).toBeNull()
+  })
+
+  it('canAccessPath follows the map', () => {
+    expect(canAccessPath(['coach'], '/admin/players')).toBe(true)
+    expect(canAccessPath(['coach'], '/admin/users')).toBe(false)
+    expect(canAccessPath(['scorer'], '/admin/matches/1/score')).toBe(true)
+    expect(canAccessPath(['scorer'], '/admin/matches/1/select')).toBe(false)
+    expect(canAccessPath(['admin'], '/admin/audit')).toBe(true)
+    expect(canAccessPath(['shop'], '/admin/mfa')).toBe(true)
+  })
+
+  it('mfaRedirectNeeded only for raw admin/shop roles at aal1 with the setting on', () => {
+    const on = { requireMfa: true, aal: 'aal1' }
+    expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['shop'], path: '/admin/orders', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['shop', 'coach'], path: '/admin/players', ...on })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['coach'], path: '/admin/players', ...on })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/mfa', ...on })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: false, aal: 'aal1' })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: true, aal: 'aal2' })).toBe(false)
+  })
+})

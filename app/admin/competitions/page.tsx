@@ -1,21 +1,29 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { createCompetition, listCompetitions, listSeasons, updateCompetition } from '@/lib/db/club'
+import type { Database } from '@/lib/database.types'
+
+type CompetitionType = Database['public']['Enums']['competition_type']
+type MatchFormat = Database['public']['Enums']['match_format']
 
 interface Season { id: string; name: string; is_active: boolean }
 interface Competition {
   id: string
   name: string
   season_id: string
-  type: string
+  type: CompetitionType
   overs_per_innings: number
-  match_format: string
+  match_format: MatchFormat
   is_active: boolean
   category: 'senior' | 'junior'
 }
 
-const FORMATS = ['t20', 'odi', 'test', 'hundred', 'club']
-const TYPES   = ['league', 'cup', 'friendly', 'tour']
+const FORMATS: MatchFormat[] = ['t20', 'odi', 'test', 'hundred', 'club']
+const TYPES: CompetitionType[] = ['league', 'cup', 'friendly', 'tour']
 
 export default function AdminCompetitionsPage() {
   const [seasons, setSeasons]             = useState<Season[]>([])
@@ -28,19 +36,18 @@ export default function AdminCompetitionsPage() {
   })
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
+  const { readOnly } = useClubStatus()
 
   useEffect(() => {
     async function load() {
-      const [sRes, cRes] = await Promise.all([
-        supabase.from('seasons').select('*').order('start_date', { ascending: false }),
-        supabase.from('competitions').select('*').order('name'),
-      ])
-      if (sRes.data) {
-        setSeasons(sRes.data)
-        const active = sRes.data.find((s: Season) => s.is_active)
+      try {
+        const db = createBrowserDb()
+        const [s, c] = await Promise.all([listSeasons(db), listCompetitions(db)])
+        setSeasons(s)
+        const active = s.find(x => x.is_active)
         if (active) setFilterSeason(active.id)
-      }
-      if (cRes.data) setCompetitions(cRes.data)
+        setCompetitions(c as Competition[])
+      } catch (e) { setError(toDbError(e).message) }
       setLoading(false)
     }
     load()
@@ -53,8 +60,8 @@ export default function AdminCompetitionsPage() {
       setEditId('new')
     } else {
       setForm({
-        name: c.name, season_id: c.season_id, type: c.type,
-        overs_per_innings: String(c.overs_per_innings), match_format: c.match_format,
+        name: c.name, season_id: c.season_id, type: c.type as string,
+        overs_per_innings: String(c.overs_per_innings), match_format: c.match_format as string,
         category: c.category ?? 'senior',
       })
       setEditId(c.id)
@@ -68,28 +75,30 @@ export default function AdminCompetitionsPage() {
     const payload = {
       name: form.name.trim(),
       season_id: form.season_id,
-      type: form.type,
+      type: form.type as CompetitionType,
       overs_per_innings: parseInt(form.overs_per_innings) || 20,
-      match_format: form.match_format,
+      match_format: form.match_format as MatchFormat,
       category: form.category,
     }
-    if (editId === 'new') {
-      const { data, error } = await supabase.from('competitions').insert({ ...payload, is_active: true }).select().single()
-      if (error) { setError(error.message); setSaving(false); return }
-      setCompetitions(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
-    } else {
-      const { error } = await supabase.from('competitions').update(payload).eq('id', editId!)
-      if (error) { setError(error.message); setSaving(false); return }
-      setCompetitions(prev => prev.map(c => c.id === editId ? { ...c, ...payload, category: payload.category as 'senior' | 'junior' } : c))
-    }
+    const db = createBrowserDb()
+    try {
+      if (editId === 'new') {
+        const data = await createCompetition(db, { ...payload, is_active: true })
+        setCompetitions(prev => [...prev, data as Competition].sort((a, b) => a.name.localeCompare(b.name)))
+      } else {
+        await updateCompetition(db, editId!, payload)
+        setCompetitions(prev => prev.map(c => c.id === editId ? { ...c, ...payload, category: payload.category as 'senior' | 'junior' } : c))
+      }
+      setEditId(null)
+    } catch (e) { setError(toDbError(e).message) }
     setSaving(false)
-    setEditId(null)
   }
 
   async function toggleActive(c: Competition) {
-    const { error } = await supabase.from('competitions').update({ is_active: !c.is_active }).eq('id', c.id)
-    if (!error) setCompetitions(prev => prev.map(x => x.id === c.id ? { ...x, is_active: !c.is_active } : x))
-    else setError(error.message)
+    try {
+      await updateCompetition(createBrowserDb(), c.id, { is_active: !c.is_active })
+      setCompetitions(prev => prev.map(x => x.id === c.id ? { ...x, is_active: !c.is_active } : x))
+    } catch (e) { setError(toDbError(e).message) }
   }
 
   const f = (k: keyof typeof form, v: string) => setForm(p => ({ ...p, [k]: v }))
@@ -123,7 +132,7 @@ export default function AdminCompetitionsPage() {
             <option value="">All seasons</option>
             {seasons.map(s => <option key={s.id} value={s.id}>{s.name}{s.is_active ? ' (active)' : ''}</option>)}
           </select>
-          <button className="btn btn-primary" onClick={() => startEdit(null)}>+ Add Competition</button>
+          <button className="btn btn-primary" onClick={() => startEdit(null)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>+ Add Competition</button>
         </div>
 
         {editId && (
@@ -159,7 +168,7 @@ export default function AdminCompetitionsPage() {
             {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 10 }}>
               <button className="btn btn-ghost" onClick={() => setEditId(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>{saving ? 'Saving...' : 'Save'}</button>
             </div>
           </div>
         )}
@@ -195,8 +204,8 @@ export default function AdminCompetitionsPage() {
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <button className="btn btn-ghost" onClick={() => startEdit(c)} style={{ fontSize: 12, padding: '4px 10px' }}>Edit</button>
-                        <button className="btn btn-ghost" onClick={() => toggleActive(c)} style={{ fontSize: 12, padding: '4px 10px' }}>
+                        <button className="btn btn-ghost" onClick={() => startEdit(c)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px' }}>Edit</button>
+                        <button className="btn btn-ghost" onClick={() => toggleActive(c)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px' }}>
                           {c.is_active ? 'Deactivate' : 'Activate'}
                         </button>
                       </div>

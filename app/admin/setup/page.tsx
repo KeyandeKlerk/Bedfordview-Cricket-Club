@@ -1,26 +1,32 @@
 // app/admin/setup/page.tsx
 import Link from 'next/link'
-import { serverSupabase } from '@/lib/supabase/server'
-import { getClubConfig } from '@/lib/club-config'
+import { createServerDb } from '@/lib/supabase/server'
+import { getClubSettings, listSeasons } from '@/lib/db/club'
+import { listPlayersAdmin } from '@/lib/db/people'
+import { listFixtures, listResults } from '@/lib/db/cricket'
+import { listWindows } from '@/lib/db/availability'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SetupPage() {
-  const [config, playerRes, seasonRes, matchRes, windowRes] = await Promise.all([
-    getClubConfig(),
-    serverSupabase.from('players').select('*', { count: 'exact', head: true }).eq('is_active', true),
-    serverSupabase.from('seasons').select('*', { count: 'exact', head: true }),
-    serverSupabase.from('matches').select('*', { count: 'exact', head: true }),
-    serverSupabase.from('availability_windows').select('*', { count: 'exact', head: true }),
+  const db = await createServerDb()
+  // First page of each list is enough: the steps only need "at least 11 / any".
+  const [settings, players, seasons, upcoming, results, windows] = await Promise.all([
+    getClubSettings(db),
+    listPlayersAdmin(db, { status: 'active' }),
+    listSeasons(db),
+    listFixtures(db, { from: '1970-01-01' }),
+    listResults(db),
+    listWindows(db),
   ])
 
   const steps = getSetupSteps({
-    clubName: config.club_name,
-    playerCount: playerRes.count ?? 0,
-    seasonCount: seasonRes.count ?? 0,
-    matchCount: matchRes.count ?? 0,
-    windowCount: windowRes.count ?? 0,
+    clubName: settings.name,
+    playerCount: players.length,
+    seasonCount: seasons.length,
+    matchCount: upcoming.length + results.length,
+    windowCount: windows.length,
   })
   const done = steps.filter(s => s.done).length
   const allDone = isOnboarded(steps)

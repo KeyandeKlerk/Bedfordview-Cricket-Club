@@ -1,6 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { createSeason, listSeasons, updateSeason } from '@/lib/db/club'
 
 interface Season {
   id: string
@@ -16,40 +20,39 @@ export default function SeasonsPage() {
   const [form, setForm]       = useState({ name: '', start_date: '', end_date: '' })
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
+  const { readOnly } = useClubStatus()
 
   useEffect(() => {
-    supabase.from('seasons').select('*').order('start_date', { ascending: false }).then(({ data }) => {
-      if (data) setSeasons(data)
-      setLoading(false)
-    })
+    listSeasons(createBrowserDb()).then(setSeasons).catch(e => setError(toDbError(e).message)).finally(() => setLoading(false))
   }, [])
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true); setError(null)
-    const { data, error } = await supabase
-      .from('seasons')
-      .insert({ name: form.name, start_date: form.start_date, end_date: form.end_date })
-      .select().single()
+    try {
+      const data = await createSeason(createBrowserDb(), { name: form.name, start_date: form.start_date, end_date: form.end_date })
+      setSeasons(prev => [data, ...prev])
+      setForm({ name: '', start_date: '', end_date: '' })
+    } catch (e) { setError(toDbError(e).message) }
     setSaving(false)
-    if (error) { setError(error.message); return }
-    setSeasons(prev => [data, ...prev])
-    setForm({ name: '', start_date: '', end_date: '' })
   }
 
   async function toggleActive(season: Season) {
     // Partial unique index enforces only one active at a time
-    if (!season.is_active) {
-      // Deactivate current active first
-      const current = seasons.find(s => s.is_active)
-      if (current) {
-        await supabase.from('seasons').update({ is_active: false }).eq('id', current.id)
-        setSeasons(prev => prev.map(s => s.id === current.id ? { ...s, is_active: false } : s))
+    setError(null)
+    const db = createBrowserDb()
+    try {
+      if (!season.is_active) {
+        // Deactivate current active first
+        const current = seasons.find(s => s.is_active)
+        if (current) {
+          await updateSeason(db, current.id, { is_active: false })
+          setSeasons(prev => prev.map(s => s.id === current.id ? { ...s, is_active: false } : s))
+        }
       }
-    }
-    const { error } = await supabase.from('seasons').update({ is_active: !season.is_active }).eq('id', season.id)
-    if (!error) setSeasons(prev => prev.map(s => s.id === season.id ? { ...s, is_active: !season.is_active } : s))
-    else setError(error.message)
+      await updateSeason(db, season.id, { is_active: !season.is_active })
+      setSeasons(prev => prev.map(s => s.id === season.id ? { ...s, is_active: !season.is_active } : s))
+    } catch (e) { setError(toDbError(e).message) }
   }
 
   return (
@@ -81,7 +84,7 @@ export default function SeasonsPage() {
               <input className="form-input" type="date" placeholder="End" value={form.end_date} onChange={e => setForm(p => ({ ...p, end_date: e.target.value }))} required />
             </div>
             {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
-            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Creating...' : 'Create Season'}</button>
+            <button type="submit" className="btn btn-primary" disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>{saving ? 'Creating...' : 'Create Season'}</button>
           </form>
 
           {loading ? (
@@ -104,6 +107,7 @@ export default function SeasonsPage() {
                         <button
                           className="btn btn-ghost"
                           onClick={() => toggleActive(s)}
+                          disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}
                           style={{ fontSize: 12, padding: '4px 10px' }}
                         >
                           {s.is_active ? 'Deactivate' : 'Set Active'}

@@ -13,6 +13,8 @@ const PROTECTED_PREFIXES = [
 ]
 
 export async function proxy(request: NextRequest) {
+  // Server layouts read the requested path (they cannot see it otherwise) to build /admin/mfa?next=…
+  request.headers.set('x-pathname', request.nextUrl.pathname + request.nextUrl.search)
   let response = NextResponse.next({ request: { headers: request.headers } })
 
   const supabase = createServerClient(

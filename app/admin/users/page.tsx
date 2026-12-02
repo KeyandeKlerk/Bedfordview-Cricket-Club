@@ -1,121 +1,114 @@
 'use client'
-import { useEffect, useState, useCallback } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { useCallback, useEffect, useState } from 'react'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { grantRole, listClaims, listPlayersAdmin, reviewClaim, revokeRole, type Player, type PlayerClaim } from '@/lib/db/people'
+import type { Account } from '@/lib/db/admin/accounts'
+import type { Capability } from '@/lib/db/types'
+import { deleteAccountAction, inviteUserAction, listAccountsAction } from './actions'
 
-const ALL_ROLES = ['player', 'shop', 'scorer', 'coach', 'admin'] as const
-type Role = (typeof ALL_ROLES)[number]
+const ALL_ROLES: Capability[] = ['shop', 'scorer', 'coach', 'admin']
 
-const ROLE_BADGE: Record<Role, string> = {
-  player:  'badge-blue',
+const ROLE_BADGE: Record<Capability, string> = {
   shop:    'badge-gold',
   scorer:  'badge-gold',
   coach:   'badge-lime',
   admin:   'badge-lime',
 }
 
-interface RoleEntry { id: string; role: string; assigned_at: string }
-interface UserRow {
-  id: string
-  email: string
-  full_name: string | null
-  created_at: string
-  roles: RoleEntry[]
-}
-
 export default function AdminUsersPage() {
-  const [users, setUsers]           = useState<UserRow[]>([])
+  const { readOnly } = useClubStatus()
+  const { userId: me } = useSession()
+  const [accounts, setAccounts]     = useState<Account[]>([])
+  const [claims, setClaims]         = useState<PlayerClaim[]>([])
+  const [players, setPlayers]       = useState<Map<string, Player>>(new Map())
   const [loading, setLoading]       = useState(true)
   const [search, setSearch]         = useState('')
   const [error, setError]           = useState<string | null>(null)
-  const [pendingRoles, setPendingRoles] = useState<Record<string, Role>>({})
+  const [notice, setNotice]         = useState<string | null>(null)
+  const [pendingRoles, setPendingRoles] = useState<Record<string, Capability>>({})
   const [saving, setSaving]         = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [inviteEmail, setInviteEmail] = useState('')
 
-  const getToken = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession()
-    return session?.access_token ?? ''
-  }, [])
-
-  const loadUsers = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     setError(null)
-    try {
-      const token = await getToken()
-      const res = await fetch('/api/admin/users', {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      if (!res.ok) throw new Error('Failed to load users')
-      setUsers(await res.json())
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unknown error')
-    } finally {
-      setLoading(false)
-    }
-  }, [getToken])
+    const db = createBrowserDb()
+    const [acc, c, p] = await Promise.all([
+      listAccountsAction(),
+      listClaims(db, { status: 'pending' }).catch((e) => { setError(toDbError(e).message); return [] as PlayerClaim[] }),
+      listPlayersAdmin(db).catch(() => [] as Player[]),
+    ])
+    if (acc.ok) setAccounts(acc.data); else setError(acc.error)
+    setClaims(c)
+    setPlayers(new Map(p.map((x) => [x.id, x])))
+    setLoading(false)
+  }, [])
 
-  useEffect(() => { loadUsers() }, [loadUsers])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
+  useEffect(() => { load() }, [load])
+
+  async function handleInvite(e: React.FormEvent) {
+    e.preventDefault()
+    setSaving('invite'); setError(null); setNotice(null)
+    const r = await inviteUserAction(inviteEmail)
+    setSaving(null)
+    if (!r.ok) { setError(r.error); return }
+    setNotice(`Invitation sent to ${inviteEmail.trim()}.`)
+    setInviteEmail('')
+    await load()
+  }
 
   async function handleAssign(userId: string) {
     const role = pendingRoles[userId] ?? availableRolesFor(userId)[0]
     if (!role) return
-    setSaving(`assign:${userId}`)
-    setError(null)
-    const token = await getToken()
-    const res = await fetch('/api/admin/set-role', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ userId, role }),
-    })
-    const result = await res.json()
+    setSaving(`assign:${userId}`); setError(null); setNotice(null)
+    try {
+      await grantRole(createBrowserDb(), userId, role)
+      setPendingRoles(prev => { const n = { ...prev }; delete n[userId]; return n })
+      await load()
+    } catch (e) { setError(toDbError(e).message) }
     setSaving(null)
-    if (!res.ok) { setError(result.error); return }
-    await loadUsers()
-    setPendingRoles(prev => { const n = { ...prev }; delete n[userId]; return n })
   }
 
-  async function handleRevoke(userId: string, roleEntry: RoleEntry) {
-    setSaving(`revoke:${roleEntry.id}`)
-    setError(null)
-    const { error: err } = await supabase.from('user_roles').delete().eq('id', roleEntry.id)
-    if (err) { setError(err.message); setSaving(null); return }
-    await supabase.from('audit_log').insert({
-      action: 'role_revoked',
-      entity_type: 'user_roles',
-      entity_id: roleEntry.id,
-      old_data: { user_id: userId, role: roleEntry.role },
-    })
+  async function handleRevoke(userId: string, role: Capability) {
+    setSaving(`revoke:${userId}:${role}`); setError(null); setNotice(null)
+    try {
+      await revokeRole(createBrowserDb(), userId, role)
+      setAccounts(prev => prev.map(a => a.id === userId ? { ...a, capabilities: a.capabilities.filter(r => r !== role) } : a))
+    } catch (e) { setError(toDbError(e).message) }
     setSaving(null)
-    setUsers(prev => prev.map(u =>
-      u.id === userId ? { ...u, roles: u.roles.filter(r => r.id !== roleEntry.id) } : u
-    ))
   }
 
   async function handleDelete(userId: string) {
-    setSaving(`delete:${userId}`)
-    setError(null)
-    const token = await getToken()
-    const res = await fetch(`/api/admin/users/${userId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    const result = await res.json()
+    setSaving(`delete:${userId}`); setError(null); setNotice(null)
+    const r = await deleteAccountAction(userId)
     setSaving(null)
     setConfirmDelete(null)
-    if (!res.ok) { setError(result.error); return }
-    setUsers(prev => prev.filter(u => u.id !== userId))
+    if (!r.ok) { setError(r.error); await load(); return }
+    setAccounts(prev => prev.filter(a => a.id !== userId))
+  }
+
+  async function handleReview(c: PlayerClaim, approve: boolean) {
+    setSaving(`claim:${c.id}`); setError(null); setNotice(null)
+    try {
+      await reviewClaim(createBrowserDb(), c.id, approve)
+      setClaims(prev => prev.filter(x => x.id !== c.id))
+    } catch (e) { setError(toDbError(e).message) }
+    setSaving(null)
   }
 
   function availableRolesFor(userId: string) {
-    const user = users.find(u => u.id === userId)
-    if (!user) return [...ALL_ROLES]
-    return ALL_ROLES.filter(r => !user.roles.some(er => er.role === r))
+    const a = accounts.find(x => x.id === userId)
+    return a ? ALL_ROLES.filter(r => !a.capabilities.includes(r)) : [...ALL_ROLES]
   }
 
-  const filtered = users.filter(u =>
-    !search ||
-    u.email.toLowerCase().includes(search.toLowerCase()) ||
-    (u.full_name ?? '').toLowerCase().includes(search.toLowerCase())
-  )
+  const filtered = accounts.filter(a => !search || (a.email ?? '').toLowerCase().includes(search.toLowerCase()))
+  const emailOf = (id: string) => accounts.find(a => a.id === id)?.email ?? id.slice(0, 8)
+  const playerName = (id: string) => { const p = players.get(id); return p ? `${p.first_name} ${p.last_name}` : id.slice(0, 8) }
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
@@ -157,13 +150,13 @@ export default function AdminUsersPage() {
       <div className="page-hero">
         <div className="container">
           <div className="section-label">Admin</div>
-          <h1>User Management</h1>
+          <h1>Accounts</h1>
         </div>
       </div>
 
       <div className="container" style={{ paddingTop: 32, maxWidth: 900 }}>
         {error && (
-          <div style={{
+          <div role="alert" style={{
             color: 'var(--red)', background: 'rgba(239,68,68,0.08)',
             border: '1px solid var(--red)', borderRadius: 4,
             padding: '10px 14px', marginBottom: 16, fontSize: 13,
@@ -171,10 +164,47 @@ export default function AdminUsersPage() {
             {error}
           </div>
         )}
+        {notice && (
+          <div role="status" style={{
+            color: '#4ade80', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.4)',
+            borderRadius: 4, padding: '10px 14px', marginBottom: 16, fontSize: 13,
+          }}>
+            {notice}
+          </div>
+        )}
+
+        <form onSubmit={handleInvite} style={{ display: 'flex', gap: 10, marginBottom: 24, flexWrap: 'wrap' }}>
+          <input
+            className="um-search" style={{ marginBottom: 0, flex: 1, minWidth: 220 }}
+            type="email" required placeholder="Invite by email…" aria-label="Invite by email"
+            value={inviteEmail} onChange={e => setInviteEmail(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary" disabled={readOnly || saving === 'invite'} title={readOnly ? READ_ONLY_HINT : undefined}>
+            {saving === 'invite' ? 'Sending…' : 'Send invite'}
+          </button>
+        </form>
+
+        {claims.length > 0 && (
+          <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 4, padding: 20, marginBottom: 28 }}>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, textTransform: 'uppercase', marginBottom: 12, fontSize: 14 }}>
+              Profile claims to review ({claims.length})
+            </h3>
+            {claims.map(c => (
+              <div key={c.id} data-testid="claim-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <div className="um-name">{emailOf(c.user_id)} wants {playerName(c.player_id)}</div>
+                  {c.note && <div className="um-email">{c.note}</div>}
+                </div>
+                <button className="btn btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} title={readOnly ? READ_ONLY_HINT : undefined} disabled={readOnly || saving === `claim:${c.id}`} onClick={() => handleReview(c, true)}>Approve</button>
+                <button className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 12px', color: 'var(--red)' }} title={readOnly ? READ_ONLY_HINT : undefined} disabled={readOnly || saving === `claim:${c.id}`} onClick={() => handleReview(c, false)}>Reject</button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <input
           className="um-search"
-          placeholder="Search by name or email…"
+          placeholder="Search by email…"
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
@@ -183,12 +213,12 @@ export default function AdminUsersPage() {
           <div style={{ color: 'var(--muted)' }}>Loading…</div>
         ) : (
           <>
-            <div className="um-count">{filtered.length} user{filtered.length !== 1 ? 's' : ''}</div>
+            <div className="um-count">{filtered.length} account{filtered.length !== 1 ? 's' : ''}</div>
             <div className="um-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>User</th>
+                    <th>Account</th>
                     <th>Current Roles</th>
                     <th>Add Role</th>
                     <th>Joined</th>
@@ -199,25 +229,22 @@ export default function AdminUsersPage() {
                   {filtered.map(u => {
                     const available = availableRolesFor(u.id)
                     const isDeleting = saving === `delete:${u.id}`
-
                     return (
                       <tr key={u.id}>
                         <td>
-                          {u.full_name && <div className="um-name">{u.full_name}</div>}
-                          <div className="um-email">{u.email}</div>
+                          <div className="um-name">{u.email ?? u.id}</div>
+                          <div className="um-email">{u.confirmed ? (u.lastSignInAt ? `Last sign-in ${new Date(u.lastSignInAt).toLocaleDateString()}` : 'Never signed in') : 'Invited, not yet accepted'}</div>
                         </td>
-
                         <td>
                           <div className="um-role-list">
-                            {u.roles.length === 0 && (
-                              <span style={{ color: 'var(--muted)', fontSize: 12 }}>—</span>
-                            )}
-                            {u.roles.map(r => (
-                              <span key={r.id} className={`um-role-chip badge ${ROLE_BADGE[r.role as Role] ?? 'badge-blue'}`}>
-                                {r.role}
+                            {u.capabilities.length === 0 && <span style={{ color: 'var(--muted)', fontSize: 12 }}>—</span>}
+                            {u.capabilities.map(r => (
+                              <span key={r} className={`um-role-chip badge ${ROLE_BADGE[r] ?? 'badge-blue'}`}>
+                                {r}
                                 <button
-                                  title={`Revoke ${r.role}`}
-                                  disabled={saving === `revoke:${r.id}`}
+                                  title={readOnly ? READ_ONLY_HINT : `Revoke ${r}`}
+                                  aria-label={`Revoke ${r}`}
+                                  disabled={readOnly || saving === `revoke:${u.id}:${r}`}
                                   onClick={() => handleRevoke(u.id, r)}
                                 >
                                   ×
@@ -226,26 +253,21 @@ export default function AdminUsersPage() {
                             ))}
                           </div>
                         </td>
-
                         <td>
                           {available.length > 0 && (
                             <div className="um-add-row">
                               <select
                                 className="um-select"
                                 value={pendingRoles[u.id] ?? available[0]}
-                                onChange={e => setPendingRoles(prev => ({
-                                  ...prev,
-                                  [u.id]: e.target.value as Role,
-                                }))}
+                                onChange={e => setPendingRoles(prev => ({ ...prev, [u.id]: e.target.value as Capability }))}
                               >
-                                {available.map(r => (
-                                  <option key={r} value={r}>{r}</option>
-                                ))}
+                                {available.map(r => <option key={r} value={r}>{r}</option>)}
                               </select>
                               <button
                                 className="btn btn-primary"
                                 style={{ fontSize: 12, padding: '5px 12px', minHeight: 32 }}
-                                disabled={saving === `assign:${u.id}`}
+                                disabled={readOnly || saving === `assign:${u.id}`}
+                                title={readOnly ? READ_ONLY_HINT : undefined}
                                 onClick={() => handleAssign(u.id)}
                               >
                                 {saving === `assign:${u.id}` ? '…' : 'Assign'}
@@ -253,37 +275,22 @@ export default function AdminUsersPage() {
                             </div>
                           )}
                         </td>
-
                         <td style={{ color: 'var(--muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
-                          {new Date(u.created_at).toLocaleDateString()}
+                          {new Date(u.createdAt).toLocaleDateString()}
                         </td>
-
                         <td>
-                          {confirmDelete === u.id ? (
+                          {u.id === me ? null : confirmDelete === u.id ? (
                             <div className="um-del-row">
                               <span className="um-del-label">Sure?</span>
-                              <button
-                                className="btn btn-ghost"
-                                style={{ fontSize: 12, color: 'var(--red)', padding: '2px 8px' }}
-                                disabled={isDeleting}
-                                onClick={() => handleDelete(u.id)}
-                              >
+                              <button className="btn btn-ghost" style={{ fontSize: 12, color: 'var(--red)', padding: '2px 8px' }}
+                                disabled={readOnly || isDeleting} title={readOnly ? READ_ONLY_HINT : undefined} onClick={() => handleDelete(u.id)}>
                                 {isDeleting ? '…' : 'Delete'}
                               </button>
-                              <button
-                                className="btn btn-ghost"
-                                style={{ fontSize: 12, padding: '2px 8px' }}
-                                onClick={() => setConfirmDelete(null)}
-                              >
-                                Cancel
-                              </button>
+                              <button className="btn btn-ghost" style={{ fontSize: 12, padding: '2px 8px' }} onClick={() => setConfirmDelete(null)}>Cancel</button>
                             </div>
                           ) : (
-                            <button
-                              className="btn btn-ghost"
-                              style={{ fontSize: 12, color: 'var(--muted)', padding: '2px 8px' }}
-                              onClick={() => setConfirmDelete(u.id)}
-                            >
+                            <button className="btn btn-ghost" style={{ fontSize: 12, color: 'var(--muted)', padding: '2px 8px' }}
+                              disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} onClick={() => setConfirmDelete(u.id)}>
                               Delete
                             </button>
                           )}
@@ -291,11 +298,10 @@ export default function AdminUsersPage() {
                       </tr>
                     )
                   })}
-
                   {filtered.length === 0 && (
                     <tr>
                       <td colSpan={5} style={{ color: 'var(--muted)', textAlign: 'center', padding: 32 }}>
-                        {search ? `No users matching "${search}"` : 'No users found'}
+                        {search ? `No accounts matching "${search}"` : 'No accounts found'}
                       </td>
                     </tr>
                   )}
