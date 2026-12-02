@@ -4,10 +4,17 @@ import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import type { Session } from '@/lib/db/session'
 
+export interface ClubIdentity {
+  name: string
+  shortName: string
+  logoUrl: string | null
+}
+
 const SessionContext = createContext<Session | null>(null)
+const ClubContext = createContext<ClubIdentity>({ name: 'Cricket Club', shortName: 'CC', logoUrl: null })
 
 /** Server-resolved session (from app/layout.tsx); refreshes server components on auth changes. */
-export default function SessionProvider({ session, children }: { session: Session; children: React.ReactNode }) {
+export default function SessionProvider({ session, club, children }: { session: Session; club: ClubIdentity; children: React.ReactNode }) {
   const router = useRouter()
 
   useEffect(() => {
@@ -19,11 +26,19 @@ export default function SessionProvider({ session, children }: { session: Sessio
     return () => subscription.unsubscribe()
   }, [router])
 
-  return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
+  return (
+    <SessionContext.Provider value={session}>
+      <ClubContext.Provider value={club}>{children}</ClubContext.Provider>
+    </SessionContext.Provider>
+  )
 }
 
 export function useSession(): Session {
   const s = useContext(SessionContext)
   if (!s) throw new Error('useSession must be used inside <SessionProvider>')
   return s
+}
+
+export function useClub(): ClubIdentity {
+  return useContext(ClubContext)
 }

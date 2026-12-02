@@ -80,7 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {settings?.favicon_url && <link rel="icon" href={settings.favicon_url} />}
       </head>
       <body>
-        <SessionProvider session={session}>
+        <SessionProvider session={session} club={club}>
           <Nav club={club} />
           {children}
         </SessionProvider>

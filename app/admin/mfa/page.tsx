@@ -1,10 +1,10 @@
 'use client'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import AuthShell from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError, userMessage } from '@/lib/db/errors'
-import { mfaStep, type MfaStep } from '@/lib/auth/mfa'
+import { isStaleFactor, mfaStep, type MfaStep } from '@/lib/auth/mfa'
 import { safeNext } from '@/lib/auth/safe-next'
 
 type Enrolment = { factorId: string; qr: string; secret: string }
@@ -18,6 +18,7 @@ function MfaForm() {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const started = useRef(false)
 
   const finish = useCallback(() => {
     const target = safeNext(searchParams.get('next'), window.location.origin)
@@ -27,7 +28,9 @@ function MfaForm() {
   }, [router, searchParams])
 
   useEffect(() => {
-    let cancelled = false
+    // Strict-mode double mount must not run two enrol/cleanup sequences.
+    if (started.current) return
+    started.current = true
     async function init() {
       const db = createBrowserDb()
       try {
@@ -41,26 +44,24 @@ function MfaForm() {
         if (facErr) throw facErr
         const totp = factors?.totp ?? []
         const next = mfaStep({ currentLevel: aal?.currentLevel ?? null }, totp)
-        if (cancelled) return
         if (next === 'done') { finish(); return }
         if (next === 'verify') {
           setFactorId(totp.find((f) => f.status === 'verified')!.id)
         } else {
-          // Clear abandoned enrolments so a fresh QR can be issued.
-          for (const f of totp.filter((x) => x.status !== 'verified')) await db.auth.mfa.unenroll({ factorId: f.id })
+          // A factor's QR/secret is only returned at enrol time, so an unverified factor can't be re-shown;
+          // only abandoned (stale) ones are removed, never one that may still be mid-scan.
+          for (const f of totp.filter((x) => isStaleFactor(x))) await db.auth.mfa.unenroll({ factorId: f.id })
           const { data, error: enrolErr } = await db.auth.mfa.enroll({ factorType: 'totp' })
           if (enrolErr) throw enrolErr
-          if (cancelled) return
           setEnrolment({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret })
           setFactorId(data.id)
         }
         setStep(next)
       } catch (err) {
-        if (!cancelled) { setError(userMessage(toDbError(err).code)); setStep('verify') }
+        setError(userMessage(toDbError(err).code)); setStep('verify')
       }
     }
     init()
-    return () => { cancelled = true }
   }, [router, finish])
 
   async function handleVerify() {

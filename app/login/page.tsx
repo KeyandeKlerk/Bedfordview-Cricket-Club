@@ -1,6 +1,7 @@
 'use client'
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
+import { AuthLogo } from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { safeNext } from '@/lib/auth/safe-next'
 import { toDbError, userMessage } from '@/lib/db/errors'
@@ -184,12 +185,7 @@ function LoginForm() {
 
       <div className="auth-page">
         <div className="auth-wrap">
-          <Link href="/" className="auth-logo">
-            {/* TODO: use config.club_short_name */}
-            <div className="auth-logo-icon">BCC</div>
-            {/* TODO: use config.club_name */}
-            <div className="auth-logo-text">Bedfordview CC</div>
-          </Link>
+          <AuthLogo />
 
           <div className="auth-card">
             <div className="auth-title">Sign In</div>

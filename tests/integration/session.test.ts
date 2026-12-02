@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { anonDb, signInAs } from './helpers'
-import { getSession, hasCapability } from '@/lib/db/session'
+import { getSession, hasCapability, listMyRoles } from '@/lib/db/session'
 
 describe('session', () => {
   it('admin_capabilities', async () => {
@@ -25,5 +25,9 @@ describe('session', () => {
   it('anon_session_empty', async () => {
     const s = await getSession(anonDb())
     expect(s).toEqual({ userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] })
+  })
+  it('list_my_roles_reads_own_rows', async () => {
+    expect(await listMyRoles(await signInAs('shop'))).toContain('shop')
+    expect(await listMyRoles(await signInAs('player'))).toEqual([])
   })
 })

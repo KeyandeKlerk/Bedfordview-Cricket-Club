@@ -1,4 +1,6 @@
+'use client'
 import Link from 'next/link'
+import { useClub } from '@/components/layout/SessionProvider'
 
 const CSS = `
         .auth-page {
@@ -141,6 +143,17 @@ const CSS = `
         }
 `
 
+/** Club logo mark shown above the auth card (club name/short name from settings). */
+export function AuthLogo() {
+  const club = useClub()
+  return (
+    <Link href="/" className="auth-logo">
+      <div className="auth-logo-icon">{club.shortName}</div>
+      <div className="auth-logo-text">{club.name}</div>
+    </Link>
+  )
+}
+
 /** Shared chrome (logo + card + styles) for the auth screens; mirrors the login page look. */
 export default function AuthShell({ title, sub, children }: { title: string; sub?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -148,10 +161,7 @@ export default function AuthShell({ title, sub, children }: { title: string; sub
       <style>{CSS}</style>
       <div className="auth-page">
         <div className="auth-wrap">
-          <Link href="/" className="auth-logo">
-            <div className="auth-logo-icon">BCC</div>
-            <div className="auth-logo-text">Bedfordview CC</div>
-          </Link>
+          <AuthLogo />
           <div className="auth-card">
             <div className="auth-title">{title}</div>
             {sub && <div className="auth-sub">{sub}</div>}

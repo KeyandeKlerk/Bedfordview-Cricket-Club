@@ -47,3 +47,15 @@ export async function requireCapability(db: Db, c: Capability): Promise<Session>
   if (!hasCapability(s, c)) throw new DbError('FORBIDDEN')
   return s
 }
+
+/**
+ * The caller's raw `user_roles` rows. Unlike `my_capabilities()` this still lists admin/shop at aal1
+ * when `require_admin_mfa` is on, so it is what the MFA enrolment screen must gate on.
+ */
+export async function listMyRoles(db: Db): Promise<Capability[]> {
+  const { data: { user }, error } = await db.auth.getUser()
+  if (error || !user) throw new DbError('NOT_AUTHENTICATED')
+  const { data, error: rolesError } = await db.from('user_roles').select('role').eq('user_id', user.id)
+  if (rolesError) throw toDbError(rolesError)
+  return (data ?? []).map((r) => r.role)
+}
