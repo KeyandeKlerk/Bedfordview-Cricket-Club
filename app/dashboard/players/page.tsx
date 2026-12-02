@@ -1,11 +1,13 @@
 'use client'
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase, isAdmin } from '@/lib/supabase'
-import type { Player } from '@/lib/supabase'
-import { usePlayer } from '../PlayerProvider'
-
-type Role = 'member' | 'scorer' | 'admin'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useSession } from '@/components/layout/SessionProvider'
+import { hasCapability } from '@/lib/db/session'
+import { createPlayer, listPlayersAdmin, setPlayerActive, type Player } from '@/lib/db/people'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { toDbError } from '@/lib/db/errors'
 
 const BATTING_STYLES = ['Right-hand bat', 'Left-hand bat']
 const BOWLING_STYLES = [
@@ -13,41 +15,44 @@ const BOWLING_STYLES = [
   'Left-arm fast', 'Left-arm medium', 'Left-arm orthodox', 'Left-arm wrist-spin', 'Does not bowl',
 ]
 
-function generatePassword() {
-  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
-  return Array.from({ length: 12 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
-}
-
-const EMPTY_FORM = { full_name: '', email: '', batting_style: '', bowling_style: '', role: 'member' as Role }
+const EMPTY_FORM = { first_name: '', last_name: '', batting_style: '', bowling_style: '' }
+const fullName = (p: Player) => `${p.first_name} ${p.last_name}`
 
 export default function PlayersPage() {
-  const currentPlayer = usePlayer()
+  const router = useRouter()
+  const session = useSession()
+  const canManage = hasCapability(session, 'coach')
   const [players, setPlayers] = useState<Player[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
 
-  // Add player form
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
-  const [tempPassword, setTempPassword] = useState('')
   const [creating, setCreating] = useState(false)
-  const [created, setCreated] = useState<{ name: string; password: string } | null>(null)
+  const [created, setCreated] = useState<string | null>(null)
+
+  async function loadPage(p: number) {
+    const rows = await listPlayersAdmin(createBrowserDb(), { page: p })
+    setHasMore(rows.length === PAGE_SIZE)
+    setPlayers(ps => {
+      const seen = new Set(ps.map(x => x.id))
+      return p === 0 ? rows : [...ps, ...rows.filter(r => !seen.has(r.id))]
+    })
+  }
 
   useEffect(() => {
-    async function load() {
-      const { data, error } = await supabase.from('players').select('*').order('full_name')
-      if (error) { setError(error.message); setLoading(false); return }
-      setPlayers((data || []) as Player[])
-      setLoading(false)
-    }
-    load()
-  }, [])
+    if (!session.userId) { router.push('/login'); return }
+    if (!canManage) { router.replace('/dashboard'); return }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
+    loadPage(0).catch(e => setError(toDbError(e).message)).finally(() => setLoading(false))
+  }, [session.userId, canManage]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function openForm() {
     setForm(EMPTY_FORM)
-    setTempPassword(generatePassword())
     setCreated(null)
     setError('')
     setShowForm(true)
@@ -57,52 +62,34 @@ export default function PlayersPage() {
 
   async function handleCreate() {
     setError('')
-    if (!form.full_name.trim() || !form.email.trim()) {
-      setError('Full name and email are required.')
+    if (!form.first_name.trim() || !form.last_name.trim()) {
+      setError('First and last name are required.')
       return
     }
     setCreating(true)
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      const res = await fetch('/api/admin/create-player', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify({ ...form, temp_password: tempPassword }),
+      const player = await createPlayer(createBrowserDb(), {
+        first_name: form.first_name.trim(), last_name: form.last_name.trim(),
+        batting_style: form.batting_style || null, bowling_style: form.bowling_style || null,
+        is_junior: false, is_active: true,
       })
-      const body = await res.json()
-      if (!res.ok) throw new Error(body.error || 'Failed to create player')
-      setPlayers(ps => [...ps, body.player].sort((a, b) => a.full_name.localeCompare(b.full_name)))
-      setCreated({ name: form.full_name, password: tempPassword })
-    } catch (err: any) {
-      setError(err.message)
+      setPlayers(ps => [...ps, player].sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name)))
+      setCreated(fullName(player))
+    } catch (err) {
+      setError(toDbError(err).message)
     } finally {
       setCreating(false)
     }
   }
 
-  async function changeRole(playerId: string, role: Role) {
-    setSaving(playerId)
+  async function toggleActive(p: Player) {
+    setSaving(p.id)
     setError('')
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      const res = await fetch('/api/admin/set-role', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify({ playerId, role }),
-      })
-      if (!res.ok) {
-        const body = await res.json()
-        throw new Error(body.error || 'Failed to update role')
-      }
-      setPlayers(ps => ps.map(p => p.id === playerId ? { ...p, role } : p))
-    } catch (err: any) {
-      setError(err.message)
+      const updated = await setPlayerActive(createBrowserDb(), p.id, !p.is_active)
+      setPlayers(ps => ps.map(x => x.id === p.id ? updated : x))
+    } catch (err) {
+      setError(toDbError(err).message)
     } finally {
       setSaving(null)
     }
@@ -114,18 +101,9 @@ export default function PlayersPage() {
     </div>
   )
 
-  const roleColor: Record<string, string> = {
-    admin: 'var(--lime)',
-    scorer: 'var(--gold)',
-    coach: '#a78bfa',
-    player: '#38bdf8',
-    shop: '#fb923c',
-    member: 'var(--muted)',
-  }
-
   return (
     <>
-      <style>{`
+            <style>{`
         .pl-page { padding-top: var(--nav-h); min-height: 100vh; padding-bottom: 80px; }
         .pl-hero {
           background: var(--deep);
@@ -330,7 +308,7 @@ export default function PlayersPage() {
             <div className="pl-hero-row">
               <div>
                 <div className="pl-title">Manage Squad</div>
-                <div className="pl-subtitle">{players.length} registered player{players.length !== 1 ? 's' : ''}</div>
+                <div className="pl-subtitle">{players.length} player{players.length !== 1 ? 's' : ''}{players.some(p => !p.is_active && !p.archived_at) ? ` · ${players.filter(p => !p.is_active && !p.archived_at).length} awaiting approval` : ''}</div>
               </div>
               {!showForm && (
                 <button className="btn btn-primary" onClick={openForm} style={{ flexShrink: 0 }}>
@@ -348,12 +326,7 @@ export default function PlayersPage() {
           {created && (
             <div className="success-banner">
               <div className="success-banner-title">Player added</div>
-              <p><strong style={{ color: 'var(--text)' }}>{created.name}</strong> has been added to the squad. Share these login credentials with them — they can change their password after signing in.</p>
-              <div className="success-pw-row">
-                <span style={{ fontFamily: 'var(--font-display)', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', flexShrink: 0 }}>Temp password</span>
-                <span className="success-pw-val">{created.password}</span>
-                <button className="copy-btn" onClick={() => navigator.clipboard.writeText(created.password)}>Copy</button>
-              </div>
+              <p><strong style={{ color: 'var(--text)' }}>{created}</strong> has been added to the squad. They can claim the profile from their own account.</p>
               <button className="btn btn-ghost" style={{ marginTop: 14, fontSize: 13 }} onClick={() => { setCreated(null); openForm() }}>
                 Add Another
               </button>
@@ -367,12 +340,12 @@ export default function PlayersPage() {
 
               <div className="add-form-grid">
                 <div className="field">
-                  <label>Full Name *</label>
-                  <input className="input" value={form.full_name} onChange={e => set('full_name', e.target.value)} placeholder="e.g. James Smith" />
+                  <label>First Name *</label>
+                  <input className="input" value={form.first_name} onChange={e => set('first_name', e.target.value)} placeholder="e.g. James" />
                 </div>
                 <div className="field">
-                  <label>Email Address *</label>
-                  <input className="input" type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="player@email.com" />
+                  <label>Last Name *</label>
+                  <input className="input" value={form.last_name} onChange={e => set('last_name', e.target.value)} placeholder="e.g. Smith" />
                 </div>
                 <div className="field">
                   <label>Batting Style</label>
@@ -387,30 +360,6 @@ export default function PlayersPage() {
                     <option value="">Select…</option>
                     {BOWLING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
-                </div>
-              </div>
-
-              <div className="field" style={{ marginBottom: 0 }}>
-                <label>Role</label>
-                <select className="select" value={form.role} onChange={e => set('role', e.target.value)} style={{ maxWidth: 200 }}>
-                  <option value="member">Member</option>
-                  <option value="scorer">Scorer</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-
-              <div style={{ marginTop: 20 }}>
-                <label style={{ fontSize: 12, fontFamily: 'var(--font-display)', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', display: 'block', marginBottom: 8 }}>
-                  Temporary Password
-                </label>
-                <div className="temp-pw-row">
-                  <span className="temp-pw-label">Login with</span>
-                  <span className="temp-pw-val">{tempPassword}</span>
-                  <button className="copy-btn" onClick={() => navigator.clipboard.writeText(tempPassword)}>Copy</button>
-                  <button className="copy-btn" onClick={() => setTempPassword(generatePassword())}>New</button>
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-                  Share this with the player — they can change it from their profile after signing in.
                 </div>
               </div>
 
@@ -448,16 +397,16 @@ export default function PlayersPage() {
                   <th>Player</th>
                   <th className="pl-col-style">Batting</th>
                   <th className="pl-col-style">Bowling</th>
-                  <th className="pl-col-joined">Joined</th>
-                  <th>Role</th>
+                  <th className="pl-col-joined">Added</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {players.filter(p => !search || p.full_name.toLowerCase().includes(search.toLowerCase()) || p.email.toLowerCase().includes(search.toLowerCase())).map(p => (
-                  <tr key={p.id} className={!p.active ? 'pl-inactive' : ''}>
+                {players.filter(p => !search || fullName(p).toLowerCase().includes(search.toLowerCase())).map(p => (
+                  <tr key={p.id} className={!p.is_active ? 'pl-inactive' : ''}>
                     <td>
-                      <div className="pl-name">{p.full_name}</div>
-                      <div className="pl-email">{p.email}</div>
+                      <div className="pl-name">{fullName(p)}</div>
+                      <div className="pl-email">{p.is_junior ? 'Junior' : 'Senior'}{p.user_id ? ' · has login' : ''}</div>
                     </td>
                     <td className="pl-col-style" style={{ color: 'var(--muted)', fontSize: 13 }}>
                       {p.batting_style || '—'}
@@ -466,25 +415,20 @@ export default function PlayersPage() {
                       {p.bowling_style || '—'}
                     </td>
                     <td className="pl-col-joined" style={{ color: 'var(--muted)', fontSize: 13 }}>
-                      {new Date(p.joined_date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {new Date(p.created_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
                     <td>
-                      {p.id === currentPlayer?.id ? (
-                        <span style={{ fontFamily: 'var(--font-display)', fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: roleColor[p.role] }}>
-                          {p.role}
-                        </span>
+                      {p.archived_at ? (
+                        <span style={{ fontSize: 12, color: 'var(--muted)' }}>Archived</span>
                       ) : (
-                        <select
-                          className="role-select"
-                          value={p.role}
+                        <button
+                          className="copy-btn"
                           disabled={saving === p.id}
-                          style={{ color: roleColor[p.role] }}
-                          onChange={e => changeRole(p.id, e.target.value as Role)}
+                          onClick={() => toggleActive(p)}
+                          title={p.is_active ? 'Deactivate' : 'Approve and activate'}
                         >
-                          <option value="member">Member</option>
-                          <option value="scorer">Scorer</option>
-                          <option value="admin">Admin</option>
-                        </select>
+                          {p.is_active ? 'Active' : 'Awaiting approval · Activate'}
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -492,6 +436,11 @@ export default function PlayersPage() {
               </tbody>
             </table>
           </div>
+          {hasMore && (
+            <div style={{ textAlign: 'center', margin: '16px 0' }}>
+              <button className="btn btn-ghost" onClick={() => { const n = page + 1; setPage(n); loadPage(n).catch(e => setError(toDbError(e).message)) }}>Load more</button>
+            </div>
+          )}
         </div>
       </div>
     </>

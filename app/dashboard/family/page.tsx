@@ -1,86 +1,104 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
-import { age } from '@/lib/family'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useSession } from '@/components/layout/SessionProvider'
+import {
+  addDependant, getPlayerPrivate, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
+  type Dependant, type PlayerPrivate,
+} from '@/lib/db/people'
+import { toDbError } from '@/lib/db/errors'
+import { age, isOldEnoughToClaim, validateDependentForm } from '@/lib/family'
+import { isAwaitingApproval } from '@/lib/profile-state'
 
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  date_of_birth: string | null
-  user_id: string | null
-  batting_style: string | null
-  bowling_style: string | null
-}
+type Row = { dep: Dependant; priv: PlayerPrivate | null }
 
-interface Dependent {
-  linkId: string
-  relationship: string
-  player: Player
-  isClaimed: boolean
-  canClaim: boolean
-}
-
-async function authedFetch(path: string, options: RequestInit = {}) {
-  const { data: { session } } = await supabase.auth.getSession()
-  return fetch(path, {
-    ...options,
-    headers: {
-      ...(options.headers ?? {}),
-      Authorization: `Bearer ${session?.access_token ?? ''}`,
-    },
-  })
-}
+const EMPTY_EDIT = { phone: '', email: '', emergency_contact_name: '', emergency_contact_phone: '', medical_notes: '', date_of_birth: '' }
 
 export default function FamilyPage() {
   const router = useRouter()
-  const [dependents, setDependents] = useState<Dependent[]>([])
+  const { userId } = useSession()
+  const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showAddForm, setShowAddForm] = useState(false)
-  const [addForm, setAddForm] = useState({ firstName: '', lastName: '', dateOfBirth: '' })
+  const [addForm, setAddForm] = useState({ firstName: '', lastName: '', dateOfBirth: '', relationship: 'parent' as 'parent' | 'guardian' | 'other' })
   const [saving, setSaving] = useState(false)
+  const [inviteFor, setInviteFor] = useState<string | null>(null)
+  const [inviteEmail, setInviteEmail] = useState('')
   const [inviteMessage, setInviteMessage] = useState<{ playerId: string; message: string } | null>(null)
+  const [editFor, setEditFor] = useState<string | null>(null)
+  const [editForm, setEditForm] = useState(EMPTY_EDIT)
 
   async function load() {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { router.push('/login'); return }
-
-    const res = await authedFetch('/api/dependents')
-    if (!res.ok) { setError('Failed to load dependents.'); setLoading(false); return }
-    const data = await res.json()
-    setDependents(data.dependents ?? [])
+    try {
+      const db = createBrowserDb()
+      const deps = await listMyDependants(db)
+      const privs = await Promise.all(deps.map(d => getPlayerPrivate(db, d.id).catch(() => null)))
+      setRows(deps.map((dep, i) => ({ dep, priv: privs[i] })))
+    } catch (e) {
+      setError(toDbError(e).message)
+    }
     setLoading(false)
   }
 
-  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!userId) { router.push('/login'); return }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
+    load()
+  }, [userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleAddDependent() {
     setError(null)
-    if (!addForm.firstName || !addForm.lastName || !addForm.dateOfBirth) {
-      setError("Please fill in your child's name and date of birth.")
-      return
-    }
+    const msg = validateDependentForm(addForm)
+    if (msg) { setError(msg); return }
     setSaving(true)
-    const res = await authedFetch('/api/dependents', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(addForm),
-    })
-    const data = await res.json()
+    try {
+      await addDependant(createBrowserDb(), {
+        first_name: addForm.firstName.trim(), last_name: addForm.lastName.trim(),
+        date_of_birth: addForm.dateOfBirth, relationship: addForm.relationship,
+      })
+      setAddForm({ firstName: '', lastName: '', dateOfBirth: '', relationship: 'parent' })
+      setShowAddForm(false)
+      await load()
+    } catch (e) {
+      setError(toDbError(e).message)
+    }
     setSaving(false)
-    if (!res.ok) { setError(data.error || 'Failed to add dependent.'); return }
-    setAddForm({ firstName: '', lastName: '', dateOfBirth: '' })
-    setShowAddForm(false)
-    load()
   }
 
   async function handleInviteClaim(playerId: string) {
-    const res = await authedFetch(`/api/dependents/${playerId}/invite-claim`, { method: 'POST' })
-    const data = await res.json()
-    if (!res.ok) { setError(data.error || 'Failed to generate invite.'); return }
-    setInviteMessage({ playerId, message: data.message })
+    setError(null)
+    try {
+      await inviteDependantClaim(createBrowserDb(), playerId, inviteEmail.trim())
+      setInviteMessage({ playerId, message: `Invite recorded for ${inviteEmail.trim()}. They can sign up with that email and claim this profile.` })
+      setInviteFor(null)
+      setInviteEmail('')
+    } catch (e) {
+      setError(toDbError(e).message)
+    }
+  }
+
+  function openEdit(r: Row) {
+    setEditFor(r.dep.id)
+    setEditForm({
+      phone: r.priv?.phone ?? '', email: r.priv?.email ?? '',
+      emergency_contact_name: r.priv?.emergency_contact_name ?? '',
+      emergency_contact_phone: r.priv?.emergency_contact_phone ?? '',
+      medical_notes: r.priv?.medical_notes ?? '', date_of_birth: r.priv?.date_of_birth ?? '',
+    })
+  }
+
+  async function handleSaveEdit(playerId: string) {
+    setError(null)
+    const patch = Object.fromEntries(Object.entries(editForm).map(([k, v]) => [k, v.trim() === '' ? null : v.trim()]))
+    try {
+      await updatePlayerPrivate(createBrowserDb(), playerId, patch)
+      setEditFor(null)
+      await load()
+    } catch (e) {
+      setError(toDbError(e).message)
+    }
   }
 
   if (loading) return (
@@ -168,34 +186,73 @@ export default function FamilyPage() {
             </div>
           )}
 
-          {dependents.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="fam-empty">You have no linked dependents yet.</div>
           ) : (
-            dependents.map(dep => {
-              const p = dep.player
+            rows.map(({ dep, priv }) => {
+              const p = dep
               const initials = `${p.first_name[0]}${p.last_name[0]}`.toUpperCase()
-              const ageStr = p.date_of_birth ? `${age(p.date_of_birth)} years old` : null
+              const dob = priv?.date_of_birth ?? null
+              const ageStr = dob ? `${age(dob)} years old` : null
+              const isClaimed = !!p.user_id
+              const awaiting = isAwaitingApproval(p)
+              const canClaim = isOldEnoughToClaim(dob)
               return (
-                <div key={dep.linkId} className="fam-card">
+                <div key={p.id} className="fam-card">
                   <div className="fam-card-head">
                     <div className="fam-avatar">{initials}</div>
                     <div>
                       <div className="fam-name">{p.first_name} {p.last_name}</div>
                       {ageStr && <div className="fam-meta">{ageStr}</div>}
                     </div>
-                    <span className={`fam-pill ${dep.isClaimed ? 'claimed' : dep.canClaim ? 'claimable' : 'managed'}`}>
-                      {dep.isClaimed ? 'Self-managed' : dep.canClaim ? 'Can claim own login' : 'Managed by you'}
+                    <span className={`fam-pill ${awaiting ? 'claimable' : isClaimed ? 'claimed' : canClaim ? 'claimable' : 'managed'}`}>
+                      {awaiting ? 'Awaiting club approval' : isClaimed ? 'Self-managed' : canClaim ? 'Can claim own login' : 'Managed by you'}
                     </span>
                   </div>
 
-                  {!dep.isClaimed && (
+                  {!isClaimed && (
                     <div className="fam-actions">
-                      {dep.canClaim && (
+                      <button className="btn btn-ghost" style={{ fontSize: 12, padding: '6px 12px' }}
+                        onClick={() => editFor === p.id ? setEditFor(null) : openEdit({ dep, priv })}>
+                        {editFor === p.id ? 'Close details' : 'Edit details'}
+                      </button>
+                      {canClaim && (
                         <button className="btn btn-ghost" style={{ fontSize: 12, padding: '6px 12px' }}
-                          onClick={() => handleInviteClaim(p.id)}>
+                          onClick={() => setInviteFor(inviteFor === p.id ? null : p.id)}>
                           Invite to claim their own login
                         </button>
                       )}
+                    </div>
+                  )}
+
+                  {inviteFor === p.id && (
+                    <div className="fam-add-form">
+                      <div className="fam-field">
+                        <label className="fam-label">Their email address</label>
+                        <input className="input" style={{ width: '100%' }} type="email" value={inviteEmail}
+                          onChange={e => setInviteEmail(e.target.value)} />
+                      </div>
+                      <button className="btn btn-primary" disabled={!inviteEmail.trim()} onClick={() => handleInviteClaim(p.id)}>Send invite</button>
+                    </div>
+                  )}
+
+                  {editFor === p.id && (
+                    <div className="fam-add-form">
+                      {([
+                        ['date_of_birth', 'Date of birth', 'date'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel'],
+                        ['emergency_contact_name', 'Emergency contact name', 'text'], ['emergency_contact_phone', 'Emergency contact phone', 'tel'],
+                        ['medical_notes', 'Medical notes', 'text'],
+                      ] as const).map(([k, label, type]) => (
+                        <div className="fam-field" key={k}>
+                          <label className="fam-label">{label}</label>
+                          <input className="input" style={{ width: '100%' }} type={type} value={editForm[k]}
+                            onChange={e => setEditForm(f => ({ ...f, [k]: e.target.value }))} />
+                        </div>
+                      ))}
+                      <div style={{ display: 'flex', gap: 10 }}>
+                        <button className="btn btn-primary" onClick={() => handleSaveEdit(p.id)}>Save</button>
+                        <button className="btn btn-ghost" onClick={() => setEditFor(null)}>Cancel</button>
+                      </div>
                     </div>
                   )}
 
@@ -224,6 +281,15 @@ export default function FamilyPage() {
                 <input className="input" style={{ width: '100%' }} type="date" value={addForm.dateOfBirth}
                   onChange={e => setAddForm(f => ({ ...f, dateOfBirth: e.target.value }))} />
               </div>
+              <div className="fam-field">
+                <label className="fam-label">Your relationship</label>
+                <select className="select" style={{ width: '100%' }} value={addForm.relationship}
+                  onChange={e => setAddForm(f => ({ ...f, relationship: e.target.value as 'parent' | 'guardian' | 'other' }))}>
+                  <option value="parent">Parent</option>
+                  <option value="guardian">Guardian</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="btn btn-primary" disabled={saving} onClick={handleAddDependent}>
                   {saving ? 'Adding…' : 'Add Child'}
@@ -233,7 +299,7 @@ export default function FamilyPage() {
             </div>
           ) : (
             <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => setShowAddForm(true)}>
-              + Add Another Child
+              + Add Child
             </button>
           )}
         </div>

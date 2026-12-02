@@ -1,54 +1,22 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { countUnreadNotifications, subscribeNotifications } from '@/lib/db/content'
 
 export default function NotificationBell({ userId }: { userId: string }) {
   const [unread, setUnread] = useState(0)
 
   useEffect(() => {
-    // Fetch initial unread count
-    supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .is('read_at', null)
-      .then(({ count }) => setUnread(count ?? 0))
-
-    // Subscribe to new notifications in real time
-    const channel = supabase
-      .channel(`notifications:${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${userId}`,
-        },
-        () => setUnread(n => n + 1)
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${userId}`,
-        },
-        // Re-fetch count on any update (covers mark-as-read)
-        () => {
-          supabase
-            .from('notifications')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', userId)
-            .is('read_at', null)
-            .then(({ count }) => setUnread(count ?? 0))
-        }
-      )
-      .subscribe()
-
-    return () => { supabase.removeChannel(channel) }
+    const db = createBrowserDb()
+    let cancelled = false
+    const refresh = () => {
+      countUnreadNotifications(db).then((n) => { if (!cancelled) setUnread(n) }).catch(() => {})
+    }
+    refresh()
+    // Inserts are the only realtime event; mark-as-read elsewhere is picked up on the next mount/navigation.
+    const unsubscribe = subscribeNotifications(db, userId, () => setUnread((n) => n + 1))
+    return () => { cancelled = true; unsubscribe() }
   }, [userId])
 
   return (

@@ -1,9 +1,15 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { getCurrentPlayerServer } from '@/lib/supabase-server'
-import { serverSupabase, anonSupabase as supabase } from '@/lib/supabase/server'
+import { createServerDb } from '@/lib/supabase/server'
+import { getSession, hasCapability } from '@/lib/db/session'
+import { getMyPlayer, hasPendingClaim, listPlayersAdmin } from '@/lib/db/people'
+import { listFixtures, listLiveMatches, listResults } from '@/lib/db/cricket'
+import { getMyAvailability, listWindows, membershipStatus } from '@/lib/db/availability'
+import { getClubSettings, getEntitlements, hasFeature, listSeasons } from '@/lib/db/club'
+import { listOrdersAdmin } from '@/lib/db/commerce'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
-import { getClubConfig, isPro } from '@/lib/club-config'
+import { profileCardState } from '@/lib/profile-state'
+import CreateProfileCard from '@/components/dashboard/CreateProfileCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,91 +44,77 @@ const SHOP_LINKS = [
 ]
 
 export default async function DashboardPage() {
-  const [player, matchRes, clubConfig] = await Promise.all([
-    getCurrentPlayerServer(),
-    supabase.from('matches').select('*, opponent:opponents(canonical_name), competition:competitions(match_format, overs_per_innings)').in('status', ['upcoming', 'in_progress', 'completed']).order('match_date', { ascending: false }).limit(20),
-    getClubConfig(),
-  ])
+  const db = await createServerDb()
+  const session = await getSession(db)
+  if (!session.userId) redirect('/login')
 
-  if (!player) redirect('/login')
+  const isAdminRole   = hasCapability(session, 'admin')
+  const isCoachRole   = hasCapability(session, 'coach')
+  const isScorerRole  = hasCapability(session, 'scorer')
+  const isShopRole    = hasCapability(session, 'shop')
+  const hasToolsPanel = (session.capabilities.includes('scorer') || session.capabilities.includes('coach')) && !isAdminRole
+
+  const [settings, ent, upcomingAll, liveMatches, recentAll, allWindows, myPlayer, pendingClaim] = await Promise.all([
+    getClubSettings(db),
+    getEntitlements(db).catch(() => null),
+    listFixtures(db),
+    listLiveMatches(db),
+    listResults(db),
+    listWindows(db),
+    session.playerId ? getMyPlayer(db, session.userId) : Promise.resolve(null),
+    session.playerId ? Promise.resolve(false) : hasPendingClaim(db, session.userId),
+  ])
+  const pro = !!ent && hasFeature(ent, 'analytics')
 
   // Only fetch setup data for roles that see the setup card
-  const isAdminOrCoach = player.role === 'admin' || player.role === 'coach'
-  const [playerCountRes, seasonCountRes, matchCountRes, windowCountRes] = isAdminOrCoach
-    ? await Promise.all([
-        serverSupabase.from('players').select('*', { count: 'exact', head: true }).eq('is_active', true),
-        serverSupabase.from('seasons').select('*', { count: 'exact', head: true }),
-        serverSupabase.from('matches').select('*', { count: 'exact', head: true }),
-        serverSupabase.from('availability_windows').select('*', { count: 'exact', head: true }),
-      ])
-    : [{ count: 0 }, { count: 0 }, { count: 0 }, { count: 0 }]
-
+  const [players, seasons] = isCoachRole
+    ? await Promise.all([listPlayersAdmin(db, { status: 'active' }), listSeasons(db)])
+    : [[], []]
   const setupSteps = getSetupSteps({
-    clubName: clubConfig.club_name,
-    playerCount: playerCountRes.count ?? 0,
-    seasonCount: seasonCountRes.count ?? 0,
-    matchCount: matchCountRes.count ?? 0,
-    windowCount: windowCountRes.count ?? 0,
+    clubName: settings.name,
+    playerCount: players.length,
+    seasonCount: seasons.length,
+    matchCount: upcomingAll.length + recentAll.length + liveMatches.length,
+    windowCount: allWindows.length,
   })
   const setupDone = setupSteps.filter(s => s.done).length
   const allSetupDone = isOnboarded(setupSteps)
 
-  const matches = matchRes.data ?? []
-  const liveMatch = matches.find(m => m.status === 'in_progress')
-  const upcomingAll = matches.filter(m => m.status === 'upcoming')
-  const recentAll   = matches.filter(m => m.status === 'completed')
+  const liveMatch = liveMatches[0]?.match
   const upcoming  = upcomingAll.slice(0, 3)
   const recent    = recentAll.slice(0, 3)
 
-  const firstName = player.full_name.split(' ')[0]
-  const initials  = player.full_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+  const email = session.email ?? ''
+  const fullName = myPlayer ? `${myPlayer.first_name} ${myPlayer.last_name}` : (email.split('@')[0] || 'Member')
+  const firstName = fullName.split(' ')[0]
+  const initials  = fullName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+  const roleLabel = session.capabilities.length ? session.capabilities.join(' · ') : 'member'
+  const cardState = profileCardState({
+    playerId: session.playerId,
+    playerActive: myPlayer ? myPlayer.is_active : null,
+    hasPendingClaim: pendingClaim,
+  })
 
-  // Membership status for current user
-  const { data: membership } = await serverSupabase
-    .from('memberships')
-    .select('status, tier, valid_until')
-    .eq('user_id', player.id)
-    .is('player_id', null)
-    .maybeSingle()
+  // Membership status for the linked player
+  const membership = session.playerId ? (await membershipStatus(db, [session.playerId]))[0] ?? null : null
 
   // Pending order count for shop badge
-  let pendingOrderCount = 0
-  if (player.role === 'shop' || player.role === 'admin') {
-    const { count } = await serverSupabase
-      .from('orders')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'pending_eft')
-    pendingOrderCount = count || 0
-  }
+  const pendingOrderCount = isShopRole ? (await listOrdersAdmin(db, { status: 'pending_eft' })).length : 0
 
   // Open availability windows + this player's responses
-  const now = new Date().toISOString()
-  const { data: openWindows } = await serverSupabase
-    .from('availability_windows')
-    .select('id, title, window_start, window_end, deadline')
-    .gt('deadline', now)
-    .order('deadline', { ascending: true })
-    .limit(5)
-
-  // Fetch player's existing responses for these windows (only if they have a linked player)
-  type AvailWindow = { id: string; title: string; window_start: string; window_end: string; deadline: string }
-  type AvailResponse = { window_id: string; status: string }
-  const windows: AvailWindow[] = openWindows ?? []
-  let myResponses: AvailResponse[] = []
-  if (player.player_id && windows.length > 0) {
-    const { data: resp } = await serverSupabase
-      .from('player_availability')
-      .select('window_id, status')
-      .eq('player_id', player.player_id)
-      .in('window_id', windows.map(w => w.id))
-    myResponses = resp ?? []
+  // eslint-disable-next-line react-hooks/purity -- server component, rendered per request
+  const nowMs = Date.now()
+  const windows = allWindows
+    .filter(w => new Date(w.deadline).getTime() > nowMs)
+    .sort((x, y) => x.deadline.localeCompare(y.deadline))
+    .slice(0, 5)
+  const responseMap: Record<string, string> = {}
+  if (session.playerId) {
+    await Promise.all(windows.map(async w => {
+      const mine = (await getMyAvailability(db, w.id).catch(() => [])).find(r => r.player_id === session.playerId)
+      if (mine) responseMap[w.id] = mine.status
+    }))
   }
-  const responseMap = Object.fromEntries(myResponses.map(r => [r.window_id, r.status]))
-
-  const isAdminRole   = player.role === 'admin'
-  const isScorerRole  = player.role === 'scorer' || player.role === 'admin'
-  const isShopRole    = player.role === 'shop'   || player.role === 'admin'
-  const hasToolsPanel = (player.role === 'scorer' || player.role === 'coach') && !isAdminRole
 
   const tod = (() => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening' })()
   const todayStr = new Date().toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -402,7 +394,7 @@ export default async function DashboardPage() {
           </div>
           <span className="db-role-badge">
             <span className="db-role-dot" />
-            {player.role}
+            {roleLabel}
           </span>
         </section>
 
@@ -447,6 +439,8 @@ export default async function DashboardPage() {
                 </div>
               )}
 
+              {cardState !== 'none' && <CreateProfileCard state={cardState} />}
+
               {/* Upcoming fixtures card */}
               <div className="db-card">
                 <div className="db-card-head">
@@ -470,8 +464,8 @@ export default async function DashboardPage() {
                           <div className="match-meta">
                             {formatDate(m.match_date)}
                             <span className="match-meta-sep" />
-                            {m.competition?.overs_per_innings ?? 20} overs
-                            <span className="format-pill">{m.competition?.match_format === 't20' ? 'T20' : 'OD'}</span>
+                            {m.overs_per_innings} overs
+                            <span className="format-pill">{m.match_format === 't20' ? 'T20' : 'OD'}</span>
                           </div>
                         </div>
                         {isScorerRole && (
@@ -492,7 +486,7 @@ export default async function DashboardPage() {
                     <span style={{ fontSize: 11, color: 'var(--muted)' }}>{windows.length} open</span>
                   </div>
                   <div className="db-card-body">
-                    {!player.player_id && (
+                    {!session.playerId && (
                       <div style={{
                         padding: '12px 14px', borderRadius: 10, marginBottom: 12,
                         background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.25)',
@@ -508,6 +502,7 @@ export default async function DashboardPage() {
                     {windows.map(w => {
                       const response = responseMap[w.id]
                       const deadlineDate = new Date(w.deadline)
+                      // eslint-disable-next-line react-hooks/purity -- server component, rendered per request
                       const hoursLeft = Math.round((deadlineDate.getTime() - Date.now()) / 3600000)
                       const isUrgent = hoursLeft < 24
                       const STATUS_LABEL: Record<string, string> = {
@@ -533,9 +528,9 @@ export default async function DashboardPage() {
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text)', marginBottom: 2 }}>{w.title}</div>
                               <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                {new Date(w.window_start).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}
+                                {new Date(w.starts_on).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}
                                 {' — '}
-                                {new Date(w.window_end).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}
+                                {new Date(w.ends_on).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}
                               </div>
                             </div>
                             <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -569,15 +564,15 @@ export default async function DashboardPage() {
                 </div>
                 <div className="db-card-body">
                   <div className="profile-avatar">{initials}</div>
-                  <div className="profile-name">{player.full_name}</div>
-                  <div className="profile-email">{player.email}</div>
+                  <div className="profile-name">{fullName}</div>
+                  <div className="profile-email">{email}</div>
                   <div className="profile-role-badge">
                     <span className="profile-role-dot" />
-                    {player.role}
+                    {roleLabel}
                   </div>
 
                   <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                    {membership?.status === 'active' ? (
+                    {membership?.is_member ? (
                       <div style={{
                         padding: '12px 14px', borderRadius: 10,
                         background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.24)',
@@ -589,19 +584,10 @@ export default async function DashboardPage() {
                             Active Member
                           </div>
                           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                            {membership.tier.charAt(0).toUpperCase() + membership.tier.slice(1)}
+                            {(membership.tier ?? 'member').charAt(0).toUpperCase() + (membership.tier ?? 'member').slice(1)}
                             {membership.valid_until ? ` · until ${new Date(membership.valid_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}` : ''}
                           </div>
                         </div>
-                      </div>
-                    ) : membership?.status === 'pending' ? (
-                      <div style={{
-                        padding: '12px 14px', borderRadius: 10,
-                        background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.22)',
-                        display: 'flex', alignItems: 'center', gap: 10,
-                      }}>
-                        <span style={{ fontSize: 16, flexShrink: 0 }}>⏳</span>
-                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 12, color: '#fbbf24' }}>Payment Pending</div>
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -673,7 +659,7 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            {(player.role === 'admin' || player.role === 'coach') && !allSetupDone && (
+            {isCoachRole && !allSetupDone && (
               <div style={{
                 background: 'var(--panel)', border: '1px solid var(--border)',
                 borderRadius: 6, padding: '20px 24px', marginBottom: 24,
@@ -702,7 +688,7 @@ export default async function DashboardPage() {
                   <span className="db-bottom-panel-title">Admin Panel</span>
                 </div>
                 <div className="db-tiles">
-                  {getAdminLinks(isPro(clubConfig)).map(link => (
+                  {getAdminLinks(pro).map(link => (
                     <Link key={link.href} href={link.href} className="db-tile">
                       <div className="db-tile-icon">{link.icon}</div>
                       <div className="db-tile-label">{link.label}</div>

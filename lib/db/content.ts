@@ -66,6 +66,13 @@ export async function listNotifications(db: Db, opts?: PageOpts): Promise<Notifi
   return unwrap(await db.from('notifications').select('*').order('created_at', { ascending: false }).order('id').range(a, b))
 }
 
+/** Unread count for the caller (RLS limits notifications to their own). */
+export async function countUnreadNotifications(db: Db): Promise<number> {
+  const { count, error } = await db.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null)
+  if (error) throw toDbError(error)
+  return count ?? 0
+}
+
 /** Returns how many of the caller's own notifications were newly marked read. */
 export async function markNotificationsRead(db: Db, ids: string[]): Promise<number> {
   return unwrap(await db.rpc('mark_notifications_read', { ids }))

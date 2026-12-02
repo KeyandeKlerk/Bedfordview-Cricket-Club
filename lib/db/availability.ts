@@ -32,6 +32,25 @@ export async function listWindows(db: Db, opts?: PageOpts): Promise<Availability
   return unwrap(await db.from('availability_windows').select(WINDOW_COLUMNS).order('deadline', { ascending: false }).order('id').range(a, b)) as unknown as AvailabilityWindow[]
 }
 
+export async function getWindow(db: Db, id: string): Promise<AvailabilityWindow | null> {
+  return unwrap(await db.from('availability_windows').select(WINDOW_COLUMNS).eq('id', id).maybeSingle()) as unknown as AvailabilityWindow | null
+}
+
+export type WindowMatch = {
+  id: string
+  match_date: string
+  competition: { name: string; category: string } | null
+  opponent: { canonical_name: string } | null
+}
+
+/** Matches attached to an availability window (a weekend has a handful). */
+export async function listWindowMatches(db: Db, windowId: string): Promise<WindowMatch[]> {
+  return unwrap(
+    await db.from('matches').select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
+      .eq('availability_window_id', windowId).order('match_date').order('id').range(0, 49),
+  ) as unknown as WindowMatch[]
+}
+
 export async function createWindow(db: Db, input: WindowInput): Promise<AvailabilityWindow> {
   return unwrap(await db.from('availability_windows').insert(input).select(WINDOW_COLUMNS).single()) as unknown as AvailabilityWindow
 }

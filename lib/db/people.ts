@@ -68,6 +68,17 @@ export async function updatePlayerPrivate(db: Db, playerId: string, patch: Playe
   unwrap(await db.rpc('update_my_player_private', { player_id: playerId, patch: patch as Json }))
 }
 
+/** The caller's own linked player (null when none). Includes an inactive (awaiting approval) player. */
+export async function getMyPlayer(db: Db, userId: string): Promise<Player | null> {
+  return unwrap(await db.from('players').select(PLAYER_COLUMNS).eq('user_id', userId).maybeSingle()) as unknown as Player | null
+}
+
+/** True when the user has a pending claim on a player profile (RLS limits non-admins to their own claims). */
+export async function hasPendingClaim(db: Db, userId: string): Promise<boolean> {
+  const rows = unwrap(await db.from('player_claims').select('id').eq('user_id', userId).eq('status', 'pending').limit(1))
+  return rows.length > 0
+}
+
 // ── self-service ────────────────────────────────────────────────────────────
 
 export async function createMyPlayer(
