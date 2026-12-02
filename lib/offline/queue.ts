@@ -91,64 +91,108 @@ export async function pendingCount(matchId: string): Promise<number> {
   return (await all(matchId)).length
 }
 
+async function store(row: QueuedBall): Promise<void> {
+  const d = await getDb()
+  if (d) {
+    try {
+      await d.pendingBalls.put(row)
+      memoryQueue = memoryQueue.filter((b) => b.id !== row.id) // IndexedDB copy is now authoritative
+      return
+    } catch { /* fall back to memory */ }
+  }
+  memoryQueue = [...memoryQueue.filter((b) => b.id !== row.id), row]
+}
+
 /**
- * Queue a ball for replay. Re-enqueuing the same ball id replaces it.
+ * Queue a ball for replay. Re-enqueuing an id already queued replaces it in place: it keeps its original
+ * enqueuedAt (so replay order is unchanged) and is allowed even at the cap (the queue does not grow).
  * { warned } from QUEUE_WARN_THRESHOLD queued balls; { blocked } (nothing stored) at QUEUE_HARD_CAP.
  */
 export async function enqueueBall(input: EnqueueInput): Promise<{ warned: boolean; blocked: boolean }> {
-  const count = (await all()).length // the cap is per device, across matches
+  const queued = await all() // the cap is per device, across matches
+  const existing = queued.find((b) => b.id === input.ball.id)
+  const count = existing ? queued.length - 1 : queued.length
   if (count >= QUEUE_HARD_CAP) return { warned: false, blocked: true }
-  const row: QueuedBall = {
+  await store({
     id: input.ball.id, matchId: input.matchId, inningsId: input.inningsId,
-    ball: input.ball, expectedSequence: input.expectedSequence, enqueuedAt: Date.now(),
-  }
-  const d = await getDb()
-  let stored = false
-  if (d) {
-    try { await d.pendingBalls.put(row); stored = true } catch { /* fall back to memory */ }
-  }
-  if (!stored) memoryQueue = [...memoryQueue.filter((b) => b.id !== row.id), row]
+    ball: input.ball, expectedSequence: input.expectedSequence, enqueuedAt: existing?.enqueuedAt ?? Date.now(),
+  })
   return { warned: count + 1 >= QUEUE_WARN_THRESHOLD, blocked: false }
 }
 
-const inFlight = new Map<string, Promise<FlushResult>>()
+/**
+ * After onConflict and a refetch of the server's balls: renumbers expectedSequence of the match's queued balls
+ * contiguously from nextSequence, in enqueue order. sequence_number restarts per innings, so only balls of the
+ * oldest queued ball's innings (the one that conflicted) are renumbered. Returns how many were renumbered.
+ */
+export async function resequenceQueue(matchId: string, nextSequence: number): Promise<number> {
+  const rows = await all(matchId)
+  if (rows.length === 0) return 0
+  const innings = rows.filter((b) => b.inningsId === rows[0].inningsId)
+  for (const [i, b] of innings.entries()) await store({ ...b, expectedSequence: nextSequence + i })
+  return innings.length
+}
+
+type Run = { hooks: FlushHooks[]; dirty: boolean; promise: Promise<FlushResult> }
+const runs = new Map<string, Run>()
 
 /**
  * Replays one match's queued balls (the lock is per match) oldest first, strictly one at a time, through
- * record_ball. Each success (or idempotent replay) is removed. Pauses (item kept, nothing after it sent) on
- * SEQUENCE_CONFLICT → onConflict, NOT_LOCK_HOLDER → onLockLost, or any other error → onError. An undone ball
- * (INVALID_BALL / UNDONE) is dropped. Other matches' items are never sent, so a pause never blocks them.
- * A flush already running for the match is shared: a concurrent call gets its result and its hooks are not called.
+ * record_ball, re-reading the queue after each ball so balls enqueued mid-flush are sent too. Each success
+ * (or idempotent replay) is removed. Pauses (item kept, nothing after it sent) on SEQUENCE_CONFLICT →
+ * onConflict, NOT_LOCK_HOLDER → onLockLost, or any other error → onError. An undone ball (INVALID_BALL /
+ * UNDONE) is dropped. Other matches' items are never sent, so a pause never blocks them.
+ * A call made while a flush of the match is running joins it: it gets the same result, and its hooks receive
+ * every outcome from then on (onRecorded for later balls, and the pause hook). The running flush keeps the
+ * sessionId it started with.
  */
 export function flushQueue(db: Db, matchId: string, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
-  let p = inFlight.get(matchId)
-  if (!p) {
-    p = runFlush(db, matchId, sessionId, hooks).finally(() => inFlight.delete(matchId))
-    inFlight.set(matchId, p)
+  const running = runs.get(matchId)
+  if (running) {
+    running.hooks.push(hooks)
+    running.dirty = true
+    return running.promise
   }
-  return p
+  const run = { hooks: [hooks], dirty: false } as unknown as Run
+  runs.set(matchId, run)
+  run.promise = runFlush(db, matchId, sessionId, run)
+  return run.promise
 }
 
-async function runFlush(db: Db, matchId: string, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
-  for (const item of await all(matchId)) {
-    let row: BallRow
-    try {
-      row = await recordBall(db, item.ball, item.expectedSequence, sessionId)
-    } catch (raw) {
-      const e = toDbError(raw)
-      if (isUndoneBall(e)) {
-        await remove(item.id)
-        continue
+async function runFlush(db: Db, matchId: string, sessionId: string, run: Run): Promise<FlushResult> {
+  const each = (f: (h: FlushHooks) => void) => { for (const h of [...run.hooks]) f(h) }
+  const attempted = new Set<string>() // a ball whose removal failed is not resent in this run
+  try {
+    for (;;) {
+      run.dirty = false
+      const item = (await all(matchId)).find((b) => !attempted.has(b.id))
+      if (!item) {
+        if (run.dirty) continue // someone enqueued + joined while we read: look again
+        return 'done' // synchronous from here to runs.delete, so no caller can join a finished run
       }
-      if (isDbError(e, 'NOT_LOCK_HOLDER')) hooks.onLockLost()
-      else if (isDbError(e, 'SEQUENCE_CONFLICT')) hooks.onConflict(conflictCurrentMax(e))
-      else hooks.onError?.(e)
-      return 'paused'
+      attempted.add(item.id)
+      let row: BallRow
+      try {
+        row = await recordBall(db, item.ball, item.expectedSequence, sessionId)
+      } catch (raw) {
+        const e = toDbError(raw)
+        if (isUndoneBall(e)) {
+          await remove(item.id)
+          continue
+        }
+        if (isDbError(e, 'NOT_LOCK_HOLDER')) each((h) => h.onLockLost())
+        else if (isDbError(e, 'SEQUENCE_CONFLICT')) {
+          const max = conflictCurrentMax(e)
+          each((h) => h.onConflict(max))
+        } else each((h) => h.onError?.(e))
+        return 'paused'
+      }
+      await remove(item.id)
+      each((h) => h.onRecorded?.(row))
     }
-    await remove(item.id)
-    hooks.onRecorded?.(row)
+  } finally {
+    runs.delete(matchId)
   }
-  return 'done'
 }
 
 /**

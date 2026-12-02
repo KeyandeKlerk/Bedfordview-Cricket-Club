@@ -12,7 +12,7 @@ beforeEach(async () => {
 type RpcResult = { data: unknown; error: unknown }
 
 /** Stub db whose rpc('record_ball') answers from `respond`, recording each call. */
-function stubDb(respond: (args: { ball: { id: string }; expected_sequence: number; session_id: string }) => RpcResult) {
+function stubDb(respond: (args: { ball: { id: string }; expected_sequence: number; session_id: string }) => RpcResult | Promise<RpcResult>) {
   const calls: Array<{ id: string; expected_sequence: number; session_id: string }> = []
   const db = {
     rpc: vi.fn(async (name: string, args: { ball: { id: string }; expected_sequence: number; session_id: string }) => {
@@ -32,10 +32,10 @@ function hooks() {
   return { onRecorded: vi.fn(), onConflict: vi.fn(), onLockLost: vi.fn(), onError: vi.fn() }
 }
 
-async function enqueue(id: string, seq: number, matchId = 'm1') {
+async function enqueue(id: string, seq: number, matchId = 'm1', inningsId = 'i1', extra: Record<string, unknown> = {}) {
   return q.enqueueBall({
-    matchId, inningsId: 'i1', expectedSequence: seq,
-    ball: { id, innings_id: 'i1', batter_id: 'a', non_striker_id: 'b', bowler_id: 'c', runs_off_bat: seq },
+    matchId, inningsId, expectedSequence: seq,
+    ball: { id, innings_id: inningsId, batter_id: 'a', non_striker_id: 'b', bowler_id: 'c', runs_off_bat: seq, ...extra },
   })
 }
 
@@ -175,5 +175,111 @@ describe('offline queue', () => {
     const [a, b] = await Promise.all([q.flushQueue(db, 'm1', 'sess', hooks()), q.flushQueue(db, 'm1', 'sess', hooks())])
     expect([a, b]).toEqual(['done', 'done'])
     expect(calls).toHaveLength(1)
+  })
+
+  it('reenqueue_keeps_original_age', async () => {
+    const now = vi.spyOn(Date, 'now')
+    now.mockReturnValue(1000); await enqueue('b1', 1)
+    now.mockReturnValue(2000); await enqueue('b2', 2)
+    // Attach an annotation to b1 before it synced: same id, later clock.
+    now.mockReturnValue(3000); await enqueue('b1', 1, 'm1', 'i1', { shot_type: 'drive' })
+    now.mockRestore()
+    const rows = await q.listQueued('m1')
+    expect(rows.map((r) => r.id)).toEqual(['b1', 'b2'])
+    expect(rows[0].enqueuedAt).toBe(1000)
+    expect(rows[0].ball).toMatchObject({ shot_type: 'drive' })
+    const { db, calls } = stubDb(ok)
+    expect(await q.flushQueue(db, 'm1', 'sess', hooks())).toBe('done')
+    expect(calls.map((c) => c.id)).toEqual(['b1', 'b2'])
+  })
+
+  it('reenqueue_allowed_at_cap', async () => {
+    for (let i = 0; i < 300; i++) await enqueue(`c${i}`, i + 1)
+    expect(await enqueue('new', 301)).toEqual({ warned: false, blocked: true })
+    const r = await enqueue('c5', 6, 'm1', 'i1', { shot_type: 'pull' })
+    expect(r.blocked).toBe(false)
+    expect(await q.pendingCount('m1')).toBe(300)
+    expect((await q.listQueued('m1')).find((b) => b.id === 'c5')?.ball).toMatchObject({ shot_type: 'pull' })
+  }, 20000)
+
+  it('enqueue_during_flush_is_sent', async () => {
+    await enqueue('b1', 1)
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    let started!: () => void
+    const firstCall = new Promise<void>((r) => { started = r })
+    const { db, calls } = stubDb(async (a) => {
+      if (a.ball.id === 'b1') { started(); await gate }
+      return ok(a)
+    })
+    const h1 = hooks()
+    const p1 = q.flushQueue(db, 'm1', 'sess', h1)
+    await firstCall
+    await enqueue('b2', 2)
+    const h2 = hooks()
+    const p2 = q.flushQueue(db, 'm1', 'sess', h2)
+    release()
+    expect(await Promise.all([p1, p2])).toEqual(['done', 'done'])
+    expect(calls.map((c) => c.id)).toEqual(['b1', 'b2'])
+    expect(await q.pendingCount('m1')).toBe(0)
+    expect(h1.onRecorded.mock.calls.map((c) => c[0].id)).toEqual(['b1', 'b2'])
+    expect(h2.onRecorded.mock.calls.map((c) => c[0].id)).toEqual(['b1', 'b2'])
+    // A flush after the run finished starts a new one.
+    await enqueue('b3', 3)
+    expect(await q.flushQueue(db, 'm1', 'sess', hooks())).toBe('done')
+    expect(calls.map((c) => c.id)).toEqual(['b1', 'b2', 'b3'])
+  })
+
+  it('joined_callers_receive_pause_outcome', async () => {
+    for (const [code, detail, hook] of [
+      ['NOT_LOCK_HOLDER', 'lost', 'onLockLost'],
+      ['SEQUENCE_CONFLICT', 'Expected sequence 2; current max is 5.', 'onConflict'],
+      ['INVALID_BALL', 'all_out: x', 'onError'],
+    ] as const) {
+      await q.clearQueue()
+      await enqueue('b1', 1)
+      await enqueue('b2', 2)
+      let release!: () => void
+      const gate = new Promise<void>((r) => { release = r })
+      let started!: () => void
+      const firstCall = new Promise<void>((r) => { started = r })
+      const { db } = stubDb(async (a) => {
+        if (a.ball.id === 'b1') { started(); await gate; return ok(a) }
+        return p0001(code, detail)
+      })
+      const h1 = hooks()
+      const h2 = hooks()
+      const p1 = q.flushQueue(db, 'm1', 'sess', h1)
+      await firstCall
+      const p2 = q.flushQueue(db, 'm1', 'sess', h2)
+      release()
+      expect(await Promise.all([p1, p2])).toEqual(['paused', 'paused'])
+      for (const h of [h1, h2]) {
+        expect(h[hook]).toHaveBeenCalledTimes(1)
+        expect(h.onRecorded.mock.calls.map((c) => c[0].id)).toEqual(['b1'])
+      }
+      if (hook === 'onConflict') expect(h2.onConflict).toHaveBeenCalledWith(5)
+      if (hook === 'onError') expect(h2.onError.mock.calls[0][0].code).toBe('INVALID_BALL')
+      expect(await q.pendingCount('m1')).toBe(1)
+    }
+  })
+
+  it('resequence_queue_renumbers_from_next', async () => {
+    const now = vi.spyOn(Date, 'now')
+    now.mockReturnValue(1000); await enqueue('b1', 5)
+    now.mockReturnValue(2000); await enqueue('b2', 6)
+    now.mockReturnValue(3000); await enqueue('b3', 7)
+    now.mockReturnValue(4000); await enqueue('n1', 1, 'm1', 'i2') // next innings: own numbering, untouched
+    now.mockReturnValue(1500); await enqueue('x1', 5, 'm2')
+    now.mockRestore()
+    expect(await q.resequenceQueue('m1', 10)).toBe(3)
+    expect((await q.listQueued('m1')).map((b) => [b.id, b.expectedSequence, b.enqueuedAt])).toEqual([
+      ['b1', 10, 1000], ['b2', 11, 2000], ['b3', 12, 3000], ['n1', 1, 4000],
+    ])
+    expect((await q.listQueued('m2'))[0].expectedSequence).toBe(5)
+    expect(await q.resequenceQueue('empty', 1)).toBe(0)
+    const { db, calls } = stubDb(ok)
+    expect(await q.flushQueue(db, 'm1', 'sess', hooks())).toBe('done')
+    expect(calls.map((c) => [c.id, c.expected_sequence])).toEqual([['b1', 10], ['b2', 11], ['b3', 12], ['n1', 1]])
   })
 })
