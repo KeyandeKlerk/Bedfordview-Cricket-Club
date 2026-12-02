@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatCsvCell } from '../csv'
+import { formatCsvCell, withCsvBom } from '../csv'
 
 describe('formatCsvCell', () => {
   it('quotes a plain string value', () => {
@@ -34,5 +34,20 @@ describe('formatCsvCell', () => {
 
   it('does not treat a legitimate "R-12.50" style total as a formula', () => {
     expect(formatCsvCell('R-12.50')).toBe('"R-12.50"')
+  })
+})
+
+describe('csv_guards_formula_prefixes', () => {
+  it.each(['=1+1', '+1', '-1', '@x', '\tcmd', '\rcmd'])('guards %j', (v) => {
+    expect(formatCsvCell(v)).toBe(`"'${v}"`)
+  })
+
+  it('does not guard a tab or CR that is not the first character', () => {
+    expect(formatCsvCell('a\tb')).toBe('"a\tb"')
+  })
+
+  it('withCsvBom prefixes the BOM once', () => {
+    expect(withCsvBom('a,b')).toBe('﻿a,b')
+    expect(withCsvBom(withCsvBom('a,b'))).toBe('﻿a,b')
   })
 })

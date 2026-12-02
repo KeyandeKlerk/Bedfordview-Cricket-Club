@@ -1,0 +1,155 @@
+import type { Database } from '@/lib/database.types'
+import { DbError, toDbError, unwrap } from './errors'
+import { firstRow, pageRange, type PageOpts } from './paging'
+import type { Db } from './types'
+
+type Tables = Database['public']['Tables']
+export type Product = Tables['products']['Row']
+/** Orders expose every column except `guest_token_hash` (column-level grant). */
+export type Order = Omit<Tables['orders']['Row'], 'guest_token_hash'>
+export type OrderStatus = Order['status']
+export type OrderItem = Tables['order_items']['Row']
+export type OrderWithItems = Order & { items: (OrderItem & { product: { name: string } | null })[] }
+export type Membership = Tables['memberships']['Row']
+
+export type ProductInput = Pick<Tables['products']['Insert'],
+  'name' | 'description' | 'category' | 'membership_tier' | 'price_cents' | 'sizes' | 'image_path' | 'is_active'> & { id?: string }
+export type OrderLine = { product_id: string; size?: string | null; qty: number }
+export type OrderCustomer = { name: string; email: string; phone?: string; shipping_address?: string }
+export type CreatedOrder = { orderId: string; reference: string; guestAccessToken: string | null }
+
+/** Shape returned by `get_order_by_token` (guest order confirmation page). */
+export type OrderView = {
+  order: Pick<Order, 'id' | 'reference' | 'status' | 'customer_name' | 'customer_email' | 'shipping_address' | 'amount_total_cents' |
+    'payment_ref' | 'created_at' | 'paid_at' | 'fulfilled_at' | 'cancelled_at' | 'refunded_at'>
+  items: { product_id: string; name: string; size: string | null; qty: number; unit_price_cents: number }[]
+  bank: { name: string | null; account_name: string | null; account_number: string | null; branch_code: string | null }
+  currency: string
+}
+
+export type OrderCsvRow = {
+  reference: string; created: string; status: string; customer: string; email: string; phone: string
+  shipping_address: string; total: string; payment_ref: string; items: string
+}
+
+const PRODUCT_COLUMNS = 'id, name, description, category, membership_tier, price_cents, sizes, image_path, is_active, created_at, updated_at'
+const ORDER_COLUMNS =
+  'id, reference, user_id, player_id, customer_name, customer_email, customer_phone, shipping_address, status, ' +
+  'amount_total_cents, payment_ref, status_note, paid_at, fulfilled_at, cancelled_at, refunded_at, created_at'
+const ORDER_WITH_ITEMS = `${ORDER_COLUMNS}, items:order_items(id, order_id, product_id, size, qty, unit_price_cents, product:products(name))`
+const CSV_PAGE = 500
+
+// ── products ────────────────────────────────────────────────────────────────
+
+/** Active products (what anon sees; RLS also hides inactive ones from non-staff). */
+export async function listProducts(db: Db): Promise<Product[]> {
+  return unwrap(await db.from('products').select(PRODUCT_COLUMNS).eq('is_active', true).order('category').order('name').order('id').range(0, 99)) as unknown as Product[]
+}
+
+export async function listProductsAdmin(db: Db, opts?: PageOpts): Promise<Product[]> {
+  const [a, b] = pageRange(opts)
+  return unwrap(await db.from('products').select(PRODUCT_COLUMNS).order('category').order('name').order('id').range(a, b)) as unknown as Product[]
+}
+
+export async function upsertProduct(db: Db, input: ProductInput): Promise<Product> {
+  const { id, ...fields } = input
+  if (id) {
+    return firstRow(unwrap(await db.from('products').update(fields).eq('id', id).select(PRODUCT_COLUMNS)), 'NOT_FOUND') as unknown as Product
+  }
+  return unwrap(await db.from('products').insert(fields).select(PRODUCT_COLUMNS).single()) as unknown as Product
+}
+
+export async function deleteProduct(db: Db, id: string): Promise<void> {
+  firstRow(unwrap(await db.from('products').delete().eq('id', id).select('id')), 'FORBIDDEN')
+}
+
+// ── orders (customer) ───────────────────────────────────────────────────────
+
+/** Guests get a `guestAccessToken` (shown once); signed-in buyers get `null` and read the order via RLS. */
+export async function createOrder(db: Db, items: OrderLine[], customer: OrderCustomer, playerId?: string): Promise<CreatedOrder> {
+  const r = unwrap(await db.rpc('create_order', {
+    items: items.map((i) => ({ product_id: i.product_id, size: i.size ?? null, qty: i.qty })),
+    customer,
+    ...(playerId ? { player_id: playerId } : {}),
+  })) as { order_id: string; reference: string; guest_access_token: string | null }
+  return { orderId: r.order_id, reference: r.reference, guestAccessToken: r.guest_access_token ?? null }
+}
+
+/** `null` for an unknown/malformed token (the RPC never raises for those). */
+export async function getOrderByToken(db: Db, token: string): Promise<OrderView | null> {
+  return (unwrap(await db.rpc('get_order_by_token', { token })) as OrderView | null) ?? null
+}
+
+export async function getMyOrder(db: Db, id: string): Promise<OrderWithItems> {
+  const row = unwrap(await db.from('orders').select(ORDER_WITH_ITEMS).eq('id', id).maybeSingle())
+  if (!row) throw new DbError('NOT_FOUND')
+  return row as unknown as OrderWithItems
+}
+
+export async function listMyOrders(db: Db, opts?: PageOpts): Promise<Order[]> {
+  const { data: { user }, error } = await db.auth.getUser()
+  if (error || !user) throw toDbError(error ?? new DbError('NOT_AUTHENTICATED'))
+  const [a, b] = pageRange(opts)
+  return unwrap(await db.from('orders').select(ORDER_COLUMNS).eq('user_id', user.id).order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as Order[]
+}
+
+// ── orders (shop) ───────────────────────────────────────────────────────────
+
+/** Shop/admin: every order (RLS returns nothing for other callers). */
+export async function listOrdersAdmin(db: Db, opts?: PageOpts & { status?: OrderStatus }): Promise<Order[]> {
+  const [a, b] = pageRange(opts)
+  let q = db.from('orders').select(ORDER_COLUMNS)
+  if (opts?.status) q = q.eq('status', opts.status)
+  return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as Order[]
+}
+
+export async function markOrderPaid(db: Db, id: string, paymentRef: string): Promise<void> {
+  unwrap(await db.rpc('mark_order_paid', { order_id: id, payment_ref: paymentRef }))
+}
+
+export async function fulfilOrder(db: Db, id: string): Promise<void> {
+  unwrap(await db.rpc('fulfil_order', { order_id: id }))
+}
+
+export async function cancelOrder(db: Db, id: string, reason: string): Promise<void> {
+  unwrap(await db.rpc('cancel_order', { order_id: id, reason }))
+}
+
+export async function refundOrder(db: Db, id: string, reason: string): Promise<void> {
+  unwrap(await db.rpc('refund_order', { order_id: id, reason }))
+}
+
+export async function listMemberships(db: Db, opts?: PageOpts & { playerId?: string }): Promise<Membership[]> {
+  const [a, b] = pageRange(opts)
+  let q = db.from('memberships').select('*')
+  if (opts?.playerId) q = q.eq('player_id', opts.playerId)
+  return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b))
+}
+
+/** Flat rows for an orders export (`from`/`to` are inclusive ISO dates or timestamps on created_at). Pass cells through formatCsvRow. */
+export async function ordersCsvRows(db: Db, range: { from: string; to: string }): Promise<OrderCsvRow[]> {
+  const out: OrderCsvRow[] = []
+  for (let page = 0; ; page++) {
+    const rows = unwrap(
+      await db.from('orders').select(ORDER_WITH_ITEMS)
+        .gte('created_at', range.from).lte('created_at', range.to)
+        .order('created_at').order('id').range(page * CSV_PAGE, page * CSV_PAGE + CSV_PAGE - 1),
+    ) as unknown as OrderWithItems[]
+    for (const o of rows) {
+      out.push({
+        reference: o.reference,
+        created: o.created_at,
+        status: o.status,
+        customer: o.customer_name,
+        email: o.customer_email,
+        phone: o.customer_phone ?? '',
+        shipping_address: o.shipping_address ?? '',
+        total: (o.amount_total_cents / 100).toFixed(2),
+        payment_ref: o.payment_ref ?? '',
+        items: o.items.map((i) => `${i.qty} x ${i.product?.name ?? 'item'}${i.size ? ` (${i.size})` : ''}`).join('; '),
+      })
+    }
+    if (rows.length < CSV_PAGE) break
+  }
+  return out
+}
