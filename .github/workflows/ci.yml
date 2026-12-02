@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ─── Job 1: Unit tests ────────────────────────────────────────────────────────
+  # ─── Unit tests (no database) ────────────────────────────────────────────────
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
@@ -29,12 +29,68 @@ jobs:
       - name: Unit tests (vitest)
         run: npm test -- --run
 
-  # ─── Job 2: E2E tests ─────────────────────────────────────────────────────────
+  # ─── Lint + typecheck gates (no database) ───────────────────────────────────
+  lint:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+  # ─── Integration tests (lib/db against a local Supabase stack) ──────────────
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Start Supabase and apply migrations + seed
+        run: |
+          supabase start
+          supabase db reset
+
+      - name: Export local Supabase env
+        run: |
+          supabase status -o env | sed 's/^\([A-Z_0-9]*\)="\(.*\)"$/\1=\2/' > /tmp/sb.env
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(grep '^API_URL=' /tmp/sb.env | cut -d= -f2-)"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' /tmp/sb.env | cut -d= -f2-)"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(grep '^SERVICE_ROLE_KEY=' /tmp/sb.env | cut -d= -f2-)"
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
+          } >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Integration tests (vitest, serial)
+        run: npm run test:integration
+
+  # ─── E2E journeys (Playwright against the real seeded stack) ────────────────
   #
-  # Runs desktop Chromium only (setup + chromium projects). No Supabase instance
-  # required — all Supabase calls are intercepted by page.route() mocks in tests,
-  # and middleware auth is bypassed via the e2e-bypass cookie
-  # (E2E_AUTH_BYPASS_ENABLED is already set in playwright.config.ts webServer env).
+  # No mocks: the production build talks to a local Supabase (migrations + supabase/seed.sql personas). Auth
+  # emails land in the stack's Mailpit, which the register / password-reset specs read through its API.
   e2e:
     name: E2E tests (Chromium)
     runs-on: ubuntu-latest
@@ -45,6 +101,26 @@ jobs:
         with:
           node-version: 20
           cache: npm
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Start Supabase and apply migrations + seed
+        run: |
+          supabase start
+          supabase db reset
+
+      - name: Export local Supabase env
+        run: |
+          supabase status -o env | sed 's/^\([A-Z_0-9]*\)="\(.*\)"$/\1=\2/' > /tmp/sb.env
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(grep '^API_URL=' /tmp/sb.env | cut -d= -f2-)"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' /tmp/sb.env | cut -d= -f2-)"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(grep '^SERVICE_ROLE_KEY=' /tmp/sb.env | cut -d= -f2-)"
+            echo "MAILPIT_URL=$(grep '^MAILPIT_URL=' /tmp/sb.env | cut -d= -f2-)"
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3100"
+          } >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: npm ci
@@ -66,19 +142,12 @@ jobs:
 
       - name: Build
         run: npm run build
-        env:
-          # Placeholder values — real Supabase not needed; all calls are mocked in tests
-          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
-          NEXT_PUBLIC_SITE_URL: http://localhost:3000
 
       - name: E2E tests
-        run: npx playwright test --project=setup --project=chromium --project=public --project=public-mobile --project=security
+        # CI=true: playwright.config.ts serves the production build (`npm run start -p 3100`).
+        run: npx playwright test
         env:
           CI: true
-          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
-          NEXT_PUBLIC_SITE_URL: http://localhost:3000
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
