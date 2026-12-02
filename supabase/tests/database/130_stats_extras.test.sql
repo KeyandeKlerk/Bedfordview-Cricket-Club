@@ -1,6 +1,6 @@
 -- Stats extras (20261202000200): over scoring, bowler wicket breakdown, over consistency, fielding match impact.
 begin;
-select plan(8);
+select plan(9);
 
 create temp table t (k text primary key, v uuid);
 grant select on t to anon, authenticated;
@@ -48,15 +48,39 @@ select is(
   row(0, 0, 0)::text, 'extras_analytics_empty_when_feature_off');
 select is((select count(*) > 0 from public.fielding_match_impact), true, 'fielding_impact_not_analytics_gated');
 
--- Junior display rule flows through public_player_names.
+-- Junior display rule (Review Focus 5): squad member 11 bowls two wickets and takes a catch in the seeded match.
+-- Baseline: visible in every view that names players, with their id present.
+create temp table j (player_id uuid, first_name text, last_name text);
+grant select on j to anon, authenticated;
 select tests.clear_authentication();
 update public.club_entitlements set features = features || '{"analytics": true}';
-update public.players set is_junior = true where id = tests.squad_player((select v from t where k = 'm'), 11);
-update public.club_settings set junior_display = 'hidden';
+insert into j select p.id, p.first_name, p.last_name from public.players p
+  where p.id = (select player_id from public.match_players where id = tests.match_player_id((select v from t where k = 'm'), 'home', 11));
 select tests.authenticate_as_anon();
 select is(
-  (select count(*) from public.bowler_over_consistency where player_name is null), 0::bigint,
-  'hidden_junior_not_in_named_rows');
+  (select row(
+     (select count(*) from public.bowler_wicket_breakdown b, j where b.player_id = j.player_id) > 0,
+     (select count(*) from public.bowler_over_consistency b, j where b.player_id = j.player_id) > 0,
+     (select count(*) from public.fielding_match_impact b, j where b.player_id = j.player_id) > 0)::text),
+  row(true, true, true)::text, 'junior_candidate_present_before_hiding');
+
+select tests.clear_authentication();
+update public.players set is_junior = true where id = (select player_id from j);
+update public.club_settings set junior_display = 'hidden';
+select tests.authenticate_as_anon();
+-- Hidden junior: neither the player_id nor any full / initial name appears in any view that carries players.
+select is(
+  (select row(
+     (select count(*) from public.bowler_wicket_breakdown b, j where b.player_id = j.player_id
+        or b.player_name in (j.first_name || ' ' || j.last_name, j.first_name || ' ' || left(j.last_name, 1) || '.')),
+     (select count(*) from public.bowler_over_consistency b, j where b.player_id = j.player_id
+        or b.player_name in (j.first_name || ' ' || j.last_name, j.first_name || ' ' || left(j.last_name, 1) || '.')),
+     (select count(*) from public.fielding_match_impact b, j where b.player_id = j.player_id
+        or b.player_name in (j.first_name || ' ' || j.last_name, j.first_name || ' ' || left(j.last_name, 1) || '.')),
+     -- over_scoring_stats carries no player columns at all
+     (select count(*) from pg_attribute a where a.attrelid = 'public.over_scoring_stats'::regclass and a.attnum > 0
+        and a.attname ~ 'player|name'))::text),
+  row(0, 0, 0, 0)::text, 'hidden_junior_not_in_named_rows');
 
 select * from finish();
 rollback;

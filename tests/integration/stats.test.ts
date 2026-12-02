@@ -12,6 +12,18 @@ async function setAnalytics(on: boolean) {
 }
 
 describe('stats', () => {
+  it('analytics_status_tri_state', async () => {
+    const prev = await setAnalytics(true)
+    try {
+      expect(await stats.getAnalyticsStatus(anonDb())).toBe('on')
+      await setAnalytics(false)
+      expect(await stats.getAnalyticsStatus(anonDb())).toBe('unknown') // anon cannot tell off from no data
+    } finally {
+      const { error } = await serviceDb().from('club_entitlements').update({ features: prev as never }).not('features', 'is', null)
+      if (error) throw error
+    }
+  })
+
   it('career_batting_has_seeded_players', async () => {
     const rows = await stats.careerBatting(anonDb())
     expect(rows.length).toBeGreaterThan(0)

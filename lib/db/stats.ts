@@ -145,19 +145,22 @@ export async function allStatsRows<T>(page: (n: number) => Promise<T[]>, maxPage
   return allPages(page).then((r) => r.slice(0, maxPages * 100))
 }
 
+export type AnalyticsStatus = 'on' | 'off' | 'unknown'
+
 /**
- * Is the 'analytics' feature on for this club? Entitlements are readable by signed-in users only; for anon the
- * entitlement-gated views answer instead (they return no rows while the feature is off), so a non-empty probe means on.
+ * Analytics availability. Entitlements are readable by signed-in users only, so they give a definite 'on' / 'off'.
+ * For anon the gated views are the only signal: rows mean 'on'; no rows (feature off OR no data yet) or an error
+ * is 'unknown', which callers must not present as "disabled".
  */
-export async function isAnalyticsAvailable(db: Db): Promise<boolean> {
+export async function getAnalyticsStatus(db: Db): Promise<AnalyticsStatus> {
   try {
-    return hasFeature(await getEntitlements(db), 'analytics')
+    return hasFeature(await getEntitlements(db), 'analytics') ? 'on' : 'off'
   } catch {
     try {
       const rows = unwrap(await db.from('phase_batting_stats').select('player_id').range(0, 0))
-      return rows.length > 0
+      return rows.length > 0 ? 'on' : 'unknown'
     } catch {
-      return false
+      return 'unknown'
     }
   }
 }
