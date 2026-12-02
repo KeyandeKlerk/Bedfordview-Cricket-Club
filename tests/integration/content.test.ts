@@ -74,17 +74,15 @@ describe('content', () => {
     const got: string[] = []
     let status = ''
     const unsub = subscribeNotifications(player, pu.user!.id, (n) => got.push(n.id), (s) => { status = s })
-    // Wait for the join to complete (a cold CI stack can take well over the old fixed 4 s sleep).
-    for (let i = 0; i < 120 && status !== 'SUBSCRIBED'; i++) await new Promise((r) => setTimeout(r, 250))
-    expect(status).toBe('SUBSCRIBED')
-    // postgres_changes also needs the server-side subscription registered after the join ack.
-    await new Promise((r) => setTimeout(r, 1000))
+    // Wait until Realtime confirms the postgres_changes subscription (a cold CI stack can take tens of seconds).
+    for (let i = 0; i < 240 && status !== 'READY'; i++) await new Promise((r) => setTimeout(r, 250))
+    expect(status).toBe('READY')
     const { data } = await serviceDb().from('notifications')
       .insert({ user_id: pu.user!.id, type: 't6', title: 'RT', idempotency_key: uniq() }).select('id').single()
     for (let i = 0; i < 60 && !got.includes(data!.id); i++) await new Promise((r) => setTimeout(r, 250))
     unsub()
     expect(got).toContain(data!.id)
-  }, 60_000)
+  }, 90_000)
 
   it('enquiry_rate_limited_after_5', async () => {
     const db = anonDbWithHeaders({ 'cf-connecting-ip': `10.6.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` })

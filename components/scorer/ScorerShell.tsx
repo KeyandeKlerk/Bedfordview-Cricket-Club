@@ -1514,7 +1514,7 @@ function ScorerShellInner({
       .scorer-info { flex-shrink: 0; max-width: 640px; margin: 0 auto; width: 100%; }
       .scorer-mid { flex-shrink: 0; overflow: hidden; }
       .scorer-secondary { flex-shrink: 0; padding: 8px 16px 0; max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; }
-      .scorer-primary { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 16px 0; max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+      .scorer-primary { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 10px 16px 0; max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; }
       .scorer-actions-bar { flex-shrink: 0; padding: 6px 16px; padding-bottom: max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; }
       .scorer-batter-grid {
         display: grid;

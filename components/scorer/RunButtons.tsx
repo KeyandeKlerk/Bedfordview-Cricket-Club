@@ -69,13 +69,13 @@ export default function RunButtons({ onRun, disabled, fill }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>
       {/* Top row: 0–3 (most common, equal width) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 48 } : {}) }}>
         {[0, 1, 2, 3].map(r => (
           <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} />
         ))}
       </div>
       {/* Bottom row: 4 and 6 take 2/5 each, 5 takes 1/5 (visually de-prioritised) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 2fr', gap: 8, ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 2fr', gap: 8, ...(fill ? { flex: 1, minHeight: 48 } : {}) }}>
         {[4, 5, 6].map(r => (
           <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} />
         ))}
