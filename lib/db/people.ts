@@ -1,0 +1,147 @@
+import type { Database } from '@/lib/database.types'
+import type { Json } from '@/lib/database.types'
+import { DbError, toDbError, unwrap } from './errors'
+import { firstRow, pageRange, type PageOpts } from './paging'
+import type { Capability, Db } from './types'
+
+type Tables = Database['public']['Tables']
+export type Player = Tables['players']['Row']
+export type PlayerPrivate = Tables['player_private']['Row']
+export type PlayerClaim = Tables['player_claims']['Row']
+export type UserRole = Tables['user_roles']['Row']
+export type SquadPlayer = Database['public']['Views']['public_players']['Row']
+export type PlayerStatus = 'active' | 'pending' | 'archived'
+
+// user_id is deliberately not writable here: it changes only via claims / create_my_player.
+export type PlayerInput = Pick<Tables['players']['Insert'],
+  'first_name' | 'last_name' | 'is_junior' | 'batting_style' | 'bowling_style' | 'playing_role' | 'jersey_number' | 'is_active'>
+export type PlayerPatch = Partial<PlayerInput> & { archived_at?: string | null }
+export type PlayerPrivatePatch = Partial<Omit<PlayerPrivate, 'player_id'>>
+
+const PLAYER_COLUMNS =
+  'id, user_id, first_name, last_name, is_junior, is_active, archived_at, batting_style, bowling_style, playing_role, jersey_number, created_at, updated_at'
+
+// ── squad / admin lists ─────────────────────────────────────────────────────
+
+export async function listSquad(db: Db, opts?: PageOpts): Promise<SquadPlayer[]> {
+  const [a, b] = pageRange(opts)
+  return unwrap(await db.from('public_players').select('*').order('display_name').range(a, b))
+}
+
+export async function listPlayersAdmin(db: Db, opts?: PageOpts & { status?: PlayerStatus }): Promise<Player[]> {
+  const [a, b] = pageRange(opts)
+  let q = db.from('players').select(PLAYER_COLUMNS)
+  if (opts?.status === 'active') q = q.eq('is_active', true).is('archived_at', null)
+  else if (opts?.status === 'pending') q = q.eq('is_active', false).is('archived_at', null)
+  else if (opts?.status === 'archived') q = q.not('archived_at', 'is', null)
+  return unwrap(await q.order('last_name').order('first_name').order('id').range(a, b)) as unknown as Player[]
+}
+
+export async function createPlayer(db: Db, input: PlayerInput): Promise<Player> {
+  return unwrap(await db.from('players').insert(input).select(PLAYER_COLUMNS).single()) as unknown as Player
+}
+
+export async function updatePlayer(db: Db, id: string, patch: PlayerPatch): Promise<Player> {
+  return firstRow(unwrap(await db.from('players').update(patch).eq('id', id).select(PLAYER_COLUMNS)), 'NOT_FOUND') as unknown as Player
+}
+
+export function setPlayerActive(db: Db, id: string, active: boolean): Promise<Player> {
+  return updatePlayer(db, id, { is_active: active })
+}
+
+export function archivePlayer(db: Db, id: string): Promise<Player> {
+  return updatePlayer(db, id, { archived_at: new Date().toISOString(), is_active: false })
+}
+
+// ── private details ─────────────────────────────────────────────────────────
+
+export async function getPlayerPrivate(db: Db, playerId: string): Promise<PlayerPrivate | null> {
+  return unwrap(await db.from('player_private').select('*').eq('player_id', playerId).maybeSingle())
+}
+
+export async function updatePlayerPrivate(db: Db, playerId: string, patch: PlayerPrivatePatch): Promise<void> {
+  unwrap(await db.rpc('update_my_player_private', { player_id: playerId, patch: patch as Json }))
+}
+
+// ── self-service ────────────────────────────────────────────────────────────
+
+export async function createMyPlayer(
+  db: Db,
+  input: { first_name: string; last_name: string; date_of_birth: string; phone?: string },
+): Promise<string> {
+  return unwrap(await db.rpc('create_my_player', input))
+}
+
+export async function addDependant(
+  db: Db,
+  input: { first_name: string; last_name: string; date_of_birth: string; relationship: 'parent' | 'guardian' | 'other' },
+): Promise<string> {
+  return unwrap(await db.rpc('add_dependant', input))
+}
+
+export type Dependant = Player & { relationship: string }
+
+export async function listMyDependants(db: Db): Promise<Dependant[]> {
+  const { data: { user }, error } = await db.auth.getUser()
+  if (error || !user) throw toDbError(error ?? new DbError('NOT_AUTHENTICATED'))
+  const links = unwrap(await db.from('player_guardians').select('player_id, relationship').eq('guardian_user_id', user.id).limit(100))
+  if (links.length === 0) return []
+  const players = unwrap(await db.from('players').select(PLAYER_COLUMNS).in('id', links.map((l) => l.player_id))) as unknown as Player[]
+  const rel = new Map(links.map((l) => [l.player_id, l.relationship]))
+  return players
+    .map((p) => ({ ...p, relationship: rel.get(p.id) ?? 'other' }))
+    .sort((x, y) => x.first_name.localeCompare(y.first_name))
+}
+
+// ── claims ──────────────────────────────────────────────────────────────────
+
+export async function submitClaim(db: Db, playerId: string, note?: string): Promise<string> {
+  return unwrap(await db.rpc('submit_claim', { player_id: playerId, note: note ?? '' }))
+}
+
+export async function cancelClaim(db: Db, id: string): Promise<void> {
+  unwrap(await db.rpc('cancel_claim', { claim_id: id }))
+}
+
+/** Admin: every claim (RLS limits non-admins to their own). */
+export async function listClaims(db: Db, opts?: PageOpts & { status?: string }): Promise<PlayerClaim[]> {
+  const [a, b] = pageRange(opts)
+  let q = db.from('player_claims').select('*')
+  if (opts?.status) q = q.eq('status', opts.status)
+  return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b))
+}
+
+export async function reviewClaim(db: Db, id: string, approve: boolean, note?: string): Promise<void> {
+  unwrap(await db.rpc('review_claim', { claim_id: id, approve, note: note ?? '' }))
+}
+
+export async function inviteDependantClaim(db: Db, playerId: string, email: string): Promise<void> {
+  unwrap(await db.rpc('invite_dependant_claim', { player_id: playerId, invitee_email: email }))
+}
+
+// ── consent ─────────────────────────────────────────────────────────────────
+
+export type ConsentKind = 'privacy_notice' | 'guardian_consent' | 'photo' | 'marketing'
+
+export async function giveConsent(db: Db, playerId: string, kind: ConsentKind, version: string): Promise<void> {
+  unwrap(await db.rpc('give_consent', { player_id: playerId, kind, version }))
+}
+
+export async function withdrawConsent(db: Db, id: string): Promise<void> {
+  unwrap(await db.rpc('withdraw_consent', { consent_id: id }))
+}
+
+// ── roles ───────────────────────────────────────────────────────────────────
+
+export async function listRoles(db: Db, opts?: PageOpts): Promise<UserRole[]> {
+  const [a, b] = pageRange(opts)
+  return unwrap(await db.from('user_roles').select('*').order('granted_at', { ascending: false }).order('user_id').order('role').range(a, b))
+}
+
+export async function grantRole(db: Db, userId: string, role: Capability): Promise<void> {
+  unwrap(await db.rpc('grant_role', { user_id: userId, role }))
+}
+
+export async function revokeRole(db: Db, userId: string, role: Capability): Promise<void> {
+  unwrap(await db.rpc('revoke_role', { user_id: userId, role }))
+}
