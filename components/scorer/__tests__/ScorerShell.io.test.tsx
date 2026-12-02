@@ -151,6 +151,14 @@ describe('scoring lock', () => {
     expect(screen.getByText(/No handover is waiting for you yet/)).toBeInTheDocument()
   })
 
+  it('the read-only view does not pop the new-batter picker over the lock banner', async () => {
+    scoring.acquireLock.mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
+    await renderShell([...BALLS, makeBall(4, 3, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })])
+    expect(await screen.findByText(/is scoring this match/)).toBeInTheDocument()
+    expect(screen.queryByText('Select Next Batter')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Choose next batter/ })).toBeDisabled()
+  })
+
   it('lock_lost_pauses_and_goes_read_only (flush reports NOT_LOCK_HOLDER)', async () => {
     queue.pendingCount.mockResolvedValue(2)
     scoring.getScoringStatus.mockResolvedValue({ match_id: 'match-1', scorer_display_name: 'Jane S.', since: '' })

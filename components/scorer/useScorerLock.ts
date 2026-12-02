@@ -61,10 +61,9 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     const sid = sessionId()
     try {
       await serial(() => acquireLock(db, matchId, sid))
-      if (isCancelled()) {
-        void serial(() => releaseLock(db, matchId, sid)).catch(() => undefined)
-        return false
-      }
+      // Unmounted meanwhile: no release here — a remount (React StrictMode, fast navigation) re-acquires with
+      // the same per-tab session, and a release queued now would land after it. An abandoned lock expires in 2 min.
+      if (isCancelled()) return false
       heldRef.current = true
       setState({ status: 'held', holder: null })
       return true

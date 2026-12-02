@@ -1922,7 +1922,7 @@ function ScorerShellInner({
         />
       )}
 
-      {showNewBatter && (
+      {showNewBatter && canWrite && (
         <PlayerSelectModal
           purpose="new_batter"
           players={matchPlayers.filter(p => p.side === innings.batting_side && !state.batterStats[p.id])}
@@ -1938,7 +1938,7 @@ function ScorerShellInner({
         />
       )}
 
-      {showChangeBowler && (
+      {showChangeBowler && canWrite && (
         <PlayerSelectModal
           purpose="change_bowler"
           players={fieldingPlayers}
