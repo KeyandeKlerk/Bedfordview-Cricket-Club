@@ -1,0 +1,121 @@
+import { describe, it, expect, vi } from 'vitest'
+import { anonDb, serviceDb, signInAs } from './helpers'
+import { isDbError } from '@/lib/db/errors'
+import { listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib/db/club'
+import {
+  listFixtures, listResults, getMatch, getScorecard, getMatchBalls, listLiveMatches,
+  createFixture, updateFixture, deleteFixture, countWins, subscribeMatch,
+} from '@/lib/db/cricket'
+
+async function fixtureInput() {
+  const db = anonDb()
+  const [season] = await listSeasons(db)
+  const [competition] = await listCompetitions(db, { seasonId: season.id })
+  const [opponent] = await listOpponents(db)
+  const [ground] = await listGrounds(db)
+  return {
+    season_id: season.id, competition_id: competition.id, opponent_id: opponent.id, ground_id: ground.id,
+    match_date: new Date(Date.now() + 20 * 86400_000).toISOString(),
+    match_format: competition.match_format, scoring_mode: 'club', overs_per_innings: 20, xi_size: 11, last_man_stands: false,
+  }
+}
+
+describe('cricket', () => {
+  it('results_lists_seeded_match', async () => {
+    const results = await listResults(anonDb())
+    expect(results.length).toBeGreaterThan(0)
+    const m = results[0]
+    expect(m.status).toBe('completed')
+    expect(m.opponent.canonical_name).toBe('Riverside CC')
+    expect(m.competition.name).toBeTruthy()
+  })
+
+  it('fixtures_list_upcoming', async () => {
+    const fixtures = await listFixtures(anonDb())
+    expect(fixtures.length).toBeGreaterThan(0)
+    expect(fixtures.every((f) => f.status === 'upcoming')).toBe(true)
+    expect(await listFixtures(anonDb(), { from: '2999-01-01T00:00:00Z' })).toEqual([])
+    expect(await listFixtures(anonDb(), { category: 'no-such-category' })).toEqual([])
+  })
+
+  it('anon_reads_use_explicit_columns', async () => {
+    const db = anonDb()
+    const [match] = await listResults(db)
+    const full = await getMatch(db, match.id)
+    expect(full.ground?.name).toBe('Main Oval')
+
+    const card = await getScorecard(db, match.id)
+    expect(card.innings.length).toBe(2)
+    expect(card.batting.length).toBeGreaterThan(0)
+    expect(card.bowling.length).toBeGreaterThan(0)
+    expect(card.players.length).toBeGreaterThan(0)
+    for (const i of card.innings) {
+      expect(i).not.toHaveProperty('commentary')
+      expect(i).not.toHaveProperty('end_reason')
+    }
+
+    const balls = await getMatchBalls(db, match.id)
+    expect(balls.length).toBeGreaterThan(0)
+    for (const b of balls) {
+      expect(b).not.toHaveProperty('commentary')
+      expect(b).not.toHaveProperty('fielder_substitute_name')
+    }
+    for (const inn of card.innings) {
+      const seqs = balls.filter((b) => b.innings_id === inn.id).map((b) => b.sequence_number)
+      expect(seqs.length).toBeGreaterThan(0)
+      expect(seqs).toEqual([...seqs].sort((a, b) => a - b))
+    }
+
+    const live = await listLiveMatches(db)
+    expect(Array.isArray(live)).toBe(true)
+  })
+
+  it('getMatch_unknown_is_not_found', async () => {
+    await expect(getMatch(anonDb(), '00000000-0000-0000-0000-000000000000')).rejects.toSatisfy((e) => isDbError(e, 'NOT_FOUND'))
+  })
+
+  it('count_wins_uses_result_type', async () => {
+    const { count } = await serviceDb().from('matches').select('id', { count: 'exact', head: true }).eq('result_type', 'win')
+    expect(await countWins(anonDb())).toBe(count)
+    expect(await countWins(anonDb(), '00000000-0000-0000-0000-000000000000')).toBe(0)
+  })
+
+  it('coach_creates_fixture', async () => {
+    const coach = await signInAs('coach')
+    const input = await fixtureInput()
+    const created = await createFixture(coach, input)
+    try {
+      expect(created.status).toBe('upcoming')
+      const updated = await updateFixture(coach, created.id, { overs_per_innings: 30 })
+      expect(updated.overs_per_innings).toBe(30)
+      await expect(deleteFixture(coach, created.id)).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
+    } finally {
+      await deleteFixture(await signInAs('admin'), created.id)
+    }
+    await expect(getMatch(anonDb(), created.id)).rejects.toSatisfy((e) => isDbError(e, 'NOT_FOUND'))
+  })
+
+  it('scorer_cannot_create_fixture', async () => {
+    await expect(createFixture(await signInAs('scorer'), await fixtureInput()))
+      .rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
+  })
+
+  it('subscribeMatch_wires_three_tables_and_unsubscribes', () => {
+    const handlers: Array<{ table: string; filter: string }> = []
+    const channel: any = {
+      on: vi.fn((_t: string, cfg: any) => { handlers.push({ table: cfg.table, filter: cfg.filter }); return channel }),
+      subscribe: vi.fn(() => channel),
+    }
+    const db: any = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
+    const off = subscribeMatch(db, 'm1', () => {})
+    expect(db.channel).toHaveBeenCalledTimes(1)
+    expect(handlers).toEqual([
+      { table: 'matches', filter: 'id=eq.m1' },
+      { table: 'innings', filter: 'match_id=eq.m1' },
+      { table: 'ball_events', filter: 'match_id=eq.m1' },
+    ])
+    expect(channel.subscribe).toHaveBeenCalled()
+    off()
+    expect(db.removeChannel).toHaveBeenCalledWith(channel)
+  })
+})
