@@ -3,7 +3,7 @@ import { toDbError, userMessage, isDbError, DB_ERROR_CODES } from '../errors'
 
 describe('db errors', () => {
   it('every_code_has_message', () => {
-    expect(DB_ERROR_CODES.filter((c) => c !== 'UNKNOWN')).toHaveLength(19)
+    expect(DB_ERROR_CODES.filter((c) => c !== 'UNKNOWN')).toHaveLength(20)
     for (const c of DB_ERROR_CODES) {
       expect(userMessage(c).length).toBeGreaterThan(0)
       expect(userMessage(c)).not.toBe(c)
@@ -18,6 +18,16 @@ describe('db errors', () => {
   })
   it('maps_42501_to_forbidden', () => {
     expect(toDbError({ code: '42501', message: 'permission denied' }).code).toBe('FORBIDDEN')
+  })
+  it('maps_23505_to_invalid_input_already_exists', () => {
+    const e = toDbError({ code: '23505', message: 'duplicate key value' })
+    expect(e.code).toBe('INVALID_INPUT')
+    expect(e.detail).toMatch(/already exists/i)
+  })
+  it('maps_23503_to_in_use', () => {
+    const e = toDbError({ code: '23503', message: 'violates foreign key constraint' })
+    expect(e.code).toBe('IN_USE')
+    expect(userMessage(e.code)).toBe("This item is still in use and can't be removed.")
   })
   it('unknown_maps_to_unknown_code', () => {
     const e = toDbError(new Error('boom'))

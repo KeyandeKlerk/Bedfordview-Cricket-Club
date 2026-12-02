@@ -16,6 +16,57 @@ interface SideState {
   keeperId: string | null
 }
 
+const selectStyle = (hasValue: boolean): React.CSSProperties => ({
+  width: '100%',
+  padding: '11px 12px',
+  background: 'var(--surface)',
+  border: `1px solid ${hasValue ? 'var(--lime)' : 'var(--border)'}`,
+  borderRadius: 8,
+  color: hasValue ? 'var(--text)' : 'var(--dim)',
+  fontSize: 15,
+  cursor: 'pointer',
+  colorScheme: 'dark',
+  appearance: 'auto',
+})
+
+function SidePicker({ title, players, state, onSet, playerName }: {
+  title: string
+  players: MatchPlayer[]
+  state: SideState
+  onSet: (field: 'captainId' | 'keeperId', id: string) => void
+  playerName: (id: string) => string
+}) {
+  return (
+    <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '16px' }}>
+      <div style={{ fontFamily: 'var(--font-display)', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--muted)', marginBottom: 14 }}>
+        {title}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {([
+          { field: 'captainId' as const, label: 'Captain (C)' },
+          { field: 'keeperId'  as const, label: 'Keeper (†)' },
+        ]).map(({ field, label }) => (
+          <div key={field}>
+            <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
+              {label}
+            </div>
+            <select
+              value={state[field] ?? ''}
+              onChange={e => { if (e.target.value) onSet(field, e.target.value) }}
+              style={selectStyle(!!state[field])}
+            >
+              <option value="">Select player…</option>
+              {players.map(p => (
+                <option key={p.id} value={p.id}>{playerName(p.id)}</option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function CaptainKeeperSetup({ homePlayers, awayPlayers, playerName, onComplete }: Props) {
   const [home, setHome] = useState<SideState>({
     captainId: homePlayers.find(p => p.is_captain)?.id ?? null,
@@ -50,56 +101,6 @@ export default function CaptainKeeperSetup({ homePlayers, awayPlayers, playerNam
     onComplete([...homePlayers.map(p => flag(p, home)), ...awayPlayers.map(p => flag(p, away))])
   }
 
-  const selectStyle = (hasValue: boolean): React.CSSProperties => ({
-    width: '100%',
-    padding: '11px 12px',
-    background: 'var(--surface)',
-    border: `1px solid ${hasValue ? 'var(--lime)' : 'var(--border)'}`,
-    borderRadius: 8,
-    color: hasValue ? 'var(--text)' : 'var(--dim)',
-    fontSize: 15,
-    cursor: 'pointer',
-    colorScheme: 'dark',
-    appearance: 'auto',
-  })
-
-  function SidePicker({ title, players, state, onSet }: {
-    title: string
-    players: MatchPlayer[]
-    state: SideState
-    onSet: (field: 'captainId' | 'keeperId', id: string) => void
-  }) {
-    return (
-      <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '16px' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--muted)', marginBottom: 14 }}>
-          {title}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {([
-            { field: 'captainId' as const, label: 'Captain (C)' },
-            { field: 'keeperId'  as const, label: 'Keeper (†)' },
-          ]).map(({ field, label }) => (
-            <div key={field}>
-              <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
-                {label}
-              </div>
-              <select
-                value={state[field] ?? ''}
-                onChange={e => { if (e.target.value) onSet(field, e.target.value) }}
-                style={selectStyle(!!state[field])}
-              >
-                <option value="">Select player…</option>
-                {players.map(p => (
-                  <option key={p.id} value={p.id}>{playerName(p.id)}</option>
-                ))}
-              </select>
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', padding: 24 }}>
       <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 900, textTransform: 'uppercase', marginBottom: 20 }}>
@@ -108,16 +109,18 @@ export default function CaptainKeeperSetup({ homePlayers, awayPlayers, playerNam
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24 }}>
         <SidePicker
-          title="BCC"
+          title="Your team"
           players={homePlayers}
           state={home}
           onSet={(field, id) => setSide('home', field, id)}
+          playerName={playerName}
         />
         <SidePicker
           title="Opposition"
           players={awayPlayers}
           state={away}
           onSet={(field, id) => setSide('away', field, id)}
+          playerName={playerName}
         />
       </div>
 

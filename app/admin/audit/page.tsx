@@ -25,7 +25,6 @@ export default function AdminAuditPage() {
   const [open, setOpen] = useState<number | null>(null)
   const reqSeq = useRef(0)
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
   useEffect(() => { listAccountsAction().then(r => { if (r.ok) setAccounts(r.data) }) }, [])
 
   const actor = resolveActor(actorInput, accounts)

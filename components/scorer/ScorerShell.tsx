@@ -520,6 +520,7 @@ function ScorerShellInner({
   useEffect(() => {
     if (state.legalBalls > 0 && state.legalBalls % 6 === 0 && state.legalBalls !== prevLegalBalls.current) {
       if (match.scoring_mode === 'professional') {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- over-boundary prompt fires on a transition tracked via prev ref; no render-derived equivalent
         setChangeBowlerPending(true)
       } else {
         setShowChangeBowler(true)
@@ -535,6 +536,7 @@ function ScorerShellInner({
     const inningsOver = innings ? isNaturalEnd(state, oversPerInnings, innings.target) : false
     if (state.wickets > prevWickets.current && state.wickets < 10 && !inningsOver) setShowNewBatter(true)
     prevWickets.current = state.wickets
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on wickets only; other values are read at the moment a wicket falls
   }, [state.wickets])
 
   // Reload recovery: prevWickets/prevLegalBalls refs start at the current values, so the
@@ -552,6 +554,7 @@ function ScorerShellInner({
       opener2: null,
       openingBowler: null,
     })
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reload recovery runs once on mount from initialBalls
     if (pos.needsNewBatter) setShowNewBatter(true)
     if (pos.needsNewBowler) setShowChangeBowler(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps

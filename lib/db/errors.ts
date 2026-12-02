@@ -3,7 +3,7 @@ export const DB_ERROR_CODES = [
   'NOT_FOUND', 'INVALID_INPUT', 'LAST_ADMIN', 'INVALID_TRANSITION', 'DEADLINE_PASSED',
   'NOT_LOCK_HOLDER', 'LOCK_HELD', 'SEQUENCE_CONFLICT', 'INNINGS_NOT_IN_PROGRESS',
   'INVALID_BALL', 'MATCH_STARTED', 'MATCH_COMPLETED', 'MEMBERSHIP_REQUIRED', 'CLAIM_EXISTS',
-  'UNKNOWN',
+  'IN_USE', 'UNKNOWN',
 ] as const
 
 export type DbErrorCode = (typeof DB_ERROR_CODES)[number]
@@ -28,6 +28,7 @@ const MESSAGES: Record<DbErrorCode, string> = {
   MATCH_COMPLETED: "This can't be changed because the match is complete.",
   MEMBERSHIP_REQUIRED: 'An active club membership is required.',
   CLAIM_EXISTS: 'This player profile has already been claimed.',
+  IN_USE: "This item is still in use and can't be removed.",
   UNKNOWN: 'Something went wrong. Please try again.',
 }
 
@@ -62,6 +63,8 @@ export function toDbError(e: unknown): DbError {
     if (o.code === 'P0001' && KNOWN.has(message)) return new DbError(message as DbErrorCode, detail)
     if (o.code === '42501') return new DbError('FORBIDDEN', detail ?? (message || undefined))
     if (o.code === 'PGRST116') return new DbError('NOT_FOUND', detail)
+    if (o.code === '23505') return new DbError('INVALID_INPUT', detail ?? 'already exists')
+    if (o.code === '23503') return new DbError('IN_USE', detail ?? (message || undefined))
     if (o.code === '23514' || o.code === '22P02' || o.code === '23502') return new DbError('INVALID_INPUT', detail ?? (message || undefined))
     if (o.status === 401 || o.name === 'AuthSessionMissingError') return new DbError('NOT_AUTHENTICATED', message || undefined)
     return new DbError('UNKNOWN', detail ?? (message || undefined))

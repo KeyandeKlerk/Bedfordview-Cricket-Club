@@ -26,7 +26,7 @@ export type MatchSummary = {
   ourTeamSide: 'home' | 'away'
   resultText: string | null
   innings: InningsSummary[]
-  /** Club display names from club_settings; default to Bedfordview CC / BCC. */
+  /** Club display names from club_settings; fall back to generic labels. */
   clubName?: string
   clubShortName?: string
 }
@@ -178,12 +178,12 @@ export function generateMatchReport(summary: MatchSummary): string {
     ourTeamSide, resultText, innings,
   } = summary
 
-  const bccLabel = summary.clubShortName?.trim() || 'BCC'
+  const bccLabel = summary.clubShortName?.trim() || 'Club'
   const oppLabel = opponentName
 
   // ── Paragraph 1: scene-setting ──
   const dateStr = formatDate(matchDate)
-  let p1 = summary.clubName?.trim() || 'Bedfordview CC'
+  let p1 = summary.clubName?.trim() || 'The club'
   if (resultText) {
     if (resultText.toLowerCase().includes('won')) {
       p1 += ` secured a fine victory`

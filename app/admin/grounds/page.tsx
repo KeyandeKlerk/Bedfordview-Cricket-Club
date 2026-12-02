@@ -87,7 +87,7 @@ export default function AdminGroundsPage() {
             <div style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
               <input
                 style={inputStyle}
-                placeholder="Ground name (e.g. Bedfordview Sports Club) *"
+                placeholder="Ground name (e.g. Main Oval) *"
                 value={form.name}
                 onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
               />

@@ -59,6 +59,7 @@ export default function RunButtons({ onRun, disabled, fill }: Props) {
   const DEBOUNCE_MS = 400
 
   function handleClick(runs: number) {
+    // eslint-disable-next-line react-hooks/purity -- runs in a click handler, never during render
     const now = Date.now()
     if (now - lastClickTime.current < DEBOUNCE_MS) return
     lastClickTime.current = now

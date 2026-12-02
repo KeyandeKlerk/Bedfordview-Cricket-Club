@@ -200,7 +200,7 @@ export default function ClubSettingsPage() {
                 <div className="settings-grid">
                   <div>
                     <label className="field-label" htmlFor="s-name">Club Name</label>
-                    <input id="s-name" className="settings-input" placeholder="e.g. Bedfordview Cricket Club" value={form.name} maxLength={100} onChange={e => set('name', e.target.value)} />
+                    <input id="s-name" className="settings-input" placeholder="e.g. Riverside Cricket Club" value={form.name} maxLength={100} onChange={e => set('name', e.target.value)} />
                   </div>
                   <div>
                     <label className="field-label" htmlFor="s-short">Short Name / Abbreviation</label>

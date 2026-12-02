@@ -262,7 +262,6 @@ test.describe('Offline scoring — no network calls while offline', () => {
     // The Dexie DB is named 'BCCScorerQueue' with a 'balls' object store.
     const queuedCount = await page.evaluate(async () => {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { default: Dexie } = await (window as any).__dexieImport?.() ??
           // Fallback: open an existing DB without schema definition to count records
           await (async () => {

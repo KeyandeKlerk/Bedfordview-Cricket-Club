@@ -92,7 +92,7 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
     },
   })
 
-  editorRef.current = editor
+  useEffect(() => { editorRef.current = editor }, [editor])
 
   useEffect(() => {
     if (!editor) return

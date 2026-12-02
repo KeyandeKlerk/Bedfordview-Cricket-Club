@@ -22,7 +22,7 @@ function ProbeEditor({ onReady }: { onReady: (editor: any) => void }) {
   })
   React.useEffect(() => {
     if (editor) onReady(editor)
-  }, [editor])
+  }, [editor, onReady])
   return null
 }
 
@@ -50,7 +50,7 @@ describe('ArticleEditor extension dedupe (Finding 1)', () => {
       })
       React.useEffect(() => {
         if (editor) onReady(editor)
-      }, [editor])
+      }, [editor, onReady])
       return null
     }
     render(<BuggyProbe onReady={(e) => (captured = e)} />)
