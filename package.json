@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest",
+    "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
@@ -30,6 +31,7 @@
     "next": "^16.2.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "server-only": "^0.0.1",
     "swr": "^2.3.3"
   },
   "devDependencies": {
@@ -48,6 +50,6 @@
     "jsdom": "^29.1.1",
     "supabase": "^3.4.0",
     "typescript": "^5",
-    "vitest": "^2.1.9"
+    "vitest": "^3.2.7"
   }
 }
