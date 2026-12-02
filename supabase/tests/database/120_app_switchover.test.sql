@@ -1,7 +1,7 @@
 -- App switch-over DB additions (20261202000100): create_my_player, award_penalty_runs, list_audit_events,
 -- anon read of the innings openers.
 begin;
-select plan(48);
+select plan(53);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -61,7 +61,7 @@ update public.club_entitlements set billing_status = 'active';
 select is((select count(*) from public.players where last_name = 'Pended'), 0::bigint, 'create_my_player_suspended');
 
 -- ── award_penalty_runs ───────────────────────────────────────────────────────
-insert into t values ('m', tests.seed_upcoming_match(11)), ('s', gen_random_uuid()), ('m2', tests.seed_upcoming_match(11)), ('s2', gen_random_uuid());
+insert into t values ('m3', tests.seed_upcoming_match(11)), ('s3', gen_random_uuid()), ('m', tests.seed_upcoming_match(11)), ('s', gen_random_uuid()), ('m2', tests.seed_upcoming_match(11)), ('s2', gen_random_uuid());
 create function pg_temp.m2() returns uuid language sql stable as $$ select v from t where k = 'm2' $$;
 create function pg_temp.sess2() returns uuid language sql stable as $$ select v from t where k = 's2' $$;
 grant execute on function pg_temp.m2(), pg_temp.sess2() to authenticated;
@@ -134,6 +134,24 @@ select is((select row(status, bonus_runs)::text from public.innings where match_
 select tests.expect_error(format($$select public.start_innings(%L, 2, %L, %L, %L)$$, pg_temp.m2(),
   tests.match_player_id(pg_temp.m2(), 'away', 1), tests.match_player_id(pg_temp.m2(), 'away', 2),
   tests.match_player_id(pg_temp.m2(), 'home', 11)), 'INVALID_TRANSITION');
+select tests.clear_authentication();
+
+-- test format (4 innings): no pre-created next innings for the awarded side
+update public.matches set match_format = 'test' where id = (select v from t where k = 'm3');
+select tests.authenticate_as_persona('scorer');
+select public.acquire_scoring_lock((select v from t where k = 'm3'), (select v from t where k = 's3'));
+select public.start_match((select v from t where k = 'm3'), tests.xi_json((select v from t where k = 'm3'), true), tests.xi_json((select v from t where k = 'm3'), false), 'home', 'bat');
+select public.start_innings((select v from t where k = 'm3'), 1, tests.match_player_id((select v from t where k = 'm3'), 'home', 1),
+  tests.match_player_id((select v from t where k = 'm3'), 'home', 2), tests.match_player_id((select v from t where k = 'm3'), 'away', 11));
+select tests.expect_error(format($$select public.award_penalty_runs(%L, 'away', 5, 'x', %L)$$, (select v from t where k = 'm3'), (select v from t where k = 's3')), 'INVALID_TRANSITION');
+select is((select count(*) from public.innings where match_id = (select v from t where k = 'm3')), 1::bigint, 'test_format_penalty_creates_no_innings');
+select is((select count(*) from public.penalty_awards where match_id = (select v from t where k = 'm3')), 0::bigint, 'test_format_penalty_records_nothing');
+select public.end_innings((select id from public.innings where match_id = (select v from t where k = 'm3') and innings_number = 1), 'Test innings', (select v from t where k = 's3'));
+select public.start_innings((select v from t where k = 'm3'), 2, tests.match_player_id((select v from t where k = 'm3'), 'away', 1),
+  tests.match_player_id((select v from t where k = 'm3'), 'away', 2), tests.match_player_id((select v from t where k = 'm3'), 'home', 11));
+select public.award_penalty_runs((select v from t where k = 'm3'), 'away', 5, 'x', (select v from t where k = 's3'));
+select is((select row(batting_side, bonus_runs)::text from public.innings where match_id = (select v from t where k = 'm3') and innings_number = 2), '(away,5)', 'test_format_penalty_credits_started_innings');
+select is((select row(to_side, runs)::text from public.penalty_awards where match_id = (select v from t where k = 'm3')), '(away,5)', 'test_format_penalty_award_row_matches_side');
 select tests.clear_authentication();
 
 -- ── list_audit_events ────────────────────────────────────────────────────────

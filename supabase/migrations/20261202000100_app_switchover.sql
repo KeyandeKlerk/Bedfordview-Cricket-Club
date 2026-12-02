@@ -107,6 +107,10 @@ begin
      and i.status in ('in_progress', 'pending')
    order by i.innings_number desc limit 1 for update;
   if not found then
+    -- A test's next innings is provisional (a follow-on may change its side), so it is never pre-created.
+    if private.max_innings(m.match_format) = 4 then
+      perform private.raise_error('INVALID_TRANSITION', 'Record this penalty when that side''s next innings starts.');
+    end if;
     if latest.status = 'in_progress' and latest.innings_number < private.max_innings(m.match_format) then
       insert into public.innings (match_id, innings_number, batting_side, status)
       values (m.id, latest.innings_number + 1, award_penalty_runs_impl.to_side, 'pending')
