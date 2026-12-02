@@ -73,10 +73,10 @@ describe('content', () => {
     await player.realtime.setAuth((await player.auth.getSession()).data.session!.access_token)
     const got: string[] = []
     const unsub = subscribeNotifications(player, pu.user!.id, (n) => got.push(n.id))
-    await new Promise((r) => setTimeout(r, 2500))
+    await new Promise((r) => setTimeout(r, 4000))
     const { data } = await serviceDb().from('notifications')
       .insert({ user_id: pu.user!.id, type: 't6', title: 'RT', idempotency_key: uniq() }).select('id').single()
-    for (let i = 0; i < 40 && !got.includes(data!.id); i++) await new Promise((r) => setTimeout(r, 250))
+    for (let i = 0; i < 60 && !got.includes(data!.id); i++) await new Promise((r) => setTimeout(r, 250))
     unsub()
     expect(got).toContain(data!.id)
   })

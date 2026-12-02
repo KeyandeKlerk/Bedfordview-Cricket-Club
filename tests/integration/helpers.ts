@@ -53,10 +53,21 @@ export function anonDbWithHeaders(headers: Record<string, string>): Db {
   return createClient<Database>(e.url, e.anon, { ...opts, global: { headers } })
 }
 
-/** Populates process.env so `createAdminDb()` (lib/supabase/admin.ts) works in integration tests. */
+/**
+ * Points process.env at the LOCAL stack (always from `supabase status`, never from exported env) so
+ * `createAdminDb()` can never invite/delete against a real project.
+ */
 export function loadAdminEnv(): void {
-  const e = env()
-  process.env.NEXT_PUBLIC_SUPABASE_URL ??= e.url
-  process.env.SUPABASE_SERVICE_ROLE_KEY ??= e.service
-  process.env.NEXT_PUBLIC_SITE_URL ??= 'http://localhost:3000'
+  const out = execSync('npx supabase status -o env', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  const m = new Map<string, string>()
+  for (const line of out.split('\n')) {
+    const x = line.match(/^([A-Z_0-9]+)="?(.*?)"?$/)
+    if (x) m.set(x[1], x[2])
+  }
+  const url = m.get('API_URL')
+  const service = m.get('SERVICE_ROLE_KEY')
+  if (!url || !service) throw new Error('Local Supabase not running (npm run db:start)')
+  process.env.NEXT_PUBLIC_SUPABASE_URL = url
+  process.env.SUPABASE_SERVICE_ROLE_KEY = service
+  process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000'
 }

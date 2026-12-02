@@ -61,4 +61,25 @@ describe('admin accounts', () => {
     await deleteAccount(admin, u.user.id)
     expect((await listAccounts(admin)).find((x) => x.id === u.user.id)).toBeUndefined()
   })
+
+  it('invite_validation_and_duplicates', async () => {
+    const { inviteUser, deleteAccount } = await import('@/lib/db/admin/accounts')
+    const admin = await signInAs('admin')
+    await expect(inviteUser(admin, 'not-an-email')).rejects.toSatisfy((e) => isDbError(e, 'INVALID_INPUT'))
+    await expect(inviteUser(admin, '  ')).rejects.toSatisfy((e) => isDbError(e, 'INVALID_INPUT'))
+    await expect(inviteUser(admin, 'player@local.test')).rejects.toSatisfy((e) => isDbError(e, 'INVALID_INPUT'))
+    await expect(deleteAccount(admin, '00000000-0000-4000-8000-0000000000ff')).rejects.toSatisfy((e) => isDbError(e, 'NOT_FOUND'))
+  })
+
+  it('invite_requires_site_url', async () => {
+    const { inviteUser } = await import('@/lib/db/admin/accounts')
+    const admin = await signInAs('admin')
+    const saved = process.env.NEXT_PUBLIC_SITE_URL
+    process.env.NEXT_PUBLIC_SITE_URL = ''
+    try {
+      await expect(inviteUser(admin, `t6-site-${Date.now()}@local.test`)).rejects.toThrow(/NEXT_PUBLIC_SITE_URL/)
+    } finally {
+      process.env.NEXT_PUBLIC_SITE_URL = saved
+    }
+  })
 })
