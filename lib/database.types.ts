@@ -993,6 +993,9 @@ isOneToOne: false
 "announce_selection":
 { Args: { "match_id": string }; Returns: number
                            },
+"award_penalty_runs":
+{ Args: { "match_id": string,"reason": string,"runs": number,"session_id": string,"to_side": Database["public"]['Enums']["team_side"] }; Returns: undefined
+                           },
 "cancel_claim":
 { Args: { "claim_id": string }; Returns: undefined
                            },
@@ -1048,6 +1051,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_my_player":
+{ Args: { "date_of_birth": string,"first_name": string,"last_name": string,"phone"?: string }; Returns: string
+                           },
 "create_order":
 { Args: { "customer": Json,"items": Json,"player_id"?: string }; Returns: Json
                            },
@@ -1072,6 +1078,29 @@ isOneToOne: false
 "invite_dependant_claim":
 { Args: { "invitee_email": string,"player_id": string }; Returns: undefined
                            },
+"list_audit_events":
+{ Args: { "actor"?: string,"before_id"?: number,"from_ts"?: string,"page_size"?: number,"record_id"?: string,"table_name"?: string,"to_ts"?: string }; Returns: {
+              "action": string | null,
+"actor_kind": string | null,
+"actor_roles": (string)[] | null,
+"actor_user_id": string | null,
+"changed_fields": (string)[] | null,
+"id": number | null,
+"new_values": Json | null,
+"occurred_at": string | null,
+"old_values": Json | null,
+"record_id": string | null,
+"request_id": string | null,
+"source": string | null,
+"table_name": string | null,
+"txid": number | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "audit_events"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "mark_notifications_read":
 { Args: { "ids": (string)[] }; Returns: number
                            },

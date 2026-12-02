@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(21);
 
 select is(
   (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity),
@@ -159,6 +159,26 @@ select is(
            or a.attname like '%substitute\_name')),
   null,
   'no_anon_readable_free_text_columns');
+
+-- App switch-over: the exact anon column sets of the live-scoring tables are pinned (adding a column to either
+-- table must be a conscious decision about what anon may read).
+create function pg_temp.anon_columns(tbl regclass) returns jsonb language sql stable as $f$
+  select to_jsonb(array_agg(a.attname::text order by a.attname::text collate "C")) from pg_attribute a
+   where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped
+     and has_column_privilege('anon', a.attrelid, a.attnum, 'select');
+$f$;
+select is(
+  jsonb_build_object('innings', pg_temp.anon_columns('public.innings'), 'ball_events', pg_temp.anon_columns('public.ball_events')),
+  jsonb_build_object(
+    'innings', jsonb_build_array('batting_side', 'bonus_runs', 'created_at', 'id', 'innings_number', 'is_dls', 'match_id',
+      'opening_bowler_id', 'opening_non_striker_id', 'opening_striker_id', 'status', 'target', 'total_overs_override',
+      'updated_at'),
+    'ball_events', jsonb_build_array('ball_in_over', 'batter_id', 'bowler_id', 'bowling_type', 'created_at',
+      'decision_quality', 'dismissal_type', 'dismissed_player_id', 'execution_quality', 'extras_runs', 'extras_type',
+      'fielder2_id', 'fielder_id', 'id', 'innings_id', 'is_boundary_four', 'is_boundary_six', 'is_non_delivery',
+      'match_id', 'noball_runs_type', 'non_striker_id', 'over_number', 'penalty_to_fielding', 'pitch_length',
+      'pitch_line', 'runs_off_bat', 'sequence_number', 'shot_type', 'wagon_x', 'wagon_y')),
+  'anon_column_sets_pinned');
 
 -- Review Focus 4: every write RPC is blocked while the club is suspended (allowlist in 000_setup).
 update public.club_entitlements set billing_status = 'suspended';

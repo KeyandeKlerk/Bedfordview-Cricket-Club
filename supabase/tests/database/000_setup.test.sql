@@ -363,12 +363,13 @@ $$;
 --   mark_notifications_read, withdraw_consent: writes allowed while suspended (spec §7.12).
 --   get_order_by_token: a read (its only write is the rate-limit counter).
 --   my_capabilities: a read (has no _impl; listed for completeness).
+--   list_audit_events: an admin read.
 create function tests.suspension_exempt_rpcs()
 returns text[]
 language sql
 immutable
 as $$
-  select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities']::text[];
+  select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events']::text[];
 $$;
 
 create function tests.write_rpcs()
@@ -403,11 +404,13 @@ as $$
     when 'add_dependant' then $a$'Dee', 'Pendant', current_date - 3650, 'parent'$a$
     when 'amend_match_setup' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb$a$
     when 'announce_selection' then $a$gen_random_uuid()$a$
+    when 'award_penalty_runs' then $a$gen_random_uuid(), 'home'::public.team_side, 1, 'reason', gen_random_uuid()$a$
     when 'cancel_claim' then $a$gen_random_uuid()$a$
     when 'cancel_order' then $a$gen_random_uuid(), 'reason'$a$
     when 'complete_match' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'confirm_selection' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'correct_ball' then $a$gen_random_uuid(), '{"commentary":"x"}'::jsonb, gen_random_uuid()$a$
+    when 'create_my_player' then $a$'Cee', 'Player', date '1990-01-01', null::text$a$
     when 'create_order' then $a$'[]'::jsonb, '{}'::jsonb, null::uuid$a$
     when 'declare_innings' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'end_innings' then $a$gen_random_uuid(), 'reason', gen_random_uuid()$a$
