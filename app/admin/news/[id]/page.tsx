@@ -45,6 +45,8 @@ export default function ArticleEditorPage() {
   const [publishedAt, setPublishedAt] = useState<string | null>(null)
   const [featuredImageUrl, setFeaturedImageUrl] = useState<string | null>(null)
   const [uploadingFeatured, setUploadingFeatured] = useState(false)
+  const [featuredImageAlt, setFeaturedImageAlt] = useState('')
+  const [metaDescription, setMetaDescription] = useState('')
   const [category, setCategory] = useState('general')
   const [scheduleAt, setScheduleAt] = useState('')
   const [showScheduler, setShowScheduler] = useState(false)
@@ -76,6 +78,8 @@ export default function ArticleEditorPage() {
           setMatchId(data.match_id ?? '')
           setPublishedAt(data.published_at ?? null)
           setFeaturedImageUrl(data.cover_image_path ?? null)
+          setFeaturedImageAlt(data.cover_image_alt ?? '')
+          setMetaDescription(data.meta_description ?? '')
           setCategory(data.category ?? 'general')
         }
       })
@@ -151,6 +155,8 @@ export default function ArticleEditorPage() {
       excerpt: excerpt.trim() || null,
       match_id: matchId || null,
       cover_image_path: featuredImageUrl,
+      cover_image_alt: featuredImageAlt.trim() || null,
+      meta_description: metaDescription.trim() || null,
       category,
       published_at: nextPublishedAt,
     }
@@ -326,6 +332,16 @@ export default function ArticleEditorPage() {
             </div>
           </div>
 
+          <div className="field">
+            <label>Meta Description ({metaDescription.length}/155)</label>
+            <input
+              value={metaDescription}
+              onChange={e => setMetaDescription(e.target.value.slice(0, 155))}
+              placeholder="Short summary for search engines & link previews…"
+              aria-label="Meta description"
+            />
+          </div>
+
           <div className="match-row">
             <div className="field">
               <label>Linked Match (optional)</label>
@@ -352,10 +368,20 @@ export default function ArticleEditorPage() {
             <label>Featured Image (optional)</label>
             {featuredImageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={featuredImageUrl} alt="" style={{ maxWidth: 320, borderRadius: 8, marginBottom: 10, display: 'block' }} />
+              <img src={featuredImageUrl} alt={featuredImageAlt} style={{ maxWidth: 320, borderRadius: 8, marginBottom: 10, display: 'block' }} />
             )}
             <input type="file" accept="image/*" onChange={onPickFeaturedImage} disabled={uploadingFeatured} />
             {uploadingFeatured && <div className="save-msg">Uploading…</div>}
+            {featuredImageUrl && (
+              <input
+                style={{ marginTop: 10 }}
+                value={featuredImageAlt}
+                maxLength={300}
+                onChange={e => setFeaturedImageAlt(e.target.value)}
+                placeholder="Alt text (for accessibility & SEO)"
+                aria-label="Featured image alt text"
+              />
+            )}
           </div>
 
           <div className="field" style={{ marginTop: 20 }}>
@@ -372,7 +398,7 @@ export default function ArticleEditorPage() {
           title={title}
           category={category}
           featuredImageUrl={featuredImageUrl}
-          featuredImageAlt=""
+          featuredImageAlt={featuredImageAlt}
           content={content}
           matchId={matchId}
           onClose={() => setShowPreview(false)}

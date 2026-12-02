@@ -10,7 +10,7 @@ export type Notification = Tables['notifications']['Row']
 export type Enquiry = Tables['enquiries']['Row']
 export type EnquiryStatus = 'new' | 'handled' | 'spam'
 export type ArticleInput = Pick<Tables['articles']['Insert'],
-  'slug' | 'title' | 'excerpt' | 'content_html' | 'category' | 'cover_image_path' | 'published_at' | 'match_id'> & { id?: string }
+  'slug' | 'title' | 'excerpt' | 'content_html' | 'category' | 'cover_image_path' | 'cover_image_alt' | 'meta_description' | 'published_at' | 'match_id'> & { id?: string }
 
 // ── articles ────────────────────────────────────────────────────────────────
 

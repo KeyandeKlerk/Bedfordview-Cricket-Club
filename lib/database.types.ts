@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "articles": {
                   Row: {
-                    "author_id": string | null,"category": string,"content_html": string,"cover_image_path": string | null,"created_at": string,"excerpt": string | null,"id": string,"match_id": string | null,"published_at": string | null,"slug": string,"title": string,"updated_at": string
+                    "author_id": string | null,"category": string,"content_html": string,"cover_image_alt": string | null,"cover_image_path": string | null,"created_at": string,"excerpt": string | null,"id": string,"match_id": string | null,"meta_description": string | null,"published_at": string | null,"slug": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"category"?: string,"content_html"?: string,"cover_image_path"?: string | null,"created_at"?: string,"excerpt"?: string | null,"id"?: string,"match_id"?: string | null,"published_at"?: string | null,"slug": string,"title": string,"updated_at"?: string
+                    "author_id"?: string | null,"category"?: string,"content_html"?: string,"cover_image_alt"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"excerpt"?: string | null,"id"?: string,"match_id"?: string | null,"meta_description"?: string | null,"published_at"?: string | null,"slug": string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "author_id"?: string | null,"category"?: string,"content_html"?: string,"cover_image_path"?: string | null,"created_at"?: string,"excerpt"?: string | null,"id"?: string,"match_id"?: string | null,"published_at"?: string | null,"slug"?: string,"title"?: string,"updated_at"?: string
+                    "author_id"?: string | null,"category"?: string,"content_html"?: string,"cover_image_alt"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"excerpt"?: string | null,"id"?: string,"match_id"?: string | null,"meta_description"?: string | null,"published_at"?: string | null,"slug"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
