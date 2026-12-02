@@ -1,36 +1,37 @@
 'use client'
-import { useEffect, useState, useCallback, useRef } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { hasCapability } from '@/lib/db/session'
+import {
+  cancelOrder, fulfilOrder, listMemberships, listOrdersAdminWithItems, markOrderPaid, refundOrder,
+  type AdminOrder as Order,
+} from '@/lib/db/commerce'
 import { OrderBarChart, HorizontalBar, OrderSkeleton } from '@/components/admin/OrderCharts'
 
-interface Order {
-  id: string
-  reference: string
-  order_type: 'kit' | 'membership'
-  status: 'pending_eft' | 'paid' | 'fulfilled' | 'canceled'
-  amount_total: number
-  customer_name: string | null
-  customer_email: string | null
-  line_items: Array<{ name?: string; size?: string; qty: number; unitPrice: number }>
-  shipping_address: { street?: string; city?: string; province?: string; postalCode?: string } | null
-  created_at: string
-  paid_at: string | null
-}
+type OrderAction = 'pay' | 'fulfil' | 'cancel' | 'refund'
 
 const STATUS_LABEL: Record<string, string> = {
-  pending_eft: 'Pending EFT',
+  pending_payment: 'Pending payment',
   paid: 'Paid',
   fulfilled: 'Fulfilled',
-  canceled: 'Canceled',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
 }
 
 const STATUS_CLASS: Record<string, string> = {
-  pending_eft: 'badge-gold',
+  pending_payment: 'badge-gold',
   paid: 'badge-blue',
   fulfilled: 'badge-blue',
-  canceled: 'badge-muted',
+  cancelled: 'badge-muted',
+  refunded: 'badge-muted',
 }
+
+const PAGE_LIMIT = 10   // list pages of 100 orders pulled into the admin view
+const ROWS_PER_PAGE = 20
 
 function formatPrice(cents: number) {
   return `R ${(cents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -40,25 +41,104 @@ function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export default function AdminOrdersPage() {
-  const router = useRouter()
-  const [orders, setOrders] = useState<Order[]>([])
-  const [loading, setLoading] = useState(true)
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const [token, setToken] = useState<string | null>(null)
-  const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [actionLoading, setActionLoading] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+function orderType(o: Order): 'kit' | 'membership' {
+  return o.items.some(i => i.product?.category === 'membership') ? 'membership' : 'kit'
+}
 
-  // Stats
-  const [stats, setStats] = useState({
-    totalOrders: 0,
-    confirmedRevenue: 0,
-    pendingValue: 0,
-    pendingCount: 0,
-    activeMemberships: 0,
-  })
+function itemsText(o: Order): string {
+  return o.items.map(li => `${li.product?.name || 'Item'}${li.size ? ` (${li.size})` : ''} ×${li.qty}`).join(', ')
+}
+
+const ACTION_COPY: Record<OrderAction, { label: string; prompt: string; confirm: string; field: string | null }> = {
+  pay:    { label: 'Mark Paid', prompt: 'Payment reference', confirm: 'Confirm paid', field: 'e.g. EFT ref' },
+  fulfil: { label: 'Fulfil', prompt: '', confirm: 'Confirm fulfil', field: null },
+  cancel: { label: 'Cancel', prompt: 'Reason', confirm: 'Confirm cancel', field: 'Why is it cancelled?' },
+  refund: { label: 'Refund', prompt: 'Reason', confirm: 'Confirm refund', field: 'Why is it refunded?' },
+}
+
+/** Which transitions apply to an order's status; refund is admin-only (the RPC enforces it as well). */
+function actionsFor(status: string, isAdmin: boolean): OrderAction[] {
+  if (status === 'pending_payment') return ['pay', 'cancel']
+  if (status === 'paid') return isAdmin ? ['fulfil', 'refund'] : ['fulfil']
+  if (status === 'fulfilled') return isAdmin ? ['refund'] : []
+  return []
+}
+
+/** Order transition buttons with an inline confirm step (reference / reason) instead of dialogs. */
+function OrderActions({ order, isAdmin, readOnly, onDone, onError, variant }: {
+  order: Order; isAdmin: boolean; readOnly: boolean; variant: 'row' | 'card'
+  onDone: (id: string) => void; onError: (msg: string) => void
+}) {
+  const [pending, setPending] = useState<OrderAction | null>(null)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const cls = variant === 'row' ? 'action-btn' : 'ord-card-action-btn'
+  const actions = actionsFor(order.status, isAdmin)
+  if (actions.length === 0) return null
+  const hint = readOnly ? READ_ONLY_HINT : undefined
+
+  async function run(action: OrderAction) {
+    setBusy(true)
+    try {
+      const db = createBrowserDb()
+      if (action === 'pay') await markOrderPaid(db, order.id, text.trim())
+      else if (action === 'fulfil') await fulfilOrder(db, order.id)
+      else if (action === 'cancel') await cancelOrder(db, order.id, text.trim())
+      else await refundOrder(db, order.id, text.trim())
+      setPending(null); setText('')
+      onDone(order.id)
+    } catch (e) { onError(toDbError(e).message) }
+    setBusy(false)
+  }
+
+  if (pending) {
+    const copy = ACTION_COPY[pending]
+    return (
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+        {copy.field && (
+          <input
+            className="date-input"
+            aria-label={copy.prompt}
+            placeholder={copy.field}
+            value={text}
+            onChange={e => setText(e.target.value)}
+            style={{ minWidth: 140 }}
+          />
+        )}
+        <button className={`${cls} ${pending === 'fulfil' ? 'fulfill' : pending === 'pay' ? 'pay' : 'cancel'}`} onClick={() => run(pending)} disabled={busy || readOnly} title={hint}>
+          {busy ? '...' : copy.confirm}
+        </button>
+        <button className={cls} onClick={() => { setPending(null); setText('') }} disabled={busy}>Back</button>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      {actions.map(a => (
+        <button
+          key={a}
+          className={`${cls} ${a === 'pay' ? 'pay' : a === 'fulfil' ? 'fulfill' : 'cancel'}`}
+          onClick={() => setPending(a)}
+          disabled={readOnly}
+          title={hint}
+        >
+          {ACTION_COPY[a].label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export default function AdminOrdersPage() {
+  const { readOnly } = useClubStatus()
+  const isAdmin = hasCapability(useSession(), 'admin')
+  const [allOrders, setAllOrders] = useState<Order[]>([])
+  const [activeMemberships, setActiveMemberships] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(1)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   // Filters
   const [statusFilter, setStatusFilter] = useState('all')
@@ -69,124 +149,88 @@ export default function AdminOrdersPage() {
   const [searchInput, setSearchInput] = useState('')
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Chart data
-  const [monthlyRevenue, setMonthlyRevenue] = useState<{ label: string; value: number }[]>([])
-  const [sizeBreakdown, setSizeBreakdown] = useState<{ label: string; value: number }[]>([])
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) { router.push('/login'); return }
-      setToken(session.access_token)
-    })
-  }, [router])
-
-  const loadOrders = useCallback(async () => {
-    if (!token) return
-    setLoading(true)
+  const load = useCallback(async () => {
     setError(null)
-
-    const params = new URLSearchParams({
-      page: String(page),
-      ...(statusFilter !== 'all' && { status: statusFilter }),
-      ...(typeFilter !== 'all' && { type: typeFilter }),
-      ...(dateFrom && { from: dateFrom }),
-      ...(dateTo && { to: dateTo }),
-      ...(search && { search }),
-    })
-
-    const res = await fetch(`/api/orders?${params}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    if (!res.ok) {
-      setError('Failed to load orders')
-      setLoading(false)
-      return
-    }
-    const data = await res.json()
-    setOrders(data.orders || [])
-    setTotal(data.total || 0)
+    try {
+      const db = createBrowserDb()
+      const rows: Order[] = []
+      for (let pg = 0; pg < PAGE_LIMIT; pg++) {
+        const chunk = await listOrdersAdminWithItems(db, { page: pg })
+        rows.push(...chunk)
+        if (chunk.length < PAGE_SIZE) break
+      }
+      setAllOrders(rows)
+      let active = 0
+      for (let pg = 0; pg < PAGE_LIMIT; pg++) {
+        const chunk = await listMemberships(db, { page: pg })
+        active += chunk.filter(m => m.status === 'active').length
+        if (chunk.length < PAGE_SIZE) break
+      }
+      setActiveMemberships(active)
+    } catch (e) { setError(toDbError(e).message) }
     setLoading(false)
-  }, [token, page, statusFilter, typeFilter, dateFrom, dateTo, search])
+  }, [])
 
-  const loadStats = useCallback(async () => {
-    if (!token) return
+  /* eslint-disable react-hooks/set-state-in-effect -- initial load; state is set after awaited fetches */
+  useEffect(() => { load() }, [load])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
-    // Load all orders for stats/charts (no pagination)
-    const res = await fetch('/api/orders?page=1', {
-      headers: { Authorization: `Bearer ${token}` },
+  const orders = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return allOrders.filter(o => {
+      if (statusFilter !== 'all' && o.status !== statusFilter) return false
+      if (typeFilter !== 'all' && orderType(o) !== typeFilter) return false
+      const day = o.created_at.slice(0, 10)
+      if (dateFrom && day < dateFrom) return false
+      if (dateTo && day > dateTo) return false
+      if (q && !`${o.reference} ${o.customer_name} ${o.customer_email}`.toLowerCase().includes(q)) return false
+      return true
     })
-    if (!res.ok) return
-    // For stats, we need all orders - use supabase client directly
-    const { data: allOrders } = await supabase
-      .from('orders')
-      .select('amount_total, status, order_type, created_at, line_items')
-      .order('created_at', { ascending: false })
-      .limit(500)
+  }, [allOrders, statusFilter, typeFilter, dateFrom, dateTo, search])
 
-    if (!allOrders) return
+  const total = orders.length
+  const pageOrders = orders.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE)
 
-    const confirmedRevenue = allOrders
-      .filter(o => o.status === 'paid' || o.status === 'fulfilled')
-      .reduce((sum: number, o: { amount_total: number }) => sum + (o.amount_total || 0), 0)
+  const stats = useMemo(() => {
+    const confirmed = allOrders.filter(o => o.status === 'paid' || o.status === 'fulfilled')
+    const pending = allOrders.filter(o => o.status === 'pending_payment')
+    return {
+      totalOrders: allOrders.length,
+      confirmedRevenue: confirmed.reduce((sum, o) => sum + o.amount_total_cents, 0),
+      pendingValue: pending.reduce((sum, o) => sum + o.amount_total_cents, 0),
+      pendingCount: pending.length,
+      activeMemberships,
+    }
+  }, [allOrders, activeMemberships])
 
-    const pendingOrders = allOrders.filter(o => o.status === 'pending_eft')
-    const pendingValue = pendingOrders.reduce((sum: number, o: { amount_total: number }) => sum + (o.amount_total || 0), 0)
-
-    // Monthly revenue — last 12 months
+  const monthlyRevenue = useMemo(() => {
     const now = new Date()
     const months: { label: string; value: number }[] = []
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      const monthLabel = d.toLocaleDateString('en-ZA', { month: 'short' })
       const monthStart = new Date(d.getFullYear(), d.getMonth(), 1)
-      const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0)
+      const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 1)
       const revenue = allOrders
         .filter(o => {
           if (o.status !== 'paid' && o.status !== 'fulfilled') return false
           const created = new Date(o.created_at)
-          return created >= monthStart && created <= monthEnd
+          return created >= monthStart && created < monthEnd
         })
-        .reduce((sum: number, o: { amount_total: number }) => sum + (o.amount_total || 0), 0)
-      months.push({ label: monthLabel, value: revenue })
+        .reduce((sum, o) => sum + o.amount_total_cents, 0)
+      months.push({ label: d.toLocaleDateString('en-ZA', { month: 'short' }), value: revenue })
     }
-    setMonthlyRevenue(months)
+    return months
+  }, [allOrders])
 
-    // Size breakdown from kit orders
-    const sizeCounts: Record<string, number> = {}
-    allOrders
-      .filter(o => o.order_type === 'kit')
-      .forEach(o => {
-        const items = Array.isArray(o.line_items) ? o.line_items : []
-        items.forEach((item: { size?: string; qty?: number }) => {
-          if (item.size) {
-            sizeCounts[item.size] = (sizeCounts[item.size] || 0) + (item.qty || 1)
-          }
-        })
-      })
-    const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
-    const sizeData = sizeOrder
-      .filter(s => sizeCounts[s] !== undefined)
-      .map(s => ({ label: s, value: sizeCounts[s] }))
-    setSizeBreakdown(sizeData)
-
-    // Active memberships
-    const { count: activeMembershipCount } = await supabase
-      .from('memberships')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'active')
-
-    setStats({
-      totalOrders: allOrders.length,
-      confirmedRevenue,
-      pendingValue,
-      pendingCount: pendingOrders.length,
-      activeMemberships: activeMembershipCount || 0,
-    })
-  }, [token])
-
-  useEffect(() => {
-    if (token) { loadOrders(); loadStats() }
-  }, [token, loadOrders, loadStats])
+  const sizeBreakdown = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const o of allOrders) {
+      for (const item of o.items) {
+        if (item.size && item.product?.category === 'kit') counts[item.size] = (counts[item.size] || 0) + item.qty
+      }
+    }
+    return ['XS', 'S', 'M', 'L', 'XL', 'XXL'].filter(sz => counts[sz] !== undefined).map(sz => ({ label: sz, value: counts[sz] }))
+  }, [allOrders])
 
   function handleSearchChange(val: string) {
     setSearchInput(val)
@@ -203,51 +247,17 @@ export default function AdminOrdersPage() {
     setPage(1)
   }
 
-  async function handleAction(orderId: string, action: string) {
-    if (!token) return
-    setActionLoading(orderId + action)
-    const res = await fetch(`/api/orders/${orderId}/confirm`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ action }),
-    })
-    setActionLoading(null)
-    if (!res.ok) {
-      const data = await res.json()
-      setError(data.error || 'Action failed')
-      return
-    }
-    // Update order in state
-    setOrders(prev => prev.map(o =>
-      o.id === orderId
-        ? { ...o, status: action as Order['status'], ...(action === 'paid' ? { paid_at: new Date().toISOString() } : {}) }
-        : o
-    ))
-    loadStats()
+  // Transitions run as RPCs; reload so statuses, paid dates and membership counts all come from the database.
+  function handleDone() {
+    load()
   }
 
-  function handleExport() {
-    if (!token) return
-    const params = new URLSearchParams({
-      ...(statusFilter !== 'all' && { status: statusFilter }),
-      ...(typeFilter !== 'all' && { type: typeFilter }),
-      ...(dateFrom && { from: dateFrom }),
-      ...(dateTo && { to: dateTo }),
-    })
-    const url = `/api/orders/export?${params}`
-    // Use fetch with auth header and create blob URL
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.blob())
-      .then(blob => {
-        const a = document.createElement('a')
-        a.href = URL.createObjectURL(blob)
-        a.download = `bcc-orders-${new Date().toISOString().slice(0, 10)}.csv`
-        a.click()
-        URL.revokeObjectURL(a.href)
-      })
-  }
+  const exportHref = `/api/orders/export?${new URLSearchParams({
+    ...(dateFrom && { from: dateFrom }),
+    ...(dateTo && { to: dateTo }),
+  })}`
 
-  const totalPages = Math.ceil(total / 20)
+  const totalPages = Math.ceil(total / ROWS_PER_PAGE)
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
@@ -632,9 +642,9 @@ export default function AdminOrdersPage() {
               <div className="ord-eyebrow">Admin</div>
               <div className="ord-title">Orders</div>
             </div>
-            <button className="btn btn-ghost" onClick={handleExport}>
+            <a className="btn btn-ghost" href={exportHref} download>
               Export CSV
-            </button>
+            </a>
           </div>
         </div>
       </div>
@@ -660,7 +670,7 @@ export default function AdminOrdersPage() {
           </div>
           <div className="stat-card">
             <div className="stat-card-value">{formatPrice(stats.pendingValue)}</div>
-            <div className="stat-card-label">Pending EFT</div>
+            <div className="stat-card-label">Pending payment</div>
             <div className="stat-card-sub">{stats.pendingCount} order{stats.pendingCount !== 1 ? 's' : ''}</div>
           </div>
           <div className="stat-card">
@@ -688,7 +698,7 @@ export default function AdminOrdersPage() {
         {/* Filters */}
         <div className="filters-bar">
           <div className="filter-tabs">
-            {['all', 'pending_eft', 'paid', 'fulfilled', 'canceled'].map(s => (
+            {['all', 'pending_payment', 'paid', 'fulfilled', 'cancelled', 'refunded'].map(s => (
               <button
                 key={s}
                 className={`filter-tab${statusFilter === s ? ' active' : ''}`}
@@ -740,15 +750,13 @@ export default function AdminOrdersPage() {
             Array.from({ length: 4 }).map((_, i) => (
               <div key={i} style={{ height: 120, background: 'rgba(59,130,246,0.04)', borderRadius: 12 }} />
             ))
-          ) : orders.length === 0 ? (
+          ) : pageOrders.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '48px 24px', color: 'rgba(147,197,253,0.35)', fontSize: 14 }}>
               No orders found.
             </div>
-          ) : orders.map(order => {
+          ) : pageOrders.map(order => {
             const isExpanded = expandedId === order.id
-            const itemsSummary = order.line_items
-              .map(li => `${li.name || 'Item'}${li.size ? ` (${li.size})` : ''} ×${li.qty}`)
-              .join(', ')
+            const itemsSummary = itemsText(order)
             return (
               <div key={order.id} className="ord-card">
                 <div className="ord-card-head" onClick={() => setExpandedId(isExpanded ? null : order.id)}>
@@ -763,7 +771,7 @@ export default function AdminOrdersPage() {
                       {STATUS_LABEL[order.status] || order.status}
                     </span>
                     <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 800, color: '#60a5fa' }}>
-                      {formatPrice(order.amount_total)}
+                      {formatPrice(order.amount_total_cents)}
                     </span>
                   </div>
                 </div>
@@ -777,7 +785,7 @@ export default function AdminOrdersPage() {
                       <div style={{ marginBottom: 8 }}>
                         <div style={{ fontFamily: 'var(--font-display)', fontSize: 9, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4 }}>Ship to</div>
                         <div style={{ color: 'var(--text)', fontSize: 12, lineHeight: 1.6 }}>
-                          {order.shipping_address.street}, {order.shipping_address.city}, {order.shipping_address.province}
+                          {order.shipping_address}
                         </div>
                       </div>
                     )}
@@ -789,33 +797,9 @@ export default function AdminOrdersPage() {
                     )}
                   </div>
                 )}
-                {(order.status === 'pending_eft' || order.status === 'paid') && (
+                {actionsFor(order.status, isAdmin).length > 0 && (
                   <div className="ord-card-actions">
-                    {order.status === 'pending_eft' && (
-                      <button
-                        className="ord-card-action-btn pay"
-                        onClick={() => handleAction(order.id, 'paid')}
-                        disabled={actionLoading === order.id + 'paid'}
-                      >
-                        {actionLoading === order.id + 'paid' ? '...' : 'Mark Paid'}
-                      </button>
-                    )}
-                    {order.status === 'paid' && (
-                      <button
-                        className="ord-card-action-btn fulfill"
-                        onClick={() => handleAction(order.id, 'fulfilled')}
-                        disabled={actionLoading === order.id + 'fulfilled'}
-                      >
-                        {actionLoading === order.id + 'fulfilled' ? '...' : 'Fulfill'}
-                      </button>
-                    )}
-                    <button
-                      className="ord-card-action-btn cancel"
-                      onClick={() => handleAction(order.id, 'canceled')}
-                      disabled={actionLoading === order.id + 'canceled'}
-                    >
-                      Cancel
-                    </button>
+                    <OrderActions order={order} isAdmin={isAdmin} readOnly={readOnly} variant="card" onDone={handleDone} onError={setError} />
                   </div>
                 )}
               </div>
@@ -841,17 +825,15 @@ export default function AdminOrdersPage() {
             <tbody>
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => <OrderSkeleton key={i} />)
-              ) : orders.length === 0 ? (
+              ) : pageOrders.length === 0 ? (
                 <tr>
                   <td colSpan={8} style={{ textAlign: 'center', padding: '48px 24px', color: 'rgba(147,197,253,0.35)', fontSize: 14 }}>
                     No orders found.
                   </td>
                 </tr>
-              ) : orders.flatMap(order => {
+              ) : pageOrders.flatMap(order => {
                 const isExpanded = expandedId === order.id
-                const itemsSummary = order.line_items
-                  .map(li => `${li.name || 'Item'}${li.size ? ` (${li.size})` : ''} ×${li.qty}`)
-                  .join(', ')
+                const itemsSummary = itemsText(order)
 
                 const rows = [
                   <tr key={order.id} onClick={() => setExpandedId(isExpanded ? null : order.id)}>
@@ -860,7 +842,7 @@ export default function AdminOrdersPage() {
                     </td>
                     <td>
                       <span className="badge badge-muted" style={{ textTransform: 'capitalize' }}>
-                        {order.order_type}
+                        {orderType(order)}
                       </span>
                     </td>
                     <td>
@@ -871,7 +853,7 @@ export default function AdminOrdersPage() {
                       {itemsSummary.length > 60 ? itemsSummary.slice(0, 60) + '...' : itemsSummary}
                     </td>
                     <td style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: '#60a5fa', whiteSpace: 'nowrap' }}>
-                      {formatPrice(order.amount_total)}
+                      {formatPrice(order.amount_total_cents)}
                     </td>
                     <td>
                       <span className={`badge ${STATUS_CLASS[order.status] || 'badge-muted'}`}>
@@ -882,35 +864,7 @@ export default function AdminOrdersPage() {
                       {formatDate(order.created_at)}
                     </td>
                     <td onClick={e => e.stopPropagation()}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                        {order.status === 'pending_eft' && (
-                          <button
-                            className="action-btn pay"
-                            onClick={() => handleAction(order.id, 'paid')}
-                            disabled={actionLoading === order.id + 'paid'}
-                          >
-                            {actionLoading === order.id + 'paid' ? '...' : 'Mark Paid'}
-                          </button>
-                        )}
-                        {order.status === 'paid' && (
-                          <button
-                            className="action-btn fulfill"
-                            onClick={() => handleAction(order.id, 'fulfilled')}
-                            disabled={actionLoading === order.id + 'fulfilled'}
-                          >
-                            {actionLoading === order.id + 'fulfilled' ? '...' : 'Fulfill'}
-                          </button>
-                        )}
-                        {(order.status === 'pending_eft' || order.status === 'paid') && (
-                          <button
-                            className="action-btn cancel"
-                            onClick={() => handleAction(order.id, 'canceled')}
-                            disabled={actionLoading === order.id + 'canceled'}
-                          >
-                            Cancel
-                          </button>
-                        )}
-                      </div>
+                      <OrderActions order={order} isAdmin={isAdmin} readOnly={readOnly} variant="row" onDone={handleDone} onError={setError} />
                     </td>
                   </tr>,
                 ]
@@ -922,13 +876,13 @@ export default function AdminOrdersPage() {
                         <div className="ord-expand-inner">
                           <div>
                             <div className="expand-title">Line Items</div>
-                            {order.line_items.map((li, idx) => (
+                            {order.items.map((li, idx) => (
                               <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12 }}>
                                 <span style={{ color: 'var(--text)' }}>
-                                  {li.name || 'Item'}{li.size ? ` (${li.size})` : ''} ×{li.qty}
+                                  {li.product?.name || 'Item'}{li.size ? ` (${li.size})` : ''} ×{li.qty}
                                 </span>
                                 <span style={{ color: '#60a5fa', fontWeight: 600 }}>
-                                  {formatPrice(li.unitPrice * li.qty)}
+                                  {formatPrice(li.unit_price_cents * li.qty)}
                                 </span>
                               </div>
                             ))}
@@ -938,9 +892,7 @@ export default function AdminOrdersPage() {
                               <>
                                 <div className="expand-title">Shipping Address</div>
                                 <div style={{ color: 'var(--text)', lineHeight: 1.7, fontSize: 12 }}>
-                                  {order.shipping_address.street}<br />
-                                  {order.shipping_address.city}<br />
-                                  {order.shipping_address.province} {order.shipping_address.postalCode}
+                                  {order.shipping_address}
                                 </div>
                               </>
                             )}
@@ -966,7 +918,7 @@ export default function AdminOrdersPage() {
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="pagination">
-            <span>Showing {Math.min((page - 1) * 20 + 1, total)}–{Math.min(page * 20, total)} of {total} orders</span>
+            <span>Showing {Math.min((page - 1) * ROWS_PER_PAGE + 1, total)}–{Math.min(page * ROWS_PER_PAGE, total)} of {total} orders</span>
             <div className="page-btns">
               <button
                 className="page-btn"

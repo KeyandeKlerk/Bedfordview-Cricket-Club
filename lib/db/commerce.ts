@@ -103,6 +103,17 @@ export async function listOrdersAdmin(db: Db, opts?: PageOpts & { status?: Order
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as Order[]
 }
 
+export type AdminOrder = Order & { items: (OrderItem & { product: { name: string; category: string } | null })[] }
+const ORDER_ADMIN_SELECT = `${ORDER_COLUMNS}, items:order_items(id, order_id, product_id, size, qty, unit_price_cents, product:products(name, category))`
+
+/** Shop/admin: orders with their lines (and product name/category), newest first. */
+export async function listOrdersAdminWithItems(db: Db, opts?: PageOpts & { status?: OrderStatus }): Promise<AdminOrder[]> {
+  const [a, b] = pageRange(opts)
+  let q = db.from('orders').select(ORDER_ADMIN_SELECT)
+  if (opts?.status) q = q.eq('status', opts.status)
+  return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as AdminOrder[]
+}
+
 export async function markOrderPaid(db: Db, id: string, paymentRef: string): Promise<void> {
   unwrap(await db.rpc('mark_order_paid', { order_id: id, payment_ref: paymentRef }))
 }
@@ -126,13 +137,29 @@ export async function listMemberships(db: Db, opts?: PageOpts & { playerId?: str
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b))
 }
 
-/** Flat rows for an orders export (`from`/`to` are inclusive ISO dates or timestamps on created_at). Pass cells through formatCsvRow. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * created_at bounds for an export range. A date-only `to` is an inclusive end of day (UTC), so it becomes an
+ * exclusive bound at the next midnight; a full timestamp is used as an inclusive upper bound.
+ */
+export function orderRangeBounds(range: { from: string; to: string }): { from: string; to: string; toExclusive: boolean } {
+  if (DATE_ONLY.test(range.to)) {
+    const next = new Date(`${range.to}T00:00:00.000Z`)
+    next.setUTCDate(next.getUTCDate() + 1)
+    return { from: range.from, to: next.toISOString(), toExclusive: true }
+  }
+  return { from: range.from, to: range.to, toExclusive: false }
+}
+
+/** Flat rows for an orders export (`from`/`to` are ISO dates or timestamps on created_at; a date-only `to` includes that whole day). Pass cells through formatCsvRow. */
 export async function ordersCsvRows(db: Db, range: { from: string; to: string }): Promise<OrderCsvRow[]> {
+  const b = orderRangeBounds(range)
   const out: OrderCsvRow[] = []
   for (let page = 0; ; page++) {
+    const base = db.from('orders').select(ORDER_WITH_ITEMS).gte('created_at', b.from)
     const rows = unwrap(
-      await db.from('orders').select(ORDER_WITH_ITEMS)
-        .gte('created_at', range.from).lte('created_at', range.to)
+      await (b.toExclusive ? base.lt('created_at', b.to) : base.lte('created_at', b.to))
         .order('created_at').order('id').range(page * CSV_PAGE, page * CSV_PAGE + CSV_PAGE - 1),
     ) as unknown as OrderWithItems[]
     for (const o of rows) {

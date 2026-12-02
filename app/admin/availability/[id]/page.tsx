@@ -2,50 +2,33 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { listSeasons } from '@/lib/db/club'
+import { listPlayersAdmin, type Player } from '@/lib/db/people'
+import {
+  getSelection, getWindow, getWindowResponses, listUnlinkedUpcomingMatches, listWindowMatches, setMatchesWindow,
+  type AvailabilityWindow as WindowRow, type PlayerAvailability,
+} from '@/lib/db/availability'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface AvailabilityWindow {
-  id: string
-  season_id: string
-  title: string
-  window_start: string
-  window_end: string
-  deadline: string
-  season: { name: string } | null
-}
+type AvailabilityWindow = WindowRow & { season: { name: string } | null }
 
-interface PlayerRecord {
-  id: string
-  first_name: string
-  last_name: string
-  batting_style: string | null
-  bowling_style: string | null
-}
-
-interface AvailabilityResponse {
-  id: string
-  window_id: string
-  player_id: string
+interface AvailabilityResponse extends Omit<PlayerAvailability, 'status'> {
   status: 'available' | 'unavailable' | 'tentative'
-  note: string | null
-  submitted_at: string
-  player: PlayerRecord | null
 }
 
-interface ActivePlayer {
-  id: string
-  first_name: string
-  last_name: string
-}
+type ActivePlayer = Pick<Player, 'id' | 'first_name' | 'last_name'>
 
 interface Match {
   id: string
   match_date: string
   competition: { name: string; category: string } | null
   opponent: { canonical_name: string } | null
-  availability_window_id?: string | null
 }
 
 type AvailStatus = 'available' | 'unavailable' | 'tentative' | 'no_response'
@@ -128,6 +111,8 @@ function PlayerRowSkeleton() {
 // ── Main page ────────────────────────────────────────────────────────────────
 
 export default function AvailabilityWindowDetailPage() {
+  const { readOnly } = useClubStatus()
+  const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
   const params = useParams()
   const windowId = params.id as string
 
@@ -151,50 +136,26 @@ export default function AvailabilityWindowDetailPage() {
   useEffect(() => {
     if (!windowId) return
     async function load() {
-      const [windowRes, responsesRes, playersRes, matchesRes] = await Promise.all([
-        supabase
-          .from('availability_windows')
-          .select('*, season:seasons(name)')
-          .eq('id', windowId)
-          .single(),
-        supabase
-          .from('player_availability')
-          .select('*, player:players(id, first_name, last_name, batting_style, bowling_style)')
-          .eq('window_id', windowId)
-          .order('submitted_at'),
-        supabase
-          .from('players')
-          .select('id, first_name, last_name')
-          .eq('is_active', true)
-          .not('user_id', 'is', null),
-        supabase
-          .from('matches')
-          .select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
-          .eq('availability_window_id', windowId)
-          .order('match_date'),
-      ])
-
-      if (windowRes.error) { setError(windowRes.error.message); setLoading(false); return }
-      if (windowRes.data) setWindow(windowRes.data as AvailabilityWindow)
-      if (responsesRes.data) setResponses(responsesRes.data as AvailabilityResponse[])
-      if (playersRes.data) setAllPlayers(playersRes.data)
-      if (matchesRes.data) setMatches(matchesRes.data as unknown as Match[])
-
-      // For each match, check if any selections exist
-      if (matchesRes.data && matchesRes.data.length > 0) {
-        const matchIds = (matchesRes.data as unknown as Match[]).map((m) => m.id)
-        const { data: selData } = await supabase
-          .from('selections')
-          .select('match_id')
-          .in('match_id', matchIds)
-          .eq('status', 'selected')
-        if (selData) {
-          const selMap: Record<string, boolean> = {}
-          selData.forEach((s: { match_id: string }) => { selMap[s.match_id] = true })
-          setSelections(selMap)
+      try {
+        const db = createBrowserDb()
+        const win = await getWindow(db, windowId)
+        if (!win) { setError('Availability window not found.'); setLoading(false); return }
+        const players: ActivePlayer[] = []
+        for (let page = 0; page < 20; page++) {
+          const rows = await listPlayersAdmin(db, { status: 'active', page })
+          players.push(...rows.filter(r => r.user_id))
+          if (rows.length < PAGE_SIZE) break
         }
-      }
-
+        const [responseRows, matchRows, seasons] = await Promise.all([
+          getWindowResponses(db, windowId), listWindowMatches(db, windowId), listSeasons(db),
+        ])
+        setWindow({ ...win, season: seasons.find(x => x.id === win.season_id) ?? null })
+        setResponses(responseRows as AvailabilityResponse[])
+        setAllPlayers(players)
+        setMatches(matchRows)
+        const picks = await Promise.all(matchRows.map(async m => [m.id, (await getSelection(db, m.id)).length > 0] as const))
+        setSelections(Object.fromEntries(picks.filter(([, has]) => has)))
+      } catch (e) { setError(toDbError(e).message) }
       setLoading(false)
     }
     load()
@@ -204,46 +165,37 @@ export default function AvailabilityWindowDetailPage() {
     setShowLinkPanel(true)
     setLinkPanelError(null)
     setLinkPanelLoading(true)
-    const { data, error } = await supabase
-      .from('matches')
-      .select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name), availability_window_id')
-      .is('availability_window_id', null)
-      .in('status', ['upcoming', 'in_progress'])
-      .order('match_date', { ascending: true })
+    try {
+      setUnlinkableMatches(await listUnlinkedUpcomingMatches(createBrowserDb()))
+    } catch (e) { setLinkPanelError(toDbError(e).message) }
     setLinkPanelLoading(false)
-    if (error) { setLinkPanelError(error.message); return }
-    setUnlinkableMatches((data ?? []) as unknown as Match[])
   }
 
   async function handleLink(matchId: string) {
     setLinkingId(matchId)
-    const { error } = await supabase
-      .from('matches')
-      .update({ availability_window_id: windowId })
-      .eq('id', matchId)
+    try {
+      await setMatchesWindow(createBrowserDb(), [matchId], windowId)
+      const linked = unlinkableMatches.find(m => m.id === matchId)
+      if (linked) {
+        setMatches(prev => [...prev, linked].sort((a, b) => a.match_date.localeCompare(b.match_date)))
+        setUnlinkableMatches(prev => prev.filter(m => m.id !== matchId))
+      }
+    } catch (e) { setLinkPanelError(toDbError(e).message) }
     setLinkingId(null)
-    if (error) { setLinkPanelError(error.message); return }
-    const linked = unlinkableMatches.find(m => m.id === matchId)
-    if (linked) {
-      setMatches(prev => [...prev, linked].sort((a, b) => a.match_date.localeCompare(b.match_date)))
-      setUnlinkableMatches(prev => prev.filter(m => m.id !== matchId))
-    }
   }
 
   async function handleUnlink(matchId: string) {
     setUnlinkingId(matchId)
-    const { error } = await supabase
-      .from('matches')
-      .update({ availability_window_id: null })
-      .eq('id', matchId)
+    try {
+      await setMatchesWindow(createBrowserDb(), [matchId], null)
+      const removed = matches.find(m => m.id === matchId)
+      setMatches(prev => prev.filter(m => m.id !== matchId))
+      if (removed && showLinkPanel) {
+        setUnlinkableMatches(prev => [...prev, removed].sort((a, b) => a.match_date.localeCompare(b.match_date)))
+      }
+      setSelections(prev => { const n = { ...prev }; delete n[matchId]; return n })
+    } catch (e) { setError(toDbError(e).message) }
     setUnlinkingId(null)
-    if (error) { setError(error.message); return }
-    const removed = matches.find(m => m.id === matchId)
-    setMatches(prev => prev.filter(m => m.id !== matchId))
-    if (removed && showLinkPanel) {
-      setUnlinkableMatches(prev => [...prev, removed].sort((a, b) => a.match_date.localeCompare(b.match_date)))
-    }
-    setSelections(prev => { const n = { ...prev }; delete n[matchId]; return n })
   }
 
   // Build merged player rows: all active players + their response if any
@@ -504,7 +456,7 @@ export default function AvailabilityWindowDetailPage() {
               <>
                 <div className="avd-title">{window_.title}</div>
                 <div className="avd-hero-meta">
-                  <span>{formatDateRange(window_.window_start, window_.window_end)}</span>
+                  <span>{formatDateRange(window_.starts_on, window_.ends_on)}</span>
                   <span className="avd-hero-meta-sep" />
                   <span>Deadline: {formatDeadline(window_.deadline)}</span>
                   <span className="avd-hero-meta-sep" />
@@ -630,6 +582,7 @@ export default function AvailabilityWindowDetailPage() {
               className="btn btn-ghost"
               style={{ fontSize: 12, padding: '6px 14px', minHeight: 32 }}
               onClick={() => showLinkPanel ? setShowLinkPanel(false) : openLinkPanel()}
+              {...ro}
             >
               {showLinkPanel ? '✕ Close' : '+ Link Match'}
             </button>
@@ -688,7 +641,7 @@ export default function AvailabilityWindowDetailPage() {
                           fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 700,
                           color: 'var(--text)', letterSpacing: '-0.01em',
                         }}>
-                          BCC vs {match.opponent?.canonical_name ?? 'Unknown'}
+                          vs {match.opponent?.canonical_name ?? 'Unknown'}
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                           <span>&#128197; {formatMatchDate(match.match_date)}</span>
@@ -706,7 +659,8 @@ export default function AvailabilityWindowDetailPage() {
                         className="btn btn-primary"
                         style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, flexShrink: 0 }}
                         onClick={() => handleLink(match.id)}
-                        disabled={linkingId === match.id}
+                        disabled={linkingId === match.id || readOnly}
+                        title={readOnly ? READ_ONLY_HINT : undefined}
                       >
                         {linkingId === match.id ? 'Linking…' : 'Link'}
                       </button>
@@ -746,6 +700,7 @@ export default function AvailabilityWindowDetailPage() {
             <button
               onClick={() => showLinkPanel ? setShowLinkPanel(false) : openLinkPanel()}
               style={{ color: 'var(--blue-mid)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', fontSize: 'inherit' }}
+              {...ro}
             >
               Link a match &rarr;
             </button>
@@ -758,7 +713,7 @@ export default function AvailabilityWindowDetailPage() {
               <div key={match.id} className="avd-match-card">
                 <div className="avd-match-card-header">
                   <div className="avd-match-vs">
-                    BCC vs {match.opponent?.canonical_name ?? 'Unknown'}
+                    vs {match.opponent?.canonical_name ?? 'Unknown'}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
                     {category && (
@@ -808,7 +763,8 @@ export default function AvailabilityWindowDetailPage() {
                     className="btn btn-ghost"
                     style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.25)' }}
                     onClick={() => handleUnlink(match.id)}
-                    disabled={unlinkingId === match.id}
+                    disabled={unlinkingId === match.id || readOnly}
+                    title={readOnly ? READ_ONLY_HINT : undefined}
                   >
                     {unlinkingId === match.id ? 'Unlinking…' : 'Unlink'}
                   </button>

@@ -90,6 +90,17 @@ describe('commerce', () => {
     expect(Object.keys(rows[0])).toEqual(expect.arrayContaining(['reference', 'status', 'total', 'items']))
   })
 
+  it('orders_csv_to_date_is_inclusive_end_of_day', async () => {
+    const shop = await signInAs('shop')
+    const today = new Date().toISOString().slice(0, 10)
+    const all = await ordersCsvRows(shop, { from: '2020-01-01', to: '2999-01-01' })
+    const sameDay = await ordersCsvRows(shop, { from: '2020-01-01', to: today })
+    // Every order created up to (and during) `today` is included; nothing is cut at 00:00.
+    expect(sameDay.length).toBe(all.filter((r) => r.created.slice(0, 10) <= today).length)
+    const justToday = await ordersCsvRows(shop, { from: today, to: today })
+    expect(justToday.every((r) => r.created.slice(0, 10) === today)).toBe(true)
+  })
+
   it('scorer_cannot_list_orders', async () => {
     const scorer = await signInAs('scorer')
     expect(await listOrdersAdmin(scorer, {})).toEqual([])

@@ -8,6 +8,8 @@ export type AdminSection = {
   capability: Capability
   /** Path prefixes that belong to the section; longest match wins. */
   prefixes: string[]
+  /** Extra capabilities allowed on the section's own `href` page only (not its sub-paths). */
+  listCapabilities?: Capability[]
 }
 
 const s = (key: string, label: string, capability: Capability, href = `/admin/${key}`, prefixes = [href]): AdminSection =>
@@ -28,7 +30,8 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('availability', 'Availability', 'coach'),
   // Selection lives under /admin/matches/[id]/select; it has no nav entry of its own.
   { key: 'selection', label: 'Selection', href: '/admin/matches', capability: 'coach', prefixes: ['/admin/matches/*/select'] },
-  s('matches', 'Matches', 'coach'),
+  // Scorers may open the matches list itself (their entry point to scoring), but not /new or /select.
+  { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'] },
   // Scoring shares the matches list as its entry point.
   { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
   s('orders', 'Orders', 'shop'),
@@ -77,7 +80,8 @@ export function sectionForPath(pathname: string): AdminSection | null {
 /** Whether the caps may open this path. Unmapped admin paths (hub, /admin/mfa, profile) are open to any signed-in user. */
 export function canAccessPath(caps: readonly Capability[], pathname: string): boolean {
   const sec = sectionForPath(pathname)
-  return !sec || hasCap(caps, sec.capability)
+  if (!sec || hasCap(caps, sec.capability)) return true
+  return strip(pathname) === sec.href && (sec.listCapabilities ?? []).some((c) => hasCap(caps, c))
 }
 
 /**

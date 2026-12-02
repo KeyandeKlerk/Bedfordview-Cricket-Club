@@ -47,6 +47,12 @@ export async function listFixtures(db: Db, opts?: PageOpts & { from?: string; ca
   return unwrap(await q.order('match_date').order('id').range(a, b)) as unknown as MatchWithRefs[]
 }
 
+/** Staff list: matches of every status, newest first (coach/scorer/admin). */
+export async function listMatchesAdmin(db: Db, opts?: PageOpts): Promise<MatchWithRefs[]> {
+  const [a, b] = pageRange(opts)
+  return unwrap(await db.from('matches').select(MATCH_SELECT).order('match_date', { ascending: false }).order('id').range(a, b)) as unknown as MatchWithRefs[]
+}
+
 export async function listResults(db: Db, opts?: PageOpts & { seasonId?: string; category?: string }): Promise<MatchWithRefs[]> {
   const [a, b] = pageRange(opts)
   let q = db.from('matches').select(MATCH_SELECT).eq('status', 'completed')

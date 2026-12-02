@@ -1,22 +1,22 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
-
-interface Product {
-  id: string
-  name: string
-  description: string | null
-  image_url: string | null
-  category: 'kit' | 'membership'
-  price_zar: number
-  sizes: string[]
-  benefits: string[]
-  is_active: boolean
-  sort_order: number
-}
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { uploadImage } from '@/lib/db/content'
+import { deleteProduct, listProductsAdmin, upsertProduct, type Product } from '@/lib/db/commerce'
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+
+/** The editable fields of a product row (what upsertProduct accepts). */
+function productInput(p: Product) {
+  return {
+    id: p.id, name: p.name, description: p.description, category: p.category, membership_tier: p.membership_tier,
+    price_cents: p.price_cents, sizes: p.sizes, image_path: p.image_path, is_active: p.is_active,
+  }
+}
 
 function formatPrice(cents: number) {
   return `R ${(cents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -44,19 +44,30 @@ interface ProductModalProps {
   saving: boolean
   error: string | null
   isNew: boolean
+  readOnly: boolean
 }
 
-function ProductModal({ product, onClose, onSave, saving, error, isNew }: ProductModalProps) {
-  const [form, setForm] = useState<Partial<Product>>(product || {
-    name: '', description: '', image_url: '', category: 'kit',
-    price_zar: 0, sizes: [], benefits: [], is_active: true, sort_order: 0,
-  })
+function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly }: ProductModalProps) {
+  const [form, setForm] = useState<Partial<Product>>(() => ({
+    name: '', description: '', image_path: '', category: 'kit', membership_tier: null,
+    price_cents: 0, sizes: [], is_active: true, ...product,
+  }))
   const [priceInput, setPriceInput] = useState(
-    product?.price_zar ? (product.price_zar / 100).toFixed(2) : ''
+    product?.price_cents ? (product.price_cents / 100).toFixed(2) : ''
   )
-  const [benefitsText, setBenefitsText] = useState(
-    product?.benefits?.join('\n') || ''
-  )
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const roTitle = readOnly ? READ_ONLY_HINT : undefined
+
+  async function handleUpload(file: File | undefined) {
+    if (!file) return
+    setUploading(true); setUploadError(null)
+    try {
+      const url = await uploadImage(createBrowserDb(), 'product-images', file)
+      setForm(prev => ({ ...prev, image_path: url }))
+    } catch (e) { setUploadError(toDbError(e).message) }
+    setUploading(false)
+  }
 
   function toggleSize(s: string) {
     setForm(prev => ({
@@ -70,8 +81,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew }: Produc
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const cents = Math.round(parseFloat(priceInput || '0') * 100)
-    const benefits = benefitsText.split('\n').map(b => b.trim()).filter(Boolean)
-    await onSave({ ...form, price_zar: cents, benefits })
+    await onSave({ ...form, price_cents: cents })
   }
 
   return (
@@ -126,7 +136,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew }: Produc
               <select
                 className="select"
                 value={form.category}
-                onChange={e => setForm(prev => ({ ...prev, category: e.target.value as 'kit' | 'membership' }))}
+                onChange={e => setForm(prev => ({ ...prev, category: e.target.value, membership_tier: e.target.value === 'membership' ? (prev.membership_tier ?? '') : null }))}
               >
                 <option value="kit">Kit</option>
                 <option value="membership">Membership</option>
@@ -141,7 +151,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew }: Produc
               required
               value={form.name || ''}
               onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="e.g. BCC Playing Shirt"
+              placeholder="e.g. Playing Shirt"
             />
           </div>
 
@@ -157,7 +167,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew }: Produc
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 12, marginBottom: 16 }}>
+          <div style={{ marginBottom: 16 }}>
             <div>
               <label>Price (Rands)</label>
               <input
@@ -171,25 +181,27 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew }: Produc
                 placeholder="450.00"
               />
             </div>
-            <div>
-              <label>Sort Order</label>
-              <input
-                className="input"
-                type="number"
-                value={form.sort_order ?? 0}
-                onChange={e => setForm(prev => ({ ...prev, sort_order: parseInt(e.target.value) || 0 }))}
-              />
-            </div>
           </div>
 
           <div style={{ marginBottom: 16 }}>
-            <label>Image URL</label>
+            <label>Image</label>
             <input
               className="input"
-              value={form.image_url || ''}
-              onChange={e => setForm(prev => ({ ...prev, image_url: e.target.value }))}
+              value={form.image_path || ''}
+              onChange={e => setForm(prev => ({ ...prev, image_path: e.target.value }))}
               placeholder="https://..."
             />
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              aria-label="Upload product image"
+              disabled={readOnly || uploading}
+              title={roTitle}
+              onChange={e => handleUpload(e.target.files?.[0])}
+              style={{ marginTop: 8, fontSize: 12 }}
+            />
+            {uploading && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Uploading…</div>}
+            {uploadError && <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 4 }}>{uploadError}</div>}
           </div>
 
           {form.category === 'kit' && (
@@ -224,14 +236,13 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew }: Produc
 
           {form.category === 'membership' && (
             <div style={{ marginBottom: 16 }}>
-              <label>Benefits (one per line)</label>
-              <textarea
+              <label>Membership Tier</label>
+              <input
                 className="input"
-                rows={5}
-                value={benefitsText}
-                onChange={e => setBenefitsText(e.target.value)}
-                placeholder="Access to all home matches&#10;Club newsletter&#10;..."
-                style={{ resize: 'vertical' }}
+                required
+                value={form.membership_tier ?? ''}
+                onChange={e => setForm(prev => ({ ...prev, membership_tier: e.target.value }))}
+                placeholder="e.g. Senior"
               />
             </div>
           )}
@@ -299,7 +310,8 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew }: Produc
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={saving}
+              disabled={saving || uploading || readOnly}
+              title={roTitle}
               style={{ flex: 1, justifyContent: 'center' }}
             >
               {saving ? 'Saving...' : isNew ? 'Add Product' : 'Save Changes'}
@@ -316,9 +328,11 @@ interface DeleteModalProps {
   onClose: () => void
   onConfirm: () => void
   deleting: boolean
+  readOnly: boolean
+  error: string | null
 }
 
-function DeleteModal({ product, onClose, onConfirm, deleting }: DeleteModalProps) {
+function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, error }: DeleteModalProps) {
   return (
     <div
       style={{
@@ -364,6 +378,11 @@ function DeleteModal({ product, onClose, onConfirm, deleting }: DeleteModalProps
         }}>
           Consider deactivating the product instead to preserve order history.
         </div>
+        {error && (
+          <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.28)', color: '#fca5a5', padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
+            {error}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 10 }}>
           <button
             onClick={onClose}
@@ -380,7 +399,8 @@ function DeleteModal({ product, onClose, onConfirm, deleting }: DeleteModalProps
           </button>
           <button
             onClick={onConfirm}
-            disabled={deleting}
+            disabled={deleting || readOnly}
+            title={readOnly ? READ_ONLY_HINT : undefined}
             style={{
               flex: 1, padding: 12, borderRadius: 9,
               background: 'rgba(239,68,68,0.15)',
@@ -400,7 +420,7 @@ function DeleteModal({ product, onClose, onConfirm, deleting }: DeleteModalProps
 }
 
 export default function AdminProductsPage() {
-  const router = useRouter()
+  const { readOnly } = useClubStatus()
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [editTarget, setEditTarget] = useState<Partial<Product> | null>(null)
@@ -409,94 +429,68 @@ export default function AdminProductsPage() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [pageError, setPageError] = useState<string | null>(null)
-  const [token, setToken] = useState<string | null>(null)
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) { router.push('/login'); return }
-      setToken(session.access_token)
-    })
-  }, [router])
 
   const loadProducts = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('products')
-      .select('*')
-      .order('category')
-      .order('sort_order')
-    if (error) { setPageError(error.message); return }
-    setProducts((data || []) as Product[])
+    try {
+      const db = createBrowserDb()
+      const rows: Product[] = []
+      for (let page = 0; page < 20; page++) {
+        const chunk = await listProductsAdmin(db, { page })
+        rows.push(...chunk)
+        if (chunk.length < PAGE_SIZE) break
+      }
+      setProducts(rows)
+    } catch (e) { setPageError(toDbError(e).message) }
     setLoading(false)
   }, [])
 
-  useEffect(() => {
-    loadProducts()
-  }, [loadProducts])
+  /* eslint-disable react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch */
+  useEffect(() => { loadProducts() }, [loadProducts])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function handleToggleActive(product: Product) {
-    if (!token) return
-    const res = await fetch(`/api/products/${product.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ is_active: !product.is_active }),
-    })
-    if (res.ok) {
-      setProducts(prev => prev.map(p => p.id === product.id ? { ...p, is_active: !p.is_active } : p))
-    } else {
-      const data = await res.json()
-      setPageError(data.error || 'Failed to update product')
-    }
+    setPageError(null)
+    try {
+      const updated = await upsertProduct(createBrowserDb(), { ...productInput(product), is_active: !product.is_active })
+      setProducts(prev => prev.map(p => p.id === product.id ? updated : p))
+    } catch (e) { setPageError(toDbError(e).message) }
   }
 
-  async function handleSave(productData: Partial<Product>) {
-    if (!token) return
+  async function handleSave(data: Partial<Product>) {
     setSaving(true)
     setSaveError(null)
     try {
-      let res: Response
-      if (isNew) {
-        res = await fetch('/api/products', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify(productData),
-        })
-      } else {
-        res = await fetch(`/api/products/${editTarget?.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify(productData),
-        })
-      }
-      if (!res.ok) {
-        const data = await res.json()
-        setSaveError(data.error || 'Failed to save')
-        setSaving(false)
-        return
-      }
+      await upsertProduct(createBrowserDb(), {
+        id: isNew ? undefined : editTarget?.id,
+        name: (data.name ?? '').trim(),
+        description: data.description?.trim() || null,
+        category: data.category ?? 'kit',
+        membership_tier: data.category === 'membership' ? (data.membership_tier ?? '').trim() : null,
+        price_cents: data.price_cents ?? 0,
+        sizes: data.category === 'kit' ? (data.sizes ?? []) : null,
+        image_path: data.image_path?.trim() || null,
+        is_active: data.is_active ?? true,
+      })
       await loadProducts()
       setEditTarget(null)
-    } finally {
-      setSaving(false)
+    } catch (e) {
+      setSaveError(toDbError(e).message)
     }
+    setSaving(false)
   }
 
   async function handleDelete() {
-    if (!token || !deleteTarget) return
+    if (!deleteTarget) return
     setDeleting(true)
-    const res = await fetch(`/api/products/${deleteTarget.id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    setDeleting(false)
-    if (!res.ok) {
-      const data = await res.json()
-      setPageError(data.error || 'Failed to delete')
+    setDeleteError(null)
+    try {
+      await deleteProduct(createBrowserDb(), deleteTarget.id)
+      setProducts(prev => prev.filter(p => p.id !== deleteTarget.id))
       setDeleteTarget(null)
-      return
-    }
-    setProducts(prev => prev.filter(p => p.id !== deleteTarget.id))
-    setDeleteTarget(null)
+    } catch (e) { setDeleteError(toDbError(e).message) }
+    setDeleting(false)
   }
 
   const kitProducts = products.filter(p => p.category === 'kit')
@@ -654,6 +648,8 @@ export default function AdminProductsPage() {
             <button
               className="btn btn-primary"
               onClick={() => { setIsNew(true); setEditTarget({}); setSaveError(null) }}
+              disabled={readOnly}
+              title={readOnly ? READ_ONLY_HINT : undefined}
             >
               + Add Product
             </button>
@@ -690,7 +686,8 @@ export default function AdminProductsPage() {
               key={p.id}
               product={p}
               onEdit={() => { setIsNew(false); setEditTarget(p); setSaveError(null) }}
-              onDelete={() => setDeleteTarget(p)}
+              onDelete={() => { setDeleteError(null); setDeleteTarget(p) }}
+              readOnly={readOnly}
               onToggle={() => handleToggleActive(p)}
             />
           ))
@@ -718,7 +715,8 @@ export default function AdminProductsPage() {
               key={p.id}
               product={p}
               onEdit={() => { setIsNew(false); setEditTarget(p); setSaveError(null) }}
-              onDelete={() => setDeleteTarget(p)}
+              onDelete={() => { setDeleteError(null); setDeleteTarget(p) }}
+              readOnly={readOnly}
               onToggle={() => handleToggleActive(p)}
             />
           ))
@@ -733,6 +731,7 @@ export default function AdminProductsPage() {
           saving={saving}
           error={saveError}
           isNew={isNew}
+          readOnly={readOnly}
         />
       )}
 
@@ -742,6 +741,8 @@ export default function AdminProductsPage() {
           onClose={() => setDeleteTarget(null)}
           onConfirm={handleDelete}
           deleting={deleting}
+          readOnly={readOnly}
+          error={deleteError}
         />
       )}
     </div>
@@ -753,17 +754,20 @@ function ProductCard({
   onEdit,
   onDelete,
   onToggle,
+  readOnly,
 }: {
   product: Product
   onEdit: () => void
   onDelete: () => void
   onToggle: () => void
+  readOnly: boolean
 }) {
+  const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
   return (
     <div className={`prod-card${product.is_active ? '' : ' inactive'}`}>
       <div className="prod-card-info">
         <div className="prod-card-name">{product.name}</div>
-        <div className="prod-card-price">{formatPrice(product.price_zar)}</div>
+        <div className="prod-card-price">{formatPrice(product.price_cents)}</div>
         {product.sizes && product.sizes.length > 0 && (
           <div className="prod-card-meta">
             {product.sizes.map(s => (
@@ -771,10 +775,8 @@ function ProductCard({
             ))}
           </div>
         )}
-        {product.benefits && product.benefits.length > 0 && (
-          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
-            {product.benefits.slice(0, 2).join(' · ')}{product.benefits.length > 2 ? ` +${product.benefits.length - 2} more` : ''}
-          </div>
+        {product.membership_tier && (
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>{product.membership_tier} tier</div>
         )}
       </div>
 
@@ -783,14 +785,15 @@ function ProductCard({
           className="toggle-btn"
           onClick={onToggle}
           aria-label={product.is_active ? 'Deactivate' : 'Activate'}
+          {...ro}
           style={{ background: product.is_active ? '#2563eb' : 'rgba(255,255,255,0.1)' }}
         >
           <span className="knob" style={{ left: product.is_active ? 20 : 2 }} />
         </button>
-        <button className="prod-action-btn" onClick={onEdit}>
+        <button className="prod-action-btn" onClick={onEdit} {...ro}>
           Edit
         </button>
-        <button className="prod-action-btn danger" onClick={onDelete}>
+        <button className="prod-action-btn danger" onClick={onDelete} {...ro}>
           Delete
         </button>
       </div>

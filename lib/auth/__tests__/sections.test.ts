@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   ADMIN_SECTIONS, sectionForPath, sectionsFor, canAccessPath, mfaRedirectNeeded,
 } from '../sections'
@@ -59,5 +61,30 @@ describe('admin sections', () => {
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/mfa', ...on })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: false, aal: 'aal1' })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: true, aal: 'aal2' })).toBe(false)
+  })
+
+  it('scorer reaches only the matches list and score; new/select need coach', () => {
+    expect(canAccessPath(['scorer'], '/admin/matches')).toBe(true)
+    expect(canAccessPath(['scorer'], '/admin/matches/1/score')).toBe(true)
+    expect(canAccessPath(['scorer'], '/admin/matches/new')).toBe(false)
+    expect(canAccessPath(['scorer'], '/admin/matches/1/select')).toBe(false)
+    expect(canAccessPath(['coach'], '/admin/matches/new')).toBe(true)
+    expect(canAccessPath(['coach'], '/admin/matches/1/select')).toBe(true)
+    expect(canAccessPath(['admin'], '/admin/matches/1/score')).toBe(true)
+  })
+
+  it('nested layouts guard the same section the path map names', () => {
+    const root = join(__dirname, '../../../app/admin')
+    const cases: [string, string][] = [
+      ['matches/new', 'matches'],
+      ['matches/[id]/select', 'selection'],
+      ['matches/[id]/score', 'scoring'],
+    ]
+    for (const [dir, key] of cases) {
+      const file = join(root, dir, 'layout.tsx')
+      expect(existsSync(file)).toBe(true)
+      expect(readFileSync(file, 'utf8')).toContain(`guardSection('${key}')`)
+      expect(sectionForPath('/admin/' + dir.replace('[id]', 'abc'))?.key).toBe(key)
+    }
   })
 })

@@ -1,7 +1,16 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { hasCapability } from '@/lib/db/session'
+import { listSeasons, type Season } from '@/lib/db/club'
+import {
+  createWindow, deleteWindow, listUnlinkedUpcomingMatches, listWindowMatches, listWindows, setMatchesWindow, updateWindow,
+  type AvailabilityWindow as WindowRow, type WindowMatch,
+} from '@/lib/db/availability'
 
 function toDatetimeLocal(iso: string): string {
   const d = new Date(iso)
@@ -10,33 +19,13 @@ function toDatetimeLocal(iso: string): string {
   return local.toISOString().slice(0, 16)
 }
 
-interface Season {
-  id: string
-  name: string
-  is_active: boolean
-}
-
-interface Match {
-  id: string
-  match_date: string
-  competition: { name: string; category: string } | null
-  opponent: { canonical_name: string } | null
-}
+type Match = WindowMatch
 
 function formatMatchDate(d: string): string {
   return new Date(d).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
-interface AvailabilityWindow {
-  id: string
-  season_id: string
-  title: string
-  window_start: string
-  window_end: string
-  deadline: string
-  created_at: string
-  season: { name: string } | null
-}
+type AvailabilityWindow = WindowRow & { season: { name: string } | null }
 
 function formatDateRange(start: string, end: string): string {
   const s = new Date(start)
@@ -90,12 +79,14 @@ function WindowSkeleton() {
 const EMPTY_FORM = {
   title: '',
   season_id: '',
-  window_start: '',
-  window_end: '',
+  starts_on: '',
+  ends_on: '',
   deadline: '',
 }
 
 export default function AvailabilityWindowsPage() {
+  const { readOnly } = useClubStatus()
+  const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
   const [windows, setWindows] = useState<AvailabilityWindow[]>([])
   const [seasons, setSeasons] = useState<Season[]>([])
   const [loading, setLoading] = useState(true)
@@ -110,23 +101,15 @@ export default function AvailabilityWindowsPage() {
 
   useEffect(() => {
     async function load() {
-      const [windowsRes, seasonsRes] = await Promise.all([
-        supabase
-          .from('availability_windows')
-          .select('*, season:seasons(name)')
-          .order('window_start', { ascending: false }),
-        supabase
-          .from('seasons')
-          .select('id, name, is_active')
-          .order('start_date', { ascending: false }),
-      ])
-      if (windowsRes.data) setWindows(windowsRes.data as AvailabilityWindow[])
-      if (seasonsRes.data) {
-        setSeasons(seasonsRes.data)
+      try {
+        const db = createBrowserDb()
+        const [windowRows, seasonRows] = await Promise.all([listWindows(db), listSeasons(db)])
+        setSeasons(seasonRows)
+        setWindows(windowRows.map(w => ({ ...w, season: seasonRows.find(x => x.id === w.season_id) ?? null })))
         // Pre-select active season in the form
-        const active = seasonsRes.data.find(s => s.is_active)
+        const active = seasonRows.find(x => x.is_active)
         if (active) setForm(f => ({ ...f, season_id: active.id }))
-      }
+      } catch (e) { setError(toDbError(e).message) }
       setLoading(false)
     }
     load()
@@ -134,28 +117,24 @@ export default function AvailabilityWindowsPage() {
 
   async function loadFormMatches() {
     setFormMatchesLoading(true)
-    const { data } = await supabase
-      .from('matches')
-      .select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
-      .is('availability_window_id', null)
-      .eq('status', 'upcoming')
-      .order('match_date')
+    try {
+      setFormMatches(await listUnlinkedUpcomingMatches(createBrowserDb()))
+    } catch (e) { setFormError(toDbError(e).message) }
     setFormMatchesLoading(false)
-    setFormMatches((data ?? []) as unknown as Match[])
   }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setFormError(null)
-    if (!form.title.trim() || !form.season_id || !form.window_start || !form.window_end || !form.deadline) {
+    if (!form.title.trim() || !form.season_id || !form.starts_on || !form.ends_on || !form.deadline) {
       setFormError('All fields are required.')
       return
     }
-    if (new Date(form.window_end) < new Date(form.window_start)) {
+    if (new Date(form.ends_on) < new Date(form.starts_on)) {
       setFormError('End date must be on or after start date.')
       return
     }
-    if (new Date(form.deadline) > new Date(form.window_end + 'T23:59:59')) {
+    if (new Date(form.deadline) > new Date(form.ends_on + 'T23:59:59')) {
       setFormError('Deadline must be before the end of the window.')
       return
     }
@@ -164,32 +143,27 @@ export default function AvailabilityWindowsPage() {
       return
     }
     setSaving(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { setFormError('Not authenticated.'); setSaving(false); return }
-    const { data, error } = await supabase
-      .from('availability_windows')
-      .insert({
+    try {
+      const db = createBrowserDb()
+      const created = await createWindow(db, {
         title: form.title.trim(),
         season_id: form.season_id,
-        window_start: form.window_start,
-        window_end: form.window_end,
-        deadline: form.deadline,
-        created_by: user.id,
+        starts_on: form.starts_on,
+        ends_on: form.ends_on,
+        deadline: new Date(form.deadline).toISOString(),
       })
-      .select('*, season:seasons(name)')
-      .single()
-    setSaving(false)
-    if (error) { setFormError(error.message); return }
-    if (formSelectedMatchIds.size > 0) {
-      await supabase
-        .from('matches')
-        .update({ availability_window_id: data.id })
-        .in('id', [...formSelectedMatchIds])
+      setWindows(prev => [{ ...created, season: seasons.find(x => x.id === created.season_id) ?? null }, ...prev])
+      setForm(f => ({ ...EMPTY_FORM, season_id: f.season_id }))
+      setShowForm(false)
+      if (formSelectedMatchIds.size > 0) {
+        try { await setMatchesWindow(db, [...formSelectedMatchIds], created.id) }
+        catch (le) { setError(`Window created, but linking matches failed: ${toDbError(le).message}`) }
+      }
+      setFormSelectedMatchIds(new Set())
+    } catch (err) {
+      setFormError(toDbError(err).message)
     }
-    setWindows(prev => [data as AvailabilityWindow, ...prev])
-    setForm(f => ({ ...EMPTY_FORM, season_id: f.season_id }))
-    setFormSelectedMatchIds(new Set())
-    setShowForm(false)
+    setSaving(false)
   }
 
   const now = new Date()
@@ -432,6 +406,7 @@ export default function AvailabilityWindowsPage() {
             </div>
             <button
               className="btn btn-primary"
+              {...(showForm ? {} : ro)}
               onClick={() => {
                 const opening = !showForm
                 setShowForm(s => !s)
@@ -501,8 +476,8 @@ export default function AvailabilityWindowsPage() {
                     id="av-start"
                     className="input"
                     type="date"
-                    value={form.window_start}
-                    onChange={e => setForm(f => ({ ...f, window_start: e.target.value }))}
+                    value={form.starts_on}
+                    onChange={e => setForm(f => ({ ...f, starts_on: e.target.value }))}
                     required
                   />
                 </div>
@@ -512,8 +487,8 @@ export default function AvailabilityWindowsPage() {
                     id="av-end"
                     className="input"
                     type="date"
-                    value={form.window_end}
-                    onChange={e => setForm(f => ({ ...f, window_end: e.target.value }))}
+                    value={form.ends_on}
+                    onChange={e => setForm(f => ({ ...f, ends_on: e.target.value }))}
                     required
                   />
                 </div>
@@ -543,7 +518,8 @@ export default function AvailabilityWindowsPage() {
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={saving}
+                  disabled={saving || readOnly}
+                  title={readOnly ? READ_ONLY_HINT : undefined}
                 >
                   {saving ? 'Saving…' : 'Create Window'}
                 </button>
@@ -570,8 +546,9 @@ export default function AvailabilityWindowsPage() {
           <div className="av-empty">
             No availability windows yet.<br />
             <button
-              onClick={() => setShowForm(true)}
+              onClick={() => { setShowForm(true); loadFormMatches() }}
               style={{ color: 'var(--blue-mid)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', fontSize: 'inherit' }}
+              {...ro}
             >
               Create your first window &rarr;
             </button>
@@ -589,7 +566,6 @@ export default function AvailabilityWindowsPage() {
                   <WindowCard
                     key={w.id}
                     window={w}
-                    seasons={seasons}
                     onUpdate={updated => setWindows(prev => prev.map(x => x.id === updated.id ? updated : x))}
                     onDelete={id => setWindows(prev => prev.filter(x => x.id !== id))}
                   />
@@ -607,7 +583,6 @@ export default function AvailabilityWindowsPage() {
                   <WindowCard
                     key={w.id}
                     window={w}
-                    seasons={seasons}
                     onUpdate={updated => setWindows(prev => prev.map(x => x.id === updated.id ? updated : x))}
                     onDelete={id => setWindows(prev => prev.filter(x => x.id !== id))}
                   />
@@ -657,7 +632,7 @@ function MatchPicker({
                 )}
               </div>
               <div className="av-match-row-info">
-                <div className="av-match-row-vs">BCC vs {match.opponent?.canonical_name ?? 'Unknown'}</div>
+                <div className="av-match-row-vs">vs {match.opponent?.canonical_name ?? 'Unknown'}</div>
                 <div className="av-match-row-meta">
                   <span>{formatMatchDate(match.match_date)}</span>
                   {category && (
@@ -680,15 +655,16 @@ function MatchPicker({
 
 function WindowCard({
   window: w,
-  seasons,
   onUpdate,
   onDelete,
 }: {
   window: AvailabilityWindow
-  seasons: Season[]
   onUpdate: (updated: AvailabilityWindow) => void
   onDelete: (id: string) => void
 }) {
+  const { readOnly } = useClubStatus()
+  const isAdmin = hasCapability(useSession(), 'admin')
+  const roProps = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
   const open = isOpen(w.deadline)
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -697,9 +673,8 @@ function WindowCard({
   const [editError, setEditError] = useState<string | null>(null)
   const [editForm, setEditForm] = useState({
     title: w.title,
-    season_id: w.season_id,
-    window_start: w.window_start,
-    window_end: w.window_end,
+    starts_on: w.starts_on,
+    ends_on: w.ends_on,
     deadline: toDatetimeLocal(w.deadline),
   })
   const [editMatches, setEditMatches] = useState<Match[]>([])
@@ -710,93 +685,62 @@ function WindowCard({
   async function openEdit() {
     setEditForm({
       title: w.title,
-      season_id: w.season_id,
-      window_start: w.window_start,
-      window_end: w.window_end,
+      starts_on: w.starts_on,
+      ends_on: w.ends_on,
       deadline: toDatetimeLocal(w.deadline),
     })
     setEditError(null)
     setConfirmDelete(false)
     setEditing(true)
     setEditMatchesLoading(true)
-    const [linkedRes, unlinkedRes] = await Promise.all([
-      supabase
-        .from('matches')
-        .select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
-        .eq('availability_window_id', w.id)
-        .order('match_date'),
-      supabase
-        .from('matches')
-        .select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
-        .is('availability_window_id', null)
-        .eq('status', 'upcoming')
-        .order('match_date'),
-    ])
-    const linked = (linkedRes.data ?? []) as unknown as Match[]
-    const unlinked = (unlinkedRes.data ?? []) as unknown as Match[]
-    const linkedIds = new Set(linked.map(m => m.id))
-    setEditMatches([...linked, ...unlinked])
-    setEditSelectedMatchIds(new Set(linkedIds))
-    setOriginalLinkedIds(new Set(linkedIds))
+    try {
+      const db = createBrowserDb()
+      const [linked, unlinked] = await Promise.all([listWindowMatches(db, w.id), listUnlinkedUpcomingMatches(db)])
+      const linkedIds = new Set(linked.map(m => m.id))
+      setEditMatches([...linked, ...unlinked])
+      setEditSelectedMatchIds(new Set(linkedIds))
+      setOriginalLinkedIds(new Set(linkedIds))
+    } catch (e) { setEditError(toDbError(e).message) }
     setEditMatchesLoading(false)
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setEditError(null)
-    if (!editForm.title.trim() || !editForm.season_id || !editForm.window_start || !editForm.window_end || !editForm.deadline) {
+    if (!editForm.title.trim() || !editForm.starts_on || !editForm.ends_on || !editForm.deadline) {
       setEditError('All fields are required.')
       return
     }
-    if (new Date(editForm.window_end) < new Date(editForm.window_start)) {
+    if (new Date(editForm.ends_on) < new Date(editForm.starts_on)) {
       setEditError('End date must be on or after start date.')
       return
     }
     setSaving(true)
-    const { data, error } = await supabase
-      .from('availability_windows')
-      .update({
+    try {
+      const db = createBrowserDb()
+      const data = await updateWindow(db, w.id, {
         title: editForm.title.trim(),
-        season_id: editForm.season_id,
-        window_start: editForm.window_start,
-        window_end: editForm.window_end,
-        deadline: editForm.deadline,
+        starts_on: editForm.starts_on,
+        ends_on: editForm.ends_on,
+        deadline: new Date(editForm.deadline).toISOString(),
       })
-      .eq('id', w.id)
-      .select('*, season:seasons(name)')
-      .single()
-    if (error) { setSaving(false); setEditError(error.message); return }
-    const toLink = [...editSelectedMatchIds].filter(id => !originalLinkedIds.has(id))
-    const toUnlink = [...originalLinkedIds].filter(id => !editSelectedMatchIds.has(id))
-    await Promise.all([
-      toLink.length > 0
-        ? supabase.from('matches').update({ availability_window_id: w.id }).in('id', toLink)
-        : Promise.resolve(),
-      toUnlink.length > 0
-        ? supabase.from('matches').update({ availability_window_id: null }).in('id', toUnlink)
-        : Promise.resolve(),
-    ])
+      const toLink = [...editSelectedMatchIds].filter(id => !originalLinkedIds.has(id))
+      const toUnlink = [...originalLinkedIds].filter(id => !editSelectedMatchIds.has(id))
+      await Promise.all([setMatchesWindow(db, toLink, w.id), setMatchesWindow(db, toUnlink, null)])
+      onUpdate({ ...w, ...data })
+      setEditing(false)
+    } catch (err) { setEditError(toDbError(err).message) }
     setSaving(false)
-    onUpdate(data as AvailabilityWindow)
-    setEditing(false)
   }
 
   async function handleDelete() {
     setDeleting(true)
-    // Unlink any matches pointing at this window (no CASCADE on that FK)
-    const { error: unlinkError } = await supabase
-      .from('matches')
-      .update({ availability_window_id: null })
-      .eq('availability_window_id', w.id)
-    if (unlinkError) { setEditError(unlinkError.message); setConfirmDelete(false); setDeleting(false); return }
-    // player_availability rows cascade-delete automatically
-    const { error } = await supabase
-      .from('availability_windows')
-      .delete()
-      .eq('id', w.id)
+    try {
+      // Linked matches are detached by the FK (on delete set null); responses cascade.
+      await deleteWindow(createBrowserDb(), w.id)
+      onDelete(w.id)
+    } catch (err) { setEditError(toDbError(err).message); setConfirmDelete(false) }
     setDeleting(false)
-    if (error) { setEditError(error.message); setConfirmDelete(false); return }
-    onDelete(w.id)
   }
 
   return (
@@ -822,26 +766,15 @@ function WindowCard({
               </div>
               <div className="field">
                 <label>Season</label>
-                <select
-                  className="input select"
-                  value={editForm.season_id}
-                  onChange={e => setEditForm(f => ({ ...f, season_id: e.target.value }))}
-                  required
-                >
-                  {seasons.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}{s.is_active ? ' (active)' : ''}
-                    </option>
-                  ))}
-                </select>
+                <div className="input" style={{ opacity: 0.7 }}>{w.season?.name ?? '—'}</div>
               </div>
               <div className="field">
                 <label>Window Start</label>
                 <input
                   className="input"
                   type="date"
-                  value={editForm.window_start}
-                  onChange={e => setEditForm(f => ({ ...f, window_start: e.target.value }))}
+                  value={editForm.starts_on}
+                  onChange={e => setEditForm(f => ({ ...f, starts_on: e.target.value }))}
                   required
                 />
               </div>
@@ -850,8 +783,8 @@ function WindowCard({
                 <input
                   className="input"
                   type="date"
-                  value={editForm.window_end}
-                  onChange={e => setEditForm(f => ({ ...f, window_end: e.target.value }))}
+                  value={editForm.ends_on}
+                  onChange={e => setEditForm(f => ({ ...f, ends_on: e.target.value }))}
                   required
                 />
               </div>
@@ -877,7 +810,7 @@ function WindowCard({
               })}
             />
             <div className="av-form-actions">
-              <button type="submit" className="btn btn-primary" disabled={saving} style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}>
+              <button type="submit" className="btn btn-primary" disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}>
                 {saving ? 'Saving…' : 'Save Changes'}
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)} style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}>
@@ -902,7 +835,7 @@ function WindowCard({
           <div className="av-card-meta">
             <div className="av-card-meta-row">
               <span className="av-card-meta-icon">&#128197;</span>
-              <span>{formatDateRange(w.window_start, w.window_end)}</span>
+              <span>{formatDateRange(w.starts_on, w.ends_on)}</span>
             </div>
             <div className="av-card-meta-row">
               <span className="av-card-meta-icon">&#9201;</span>
@@ -923,7 +856,8 @@ function WindowCard({
                 className="btn"
                 style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, background: 'rgba(239,68,68,0.18)', color: '#fca5a5', border: '1px solid rgba(239,68,68,0.35)' }}
                 onClick={handleDelete}
-                disabled={deleting}
+                disabled={deleting || readOnly}
+                title={readOnly ? READ_ONLY_HINT : undefined}
               >
                 {deleting ? 'Deleting…' : 'Confirm Delete'}
               </button>
@@ -944,16 +878,20 @@ function WindowCard({
                 className="btn btn-ghost"
                 style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}
                 onClick={openEdit}
+                {...roProps}
               >
                 Edit
               </button>
-              <button
-                className="btn btn-ghost"
-                style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.25)' }}
-                onClick={() => { setEditError(null); setConfirmDelete(true) }}
-              >
-                Delete
-              </button>
+              {isAdmin && (
+                <button
+                  className="btn btn-ghost"
+                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.25)' }}
+                  onClick={() => { setEditError(null); setConfirmDelete(true) }}
+                  {...roProps}
+                >
+                  Delete
+                </button>
+              )}
             </div>
           )}
         </>

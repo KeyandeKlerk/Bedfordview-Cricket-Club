@@ -1,6 +1,6 @@
 import type { Database } from '@/lib/database.types'
 import type { Json } from '@/lib/database.types'
-import { unwrap } from './errors'
+import { DbError, unwrap } from './errors'
 import { firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
 
@@ -57,6 +57,26 @@ export async function createWindow(db: Db, input: WindowInput): Promise<Availabi
 
 export async function updateWindow(db: Db, id: string, patch: WindowPatch): Promise<AvailabilityWindow> {
   return firstRow(unwrap(await db.from('availability_windows').update(patch).eq('id', id).select(WINDOW_COLUMNS)), 'NOT_FOUND') as unknown as AvailabilityWindow
+}
+
+/** Admin only (RLS); matches linked to the window are unlinked by the FK (`on delete set null`). */
+export async function deleteWindow(db: Db, id: string): Promise<void> {
+  firstRow(unwrap(await db.from('availability_windows').delete().eq('id', id).select('id')))
+}
+
+/** Upcoming matches not yet attached to any window (candidates to link). */
+export async function listUnlinkedUpcomingMatches(db: Db): Promise<WindowMatch[]> {
+  return unwrap(
+    await db.from('matches').select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
+      .is('availability_window_id', null).eq('status', 'upcoming').order('match_date').order('id').range(0, 99),
+  ) as unknown as WindowMatch[]
+}
+
+/** Points the given upcoming matches at a window (or detaches them with `null`). */
+export async function setMatchesWindow(db: Db, matchIds: string[], windowId: string | null): Promise<void> {
+  if (matchIds.length === 0) return
+  const rows = unwrap(await db.from('matches').update({ availability_window_id: windowId }).in('id', matchIds).select('id'))
+  if (rows.length !== matchIds.length) throw new DbError('FORBIDDEN') // some matches are not upcoming / RLS filtered them
 }
 
 // ── responses ───────────────────────────────────────────────────────────────

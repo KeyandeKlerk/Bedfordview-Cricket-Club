@@ -1,28 +1,24 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { getMatch, type MatchWithRefs } from '@/lib/db/cricket'
+import { getClubSettings } from '@/lib/db/club'
+import { listPlayersAdmin } from '@/lib/db/people'
+import {
+  announceSelection as announceSelectionRpc, getSelection, getWindowResponses, membershipStatus,
+  saveSelection as saveSelectionRpc,
+} from '@/lib/db/availability'
+import { buildPicks, eligibleForCategory, missingOverrides, needsMembershipOverride } from '@/lib/selection'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
-interface Competition {
-  id: string
-  name: string
-  category: string | null
-}
-
-interface Opponent {
-  canonical_name: string
-}
-
-interface Match {
-  id: string
-  match_date: string
-  availability_window_id: string | null
-  competition: Competition | null
-  opponent: Opponent | null
-}
+type Match = MatchWithRefs
 
 interface Player {
   id: string
@@ -30,23 +26,18 @@ interface Player {
   last_name: string
   batting_style: string | null
   bowling_style: string | null
-  date_of_birth: string | null
+  is_junior: boolean
   // merged from availability
   avail_status: 'available' | 'tentative' | 'unavailable' | 'no_response'
   avail_note: string | null
+  // membership
+  is_member: boolean
   // selection state
   selected: boolean
+  announced: boolean
   withdrawn: boolean
   position: number | null
   override_reason: string | null
-}
-
-interface RawSelection {
-  id: string
-  player_id: string
-  position: number | null
-  role: string
-  status: string
 }
 
 const AVAIL_ORDER: Record<string, number> = {
@@ -92,18 +83,20 @@ function PlayerRowSkeleton() {
 
 export default function SelectXIPage() {
   const params = useParams()
-  const router = useRouter()
   const matchId = params.id as string
+  const { readOnly } = useClubStatus()
+  const roTitle = readOnly ? READ_ONLY_HINT : undefined
 
   const [match, setMatch] = useState<Match | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
+  const [requireMembership, setRequireMembership] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [announcing, setAnnouncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
 
-  // Override modal
+  // Override modal (unavailable players)
   const [overrideTarget, setOverrideTarget] = useState<Player | null>(null)
   const [overrideReason, setOverrideReason] = useState('')
   const [overrideError, setOverrideError] = useState('')
@@ -113,68 +106,66 @@ export default function SelectXIPage() {
   useEffect(() => {
     async function load() {
       setLoading(true)
+      try {
+        const db = createBrowserDb()
+        const m = await getMatch(db, matchId)
+        setMatch(m)
 
-      // 1. Load match
-      const { data: matchData, error: matchErr } = await supabase
-        .from('matches')
-        .select('id, match_date, availability_window_id, competition:competitions(id, name, category), opponent:opponents(canonical_name)')
-        .eq('id', matchId)
-        .single()
+        const [settings, selection, avail] = await Promise.all([
+          getClubSettings(db),
+          getSelection(db, matchId),
+          m.availability_window_id ? getWindowResponses(db, m.availability_window_id) : Promise.resolve([]),
+        ])
+        setRequireMembership(settings.require_membership_for_selection)
 
-      if (matchErr || !matchData) {
-        setError('Match not found.')
-        setLoading(false)
-        return
-      }
-      const m = matchData as unknown as Match
-      setMatch(m)
-
-      // 2. Load players, availability, existing selections in parallel
-      const [playersRes, selectionsRes, availRes] = await Promise.all([
-        supabase.from('players').select('id, first_name, last_name, batting_style, bowling_style, date_of_birth').eq('is_active', true).order('last_name'),
-        supabase.from('selections').select('id, player_id, position, role, status').eq('match_id', matchId),
-        m.availability_window_id
-          ? supabase.from('player_availability').select('player_id, status, note').eq('window_id', m.availability_window_id)
-          : Promise.resolve({ data: [] }),
-      ])
-
-      const rawPlayers: any[] = playersRes?.data ?? []
-      const rawSelections: RawSelection[] = selectionsRes?.data ?? []
-      const rawAvail: any[] = availRes?.data ?? []
-
-      const availMap = new Map<string, { status: string; note: string | null }>()
-      for (const a of rawAvail) availMap.set(a.player_id, { status: a.status, note: a.note })
-
-      const selMap = new Map<string, RawSelection>()
-      for (const s of rawSelections) selMap.set(s.player_id, s)
-
-      const merged: Player[] = rawPlayers.map((p: any) => {
-        const avail = availMap.get(p.id)
-        const sel = selMap.get(p.id)
-        return {
-          ...p,
-          avail_status: (avail?.status as Player['avail_status']) ?? 'no_response',
-          avail_note: avail?.note ?? null,
-          // A withdrawn player still has a selections row (status='withdrawn'),
-          // but must NOT be treated as currently selected — otherwise the next
-          // save silently re-selects them (the exact bug this fixes).
-          selected: sel?.status === 'selected',
-          withdrawn: sel?.status === 'withdrawn',
-          position: sel?.status === 'selected' ? (sel?.position ?? null) : null,
-          override_reason: null,
+        // Player pool: active players of the competition's category (the RPC rejects the rest).
+        const pool = []
+        for (let page = 0; page < 20; page++) {
+          const rows = await listPlayersAdmin(db, { status: 'active', page })
+          pool.push(...rows)
+          if (rows.length < PAGE_SIZE) break
         }
-      })
+        const eligible = pool.filter(pl => eligibleForCategory(pl, m.competition.category))
+        const memberships = await membershipStatus(db, eligible.map(pl => pl.id))
 
-      // Sort: selected (by position) first, then by availability, then name
-      merged.sort((a, b) => {
-        if (a.selected !== b.selected) return a.selected ? -1 : 1
-        const ao = AVAIL_ORDER[a.avail_status] ?? 2
-        const bo = AVAIL_ORDER[b.avail_status] ?? 2
-        if (ao !== bo) return ao - bo
-        return a.last_name.localeCompare(b.last_name)
-      })
+        const availMap = new Map(avail.map(a => [a.player_id, a]))
+        const memberMap = new Map(memberships.map(ms => [ms.player_id, !!ms.is_member]))
+        const selMap = new Map(selection.map(sel => [sel.player_id, sel]))
 
-      setPlayers(merged)
+        const merged: Player[] = eligible.map(pl => {
+          const a = availMap.get(pl.id)
+          const sel = selMap.get(pl.id)
+          // A withdrawn player has a selections row (status='withdrawn') but is not currently selected.
+          const isSelected = sel?.status === 'selected' || sel?.status === 'confirmed'
+          return {
+            id: pl.id,
+            first_name: pl.first_name,
+            last_name: pl.last_name,
+            batting_style: pl.batting_style,
+            bowling_style: pl.bowling_style,
+            is_junior: pl.is_junior,
+            avail_status: (a?.status as Player['avail_status']) ?? 'no_response',
+            avail_note: a?.note ?? null,
+            is_member: memberMap.get(pl.id) ?? false,
+            selected: isSelected,
+            announced: isSelected && !!sel?.announced_at,
+            withdrawn: sel?.status === 'withdrawn',
+            position: isSelected ? (sel?.position ?? null) : null,
+            override_reason: isSelected ? (sel?.override_reason ?? null) : null,
+          }
+        })
+
+        // Sort: selected (by position) first, then by availability, then name
+        merged.sort((a, b) => {
+          if (a.selected !== b.selected) return a.selected ? -1 : 1
+          const ao = AVAIL_ORDER[a.avail_status] ?? 2
+          const bo = AVAIL_ORDER[b.avail_status] ?? 2
+          if (ao !== bo) return ao - bo
+          return a.last_name.localeCompare(b.last_name)
+        })
+
+        setPlayers(merged)
+      } catch (e) { setError(toDbError(e).message) }
       setLoading(false)
     }
     load()
@@ -184,6 +175,8 @@ export default function SelectXIPage() {
 
   const selectedPlayers = players.filter(p => p.selected).sort((a, b) => (a.position ?? 99) - (b.position ?? 99))
   const selectedCount = selectedPlayers.length
+  const xiSize = match?.xi_size ?? 11
+  const missing = missingOverrides(requireMembership, players)
 
   function togglePlayer(player: Player) {
     if (player.avail_status === 'unavailable' && !player.selected) {
@@ -212,7 +205,7 @@ export default function SelectXIPage() {
         const selIds = new Set(selectedSorted.map(p => p.id))
         return updated.map(p => (selIds.has(p.id) ? selectedSorted.find(s => s.id === p.id)! : p))
       } else {
-        if (selectedCount >= 11) return prev // can't exceed 11
+        if (selectedCount >= xiSize) return prev // can't exceed the XI size
         const nextPos = selectedCount + 1
         return prev.map(p =>
           p.id === player.id
@@ -255,69 +248,52 @@ export default function SelectXIPage() {
     })
   }
 
+  function showToast(msg: string) {
+    setToastMsg(msg)
+    setTimeout(() => setToastMsg(null), 3000)
+  }
+
   // ── Save selection ─────────────────────────────────────────────────────
 
-  const saveSelection = useCallback(async () => {
-    if (saving) return
+  function setPickReason(playerId: string, reason: string) {
+    setPlayers(prev => prev.map(p => (p.id === playerId ? { ...p, override_reason: reason } : p)))
+  }
+
+  const saveSelection = useCallback(async (): Promise<boolean> => {
+    if (saving) return false
+    if (missing.length > 0) {
+      setError('Add an override reason for each player without an active membership.')
+      return false
+    }
     setSaving(true)
     setError(null)
-
-    const selections = players
-      .filter(p => p.selected)
-      .map(p => ({
-        playerId: p.id,
-        position: p.position,
-        role: 'player',
-        overrideReason: p.override_reason ?? null,
-      }))
-
-    // The route authenticates via the session cookie (see app/api/admin/selections/route.ts),
-    // which this same-origin fetch sends automatically — no Authorization header needed.
     let ok = false
     try {
-      const res = await fetch('/api/admin/selections', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ matchId, selections }),
-      })
-      ok = res.ok
-      if (!ok) {
-        const body = await res.json().catch(() => ({}))
-        setError(body.error || 'Failed to save selection.')
-      }
-    } catch {
-      setError('Failed to save selection.')
+      await saveSelectionRpc(createBrowserDb(), matchId, buildPicks(players))
+      ok = true
+    } catch (e) {
+      setError(toDbError(e).message)
     }
-
     setSaving(false)
     if (ok) showToast('Selection saved')
-  }, [players, matchId, saving])
+    return ok
+  }, [players, matchId, saving, missing.length])
 
   // ── Announce ───────────────────────────────────────────────────────────
 
   async function announceSelection() {
     setAnnouncing(true)
     setError(null)
-
-    await saveSelection()
-
-    try {
-      const res = await fetch('/api/on-selection-announced', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ match_id: matchId }),
-      })
-      if (!res.ok) throw new Error('Announce failed')
-      showToast('Selection announced!')
-    } catch {
-      setError('Failed to announce. Selection was saved — try announcing again.')
+    if (await saveSelection()) {
+      try {
+        const n = await announceSelectionRpc(createBrowserDb(), matchId)
+        setPlayers(prev => prev.map(p => (p.selected ? { ...p, announced: true } : p)))
+        showToast(n > 0 ? 'Selection announced!' : 'Already announced')
+      } catch (e) {
+        setError(`${toDbError(e).message} The selection was saved; try announcing again.`)
+      }
     }
     setAnnouncing(false)
-  }
-
-  function showToast(msg: string) {
-    setToastMsg(msg)
-    setTimeout(() => setToastMsg(null), 3000)
   }
 
   // ── Render ─────────────────────────────────────────────────────────────
@@ -636,7 +612,7 @@ export default function SelectXIPage() {
           <div className="sx-title">Select XI</div>
           {match && (
             <div className="sx-subtitle">
-              BCC vs {match.opponent?.canonical_name ?? '—'}
+              vs {match.opponent?.canonical_name ?? '—'}
               {category && (
                 <span className={`badge ${category === 'JUNIOR' ? 'badge-gold' : 'badge-blue'}`}>
                   {category}
@@ -657,8 +633,8 @@ export default function SelectXIPage() {
           </div>
         )}
 
-        {/* ── REORDER SECTION (visible once 11 selected) ── */}
-        {!loading && selectedCount === 11 && (
+        {/* ── REORDER SECTION (visible once the XI is full) ── */}
+        {!loading && selectedCount === xiSize && (
           <div style={{ marginBottom: 20 }}>
             <div className="sx-reorder-card">
               <div className="sx-reorder-header">Batting Order</div>
@@ -691,8 +667,8 @@ export default function SelectXIPage() {
           <div className="sx-section-label">
             Squad
             <div className="sx-section-line" />
-            <span style={{ color: selectedCount === 11 ? 'var(--green)' : 'var(--sky)', fontWeight: 800 }}>
-              {selectedCount}/11
+            <span style={{ color: selectedCount === xiSize ? 'var(--green)' : 'var(--sky)', fontWeight: 800 }}>
+              {selectedCount}/{xiSize}
             </span>
           </div>
 
@@ -704,11 +680,12 @@ export default function SelectXIPage() {
             </div>
           ) : (
             players.map(player => {
-              const canAdd = !player.selected && selectedCount < 11
+              const canAdd = !player.selected && selectedCount < xiSize
               const isClickable = player.selected || canAdd || player.avail_status === 'unavailable'
+              const needsReason = player.selected && requireMembership && !player.is_member
               return (
+                <div key={player.id}>
                 <div
-                  key={player.id}
                   className={`sx-player-row${player.selected ? ' selected' : ''}${player.avail_status === 'unavailable' ? ' unavailable' : ''}`}
                   onClick={() => isClickable && togglePlayer(player)}
                   role="button"
@@ -729,12 +706,36 @@ export default function SelectXIPage() {
                   {player.withdrawn && (
                     <span className="sx-avail-pill sx-avail-withdrawn">↩ Withdrawn</span>
                   )}
+                  {player.announced && (
+                    <span className="sx-avail-pill sx-avail-available">Announced</span>
+                  )}
+                  <span className={`sx-avail-pill ${player.is_member ? 'sx-avail-available' : 'sx-avail-no_response'}`}>
+                    {player.is_member ? 'Member' : 'No membership'}
+                  </span>
                   <span className={`sx-avail-pill sx-avail-${player.avail_status}`}>
                     {player.avail_status === 'available' && '✓ Available'}
                     {player.avail_status === 'tentative' && '? Tentative'}
                     {player.avail_status === 'unavailable' && '✗ Unavailable'}
                     {player.avail_status === 'no_response' && '— No response'}
                   </span>
+                </div>
+                {needsReason && (
+                  <div style={{ padding: '0 16px 12px 60px', borderBottom: '1px solid var(--border)' }}>
+                    <label htmlFor={`override-${player.id}`} style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      Override reason (no active membership)
+                    </label>
+                    <input
+                      id={`override-${player.id}`}
+                      className="input"
+                      value={player.override_reason ?? ''}
+                      onChange={e => setPickReason(player.id, e.target.value)}
+                      placeholder="e.g. Membership payment arranged"
+                      aria-invalid={needsMembershipOverride(requireMembership, player)}
+                      disabled={readOnly}
+                      title={roTitle}
+                    />
+                  </div>
+                )}
                 </div>
               )
             })
@@ -745,20 +746,22 @@ export default function SelectXIPage() {
       {/* ── STICKY FOOTER ── */}
       <div className="sx-footer">
         <div className="sx-footer-count">
-          <strong>{selectedCount}</strong> / 11 selected
+          <strong>{selectedCount}</strong> / {xiSize} selected
         </div>
         <div className="sx-footer-actions">
           <button
             className="sx-save-btn"
-            onClick={saveSelection}
-            disabled={saving || selectedCount === 0}
+            onClick={() => { void saveSelection() }}
+            disabled={saving || selectedCount === 0 || readOnly}
+            title={roTitle}
           >
             {saving ? 'Saving…' : 'Save'}
           </button>
           <button
             className="sx-announce-btn"
             onClick={announceSelection}
-            disabled={selectedCount < 11 || announcing || saving}
+            disabled={selectedCount < xiSize || announcing || saving || readOnly}
+            title={roTitle}
           >
             {announcing ? 'Announcing…' : 'Announce →'}
           </button>
@@ -779,7 +782,7 @@ export default function SelectXIPage() {
               </strong>{' '}
               has marked themselves as unavailable
               {overrideTarget.avail_note && (
-                <span style={{ fontStyle: 'italic' }}> — "{overrideTarget.avail_note}"</span>
+                <span style={{ fontStyle: 'italic' }}> — &ldquo;{overrideTarget.avail_note}&rdquo;</span>
               )}.
             </div>
             <div className="sx-modal-warning">
@@ -802,7 +805,7 @@ export default function SelectXIPage() {
               <button className="sx-modal-cancel" onClick={() => setOverrideTarget(null)}>
                 Cancel
               </button>
-              <button className="sx-modal-override" onClick={confirmOverride}>
+              <button className="sx-modal-override" onClick={confirmOverride} disabled={readOnly} title={roTitle}>
                 Override & Select
               </button>
             </div>

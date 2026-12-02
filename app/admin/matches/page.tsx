@@ -1,17 +1,13 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
-
-interface Match {
-  id: string
-  match_date: string
-  status: string
-  our_team_side: string
-  result_text: string | null
-  opponent: { canonical_name: string } | null
-  competition: { name: string; overs_per_innings: number } | null
-}
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { hasCapability } from '@/lib/db/session'
+import { deleteFixture, listMatchesAdmin, type MatchWithRefs as Match } from '@/lib/db/cricket'
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -60,6 +56,12 @@ function MatchSkeleton() {
 }
 
 export default function AdminMatchesPage() {
+  const session = useSession()
+  const { readOnly } = useClubStatus()
+  const isCoach = hasCapability(session, 'coach')
+  const isAdmin = hasCapability(session, 'admin')
+  const [hasMore, setHasMore] = useState(false)
+  const [page, setPage] = useState(0)
   const [matches, setMatches] = useState<Match[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<Match | null>(null)
@@ -68,26 +70,29 @@ export default function AdminMatchesPage() {
   const [filter, setFilter] = useState<string>('all')
 
   useEffect(() => {
-    supabase
-      .from('matches')
-      .select('*, opponent:opponents(canonical_name), competition:competitions(name, overs_per_innings)')
-      .order('match_date', { ascending: false })
-      .then(({ data }) => {
-        if (data) setMatches(data as Match[])
-        setLoading(false)
+    let cancelled = false
+    listMatchesAdmin(createBrowserDb(), { page })
+      .then(rows => {
+        if (cancelled) return
+        setHasMore(rows.length === PAGE_SIZE)
+        setMatches(prev => page === 0 ? rows : [...prev, ...rows.filter(r => !prev.some(x => x.id === r.id))])
       })
-  }, [])
+      .catch(e => { if (!cancelled) setError(toDbError(e).message) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [page])
 
   async function confirmDelete() {
     if (!deleteTarget) return
     setDeleting(true)
     setError(null)
-    // Articles FK has no CASCADE — delete them before the match
-    await supabase.from('articles').delete().eq('match_id', deleteTarget.id)
-    const { error } = await supabase.from('matches').delete().eq('id', deleteTarget.id)
+    try {
+      await deleteFixture(createBrowserDb(), deleteTarget.id)
+      setMatches(prev => prev.filter(m => m.id !== deleteTarget.id))
+    } catch (e) {
+      setError(toDbError(e).message)
+    }
     setDeleting(false)
-    if (error) { setError(error.message); setDeleteTarget(null); return }
-    setMatches(prev => prev.filter(m => m.id !== deleteTarget.id))
     setDeleteTarget(null)
   }
 
@@ -413,9 +418,11 @@ export default function AdminMatchesPage() {
               <div className="am-eyebrow">Admin</div>
               <div className="am-title">Matches</div>
             </div>
-            <Link href="/admin/matches/new" className="btn btn-primary">
-              + New Match
-            </Link>
+            {isCoach && (readOnly ? (
+              <button className="btn btn-primary" disabled title={READ_ONLY_HINT}>+ New Match</button>
+            ) : (
+              <Link href="/admin/matches/new" className="btn btn-primary">+ New Match</Link>
+            ))}
           </div>
         </div>
       </div>
@@ -466,9 +473,11 @@ export default function AdminMatchesPage() {
             <span className="am-empty-icon">🏏</span>
             {filter === 'all' ? (
               <>No matches recorded yet.<br />
-                <Link href="/admin/matches/new" style={{ color: 'var(--blue-mid)', fontWeight: 600 }}>
-                  Create your first fixture →
-                </Link>
+                {isCoach && !readOnly && (
+                  <Link href="/admin/matches/new" style={{ color: 'var(--blue-mid)', fontWeight: 600 }}>
+                    Create your first fixture →
+                  </Link>
+                )}
               </>
             ) : (
               <>No {STATUS_LABEL[filter]?.toLowerCase()} matches.</>
@@ -476,7 +485,7 @@ export default function AdminMatchesPage() {
           </div>
         ) : filter !== 'all' ? (
           /* Flat list when filtering by a single status */
-          filteredMatches.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} />)
+          filteredMatches.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach} isAdmin={isAdmin} readOnly={readOnly} />)
         ) : (
           /* Grouped list when showing all */
           Object.entries(grouped).map(([status, items]) => (
@@ -486,9 +495,14 @@ export default function AdminMatchesPage() {
                 <div className="am-group-line" />
                 <span className={`badge ${STATUS_CLASS[status]}`}>{items.length}</span>
               </div>
-              {items.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} />)}
+              {items.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach} isAdmin={isAdmin} readOnly={readOnly} />)}
             </div>
           ))
+        )}
+        {hasMore && !loading && (
+          <div style={{ textAlign: 'center', marginTop: 16 }}>
+            <button className="btn btn-ghost" onClick={() => setPage(p => p + 1)}>Load more</button>
+          </div>
         )}
       </div>
 
@@ -506,7 +520,7 @@ export default function AdminMatchesPage() {
               on {formatDate(deleteTarget.match_date)}.
             </div>
             <div className="am-modal-warning">
-              This will permanently remove all innings, ball events, and scoring data. Any linked news articles will also be deleted. This cannot be undone.
+              This permanently removes the fixture and its selection. This cannot be undone.
             </div>
             <div className="am-modal-actions">
               <button className="am-modal-cancel" onClick={() => setDeleteTarget(null)}>
@@ -515,7 +529,8 @@ export default function AdminMatchesPage() {
               <button
                 className="am-modal-confirm"
                 onClick={confirmDelete}
-                disabled={deleting}
+                disabled={deleting || readOnly}
+                title={readOnly ? READ_ONLY_HINT : undefined}
               >
                 {deleting ? 'Deleting...' : 'Yes, delete'}
               </button>
@@ -527,8 +542,9 @@ export default function AdminMatchesPage() {
   )
 }
 
-function MatchCard({ m, onDelete }: { m: Match; onDelete: (m: Match) => void }) {
+function MatchCard({ m, onDelete, isCoach, isAdmin, readOnly }: { m: Match; onDelete: (m: Match) => void; isCoach: boolean; isAdmin: boolean; readOnly: boolean }) {
   const label = m.opponent?.canonical_name ?? 'Unknown'
+  const isUpcoming = m.status === 'upcoming'
   const date = new Date(m.match_date)
   const day = date.toLocaleDateString('en-ZA', { day: 'numeric' })
   const month = date.toLocaleDateString('en-ZA', { month: 'short' })
@@ -543,13 +559,13 @@ function MatchCard({ m, onDelete }: { m: Match; onDelete: (m: Match) => void }) 
           <div className="am-card-month">{month}</div>
         </div>
         <div className="am-card-info">
-          <div className="am-card-vs">BCC vs {label}</div>
+          <div className="am-card-vs">vs {label}</div>
           <div className="am-card-meta">
             {m.competition?.name ?? 'Friendly'}
-            {m.competition?.overs_per_innings && (
+            {m.overs_per_innings > 0 && (
               <>
                 <span className="am-card-meta-sep" />
-                {m.competition.overs_per_innings} overs
+                {m.overs_per_innings} overs
               </>
             )}
             {m.result_text && (
@@ -576,16 +592,25 @@ function MatchCard({ m, onDelete }: { m: Match; onDelete: (m: Match) => void }) 
             {isLive ? '● Score' : 'Score'}
           </Link>
         )}
+        {isCoach && isUpcoming && (
+          <Link href={`/admin/matches/${m.id}/select`} className="am-action-btn">
+            Select XI
+          </Link>
+        )}
         <Link href={`/matches/${m.id}`} className="am-action-btn">
           View
         </Link>
-        <button
-          className="am-action-btn danger"
-          onClick={() => onDelete(m)}
-          style={{ marginLeft: 'auto' }}
-        >
-          Delete
-        </button>
+        {isAdmin && isUpcoming && (
+          <button
+            className="am-action-btn danger"
+            onClick={() => onDelete(m)}
+            disabled={readOnly}
+            title={readOnly ? READ_ONLY_HINT : undefined}
+            style={{ marginLeft: 'auto' }}
+          >
+            Delete
+          </button>
+        )}
       </div>
     </div>
   )
