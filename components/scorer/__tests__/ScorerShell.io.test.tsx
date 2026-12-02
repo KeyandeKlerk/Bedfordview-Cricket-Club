@@ -144,11 +144,27 @@ describe('scoring lock', () => {
     // Nothing is replayed without the lock.
     expect(queue.flushQueue).not.toHaveBeenCalled()
 
-    // "Request handover" takes the lock only if the holder handed it over.
-    scoring.acceptHandover.mockRejectedValueOnce(new DbError('INVALID_TRANSITION', 'No handover is pending for this match.'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Request handover' })) })
-    expect(scoring.acceptHandover).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
-    expect(screen.getByText(/No handover is waiting for you yet/)).toBeInTheDocument()
+    // No offer yet: no Accept button, just who holds it and how to get it.
+    expect(scoring.myPendingHandover).toHaveBeenCalledWith(fakeDb, 'match-1')
+    expect(screen.queryByRole('button', { name: 'Accept handover' })).not.toBeInTheDocument()
+    expect(screen.getByText(/ask Jane S\. to hand scoring over to you/)).toBeInTheDocument()
+  })
+
+  it('offers "Accept handover" only when the holder has offered it, and takes the lock', async () => {
+    scoring.acquireLock.mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
+    scoring.myPendingHandover.mockResolvedValue(true)
+    const reload = vi.fn()
+    const original = window.location
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload } })
+    try {
+      await renderShell()
+      const accept = await screen.findByRole('button', { name: 'Accept handover' })
+      await act(async () => { fireEvent.click(accept) })
+      expect(scoring.acceptHandover).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
+      expect(reload).toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+    }
   })
 
   it('the read-only view does not pop the new-batter picker over the lock banner', async () => {
@@ -363,5 +379,86 @@ describe('professional annotations', () => {
       ball: expect.objectContaining({ id: first.ball.id, shot_type: 'cut' }),
     }))
     expect(scoring.correctBall).not.toHaveBeenCalled()
+  })
+})
+
+// ── Match options: overs / DLS revision ───────────────────────────────────────
+
+describe('revise innings', () => {
+  it('Edit overs calls revise_innings with the new overs', async () => {
+    await renderShell()
+    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit overs' }))
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '15' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Update overs' })) })
+    expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1', { overs: 15 }, 'session-1')
+  })
+
+  it('DLS revision in innings 2 sends overs and the DLS target', async () => {
+    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 90 }])
+    let result: ReturnType<typeof render> | undefined
+    await act(async () => {
+      result = render(
+        <ScorerShell match={MATCH} innings={{ ...INNINGS, innings_number: 2, batting_side: 'away', target: 151 }}
+          initialBalls={BALLS.map(b => ({ ...b, batter_id: 'mp12', non_striker_id: 'mp13', bowler_id: 'mp1' }))}
+          allPlayers={PLAYERS} availablePlayers={[]} />
+      )
+    })
+    void result
+    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Revise target (DLS)' })) })
+    expect(screen.getByText(/Team 1 scored/)).toHaveTextContent('Team 1 scored 150 from 15 overs.')
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '10' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply new target' })) })
+    expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1',
+      expect.objectContaining({ overs: 10, isDls: true, target: expect.any(Number) }), 'session-1')
+  })
+})
+
+// ── Setup: short side ─────────────────────────────────────────────────────────
+
+describe('setup', () => {
+  it('a short side is sent as {short_side: true, players}; a full side as a plain array', async () => {
+    const roster = Array.from({ length: 12 }, (_, i) => ({ id: `pl${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
+    await act(async () => {
+      render(
+        <ScorerShell match={{ ...MATCH, status: 'upcoming', initialTossWonBy: null, initialTossDecision: null }}
+          innings={null} initialBalls={[]} allPlayers={[]} availablePlayers={roster} />
+      )
+    })
+    // BCC XI: short side of 8
+    fireEvent.click(screen.getByTestId('short-side'))
+    const boxes = screen.getAllByRole('checkbox').filter(b => b.getAttribute('data-testid') !== 'short-side')
+    for (const b of boxes.slice(0, 8)) fireEvent.click(b)
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Squad \(8\/11\)/ }))
+    // Opposition: full 11
+    for (let i = 1; i <= 11; i++) fireEvent.change(screen.getByPlaceholderText(`Player ${i}`), { target: { value: `Opp ${i}` } })
+    fireEvent.click(screen.getByRole('button', { name: /Confirm \(11\/11\)/ }))
+    // Captain & keeper
+    for (let i = 0; i < 4; i++) {
+      const sel = screen.getAllByRole('combobox')[i] as HTMLSelectElement // re-query: the pickers remount per render
+      fireEvent.change(sel, { target: { value: sel.options[i % 2 === 0 ? 1 : 2].value } })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
+    // Toss
+    fireEvent.click(screen.getByRole('button', { name: 'BCC (us)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'bat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
+    // Openers
+    const pickers = screen.getAllByRole('button', { name: /Select player/ })
+    for (const [i, picker] of pickers.entries()) {
+      fireEvent.click(picker)
+      const options = screen.getAllByText(i < 2 ? /^Club P\d+$/ : /^Opp \d+$/).filter(el => el.tagName === 'DIV')
+      fireEvent.click(options[i === 1 ? 1 : 0])
+    }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
+
+    expect(scoring.startMatch).toHaveBeenCalledTimes(1)
+    const [, , home, away, toss, decision] = scoring.startMatch.mock.calls[0] as unknown as [unknown, string, { short_side: boolean; players: unknown[] }, unknown[], string, string]
+    expect(home).toEqual(expect.objectContaining({ short_side: true }))
+    expect(home.players).toHaveLength(8)
+    expect(Array.isArray(away)).toBe(true)
+    expect(away).toHaveLength(11)
+    expect([toss, decision]).toEqual(['home', 'bat'])
   })
 })

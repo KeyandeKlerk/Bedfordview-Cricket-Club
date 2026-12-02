@@ -6,12 +6,13 @@ import { deriveEffectivePositions } from '@/lib/cricket/positions'
 import { detectPhase as _detectPhase, type Phase } from '@/lib/cricket/phases'
 import { validateBall } from '@/lib/cricket/validators'
 import { generateCommentary } from '@/lib/cricket/commentary'
+import { dlsTarget } from '@/lib/cricket/dls'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { isDbError, toDbError, userMessage, type DbError } from '@/lib/db/errors'
-import { getAllMatchBalls, subscribeMatch } from '@/lib/db/cricket'
+import { getAllMatchBalls, getInningsStates, subscribeMatch } from '@/lib/db/cricket'
 import {
   abandonMatch, amendMatchSetup, awardPenaltyRuns, completeMatch, correctBall as correctBallRpc, declareInnings,
-  endInnings, getScoringSetup, recordBall, startInnings, startMatch, undoLastBall as undoLastBallRpc,
+  endInnings, getScoringSetup, myPendingHandover, recordBall, reviseInnings, startInnings, startMatch, undoLastBall as undoLastBallRpc,
   type BallPatch, type BallRow, type ScorerInnings,
 } from '@/lib/db/scoring'
 import { clearQueue, enqueueBall, flushQueue, listQueued, pendingCount, resequenceQueue } from '@/lib/offline/queue'
@@ -99,7 +100,6 @@ interface Props {
 
 const SETUP_PHASES: Phase[] = ['setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
 const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
-const NOT_AVAILABLE_HINT = 'Not available yet (needs a server update).'
 
 const bySeq = (a: BallEvent, b: BallEvent) => a.sequence_number - b.sequence_number
 const maxSeq = (balls: BallEvent[]) => balls.reduce((m, b) => Math.max(m, b.sequence_number), 0)
@@ -210,6 +210,11 @@ function ScorerShellInner({
   )
   const [matchStarted, setMatchStarted] = useState(!!match.status && match.status !== 'upcoming')
   const [setupDirty, setSetupDirty]     = useState(false)
+  // Short sides (start_match {short_side: true}): a started match with fewer than xi_size on a side is short.
+  const [shortSides, setShortSides] = useState(() => ({
+    home: initialMatchPlayers.length > 0 && initialMatchPlayers.filter(p => p.side === 'home').length < (match.xi_size ?? 11),
+    away: initialMatchPlayers.length > 0 && initialMatchPlayers.filter(p => p.side === 'away').length < (match.xi_size ?? 11),
+  }))
   const [online, setOnline]           = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
   const [authWarning, setAuthWarning] = useState(false)
   const [error, setError]             = useState<string | null>(null)
@@ -217,6 +222,7 @@ function ScorerShellInner({
   const [attention, setAttentionState] = useState<Attention | null>(null)
   const [handoverMessage, setHandoverMessage] = useState<string | null>(null)
   const [showHandover, setShowHandover] = useState(false)
+  const [handoverOffered, setHandoverOffered] = useState(false)
   const [setupBusy, setSetupBusy]     = useState(false)
   const [showWicketModal, setShowWicketModal]       = useState(false)
   const [showNewBatter, setShowNewBatter]           = useState(false)
@@ -230,6 +236,12 @@ function ScorerShellInner({
   const [abandonReason, setAbandonReason]           = useState<string>('')
   const oversPerInnings = innings?.total_overs_override ?? match.overs_per_innings
   const [showCorrectBowler, setShowCorrectBowler]   = useState(false)
+  const [showEditFormat, setShowEditFormat]         = useState(false)
+  const [newOversInput, setNewOversInput]           = useState('')
+  const [showReviseDlsDialog, setShowReviseDlsDialog] = useState(false)
+  const [revisedTeam2Overs, setRevisedTeam2Overs]     = useState(match.overs_per_innings)
+  const [team1Score, setTeam1Score]                   = useState(0)
+  const [team1OversAllocated, setTeam1OversAllocated] = useState(match.overs_per_innings)
   const [showInjuryBowler, setShowInjuryBowler]     = useState(false)
   const [showPenaltyModal, setShowPenaltyModal]     = useState(false)
   const [endInningsBallId, setEndInningsBallId] = useState<string | null>(null)
@@ -389,6 +401,20 @@ function ScorerShellInner({
   }, [db, match.id, applyServerRow, syncAnnotation, refreshPending])
   const flushRef = useRef(flush)
   useEffect(() => { flushRef.current = flush }, [flush])
+
+  // Read-only because someone else holds the lock: watch for a handover offered to this user.
+  useEffect(() => {
+    if (lock.status !== 'held_by_other' && lock.status !== 'lost') return
+    let cancelled = false
+    const check = () => {
+      myPendingHandover(db, match.id)
+        .then((offered) => { if (!cancelled) setHandoverOffered(offered) })
+        .catch(() => undefined)
+    }
+    check()
+    const timer = setInterval(check, 10_000)
+    return () => { cancelled = true; clearInterval(timer) }
+  }, [lock.status, db, match.id])
 
   // Online/offline: flush when the connection returns.
   useEffect(() => {
@@ -557,7 +583,7 @@ function ScorerShellInner({
     await refreshPending()
   }
 
-  async function requestHandoverClick() {
+  async function acceptHandoverClick() {
     setHandoverMessage(null)
     const r = await lock.acceptHandover()
     if (r.ok) window.location.reload() // another scorer wrote in the meantime: start from the server's state
@@ -585,15 +611,20 @@ function ScorerShellInner({
             : lock.message ?? 'Could not take the scoring lock.'}
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-          {lock.status !== 'error' && (
-            <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36 }} onClick={() => void requestHandoverClick()}>
-              Request handover
+          {lock.status !== 'error' && handoverOffered && (
+            <button className="btn btn-primary" style={{ fontSize: 13, minHeight: 36 }} onClick={() => void acceptHandoverClick()}>
+              Accept handover
             </button>
           )}
           <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36 }} onClick={() => void retryLock()}>
             Try again
           </button>
         </div>
+        {lock.status !== 'error' && !handoverOffered && (
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
+            To take over, ask {lock.holder ?? 'the current scorer'} to hand scoring over to you (Match options → Hand over scoring). An Accept button appears here when they do.
+          </div>
+        )}
         {handoverMessage && <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>{handoverMessage}</div>}
       </div>
     ) : null
@@ -657,7 +688,9 @@ function ScorerShellInner({
             .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
             .map(p => p.player_id)
             .filter((id): id is string => !!id)}
-          onComplete={(drafts) => {
+          initialShortSide={shortSides[match.our_team_side]}
+          onComplete={(drafts, short) => {
+            setShortSides(prev => ({ ...prev, [match.our_team_side]: short }))
             // Keep captain/keeper flags of players who stay in the XI.
             const kept = drafts.map(d => {
               const prev = bccPlayers.find(p => p.player_id === d.player_id)
@@ -686,7 +719,9 @@ function ScorerShellInner({
           initialNames={[...oppPlayers]
             .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
             .map(p => p.opposition_name ?? '')}
-          onComplete={(drafts) => {
+          initialShortSide={shortSides[oppSide]}
+          onComplete={(drafts, short) => {
+            setShortSides(prev => ({ ...prev, [oppSide]: short }))
             const kept = drafts.map(d => {
               const prev = oppPlayers.find(p => p.opposition_name === d.opposition_name)
               return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
@@ -796,8 +831,8 @@ function ScorerShellInner({
     try {
       let current = innings?.status === 'in_progress' ? innings : null
       if (!matchStarted || setupDirty) {
-        const home = xiFor(matchPlayers, 'home')
-        const away = xiFor(matchPlayers, 'away')
+        const home = xiFor(matchPlayers, 'home', shortSides.home)
+        const away = xiFor(matchPlayers, 'away', shortSides.away)
         const r = await runWrite(() => matchStarted
           ? amendMatchSetup(db, match.id, home, away)
           : startMatch(db, match.id, home, away, tossWonBy!, tossDecision!))
@@ -947,8 +982,20 @@ function ScorerShellInner({
         bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side)}
         playerName={playerName}
         disabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}
-        onStartInnings2={async (op1, op2, bowler) => {
+        onStartInnings2={async (op1, op2, bowler, dls) => {
           const inningsNo = innings.innings_number + 1
+          // DLS: revise the pending innings (overs + target) before it starts.
+          if (dls) {
+            let pendingId = nextInnings?.id
+            if (!pendingId) {
+              try { pendingId = (await getScoringSetup(db, match.id)).innings.find(i => i.innings_number === inningsNo)?.id } catch { /* below */ }
+            }
+            if (!pendingId) return 'Innings 2 was not found; reload the page.'
+            const rev = await runWrite(() => reviseInnings(db, pendingId!, { overs: dls.overs, target: dls.target, isDls: true }, lock.sessionId()))
+            if (!rev.ok) { setError(null); return rev.message }
+          }
+          setTeam1Score(state.totalRuns)
+          setTeam1OversAllocated(dls ? Math.floor(state.legalBalls / 6) : oversPerInnings)
           const r = await runWrite(() => startInnings(db, match.id, inningsNo, op1, op2, bowler))
           if (!r.ok) { setError(null); return r.message }
           let row: ScorerInnings | undefined
@@ -1053,6 +1100,20 @@ function ScorerShellInner({
     ?? (!online ? OFFLINE_HINT
       : queueCount > 0 ? `Sync the ${queueCount} unsynced ball${queueCount !== 1 ? 's' : ''} first.`
       : null)
+
+  /** DLS revision in innings 2: team 1's runs and overs come from the live state view (survives a reload). */
+  async function openDlsDialog() {
+    try {
+      const inn1 = (await getInningsStates(db, match.id)).find(i => i.innings_number === 1)
+      if (inn1) {
+        const legal = inn1.legal_balls ?? 0
+        setTeam1Score(inn1.total_runs ?? 0)
+        setTeam1OversAllocated(legal < match.overs_per_innings * 6 ? Math.floor(legal / 6) : match.overs_per_innings)
+      }
+    } catch { /* keep the values from the innings break */ }
+    setRevisedTeam2Overs(oversPerInnings)
+    setShowReviseDlsDialog(true)
+  }
 
   async function submitBall(partialBall: Partial<BallEvent>) {
     // Double-tap / submit+undo race guard — checked synchronously before any async work
@@ -1738,8 +1799,8 @@ function ScorerShellInner({
                     style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(224,60,46,0.25)', color: 'var(--red)', cursor: 'pointer', fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
                     Abandon
                   </button>
-                  <button disabled title={NOT_AVAILABLE_HINT}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'not-allowed', fontSize: 13, fontWeight: 600, opacity: 0.4 }}>
+                  <button onClick={() => { setNewOversInput(String(oversPerInnings)); setShowEditFormat(true); setMatchOptionsSheet(null) }}
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                     Edit overs
                   </button>
                   <button onClick={() => { setShowCorrectBowler(true); setMatchOptionsSheet(null) }}
@@ -1757,8 +1818,8 @@ function ScorerShellInner({
                     </button>
                   )}
                   {innings?.innings_number === 2 && (
-                    <button disabled title={NOT_AVAILABLE_HINT}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'not-allowed', fontSize: 13, fontWeight: 600, opacity: 0.4 }}>
+                    <button onClick={() => { void openDlsDialog(); setMatchOptionsSheet(null) }}
+                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                       Revise target (DLS)
                     </button>
                   )}
@@ -1768,8 +1829,7 @@ function ScorerShellInner({
                   </button>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--dim)', marginBottom: 16 }}>
-                  Edit overs and DLS revision are {NOT_AVAILABLE_HINT.toLowerCase()}
-                  {onlineOnlyReason && <> Undo, corrections, ending or declaring an innings and abandoning: {onlineOnlyReason}</>}
+                  {onlineOnlyReason && <>Undo, corrections, overs/DLS revision, ending or declaring an innings and abandoning: {onlineOnlyReason}</>}
                 </div>
               </>
             )}
@@ -1810,6 +1870,51 @@ function ScorerShellInner({
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* DLS revision dialog */}
+      {showReviseDlsDialog && innings && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
+          <div style={{ maxWidth: 360, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>Revise Target — Rain / DLS</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>
+              Team 1 scored <strong style={{ color: 'var(--text)' }}>{team1Score}</strong> from <strong style={{ color: 'var(--text)' }}>{team1OversAllocated}</strong> overs.
+              Enter Team 2&apos;s revised overs allocation.
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Team 2 overs</div>
+              <input
+                type="number"
+                min={1}
+                max={match.overs_per_innings}
+                value={revisedTeam2Overs}
+                onChange={e => setRevisedTeam2Overs(Math.max(1, Math.min(match.overs_per_innings, Number(e.target.value))))}
+                style={{ width: 80, padding: '8px 12px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 18, textAlign: 'center' }}
+              />
+            </div>
+            <div style={{ fontSize: 13, marginBottom: 20 }}>
+              DLS target: <strong style={{ color: 'var(--gold)', fontSize: 20, fontFamily: 'var(--font-display)' }}>
+                {dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs)}
+              </strong>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => setShowReviseDlsDialog(false)}
+                style={{ flex: 1, padding: '10px', minHeight: 40, borderRadius: 7, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                Cancel
+              </button>
+              <button disabled={!!onlineOnlyReason} title={onlineOnlyReason ?? undefined} onClick={async () => {
+                const newTarget = dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs)
+                const r = await runWrite(() => reviseInnings(db, innings.id, { overs: revisedTeam2Overs, target: newTarget, isDls: true }, lock.sessionId()))
+                if (!r.ok) return
+                setInnings(prev => prev ? { ...prev, target: newTarget, is_dls: true, total_overs_override: revisedTeam2Overs } : prev)
+                setShowReviseDlsDialog(false)
+              }}
+                style={{ flex: 2, padding: '10px', minHeight: 40, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.45)', color: 'var(--sky)' }}>
+                Apply new target
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1880,6 +1985,52 @@ function ScorerShellInner({
                 style={{ flex: 2, padding: '12px', borderRadius: 8, background: abandonReason ? 'rgba(224,60,46,0.15)' : 'transparent', border: '1px solid var(--red)', color: 'var(--red)', cursor: abandonReason ? 'pointer' : 'not-allowed', fontSize: 14, fontWeight: 700, opacity: abandonReason ? 1 : 0.4 }}
               >
                 Confirm Abandon
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showEditFormat && innings && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
+          <div style={{ maxWidth: 380, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28 }}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--text)', marginBottom: 8 }}>Edit match overs</h2>
+            <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.6, marginBottom: 20 }}>
+              Currently set to <strong style={{ color: 'var(--text)' }}>{oversPerInnings} overs</strong>.
+              {state.legalBalls > 0 && (
+                <> {Math.ceil(state.legalBalls / 6)} over{Math.ceil(state.legalBalls / 6) !== 1 ? 's' : ''} already started — minimum is {Math.ceil(state.legalBalls / 6)}.</>
+              )}
+            </p>
+            <input
+              type="number"
+              min={Math.max(1, Math.ceil(state.legalBalls / 6))}
+              value={newOversInput}
+              onChange={e => setNewOversInput(e.target.value)}
+              style={{ width: '100%', padding: '10px 14px', marginBottom: 20, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontSize: 18, fontWeight: 700, boxSizing: 'border-box', textAlign: 'center' }}
+              autoFocus
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => setShowEditFormat(false)}
+                style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+              >
+                Cancel
+              </button>
+              <button
+                disabled={!!onlineOnlyReason || (() => {
+                  const v = parseInt(newOversInput, 10)
+                  return !Number.isInteger(v) || v < Math.max(1, Math.ceil(state.legalBalls / 6)) || v > 100
+                })()}
+                onClick={async () => {
+                  const v = parseInt(newOversInput, 10)
+                  const r = await runWrite(() => reviseInnings(db, innings.id, { overs: v }, lock.sessionId()))
+                  if (!r.ok) return
+                  setInnings(prev => prev ? { ...prev, total_overs_override: v } : prev)
+                  setShowEditFormat(false)
+                }}
+                style={{ flex: 2, padding: '12px', borderRadius: 8, background: 'rgba(56,189,248,0.15)', border: '1px solid var(--sky)', color: 'var(--sky)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+              >
+                Update overs
               </button>
             </div>
           </div>

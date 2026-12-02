@@ -2,8 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError } from '@/lib/db/errors'
-import { listRoles } from '@/lib/db/people'
-import { requestHandover } from '@/lib/db/scoring'
+import { listScorers, requestHandover } from '@/lib/db/scoring'
 
 interface ScorerUser {
   user_id: string
@@ -21,8 +20,7 @@ interface Props {
 
 /**
  * The lock holder offers scoring to another scorer (request_handover); they take it over from their device
- * with "Request handover" (accept_handover) within 5 minutes. Only admins can list other users' roles, so a
- * non-admin scorer sees no candidates.
+ * with "Accept handover" (accept_handover) within 5 minutes. Candidates come from list_scorers (scorer/admin users).
  */
 export default function HandoverModal({ matchId, currentUserId, onInitiated, onLockLost, onClose }: Props) {
   const [scorers, setScorers]     = useState<ScorerUser[]>([])
@@ -33,13 +31,15 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
 
   useEffect(() => {
     let cancelled = false
-    listRoles(createBrowserDb())
+    listScorers(createBrowserDb())
       .then((rows) => {
         if (cancelled) return
-        const ids = Array.from(new Set(rows.filter((r) => (r.role === 'scorer' || r.role === 'admin') && r.user_id !== currentUserId).map((r) => r.user_id)))
-        setScorers(ids.map((id) => ({ user_id: id, display: `Scorer ${id.slice(0, 8)}` })))
+        const others = rows.filter((r) => r.user_id !== currentUserId)
+        // Unlinked users are all called "Scorer": tell same-named entries apart by an id prefix.
+        const dup = (name: string) => others.filter((o) => o.display_name === name).length > 1
+        setScorers(others.map((r) => ({ user_id: r.user_id, display: dup(r.display_name) ? `${r.display_name} (${r.user_id.slice(0, 4)})` : r.display_name })))
       })
-      .catch(() => { /* not allowed to list roles: no candidates */ })
+      .catch((e) => { if (!cancelled) setError(toDbError(e).message) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [currentUserId])
@@ -90,7 +90,7 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
         </div>
 
         <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 20, lineHeight: 1.6 }}>
-          Select a scorer to hand control to. Within 5 minutes they tap &quot;Request handover&quot; on their device to take over.
+          Select a scorer to hand control to. Within 5 minutes they tap &quot;Accept handover&quot; on their device to take over.
         </p>
 
         {loading ? (

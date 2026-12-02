@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import type { InningsState, MatchPlayer } from '@/lib/cricket/types'
 import { oversDisplay } from '@/lib/cricket/engine'
+import { dlsTarget } from '@/lib/cricket/dls'
 import PlayerSelectModal from './PlayerSelectModal'
 
 interface Props {
@@ -15,8 +16,13 @@ interface Props {
   playerName: (id: string) => string
   /** Write controls off (lock not held, club read-only, offline), with the reason shown. */
   disabledReason?: string | null
-  /** start_innings for innings 2; resolves to an error message, or null on success. */
-  onStartInnings2: (openerId1: string, openerId2: string, openingBowlerId: string) => Promise<string | null>
+  /**
+   * start_innings for innings 2 (after revise_innings on the pending innings when DLS applies); resolves to an
+   * error message, or null on success.
+   */
+  onStartInnings2: (
+    openerId1: string, openerId2: string, openingBowlerId: string, dls: { overs: number; target: number } | null,
+  ) => Promise<string | null>
 }
 
 type Phase = 'result' | 'pre_match'
@@ -39,12 +45,19 @@ export default function InningsBreakFlow({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inn1EndedEarly = completedState.legalBalls < oversPerInnings * 6
+  // DLS state: only offered when innings 1 ended before the full allocation
+  const inn1OversUsed = Math.floor(completedState.legalBalls / 6)
+  const [useDls, setUseDls] = useState(false)
+  const [team2OversAllocated, setTeam2OversAllocated] = useState(inn1OversUsed)
   // Synchronous guard against double-tap — React state updates are async and
   // a fast second tap can slip through before the first re-render.
   const savingRef = useRef(false)
 
   // The server sets the target when innings 1 closes (runs + penalty runs + 1); fall back to runs + 1.
-  const effectiveTarget = target ?? completedState.totalRuns + 1
+  const standardTarget = target ?? completedState.totalRuns + 1
+  const effectiveTarget = useDls
+    ? dlsTarget(completedState.totalRuns, inn1OversUsed, team2OversAllocated)
+    : standardTarget
 
   async function handleResume() {
     if (!opener1 || !opener2 || !openingBowler || disabledReason) return
@@ -53,7 +66,8 @@ export default function InningsBreakFlow({
     setSaving(true)
     setError(null)
     try {
-      const failure = await onStartInnings2(opener1, opener2, openingBowler)
+      const failure = await onStartInnings2(opener1, opener2, openingBowler,
+        useDls ? { overs: team2OversAllocated, target: effectiveTarget } : null)
       if (failure) setError(failure)
     } finally {
       setSaving(false)
@@ -77,15 +91,39 @@ export default function InningsBreakFlow({
             {oversDisplay(completedState.legalBalls)} overs
           </div>
 
-          {/* DLS revision needs a server-side target write (not available in this version). */}
+          {/* DLS section — only appears when innings 1 ended before the full allocation */}
           {inn1EndedEarly && (
-            <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 16px', marginBottom: 16, fontSize: 12, color: 'var(--muted)' }}>
-              Innings ended early. DLS target revision is not available yet; the standard target applies.
+            <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', marginBottom: useDls ? 14 : 0 }}>
+                <input type="checkbox" checked={useDls} onChange={e => setUseDls(e.target.checked)} style={{ width: 16, height: 16, accentColor: 'var(--blue-mid)', cursor: 'pointer' }} />
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>Apply DLS method</span>
+              </label>
+              {useDls && (
+                <>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
+                    Team 1 batted {oversDisplay(completedState.legalBalls)} overs. How many overs will Team 2 face?
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <input
+                      type="number"
+                      min={1}
+                      max={oversPerInnings}
+                      value={team2OversAllocated}
+                      onChange={e => setTeam2OversAllocated(Math.max(1, Math.min(oversPerInnings, Number(e.target.value))))}
+                      style={{ width: 72, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 16, textAlign: 'center' }}
+                    />
+                    <span style={{ color: 'var(--muted)', fontSize: 13 }}>overs</span>
+                  </div>
+                  <div style={{ marginTop: 10, fontSize: 13 }}>
+                    DLS target: <strong style={{ color: 'var(--gold)', fontSize: 17 }}>{dlsTarget(completedState.totalRuns, inn1OversUsed, team2OversAllocated)}</strong>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
           <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 28, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 13, color: 'var(--muted)' }}>Target to win</span>
+            <span style={{ fontSize: 13, color: 'var(--muted)' }}>{useDls ? 'DLS target to win' : 'Target to win'}</span>
             <span style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 900, color: 'var(--gold)' }}>{effectiveTarget}</span>
           </div>
 

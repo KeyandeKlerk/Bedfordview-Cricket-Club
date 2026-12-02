@@ -79,9 +79,12 @@ export function toScorerPlayer(p: ScorerMatchPlayer): MatchPlayer {
   }
 }
 
-/** One side's start_match / amend_match_setup payload from the (draft or server) XI, in batting order. */
-export function xiFor(players: MatchPlayer[], side: 'home' | 'away'): XiInput {
-  return players
+/**
+ * One side's start_match / amend_match_setup payload from the (draft or server) XI, in batting order;
+ * `{short_side: true, players}` when the side plays short (2 to xi_size players).
+ */
+export function xiFor(players: MatchPlayer[], side: 'home' | 'away', shortSide = false): XiInput {
+  const entries = players
     .filter((p) => p.side === side)
     .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
     .map((p, i): XiEntry => ({
@@ -90,6 +93,7 @@ export function xiFor(players: MatchPlayer[], side: 'home' | 'away'): XiInput {
       is_keeper: p.is_keeper,
       batting_order: p.batting_position ?? i + 1,
     }))
+  return shortSide ? { short_side: true, players: entries } : entries
 }
 
 /** Maps a (draft) match player id to the server row in the same slot (side + batting order). */

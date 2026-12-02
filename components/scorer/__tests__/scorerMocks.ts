@@ -34,7 +34,10 @@ export const scoring = {
   completeMatch: vi.fn(async () => ({ result_text: 'BCC won by 10 runs' })),
   abandonMatch: vi.fn(async () => undefined),
   awardPenaltyRuns: vi.fn(async () => undefined),
-  getScoringSetup: vi.fn(async () => ({ innings: [], players: [] })),
+  getScoringSetup: vi.fn(async () => ({ innings: [] as unknown[], players: [] as unknown[] })),
+  myPendingHandover: vi.fn(async () => false),
+  listScorers: vi.fn(async () => [] as { user_id: string; display_name: string }[]),
+  reviseInnings: vi.fn(async () => undefined),
 }
 
 export const queue = {
@@ -48,6 +51,7 @@ export const queue = {
 
 export const cricket = {
   getAllMatchBalls: vi.fn(async () => [] as unknown[]),
+  getInningsStates: vi.fn(async () => [] as unknown[]),
   subscribeMatch: vi.fn(() => () => undefined),
 }
 
@@ -66,6 +70,8 @@ export function resetScorerMocks() {
   scoring.releaseLock.mockImplementation(async () => undefined)
   scoring.acceptHandover.mockImplementation(async () => ({ held: true as const, expires_at: '' }))
   scoring.getScoringStatus.mockImplementation(async () => null)
+  scoring.myPendingHandover.mockImplementation(async () => false)
+  scoring.getScoringSetup.mockImplementation(async () => ({ innings: [], players: [] }))
   scoring.recordBall.mockImplementation(async (_db: unknown, ball: Record<string, unknown>, expected: number) => ({
     ...ball, match_id: 'match-1', sequence_number: expected, over_number: 0, ball_in_over: 0, created_at: '',
   }))

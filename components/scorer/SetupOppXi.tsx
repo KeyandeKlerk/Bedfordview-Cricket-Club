@@ -10,15 +10,21 @@ interface Props {
   /** Current names (batting order) when re-entering setup. */
   initialNames?: string[]
   /** Setup is client-side: the XI is sent with the toss by start_match (or amend_match_setup) at the end. */
-  onComplete: (drafts: MatchPlayer[]) => void
+  /** shortSide: the side plays with fewer than xi_size (start_match {short_side: true}). */
+  onComplete: (drafts: MatchPlayer[], shortSide: boolean) => void
+  /** Re-entering setup for a side already sent as short. */
+  initialShortSide?: boolean
 }
 
-export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames, onComplete }: Props) {
+export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames, initialShortSide = false, onComplete }: Props) {
   const [names, setNames] = useState<string[]>(() =>
     initialNames?.length ? initialNames : Array.from({ length: xiSize }, () => ''))
   const [error, setError]   = useState<string | null>(null)
+  const [shortSide, setShortSide] = useState(initialShortSide)
 
   const filled = names.filter(n => n.trim())
+  // A full side is exactly xi_size; a short side 2 to xi_size (never more).
+  const countOk = shortSide ? filled.length >= 2 && filled.length <= xiSize : filled.length === xiSize
 
   function updateName(i: number, val: string) {
     setNames(prev => prev.map((n, idx) => idx === i ? val : n))
@@ -28,7 +34,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames
   function removeRow(i: number) { setNames(prev => prev.filter((_, idx) => idx !== i)) }
 
   function handleConfirm() {
-    if (filled.length !== xiSize) { setError(`Enter exactly ${xiSize} player names (${filled.length} entered).`); return }
+    if (!countOk) { setError(shortSide ? `Enter 2 to ${xiSize} player names (${filled.length} entered).` : `Enter exactly ${xiSize} player names (${filled.length} entered).`); return }
     if (filled.some(n => n.trim().length > 100)) { setError('Names can be at most 100 characters.'); return }
     setError(null)
     onComplete(filled.map((name, i) => ({
@@ -41,7 +47,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames
       actual_batting_position: null,
       is_captain: false,
       is_keeper: false,
-    })))
+    })), shortSide)
   }
 
   return (
@@ -79,10 +85,16 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames
         ))}
       </div>
 
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--muted)', marginBottom: 12, cursor: 'pointer' }}>
+        <input type="checkbox" data-testid="short-side" checked={shortSide} onChange={e => { setShortSide(e.target.checked); setError(null) }}
+          style={{ accentColor: 'var(--lime)', width: 18, height: 18 }} />
+        Short side (fewer than {xiSize} players, at least 2)
+      </label>
+
       <button className="btn btn-ghost" onClick={addRow} style={{ fontSize: 13, marginBottom: 20 }}>+ Add player</button>
 
       {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
-      <button className="btn btn-primary" disabled={filled.length !== xiSize}
+      <button className="btn btn-primary" disabled={!countOk}
         style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16 }}
         onClick={handleConfirm}>
         {`Confirm (${filled.length}/${xiSize}) →`}

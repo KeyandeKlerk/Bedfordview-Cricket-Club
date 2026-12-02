@@ -19,10 +19,13 @@ interface Props {
   /** Current XI (player ids in batting order) when re-entering setup; else the coach's selection. */
   initialPlayerIds?: string[]
   /** Setup is client-side: the XI is sent with the toss by start_match (or amend_match_setup) at the end. */
-  onComplete: (drafts: MatchPlayer[]) => void
+  /** shortSide: the side plays with fewer than xi_size (start_match {short_side: true}). */
+  onComplete: (drafts: MatchPlayer[], shortSide: boolean) => void
+  /** Re-entering setup for a side already sent as short. */
+  initialShortSide?: boolean
 }
 
-export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize = 11, initialPlayerIds, onComplete }: Props) {
+export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize = 11, initialPlayerIds, initialShortSide = false, onComplete }: Props) {
   const isPrePopulated = !initialPlayerIds?.length && availablePlayers.some(p => p._preselected)
 
   const initialSelected = new Set(
@@ -36,7 +39,10 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
 
   const [search, setSearch]     = useState('')
   const [selected, setSelected] = useState<Set<string>>(initialSelected)
-    const [error, setError]       = useState<string | null>(null)
+  const [error, setError]       = useState<string | null>(null)
+  const [shortSide, setShortSide] = useState(initialShortSide)
+  // A full side is exactly xi_size; a short side 2 to xi_size (never more).
+  const countOk = shortSide ? selected.size >= 2 && selected.size <= xiSize : selected.size === xiSize
 
   const filtered = availablePlayers.filter(p =>
     `${p.first_name} ${p.last_name}`.toLowerCase().includes(search.toLowerCase())
@@ -51,7 +57,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
   }
 
   function handleConfirm() {
-    if (selected.size !== xiSize) { setError(`Select exactly ${xiSize} players (${selected.size} selected).`); return }
+    if (!countOk) { setError(shortSide ? `Select 2 to ${xiSize} players (${selected.size} selected).` : `Select exactly ${xiSize} players (${selected.size} selected).`); return }
     setError(null)
 
     // Batting order: the current XI / coach's order first, then players added here in the order picked.
@@ -73,7 +79,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
       actual_batting_position: null,
       is_captain: false,
       is_keeper: false,
-    })))
+    })), shortSide)
   }
 
   return (
@@ -92,6 +98,12 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
           Pre-selected from coach&apos;s XI. Uncheck a player to replace them.
         </p>
       )}
+
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--muted)', marginBottom: 12, cursor: 'pointer' }}>
+        <input type="checkbox" data-testid="short-side" checked={shortSide} onChange={e => { setShortSide(e.target.checked); setError(null) }}
+          style={{ accentColor: 'var(--lime)', width: 18, height: 18 }} />
+        Short side (fewer than {xiSize} players, at least 2)
+      </label>
 
       <input
         className="input"
@@ -122,7 +134,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
       </div>
 
       {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
-      <button className="btn btn-primary" disabled={selected.size !== xiSize}
+      <button className="btn btn-primary" disabled={!countOk}
         style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16 }}
         onClick={handleConfirm}>
         {`Confirm Squad (${selected.size}/${xiSize}) →`}

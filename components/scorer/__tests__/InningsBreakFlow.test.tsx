@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import InningsBreakFlow from '../InningsBreakFlow'
 import type { InningsState, MatchPlayer } from '@/lib/cricket/types'
+import { dlsTarget } from '@/lib/cricket/dls'
 
 // InningsBreakFlow has no I/O of its own: ScorerShell's onStartInnings2 calls start_innings. The chase target
 // is set by the server when innings 1 closes (end_innings) and passed in as `target`.
@@ -46,7 +47,7 @@ function makeState(overrides: Partial<InningsState> = {}): InningsState {
 const NAME_MAP: Record<string, string> = { b1: 'Batter One', b2: 'Batter Two', b3: 'Batter Three', bwl1: 'Bowler One' }
 
 function renderFlow(props: Partial<React.ComponentProps<typeof InningsBreakFlow>> = {}) {
-  const onStartInnings2 = vi.fn((..._args: string[]) => Promise.resolve(null as string | null))
+  const onStartInnings2 = vi.fn((_o1: string, _o2: string, _b: string, _dls: { overs: number; target: number } | null) => Promise.resolve(null as string | null))
   render(
     <InningsBreakFlow
       completedState={makeState()}
@@ -90,15 +91,24 @@ describe('Target display', () => {
     expect(screen.getByText('151')).toBeInTheDocument()
   })
 
-  it('offers no DLS revision (no server support yet) and says so when innings 1 ended early', () => {
+  it('offers DLS when innings 1 ended before the full allocation', () => {
     renderFlow({ completedState: makeState({ legalBalls: 90 }), oversPerInnings: 20 })
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(screen.getByText(/DLS target revision is not available yet/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).toBeInTheDocument()
+    expect(screen.getByText('Apply DLS method')).toBeInTheDocument()
   })
 
-  it('shows no DLS note when innings 1 used all scheduled overs', () => {
+  it('does NOT offer DLS when innings 1 used all scheduled overs', () => {
     renderFlow({ completedState: makeState({ legalBalls: 120 }), oversPerInnings: 20 })
-    expect(screen.queryByText(/DLS target revision/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('DLS on: overs default to team 1 overs and the DLS target replaces score + 1', () => {
+    renderFlow({ completedState: makeState({ legalBalls: 90, totalRuns: 150 }), oversPerInnings: 20 })
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.getByText('DLS target to win')).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton')).toHaveValue(15)
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '10' } })
+    expect(screen.getAllByText(String(dlsTarget(150, 15, 10))).length).toBeGreaterThan(0)
   })
 })
 
@@ -127,7 +137,18 @@ describe('Pre-match phase', () => {
       fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i }))
     })
     expect(onStartInnings2).toHaveBeenCalledOnce()
-    expect(onStartInnings2).toHaveBeenCalledWith('b1', 'b2', 'bwl1')
+    expect(onStartInnings2).toHaveBeenCalledWith('b1', 'b2', 'bwl1', null)
+  })
+
+  it('with DLS, Start Scoring passes the revised overs and DLS target', async () => {
+    const { onStartInnings2 } = renderFlow({ completedState: makeState({ legalBalls: 90, totalRuns: 150 }), oversPerInnings: 20 })
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '10' } })
+    await pickOpenersAndBowler()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i }))
+    })
+    expect(onStartInnings2).toHaveBeenCalledWith('b1', 'b2', 'bwl1', { overs: 10, target: dlsTarget(150, 15, 10) })
   })
 
   it('shows the error returned by onStartInnings2', async () => {
