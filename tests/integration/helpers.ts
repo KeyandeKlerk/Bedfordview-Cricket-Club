@@ -46,3 +46,17 @@ export async function signInAs(persona: Persona): Promise<Db> {
   if (error) throw new Error(`signInAs(${persona}): ${error.message}`)
   return db
 }
+
+/** Anon client that sends fixed request headers (e.g. a client-IP header for rate-limit tests). */
+export function anonDbWithHeaders(headers: Record<string, string>): Db {
+  const e = env()
+  return createClient<Database>(e.url, e.anon, { ...opts, global: { headers } })
+}
+
+/** Populates process.env so `createAdminDb()` (lib/supabase/admin.ts) works in integration tests. */
+export function loadAdminEnv(): void {
+  const e = env()
+  process.env.NEXT_PUBLIC_SUPABASE_URL ??= e.url
+  process.env.SUPABASE_SERVICE_ROLE_KEY ??= e.service
+  process.env.NEXT_PUBLIC_SITE_URL ??= 'http://localhost:3000'
+}

@@ -1,22 +1,20 @@
-type SupabaseLike = {
-  storage: {
-    from: (bucket: string) => {
-      upload: (path: string, blob: Blob) => Promise<{ error: { message: string } | null }>
-      getPublicUrl: (path: string) => { data: { publicUrl: string } }
-    }
-  }
-}
+import { uploadImage } from '@/lib/db/content'
+import type { Db } from '@/lib/db/types'
 
+/**
+ * @deprecated Upload helpers moved to `uploadImage` in lib/db/content.ts. This shim keeps the
+ * not-yet-migrated news editor compiling until Task 15 removes it.
+ */
 export async function uploadNewsImage(
-  supabaseClient: SupabaseLike,
+  db: Db,
   blob: Blob,
-  userId: string,
+  _userId: string,
   extension: string = 'jpg'
 ): Promise<{ url: string | null; error: string | null }> {
-  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`
-  const bucket = supabaseClient.storage.from('news-images')
-  const { error } = await bucket.upload(path, blob)
-  if (error) return { url: null, error: error.message }
-  const { data } = bucket.getPublicUrl(path)
-  return { url: data.publicUrl, error: null }
+  void extension
+  try {
+    return { url: await uploadImage(db, 'news-images', blob), error: null }
+  } catch (e) {
+    return { url: null, error: e instanceof Error ? e.message : 'Upload failed' }
+  }
 }

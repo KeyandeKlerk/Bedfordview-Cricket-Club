@@ -9,8 +9,14 @@ import {
 
 async function fixtureInput() {
   const db = anonDb()
-  const [season] = await listSeasons(db)
-  const [competition] = await listCompetitions(db, { seasonId: season.id })
+  // Other suites create empty future seasons, so pick the first season that has a competition.
+  let season: Awaited<ReturnType<typeof listSeasons>>[number] | undefined
+  let competition: Awaited<ReturnType<typeof listCompetitions>>[number] | undefined
+  for (const s of await listSeasons(db)) {
+    const [c] = await listCompetitions(db, { seasonId: s.id })
+    if (c) { season = s; competition = c; break }
+  }
+  if (!season || !competition) throw new Error('no seeded season with a competition')
   const [opponent] = await listOpponents(db)
   const [ground] = await listGrounds(db)
   return {
