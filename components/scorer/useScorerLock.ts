@@ -26,11 +26,19 @@ function serial<T>(op: () => Promise<T>): Promise<T> {
   return p
 }
 
+// Mounted scorer pages per match (this tab). An acquire that settles after its page unmounted releases the lock
+// only when no other page of the match is mounted (a StrictMode / fast remount re-acquires with the same session).
+const mounted = new Map<string, number>()
+
 /**
  * The scoring lock for one match (spec §7.6): acquire on mount with the per-tab session id, renew every 30 s,
  * release on `pagehide` and unmount (re-acquire when the page comes back from the bfcache). LOCK_HELD →
- * `held_by_other` with the holder's name; NOT_LOCK_HOLDER (from a renew, or reported by a write through
- * `markLost`) → `lost`, and the holder's name is looked up.
+ * `held_by_other` with the holder's name.
+ *
+ * NOT_LOCK_HOLDER does not by itself mean another scorer took over: after more than 2 minutes without a heartbeat
+ * (offline, sleeping phone) assert_lock_holder rejects the session, yet renew_scoring_lock still revives an expired
+ * lock nobody else took. So `markLost` (from a renew, a write or the queue) first tries `revive` — renew, then
+ * acquire — and only drops to `lost` (looking up the holder) when that fails.
  */
 export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
   const [state, setState] = useState<LockState>({ status: enabled ? 'acquiring' : 'disabled', holder: null })
@@ -50,20 +58,72 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     }
   }, [db, matchId])
 
-  const markLost = useCallback(() => {
-    if (!heldRef.current && state.status === 'lost') return
+  const lockHeldBy = useCallback((detail: string | undefined, status: 'held_by_other' | 'lost') => {
     heldRef.current = false
-    setState({ status: 'lost', holder: null })
-    void holderName().then((holder) => setState((s) => (s.status === 'lost' ? { ...s, holder } : s)))
-  }, [holderName, state.status])
+    const named = detail?.match(/ by (.+)\.$/)?.[1] ?? null
+    setState({ status, holder: named })
+    if (!named) void holderName().then((holder) => setState((s) => (s.status === status ? { ...s, holder } : s)))
+  }, [holderName])
+
+  /**
+   * Re-establish this session's lock: renew (revives an expired lock nobody took), else acquire (the reaper
+   * removed it). True when held. A network failure leaves the state alone (still held as far as we know).
+   */
+  const revive = useCallback(async (): Promise<boolean> => {
+    const sid = sessionId()
+    try {
+      await serial(() => renewLock(db, matchId, sid))
+      heldRef.current = true
+      setState({ status: 'held', holder: null })
+      return true
+    } catch (raw) {
+      const e = toDbError(raw)
+      if (e.code !== 'NOT_LOCK_HOLDER') return heldRef.current
+    }
+    try {
+      await serial(() => acquireLock(db, matchId, sid))
+      heldRef.current = true
+      setState({ status: 'held', holder: null })
+      return true
+    } catch (raw) {
+      const e = toDbError(raw)
+      if (e.code === 'LOCK_HELD') lockHeldBy(e.detail, 'lost')
+      else if (e.code !== 'UNKNOWN') { heldRef.current = false; setState({ status: 'lost', holder: null }) }
+      return false
+    }
+  }, [db, matchId, sessionId, lockHeldBy])
+
+  // One revive at a time: concurrent NOT_LOCK_HOLDER reports (queue, renew, a write) share it.
+  const reviving = useRef<Promise<boolean> | null>(null)
+
+  /**
+   * A write, the queue or a renew got NOT_LOCK_HOLDER: try to revive the lock; only if that fails go read-only
+   * (`lost`, with the holder's name). Resolves true when the lock is held again (the caller may retry).
+   */
+  const markLost = useCallback((): Promise<boolean> => {
+    if (!reviving.current) {
+      reviving.current = revive().then((held) => {
+        if (!held) {
+          heldRef.current = false
+          setState((s) => (s.status === 'lost' ? s : { status: 'lost', holder: null }))
+          void holderName().then((holder) => setState((s) => (s.status === 'lost' && !s.holder ? { ...s, holder } : s)))
+        }
+        return held
+      }).finally(() => { reviving.current = null })
+    }
+    return reviving.current
+  }, [revive, holderName])
 
   const acquire = useCallback(async (isCancelled: () => boolean = () => false): Promise<boolean> => {
     const sid = sessionId()
     try {
       await serial(() => acquireLock(db, matchId, sid))
-      // Unmounted meanwhile: no release here — a remount (React StrictMode, fast navigation) re-acquires with
-      // the same per-tab session, and a release queued now would land after it. An abandoned lock expires in 2 min.
-      if (isCancelled()) return false
+      if (isCancelled()) {
+        // Unmounted meanwhile. If another page of this match is mounted (StrictMode / fast remount: same session)
+        // it holds the lock now, so leave it; otherwise release it rather than leave it held for 2 minutes.
+        if (!mounted.get(matchId)) void serial(() => releaseLock(db, matchId, sid)).catch(() => undefined)
+        return false
+      }
       heldRef.current = true
       setState({ status: 'held', holder: null })
       return true
@@ -71,15 +131,13 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
       if (isCancelled()) return false
       const e = toDbError(raw)
       if (e.code === 'LOCK_HELD') {
-        const named = e.detail?.match(/ by (.+)\.$/)?.[1] ?? null
-        setState({ status: 'held_by_other', holder: named })
-        if (!named) void holderName().then((holder) => setState((s) => (s.status === 'held_by_other' ? { ...s, holder } : s)))
+        lockHeldBy(e.detail, 'held_by_other')
       } else {
         setState({ status: 'error', holder: null, message: e.message })
       }
       return false
     }
-  }, [db, matchId, sessionId, holderName])
+  }, [db, matchId, sessionId, lockHeldBy])
 
   /** "Request handover": take the lock if the holder has handed it to this user. */
   const acceptHandover = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
@@ -110,6 +168,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
+    mounted.set(matchId, (mounted.get(matchId) ?? 0) + 1)
     // acquire sets state only after the RPC settles (subscribing to an external system).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void acquire(() => cancelled)
@@ -118,11 +177,14 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
       if (!heldRef.current) return
       const sid = sessionId()
       serial(() => renewLock(db, matchId, sid)).catch((raw) => {
-        if (heldRef.current && isDbError(toDbError(raw), 'NOT_LOCK_HOLDER')) markLostRef.current()
+        if (heldRef.current && isDbError(toDbError(raw), 'NOT_LOCK_HOLDER')) void markLostRef.current()
         // other failures (offline): keep trying; the lock lasts 2 minutes without a heartbeat
       })
     }, RENEW_MS)
 
+    // Best effort: the browser may cancel this request while the page unloads. The fallback is the server's 2-minute
+    // lock expiry (and the reaper), and a re-opened tab keeps its sessionStorage session id, so its acquire takes
+    // the same session's lock back immediately.
     const release = () => {
       if (!heldRef.current) return
       heldRef.current = false
@@ -136,6 +198,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     window.addEventListener('pageshow', onPageShow)
     return () => {
       cancelled = true
+      mounted.set(matchId, (mounted.get(matchId) ?? 1) - 1)
       clearInterval(timer)
       window.removeEventListener('pagehide', release)
       window.removeEventListener('pageshow', onPageShow)
@@ -144,11 +207,18 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, db, matchId])
 
+  // Unmount flag for acquires started outside the mount effect ("Try again").
+  const unmountedRef = useRef(false)
+  useEffect(() => {
+    unmountedRef.current = false
+    return () => { unmountedRef.current = true }
+  }, [])
+
   /** "Try again" after LOCK_HELD / a lost lock (e.g. the holder's lock expired). */
   const retry = useCallback(() => {
     setState((s) => ({ ...s, status: 'acquiring' }))
-    return acquire()
+    return acquire(() => unmountedRef.current)
   }, [acquire])
 
-  return { ...state, sessionId, markLost, acquire: retry, acceptHandover, stop }
+  return { ...state, sessionId, markLost, revive, acquire: retry, acceptHandover, stop }
 }

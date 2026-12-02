@@ -337,9 +337,17 @@ function ScorerShellInner({
     setBalls([...server, ...pending].sort(bySeq))
   }, [db, match.id])
 
-  /** A write failed: NOT_LOCK_HOLDER drops to read-only; everything else is shown. */
+  /**
+   * A write failed and was not retried: NOT_LOCK_HOLDER means read-only only if the lock cannot be revived
+   * (markLost tries renew/acquire first); everything else is shown.
+   */
   const handleWriteError = useCallback((e: DbError, prefix = '') => {
-    if (isDbError(e, 'NOT_LOCK_HOLDER')) lockRef.current.markLost()
+    if (e.code === 'NOT_LOCK_HOLDER') {
+      void lockRef.current.markLost().then((held) => {
+        setError(held ? 'The scoring lock had lapsed and was renewed — please try again.' : prefix + e.message)
+      })
+      return
+    }
     setError(prefix + e.message)
   }, [])
 
@@ -376,6 +384,9 @@ function ScorerShellInner({
   const syncPendingAnnotationsRef = useRef(syncPendingAnnotations)
   useEffect(() => { syncPendingAnnotationsRef.current = syncPendingAnnotations }, [syncPendingAnnotations])
 
+  // Lets the flush's own lock-lost hook start a fresh flush once the lock is revived.
+  const reflushRef = useRef<() => void>(() => undefined)
+
   /**
    * Replays this match's queued balls (lib/offline/queue): never while read-only (lock not held, club
    * suspended) or while the queue needs attention. NOT_LOCK_HOLDER stops it and drops to read-only.
@@ -386,7 +397,8 @@ function ScorerShellInner({
     void flushQueue(db, match.id, lockRef.current.sessionId(), {
       onRecorded: (row) => { applyServerRow(row); void syncAnnotation(row) },
       onConflict: () => setAttention({ message: 'The scorebook on the server changed while balls were waiting to sync.', canRetry: true }),
-      onLockLost: () => lockRef.current.markLost(),
+      // NOT_LOCK_HOLDER: revive the lock (e.g. after a long outage) and carry on; read-only only if that fails.
+      onLockLost: () => { void lockRef.current.markLost().then((held) => { if (held) reflushRef.current() }) },
       onError: (e) => {
         if (isNetworkError(e)) return // still offline in practice: the balls stay queued
         const closed = e.code === 'INNINGS_NOT_IN_PROGRESS' || e.code === 'MATCH_COMPLETED' || e.code === 'NOT_FOUND'
@@ -400,7 +412,10 @@ function ScorerShellInner({
     }).catch(() => undefined).finally(() => void refreshPending())
   }, [db, match.id, applyServerRow, syncAnnotation, refreshPending])
   const flushRef = useRef(flush)
-  useEffect(() => { flushRef.current = flush }, [flush])
+  useEffect(() => {
+    flushRef.current = flush
+    reflushRef.current = flush
+  }, [flush])
 
   // Read-only because someone else holds the lock: watch for a handover offered to this user.
   useEffect(() => {
@@ -418,7 +433,13 @@ function ScorerShellInner({
 
   // Online/offline: flush when the connection returns.
   useEffect(() => {
-    const go  = () => { setOnline(true); flushRef.current() }
+    // After an outage the heartbeat may be over 2 minutes old: renew first (it revives an expired lock nobody took),
+    // so the replay is not refused as NOT_LOCK_HOLDER.
+    const go  = async () => {
+      setOnline(true)
+      if (lockRef.current.status === 'held' && !(await lockRef.current.revive())) return
+      flushRef.current()
+    }
     const off = () => setOnline(false)
     window.addEventListener('online',  go)
     window.addEventListener('offline', off)
@@ -547,8 +568,17 @@ function ScorerShellInner({
     try {
       return { ok: true, value: await fn() }
     } catch (raw) {
-      const e = toDbError(raw)
-      handleWriteError(e, prefix)
+      let e = toDbError(raw)
+      // A lapsed lock (long pause / outage) is revived and the write retried once.
+      if (e.code === 'NOT_LOCK_HOLDER' && (await lockRef.current.markLost())) {
+        try {
+          return { ok: true, value: await fn() }
+        } catch (again) {
+          e = toDbError(again)
+        }
+      }
+      if (e.code === 'NOT_LOCK_HOLDER') setError(prefix + e.message) // markLost already went read-only
+      else handleWriteError(e, prefix)
       return { ok: false, message: prefix + e.message }
     }
   }
@@ -656,7 +686,10 @@ function ScorerShellInner({
       </div>
     ) : null
 
-    return <>{lockBanner}{chip}</>
+    // Above the scorer's modals (z-index 1000), so the lock and sync actions stay reachable while one is open.
+    return (lockBanner || chip)
+      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{chip}</div>
+      : null
   }
 
   /** Read-only stand-in for the setup steps (another scorer holds the lock, or the club is suspended). */
@@ -1196,22 +1229,31 @@ function ScorerShellInner({
       let recorded = false
       let networkFailed = false
       if (online && queuedBefore === 0 && !attentionRef.current) {
-        try {
-          applyServerRow(await recordBall(db, input, expected, lock.sessionId()))
+        const tryRecord = async () => {
+          applyServerRow(await recordBall(db, input, expected, lockRef.current.sessionId()))
           recorded = true
+        }
+        try {
+          await tryRecord()
         } catch (raw) {
-          const e = toDbError(raw)
-          if (!isNetworkError(e)) {
-            dropOptimistic()
-            if (isDbError(e, 'SEQUENCE_CONFLICT')) {
-              void reloadBalls().catch(() => undefined)
-              setError(`${e.message} Please enter the ball again.`)
-            } else {
-              handleWriteError(e)
-            }
-            return
+          let e = toDbError(raw)
+          // A lapsed lock (heartbeat over 2 minutes old) is revived and the ball sent once more.
+          if (e.code === 'NOT_LOCK_HOLDER' && (await lockRef.current.markLost())) {
+            try { await tryRecord() } catch (again) { e = toDbError(again) }
           }
-          networkFailed = true
+          if (!recorded) {
+            if (!isNetworkError(e)) {
+              dropOptimistic()
+              if (e.code === 'SEQUENCE_CONFLICT') {
+                void reloadBalls().catch(() => undefined)
+                setError(`${e.message} Please enter the ball again.`)
+              } else {
+                setError(e.message) // NOT_LOCK_HOLDER here: markLost already went read-only
+              }
+              return
+            }
+            networkFailed = true
+          }
         }
       }
       if (!recorded) {
@@ -1823,13 +1865,15 @@ function ScorerShellInner({
                       Revise target (DLS)
                     </button>
                   )}
-                  <button onClick={() => { setShowHandover(true); setMatchOptionsSheet(null) }} disabled={!online}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                  {/* Unsynced balls would be stranded on this device once someone else holds the lock. */}
+                  <button onClick={() => { setShowHandover(true); setMatchOptionsSheet(null) }} disabled={!!onlineOnlyReason}
+                    title={onlineOnlyReason ?? undefined}
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: onlineOnlyReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600, opacity: onlineOnlyReason ? 0.4 : 1 }}>
                     Hand over scoring
                   </button>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--dim)', marginBottom: 16 }}>
-                  {onlineOnlyReason && <>Undo, corrections, overs/DLS revision, ending or declaring an innings and abandoning: {onlineOnlyReason}</>}
+                  {onlineOnlyReason && <>Undo, corrections, overs/DLS revision, handover, ending or declaring an innings and abandoning: {onlineOnlyReason}</>}
                 </div>
               </>
             )}
@@ -2212,6 +2256,14 @@ function ScorerShellInner({
                 }}
               >
                 Undo Last Ball
+              </button>
+              {/* Never trap the scorer (e.g. offline or balls to sync): close it; "End Innings →" stays on the pad. */}
+              <button
+                className="btn"
+                style={{ width: '100%', justifyContent: 'center', fontSize: 14, padding: '11px', background: 'transparent', border: 'none', color: 'var(--muted)' }}
+                onClick={() => setEndInningsBallId(null)}
+              >
+                Not yet
               </button>
             </div>
           </div>

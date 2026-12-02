@@ -4,7 +4,7 @@
  * lib/db/scoring, lib/offline/queue and lib/db/cricket are stubbed — these are pure UI tests.
  */
 import React from 'react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import ScorerShell from '../ScorerShell'
 import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
@@ -176,6 +176,10 @@ describe('scoring lock', () => {
   })
 
   it('lock_lost_pauses_and_goes_read_only (flush reports NOT_LOCK_HOLDER)', async () => {
+    // Taken over for real: renew is refused and the re-acquire finds another holder.
+    scoring.renewLock.mockRejectedValue(new DbError('NOT_LOCK_HOLDER'))
+    scoring.acquireLock.mockResolvedValueOnce({ held: true, expires_at: '' })
+      .mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
     queue.pendingCount.mockResolvedValue(2)
     scoring.getScoringStatus.mockResolvedValue({ match_id: 'match-1', scorer_display_name: 'Jane S.', since: '' })
     queue.flushQueue.mockImplementationOnce(async (_db: unknown, _m: string, _s: string, hooks: FlushHooks) => {
@@ -196,6 +200,10 @@ describe('scoring lock', () => {
   })
 
   it('lock_lost_pauses_and_goes_read_only (record_ball reports NOT_LOCK_HOLDER)', async () => {
+    // Taken over for real: renew is refused and the re-acquire finds another holder.
+    scoring.renewLock.mockRejectedValue(new DbError('NOT_LOCK_HOLDER'))
+    scoring.acquireLock.mockResolvedValueOnce({ held: true, expires_at: '' })
+      .mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
     scoring.recordBall.mockRejectedValueOnce(new DbError('NOT_LOCK_HOLDER'))
     await renderShell()
     await act(async () => { fireEvent.click(runButton(1)) })
@@ -204,6 +212,56 @@ describe('scoring lock', () => {
     expect(runButton(2)).toBeDisabled()
     // The refused ball is not queued for replay.
     expect(queue.enqueueBall).not.toHaveBeenCalled()
+  })
+
+  it('long outage: on reconnect the lock is renewed before the queue flushes, and nothing goes read-only', async () => {
+    setOnline(false)
+    await renderShell()
+    queue.pendingCount.mockResolvedValue(2)
+    queue.flushQueue.mockClear()
+    scoring.renewLock.mockClear()
+    const order: string[] = []
+    scoring.renewLock.mockImplementationOnce(async () => { order.push('renew'); return { held: true, expires_at: '' } })
+    queue.flushQueue.mockImplementationOnce(async () => { order.push('flush'); return 'done' })
+    setOnline(true)
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(order).toEqual(['renew', 'flush']))
+    expect(screen.queryByTestId('lock-banner')).not.toBeInTheDocument()
+  })
+
+  it('a replay refused as NOT_LOCK_HOLDER after an outage revives the lock and flushes again', async () => {
+    queue.pendingCount.mockResolvedValue(2)
+    queue.flushQueue.mockImplementationOnce(async (_db: unknown, _m: string, _s: string, hooks: FlushHooks) => {
+      hooks.onLockLost()
+      return 'paused'
+    })
+    await renderShell()
+    await waitFor(() => expect(queue.flushQueue).toHaveBeenCalledTimes(2))
+    expect(scoring.renewLock).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
+    expect(screen.queryByTestId('lock-banner')).not.toBeInTheDocument()
+    expect(screen.getByText('WICKET').closest('button')).not.toBeDisabled()
+  })
+
+  it('a ball refused as NOT_LOCK_HOLDER is re-sent after the lock is revived', async () => {
+    scoring.recordBall.mockRejectedValueOnce(new DbError('NOT_LOCK_HOLDER'))
+    await renderShell()
+    await act(async () => { fireEvent.click(runButton(1)) })
+    expect(scoring.renewLock).toHaveBeenCalled()
+    expect(scoring.recordBall).toHaveBeenCalledTimes(2)
+    expect(scoring.recordBall.mock.calls[1][2]).toBe(4)
+    expect(screen.queryByTestId('lock-banner')).not.toBeInTheDocument()
+  })
+
+  it('on reconnect, renew refused and another holder (LOCK_HELD) → read-only with the holder', async () => {
+    setOnline(false)
+    await renderShell()
+    scoring.renewLock.mockRejectedValueOnce(new DbError('NOT_LOCK_HOLDER'))
+    scoring.acquireLock.mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
+    queue.flushQueue.mockClear()
+    setOnline(true)
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(await screen.findByText(/You are now in read-only mode\. Now scoring: Jane S\./)).toBeInTheDocument()
+    expect(queue.flushQueue).not.toHaveBeenCalled()
   })
 
   it('a suspended club takes no lock and disables writes', async () => {
@@ -460,5 +518,90 @@ describe('setup', () => {
     expect(Array.isArray(away)).toBe(true)
     expect(away).toHaveLength(11)
     expect([toss, decision]).toEqual(['home', 'bat'])
+  })
+})
+
+// ── Review fixes: handover gating, end-of-innings dialog, sequence chaining ───
+
+describe('review fixes', () => {
+  it('Hand over scoring is disabled while balls are unsynced', async () => {
+    queue.pendingCount.mockResolvedValue(1)
+    await renderShell()
+    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
+    const handover = screen.getByRole('button', { name: 'Hand over scoring' })
+    expect(handover).toBeDisabled()
+    expect(handover).toHaveAttribute('title', 'Sync the 1 unsynced ball first.')
+  })
+
+  it('the end-of-innings dialog can be closed with "Not yet"', async () => {
+    // 2-over match: 11 legal balls already, the 12th ends the innings.
+    const balls = Array.from({ length: 11 }, (_, i) => makeBall(i + 1, i % 6, {
+      over_number: Math.floor(i / 6), bowler_id: i < 6 ? 'mp12' : 'mp13',
+    }))
+    await act(async () => {
+      render(<ScorerShell match={{ ...MATCH, overs_per_innings: 2 }} innings={INNINGS} initialBalls={balls} allPlayers={PLAYERS} availablePlayers={[]} />)
+    })
+    await act(async () => { fireEvent.click(runButton(0)) })
+    expect(screen.getByText('Innings Over?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Not yet' }))
+    expect(screen.queryByText('Innings Over?')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /End Innings →/ })).toBeInTheDocument()
+  })
+
+  it('expected sequence chains across queued balls (offline)', async () => {
+    setOnline(false)
+    // The run pad ignores taps within 400 ms of each other: step the clock between taps.
+    let t = Date.now()
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000))
+    onTestFinished(() => now.mockRestore())
+    await renderShell()
+    await act(async () => { fireEvent.click(runButton(1)) })
+    await act(async () => { fireEvent.click(runButton(2)) })
+    await act(async () => { fireEvent.click(runButton(0)) })
+    expect(queue.enqueueBall.mock.calls.map((c) => (c[0] as { expectedSequence: number }).expectedSequence)).toEqual([4, 5, 6])
+  })
+
+  it('online but the queue is not empty: the ball is queued behind it and the queue flushes', async () => {
+    await renderShell()
+    queue.pendingCount.mockResolvedValue(1)
+    queue.flushQueue.mockClear()
+    await act(async () => { fireEvent.click(runButton(1)) })
+    expect(scoring.recordBall).not.toHaveBeenCalled()
+    expect(queue.enqueueBall).toHaveBeenCalledWith(expect.objectContaining({ expectedSequence: 4 }))
+    expect(queue.flushQueue).toHaveBeenCalled()
+  })
+
+  it('after undo the next ball expects the undone sequence again', async () => {
+    scoring.undoLastBall.mockResolvedValueOnce('ball-3')
+    await renderShell()
+    fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /confirm undo/i })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
+    expect(scoring.recordBall.mock.calls.at(-1)?.[2]).toBe(3)
+  })
+
+  it('a new innings restarts the expected sequence at 1', async () => {
+    scoring.startInnings.mockResolvedValueOnce('innings-2')
+    scoring.getScoringSetup.mockResolvedValue({ innings: [
+      { id: 'innings-1', match_id: 'match-1', innings_number: 1, batting_side: 'home', status: 'completed', target: null, bonus_runs: 0, is_dls: false, total_overs_override: null, opening_striker_id: null, opening_non_striker_id: null, opening_bowler_id: null },
+      { id: 'innings-2', match_id: 'match-1', innings_number: 2, batting_side: 'away', status: 'in_progress', target: 5, bonus_runs: 0, is_dls: false, total_overs_override: null, opening_striker_id: 'mp12', opening_non_striker_id: 'mp13', opening_bowler_id: 'mp1' },
+    ], players: [] })
+    await act(async () => {
+      render(<ScorerShell match={{ ...MATCH, status: 'innings_break' }}
+        innings={{ ...INNINGS, status: 'completed' }}
+        nextInnings={{ id: 'innings-2', innings_number: 2, batting_side: 'away', status: 'pending', target: 5, bonus_runs: 0, is_dls: false }}
+        initialBalls={BALLS} allPlayers={PLAYERS} availablePlayers={[]} />)
+    })
+    fireEvent.click(screen.getByText('Set Up Innings 2 →'))
+    for (const [label, title, pick] of [['Select Opening Batter 1…', 'Select Next Batter', 0], ['Select Opening Batter 2…', 'Select Next Batter', 0], ['Select Opening Bowler…', 'Select Bowler', 0]] as const) {
+      fireEvent.click(screen.getByText(label))
+      const panel = screen.getByText(title).parentElement!
+      fireEvent.click(Array.from(panel.querySelectorAll('button')).filter(b => !b.disabled && b.textContent !== 'Cancel')[pick])
+    }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
+    const last = scoring.recordBall.mock.calls.at(-1)!
+    expect((last[1] as { innings_id: string }).innings_id).toBe('innings-2')
+    expect(last[2]).toBe(1)
   })
 })
