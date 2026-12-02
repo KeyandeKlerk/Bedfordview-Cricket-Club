@@ -1189,6 +1189,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"list_scorers":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "display_name": string,"user_id": string
+            }[]
+                           },
 "mark_notifications_read":
 { Args: { "ids": (string)[] }; Returns: number
                            },
@@ -1197,6 +1202,9 @@ isOneToOne: false
                            },
 "my_capabilities":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["capability"])[]
+                           },
+"my_pending_handover":
+{ Args: { "match_id": string }; Returns: boolean
                            },
 "record_ball":
 { Args: { "ball": Json,"expected_sequence": number,"session_id": string }; Returns: {
@@ -1255,6 +1263,9 @@ isOneToOne: false
                            },
 "review_claim":
 { Args: { "approve": boolean,"claim_id": string,"note": string }; Returns: undefined
+                           },
+"revise_innings":
+{ Args: { "innings_id": string,"is_dls"?: boolean,"overs"?: number,"session_id"?: string,"target"?: number }; Returns: undefined
                            },
 "revoke_role":
 { Args: { "role": Database["public"]['Enums']["capability"],"user_id": string }; Returns: undefined

@@ -364,12 +364,14 @@ $$;
 --   get_order_by_token: a read (its only write is the rate-limit counter).
 --   my_capabilities: a read (has no _impl; listed for completeness).
 --   list_audit_events: an admin read.
+--   list_scorers, my_pending_handover: scorer reads (handover).
 create function tests.suspension_exempt_rpcs()
 returns text[]
 language sql
 immutable
 as $$
-  select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events']::text[];
+  select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events',
+               'list_scorers','my_pending_handover']::text[];
 $$;
 
 create function tests.write_rpcs()
@@ -424,6 +426,7 @@ as $$
     when 'release_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'renew_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'request_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
+    when 'revise_innings' then $a$gen_random_uuid(), 10, null::int, false, gen_random_uuid()$a$
     when 'review_claim' then $a$gen_random_uuid(), true, 'note'$a$
     when 'revoke_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$

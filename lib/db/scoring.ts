@@ -67,6 +67,18 @@ export async function acceptHandover(db: Db, matchId: string, sessionId: string)
   return unwrap(await db.rpc('accept_handover', { match_id: matchId, session_id: sessionId })) as LockGrant
 }
 
+export type ScorerCandidate = { user_id: string; display_name: string }
+
+/** Users scoring can be handed over to (scorer or admin), with display names; caller must be scorer/coach/admin. */
+export async function listScorers(db: Db): Promise<ScorerCandidate[]> {
+  return unwrap(await db.rpc('list_scorers')) as ScorerCandidate[]
+}
+
+/** True when the lock holder has offered this match to the caller (accept_handover will succeed). */
+export async function myPendingHandover(db: Db, matchId: string): Promise<boolean> {
+  return unwrap(await db.rpc('my_pending_handover', { match_id: matchId })) === true
+}
+
 /** Who is scoring (display name, since); null when no live lock. */
 export async function getScoringStatus(db: Db, matchId: string): Promise<ScoringStatus | null> {
   return unwrap(await db.from('match_scoring_status').select('match_id, scorer_display_name, since').eq('match_id', matchId).maybeSingle())
@@ -129,6 +141,18 @@ export function conflictCurrentMax(e: unknown): number | null {
 /** record_ball refused a replay of an undone ball id (INVALID_BALL, reason UNDONE). */
 export function isUndoneBall(e: unknown): boolean {
   return isDbError(e, 'INVALID_BALL') && (e as DbError).detail?.startsWith('UNDONE:') === true
+}
+
+/**
+ * Lock holder: revise a live or pending innings. `overs` sets total_overs_override (not below overs started);
+ * `target` sets the target with `isDls`. Omitted values are left unchanged.
+ */
+export async function reviseInnings(
+  db: Db, inningsId: string, revision: { overs?: number; target?: number; isDls?: boolean }, sessionId: string,
+): Promise<void> {
+  unwrap(await db.rpc('revise_innings', {
+    innings_id: inningsId, overs: revision.overs, target: revision.target, is_dls: revision.isDls ?? false, session_id: sessionId,
+  }))
 }
 
 // ── innings / match end ─────────────────────────────────────────────────────

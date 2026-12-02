@@ -9,6 +9,7 @@ import { listSquad } from '@/lib/db/people'
 import {
   acquireLock, renewLock, releaseLock, getScoringStatus, startMatch, startInnings, recordBall, undoLastBall,
   endInnings, completeMatch, abandonMatch, awardPenaltyRuns, conflictCurrentMax,
+  reviseInnings, listScorers, myPendingHandover, requestHandover, acceptHandover,
   type BallInput, type XiInput,
 } from '@/lib/db/scoring'
 
@@ -168,5 +169,32 @@ describe('scoring', () => {
     await abandonMatch(coach, matchId, 'Rain')
     const { data: m } = await coach.from('matches').select('status, result_type').eq('id', matchId).single()
     expect(m).toMatchObject({ status: 'abandoned', result_type: 'abandoned' })
+  })
+
+  it('revise_innings_sets_overs_and_dls_target', async () => {
+    const l = await liveMatch()
+    await reviseInnings(l.db, l.inningsId, { overs: 15 }, l.sessionId)
+    await reviseInnings(l.db, l.inningsId, { target: 120, isDls: true }, l.sessionId)
+    const { data } = await l.db.from('innings').select('total_overs_override, target, is_dls').eq('id', l.inningsId).single()
+    expect(data).toEqual({ total_overs_override: 15, target: 120, is_dls: true })
+    await expect(reviseInnings(l.db, l.inningsId, { overs: 0 }, l.sessionId)).rejects.toSatisfy((e) => isDbError(e, 'INVALID_INPUT'))
+    await expect(reviseInnings(l.db, l.inningsId, { overs: 10 }, randomUUID())).rejects.toSatisfy((e) => isDbError(e, 'NOT_LOCK_HOLDER'))
+  })
+
+  it('list_scorers_and_pending_handover', async () => {
+    const l = await liveMatch()
+    const scorers = await listScorers(l.db)
+    const admin = await signInAs('admin')
+    const { data: { user: adminUser } } = await admin.auth.getUser()
+    expect(scorers.some((s) => s.user_id === adminUser!.id && s.display_name)).toBe(true)
+    expect(Object.keys(scorers[0]).sort()).toEqual(['display_name', 'user_id'])
+    expect(await myPendingHandover(admin, l.matchId)).toBe(false)
+    await requestHandover(l.db, l.matchId, adminUser!.id)
+    expect(await myPendingHandover(admin, l.matchId)).toBe(true)
+    expect(await myPendingHandover(l.db, l.matchId)).toBe(false)
+    await acceptHandover(admin, l.matchId, randomUUID())
+    await expect(recordBall(l.db, ball(l), 1, l.sessionId)).rejects.toSatisfy((e) => isDbError(e, 'NOT_LOCK_HOLDER'))
+    const player = await signInAs('player')
+    await expect(listScorers(player)).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
   })
 })
