@@ -1,107 +1,88 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import {
+  getAllMatchBalls, getMatch, getScorecard, subscribeMatch,
+  type BallPublic, type MatchWithRefs, type Scorecard,
+} from '@/lib/db/cricket'
 import type { BallEvent } from '@/lib/cricket/types'
-import { computeInningsState, oversDisplay, totalBallRuns } from '@/lib/cricket/engine'
-import { subscribeBallEvents } from '@/lib/supabase/realtime'
+import { computeInningsState } from '@/lib/cricket/engine'
+import { publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
+
+const POLL_MS = 15_000
 
 export default function PublicMatchPage() {
   const { id: matchId } = useParams<{ id: string }>()
 
-  const [match, setMatch]               = useState<any>(null)
-  const [innings, setInnings]           = useState<any[]>([])
-  const [balls, setBalls]               = useState<BallEvent[]>([])
-  const [players, setPlayers]           = useState<any[]>([])
-  const [registeredPlayers, setRegisteredPlayers] = useState<any[]>([])
-  const [loading, setLoading]           = useState(true)
+  const [match, setMatch]       = useState<MatchWithRefs | null>(null)
+  const [card, setCard]         = useState<Scorecard | null>(null)
+  const [balls, setBalls]       = useState<BallPublic[]>([])
+  const [loading, setLoading]   = useState(true)
+  const [selectedId, setSelectedId] = useState<string | null>(null) // null = follow the active innings
+  const selectedRef = useRef<string | null>(null)
+  const requestRef = useRef(0)
 
-  const lastKnownSeqRef = useRef(0)
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    let channel: ReturnType<typeof subscribeBallEvents> | null = null
-
-    async function load() {
-      const [matchRes, inningsRes, playersRes, registeredRes] = await Promise.all([
-        supabase.from('matches').select('*').eq('id', matchId).single(),
-        supabase.from('innings').select('*').eq('match_id', matchId).order('innings_number'),
-        supabase.from('match_players').select('*').eq('match_id', matchId),
-        supabase.from('players').select('id, first_name, last_name'),
-      ])
-
-      if (matchRes.data)        setMatch(matchRes.data)
-      if (inningsRes.data)      setInnings(inningsRes.data)
-      if (playersRes.data)      setPlayers(playersRes.data)
-      if (registeredRes.data)   setRegisteredPlayers(registeredRes.data)
-
-      // Load balls for the active innings
-      const activeInnings = inningsRes.data?.find((i: any) => i.status === 'in_progress')
-        ?? inningsRes.data?.[inningsRes.data.length - 1]
-
-      if (activeInnings) {
-        const { data: ballData } = await supabase
-          .from('ball_events')
-          .select('*')
-          .eq('innings_id', activeInnings.id)
-          .order('sequence_number')
-
-        if (ballData) {
-          setBalls(ballData as BallEvent[])
-          lastKnownSeqRef.current = ballData.length > 0
-            ? ballData[ballData.length - 1].sequence_number
-            : 0
-        }
-
-        // Subscribe AFTER fetching initial data to avoid race conditions
-        channel = subscribeBallEvents(
-          activeInnings.id,
-          lastKnownSeqRef.current,
-          (ball) => {
-            setBalls(prev => {
-              if (prev.some(b => b.id === ball.id)) return prev
-              const merged = [...prev, ball].sort((a, b) => a.sequence_number - b.sequence_number)
-              lastKnownSeqRef.current = merged[merged.length - 1].sequence_number
-              return merged
-            })
-          },
-          (ballId) => setBalls(prev => prev.filter(b => b.id !== ballId)),
-          (_status) => {
-            // Polling fallback on channel error
-            if (!pollingRef.current) {
-              pollingRef.current = setInterval(async () => {
-                const { data } = await supabase
-                  .from('ball_events')
-                  .select('*')
-                  .eq('innings_id', activeInnings.id)
-                  .gt('sequence_number', lastKnownSeqRef.current)
-                  .order('sequence_number')
-                if (data?.length) {
-                  setBalls(prev => {
-                    const existing = new Set(prev.map(b => b.id))
-                    const newBalls = (data as BallEvent[]).filter(b => !existing.has(b.id))
-                    if (!newBalls.length) return prev
-                    const merged = [...prev, ...newBalls].sort((a, b) => a.sequence_number - b.sequence_number)
-                    lastKnownSeqRef.current = merged[merged.length - 1].sequence_number
-                    return merged
-                  })
-                }
-              }, 10000)
-            }
-          }
-        )
-      }
-    }
-
-    load().then(() => setLoading(false))
-    return () => {
-      cancelled = true
-      if (channel) channel.unsubscribe()
-      if (pollingRef.current) clearInterval(pollingRef.current)
+  const refetch = useCallback(async () => {
+    const seq = ++requestRef.current
+    try {
+      const db = createBrowserDb()
+      const [m, sc] = await Promise.all([getMatch(db, matchId), getScorecard(db, matchId)])
+      const active = sc.innings.find(i => i.id === selectedRef.current)
+        ?? sc.innings.find(i => i.status === 'in_progress')
+        ?? sc.innings[sc.innings.length - 1]
+      const b = active ? await getAllMatchBalls(db, matchId, active.id) : []
+      if (seq !== requestRef.current) return // a newer refetch superseded this one
+      setMatch(m)
+      setCard(sc)
+      setBalls(b)
+    } catch {
+      // keep what we have; a NOT_FOUND match simply stays null
+    } finally {
+      if (seq === requestRef.current) setLoading(false)
     }
   }, [matchId])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
+    void refetch()
+    const db = createBrowserDb()
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let poll: ReturnType<typeof setInterval> | null = null
+    const schedule = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => { void refetch() }, 250) // coalesce bursts of ball/innings changes
+    }
+    const stopPolling = () => { if (poll) { clearInterval(poll); poll = null } }
+    const unsubscribe = subscribeMatch(db, matchId, schedule, (status) => {
+      if (status === 'SUBSCRIBED') { stopPolling(); return }
+      // Polling fallback only while the channel is unhealthy.
+      if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !poll) {
+        poll = setInterval(() => { void refetch() }, POLL_MS)
+      }
+    })
+    const onVisible = () => { if (document.visibilityState === 'visible') void refetch() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      unsubscribe()
+      document.removeEventListener('visibilitychange', onVisible)
+      if (timer) clearTimeout(timer)
+      stopPolling()
+    }
+  }, [matchId, refetch])
+
+  // Switching innings tab refetches that innings' balls.
+  const pickInnings = (id: string | null) => { selectedRef.current = id; setSelectedId(id); void refetch() }
+
+  const playerNameMap = useMemo(
+    () => new Map((card?.players ?? []).map(p => [p.id as string, (p.display_name ?? 'Player') as string])),
+    [card],
+  )
+  const dismissalText = useMemo(
+    () => new Map((card?.batting ?? []).map(b => [b.match_player_id as string, b.dismissal_text as string | null])),
+    [card],
+  )
 
   if (loading) {
     return (
@@ -111,22 +92,16 @@ export default function PublicMatchPage() {
     )
   }
 
-  if (!match) {
+  if (!match || !card) {
     return <div style={{ paddingTop: 'var(--nav-h)', textAlign: 'center', padding: '80px 0', color: 'var(--muted)' }}>Match not found.</div>
   }
 
-  const registeredNames = new Map(
-    registeredPlayers.map((p: any) => [p.id, `${p.first_name} ${p.last_name}`.trim()])
-  )
-  const playerNameMap = new Map(
-    players.map((p: any) => [
-      p.id,
-      p.opposition_name ?? registeredNames.get(p.player_id) ?? `Player ${p.batting_position ?? '?'}`,
-    ])
-  )
-
-  const state = computeInningsState(balls, playerNameMap)
-  const activeInnings = innings.find(i => i.status === 'in_progress') ?? innings[innings.length - 1]
+  const innings = card.innings
+  const activeInnings = innings.find(i => i.id === selectedId)
+    ?? innings.find(i => i.status === 'in_progress')
+    ?? innings[innings.length - 1]
+  const state = computeInningsState(balls as unknown as BallEvent[], playerNameMap)
+  const ballText = (b: BallPublic) => publicBallText(b, id => playerNameMap.get(id) ?? 'Player')
 
   function exportCSV() {
     const rows = [
@@ -267,7 +242,9 @@ export default function PublicMatchPage() {
                 <div className="score-status">
                   {match.status === 'in_progress' ? (
                     <><span className="live-dot" />Live</>
-                  ) : match.status}
+                  ) : match.status === 'innings_break' ? (
+                    <><span className="live-dot" />Innings break</>
+                  ) : match.status.replace('_', ' ')}
                 </div>
                 <div className="score-big">
                   {state.totalRuns}<span className="score-big-wkts">/{state.wickets}</span>
@@ -276,9 +253,9 @@ export default function PublicMatchPage() {
                   {state.oversDisplay} overs
                   {state.legalBalls > 0 && ` · RR ${((state.totalRuns / state.legalBalls) * 6).toFixed(2)}`}
                 </div>
-                {activeInnings?.target && (activeInnings.target - state.totalRuns) > 0 && (
+                {match.status !== 'completed' && activeInnings?.target && (activeInnings.target - state.totalRuns) > 0 && (
                   <div className="score-target">
-                    Need {activeInnings.target - state.totalRuns} off {((match.overs_per_innings * 6) - state.legalBalls)} balls
+                    Need {activeInnings.target - state.totalRuns} off {(((match.overs_per_innings ?? 0) * 6) - state.legalBalls)} balls
                     {activeInnings.is_dls && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: '#7dd3fc', background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 4, padding: '1px 5px', verticalAlign: 'middle' }}>DLS</span>}
                   </div>
                 )}
@@ -292,6 +269,20 @@ export default function PublicMatchPage() {
         </div>
 
         <div className="container">
+          {innings.length > 1 && (
+            <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
+              {innings.map(i => (
+                <button
+                  key={i.id}
+                  className={i.id === activeInnings?.id ? 'btn btn-primary' : 'btn btn-ghost'}
+                  style={{ fontSize: 12 }}
+                  onClick={() => pickInnings(i.id)}
+                >
+                  Innings {i.innings_number}
+                </button>
+              ))}
+            </div>
+          )}
           {/* Current over */}
           {state.currentOverBalls.length > 0 && (
             <div style={{ marginBottom: 24 }}>
@@ -337,7 +328,7 @@ export default function PublicMatchPage() {
                     <tr key={b.matchPlayerId}>
                       <td>
                         <div>{b.name}</div>
-                        <div style={{ fontSize: 10, color: 'rgba(147,197,253,0.3)', marginTop: 2 }}>{b.isOut ? (b.dismissalType ?? 'out') : 'not out'}</div>
+                        <div style={{ fontSize: 10, color: 'rgba(147,197,253,0.3)', marginTop: 2 }}>{dismissalText.get(b.matchPlayerId) ?? (b.isOut ? 'out' : 'not out')}</div>
                       </td>
                       <td><span className="big-num">{b.runs}</span></td>
                       <td>{b.balls}</td>
@@ -393,12 +384,11 @@ export default function PublicMatchPage() {
           )}
 
           {/* Ball-by-ball commentary */}
-          {balls.some(b => b.commentary) && (
+          {balls.length > 0 && (
             <div className="sc-block" style={{ marginBottom: 20 }}>
               <div className="sc-block-header">Ball by Ball</div>
               <div style={{ padding: '4px 0' }}>
                 {[...balls].reverse().slice(0, 10).map(b => {
-                  if (!b.commentary) return null
                   const overLabel = `${b.over_number}.${b.ball_in_over + 1}`
                   const isWicket = !!b.dismissal_type
                   const isBoundary = b.is_boundary_four || b.is_boundary_six
@@ -430,7 +420,7 @@ export default function PublicMatchPage() {
                             : 'rgba(147,197,253,0.65)',
                         lineHeight: 1.5,
                       }}>
-                        {b.commentary}
+                        {ballText(b)}
                       </span>
                     </div>
                   )

@@ -1,7 +1,9 @@
 'use client'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { listResults, type MatchWithRefs } from '@/lib/db/cricket'
+import { useClub } from '@/components/layout/SessionProvider'
 
 type Category = 'all' | 'senior' | 'junior'
 
@@ -10,24 +12,34 @@ function formatDate(d: string) {
 }
 
 export default function ResultsContent({ initialCategory = 'all' }: { initialCategory?: Category }) {
-  const [allResults, setAllResults] = useState<any[]>([])
+  const [allResults, setAllResults] = useState<MatchWithRefs[]>([])
   const [category, setCategory] = useState<Category>(initialCategory)
   const [loading, setLoading] = useState(true)
+  const club = useClub()
 
   useEffect(() => {
-    supabase
-      .from('matches')
-      .select('*, opponent:opponents(canonical_name), ground:grounds(name), competition:competitions(name, match_format, overs_per_innings, category)')
-      .eq('status', 'completed')
-      .order('match_date', { ascending: false })
-      .then(({ data }) => {
-        setAllResults(data ?? [])
-        setLoading(false)
-      })
+    let cancelled = false
+    ;(async () => {
+      try {
+        const db = createBrowserDb()
+        const all: MatchWithRefs[] = []
+        for (let page = 0; page < 20; page++) {
+          const rows = await listResults(db, { page })
+          all.push(...rows)
+          if (rows.length < 100) break
+        }
+        if (!cancelled) setAllResults(all)
+      } catch {
+        if (!cancelled) setAllResults([])
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
   }, [])
 
   const results = useMemo(() =>
-    category === 'all' ? allResults : allResults.filter((m: any) => m.competition?.category === category),
+    category === 'all' ? allResults : allResults.filter((m: MatchWithRefs) => m.competition?.category === category),
     [allResults, category]
   )
 
@@ -156,7 +168,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
               <p>Results will appear here once matches are completed.</p>
             </div>
           ) : (
-            results.map((m: any) => {
+            results.map((m: MatchWithRefs) => {
               const isJunior = m.competition?.category === 'junior'
               return (
                 <Link key={m.id} href={`/results/${m.id}`} className="result-card">
@@ -164,7 +176,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
                   <div className="result-body">
                     <div className="result-left">
                       <div className="result-teams">
-                        BCC
+                        {club.shortName}
                         <span className="result-vs">vs</span>
                         {m.opponent?.canonical_name ?? 'Unknown'}
                       </div>
@@ -175,8 +187,8 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
                       </div>
                     </div>
                     <div className="result-right">
-                      <span className={`format-pill ${m.competition?.match_format === 't20' ? 'format-t20' : 'format-od'}`}>
-                        {m.competition?.match_format === 't20' ? 'T20' : `${m.competition?.overs_per_innings ?? '?'} ov`}
+                      <span className={`format-pill ${m.match_format === 't20' ? 'format-t20' : 'format-od'}`}>
+                        {m.match_format === 't20' ? 'T20' : `${m.overs_per_innings ?? '?'} ov`}
                       </span>
                       {m.result_text && <div className="result-outcome">{m.result_text}</div>}
                       {category === 'all' && (

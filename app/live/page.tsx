@@ -1,122 +1,96 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
-import { computeInningsState } from '@/lib/cricket/engine'
-import type { BallEvent } from '@/lib/cricket/types'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { listLiveMatches, type LiveMatch as LiveMatchData } from '@/lib/db/cricket'
+import { useClub } from '@/components/layout/SessionProvider'
 
 interface LiveMatch {
   id: string
   match_date: string
   venue: string | null
   opponent: { canonical_name: string } | null
-  competition: { name: string; overs_per_innings: number; match_format: string } | null
-  innings: {
-    id: string
-    innings_number: number
-    batting_side: string
-    status: string
-    target: number | null
-    is_dls: boolean
-  }[]
+  competition: { name: string; overs_per_innings: number | null; match_format: string } | null
+  status: string
   score: { runs: number; wickets: number; overs: string; rr: string } | null
   chasing: { target: number; need: number; balls: number; isDls: boolean } | null
 }
 
-function formatTime(d: string) {
-  return new Date(d).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })
-}
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
+function oversText(legalBalls: number) {
+  return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`
+}
+
+function toView({ match: m, innings, inningsRows }: LiveMatchData): LiveMatch {
+  // Live = match status (in_progress or innings_break). Show the innings in progress, else the latest.
+  const active = innings.find((i) => i.status === 'in_progress') ?? innings[innings.length - 1]
+  let score: LiveMatch['score'] = null
+  let chasing: LiveMatch['chasing'] = null
+  if (active) {
+    const balls = active.legal_balls ?? 0
+    const runs = active.total_runs ?? 0
+    score = {
+      runs,
+      wickets: active.wickets ?? 0,
+      overs: oversText(balls),
+      rr: balls > 0 ? ((runs / balls) * 6).toFixed(2) : '0.00',
+    }
+  }
+  const row = active ? inningsRows.find((r) => r.id === active.innings_id) : undefined
+  if (active && row?.target) {
+    const total = (m.overs_per_innings ?? 20) * 6
+    chasing = {
+      target: row.target,
+      need: row.target - (active.total_runs ?? 0),
+      balls: total - (active.legal_balls ?? 0),
+      isDls: row.is_dls ?? false,
+    }
+  }
+  return {
+    id: m.id,
+    match_date: m.match_date,
+    venue: m.ground?.name ?? null,
+    opponent: m.opponent ? { canonical_name: m.opponent.canonical_name } : null,
+    competition: m.competition
+      ? { name: m.competition.name, overs_per_innings: m.overs_per_innings, match_format: m.match_format }
+      : null,
+    status: m.status,
+    score,
+    chasing,
+  }
+}
+
 export default function LivePage() {
+  const club = useClub()
   const [matches, setMatches] = useState<LiveMatch[]>([])
   const [loading, setLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-  async function fetchLive() {
-    // Query via innings status — works even if matches.status wasn't updated
-    const { data: liveInnings } = await supabase
-      .from('innings')
-      .select('*, match:matches(*, opponent:opponents(canonical_name), competition:competitions(name, overs_per_innings, match_format))')
-      .eq('status', 'in_progress')
-
-    if (!liveInnings?.length) {
-      setMatches([])
-      setLoading(false)
-      setLastUpdated(new Date())
-      return
+  const fetchLive = useCallback(async () => {
+    try {
+      const live = await listLiveMatches(createBrowserDb())
+      setMatches(live.map(toView))
+    } catch {
+      // keep the previous list on a transient error
     }
-
-    // Deduplicate by match id (a match can only have one in_progress innings at a time)
-    const matchMap = new Map<string, any>()
-    for (const inn of liveInnings) {
-      if (inn.match) matchMap.set(inn.match.id, inn.match)
-    }
-    const matchData = Array.from(matchMap.values())
-
-    const enriched: LiveMatch[] = await Promise.all(
-      matchData.map(async (m) => {
-        const { data: inningsData } = await supabase
-          .from('innings')
-          .select('*')
-          .eq('match_id', m.id)
-          .order('innings_number')
-
-        const innings = inningsData ?? []
-        const activeInnings = innings.find((i: any) => i.status === 'in_progress') ?? innings[innings.length - 1]
-
-        let score = null
-        let chasing = null
-
-        if (activeInnings) {
-          const { data: balls } = await supabase
-            .from('ball_events')
-            .select('*')
-            .eq('innings_id', activeInnings.id)
-            .order('sequence_number')
-
-          const { data: mpData } = await supabase
-            .from('match_players')
-            .select('id, opposition_name, player_id')
-            .eq('match_id', m.id)
-
-          const nameMap = new Map((mpData ?? []).map((p: any) => [p.id, p.opposition_name ?? `Player`]))
-          const state = computeInningsState((balls ?? []) as BallEvent[], nameMap)
-
-          score = {
-            runs: state.totalRuns,
-            wickets: state.wickets,
-            overs: state.oversDisplay,
-            rr: state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : '0.00',
-          }
-
-          if (activeInnings.target) {
-            const ovs = (m.competition?.overs_per_innings ?? 20) * 6
-            chasing = {
-              target: activeInnings.target,
-              need: activeInnings.target - state.totalRuns,
-              balls: ovs - state.legalBalls,
-              isDls: activeInnings.is_dls ?? false,
-            }
-          }
-        }
-
-        return { ...m, innings, score, chasing }
-      })
-    )
-
-    setMatches(enriched)
     setLoading(false)
     setLastUpdated(new Date())
-  }
+  }, [])
 
   useEffect(() => {
-    fetchLive()
-    const interval = setInterval(fetchLive, 30_000)
-    return () => clearInterval(interval)
-  }, [])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
+    void fetchLive()
+    const interval = setInterval(() => { void fetchLive() }, 30_000)
+    const onVisible = () => { if (document.visibilityState === 'visible') void fetchLive() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [fetchLive])
 
   return (
     <>
@@ -492,8 +466,7 @@ export default function LivePage() {
               <div>
                 <div className="live-eyebrow">
                   <span className="live-eyebrow-line" />
-                  {/* TODO: use config.club_name */}
-                  Bedfordview Cricket Club
+                  {club.name}
                 </div>
                 <div className="live-hero-title">
                   Live Scores
@@ -533,7 +506,7 @@ export default function LivePage() {
                 </div>
                 <div className="live-empty-title">No matches live right now</div>
                 <div className="live-empty-sub">
-                  Check back on match day, or browse upcoming fixtures<br />to see what's coming up.
+                  Check back on match day, or browse upcoming fixtures<br />to see what&apos;s coming up.
                 </div>
                 <Link href="/fixtures" className="btn btn-ghost">
                   View Fixtures
@@ -546,11 +519,10 @@ export default function LivePage() {
                     <div>
                       <div className="lmc-status">
                         <span className="lmc-status-dot" />
-                        In progress
+                        {m.status === 'innings_break' ? 'Innings break' : 'In progress'}
                       </div>
                       <div className="lmc-teams">
-                        {/* TODO: use config.club_short_name */}
-                        BCC
+                        {club.shortName}
                         <span className="lmc-vs">vs</span>
                         {m.opponent?.canonical_name ?? 'Opposition'}
                       </div>

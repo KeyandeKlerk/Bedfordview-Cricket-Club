@@ -1,23 +1,10 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { anonSupabase as supabase } from '@/lib/supabase/server'
+import { createServerDb } from '@/lib/supabase/server'
+import { articleCoverUrl, listArticles } from '@/lib/db/content'
 import { categoryLabel } from '@/lib/content/categories'
 import { deriveExcerpt } from '@/lib/content/excerpt'
 import CategoryFilter from './CategoryFilter'
-
-export const revalidate = 60
-
-async function getArticles(category?: string) {
-  let query = supabase
-    .from('articles')
-    .select('id, title, slug, excerpt, content, published_at, match_id, featured_image_url, featured_image_alt, category')
-    .not('published_at', 'is', null)
-    .lte('published_at', new Date().toISOString())
-    .order('published_at', { ascending: false })
-  if (category) query = query.eq('category', category)
-  const { data } = await query
-  return data ?? []
-}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-ZA', {
@@ -31,7 +18,11 @@ export function resolveExcerpt(excerpt: string | null, content: string): string 
 
 export default async function NewsPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const { category } = await searchParams
-  const articles = await getArticles(category)
+  const db = await createServerDb()
+  const articles = (await listArticles(db, { category }).catch(() => [])).map(a => ({
+    ...a,
+    coverUrl: articleCoverUrl(db, a.cover_image_path),
+  }))
 
   return (
     <>
@@ -137,15 +128,15 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
             <div className="empty-state">No articles published yet.</div>
           ) : (
             <div className="articles-grid">
-              {articles.map((a: any) => {
-                const excerptText = resolveExcerpt(a.excerpt, a.content)
+              {articles.map((a) => {
+                const excerptText = resolveExcerpt(a.excerpt, a.content_html)
                 return (
                   <Link key={a.id} href={`/news/${a.slug}`} className="article-card">
-                    {a.featured_image_url && (
+                    {a.coverUrl && (
                       <div className="article-card-image">
                         <Image
-                          src={a.featured_image_url}
-                          alt={a.featured_image_alt ?? a.title}
+                          src={a.coverUrl}
+                          alt={a.title}
                           width={400}
                           height={220}
                           style={{ width: '100%', height: 180, objectFit: 'cover' }}
@@ -154,7 +145,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
                     )}
                     <div className="article-card-body">
                       <div className="article-card-date">
-                        {formatDate(a.published_at)} &nbsp;·&nbsp; {categoryLabel(a.category)}
+                        {formatDate(a.published_at ?? a.created_at)} &nbsp;·&nbsp; {categoryLabel(a.category)}
                       </div>
                       <div className="article-card-title">{a.title}</div>
                       {excerptText && <div className="article-card-excerpt">{excerptText}</div>}

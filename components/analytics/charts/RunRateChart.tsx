@@ -9,7 +9,7 @@ export default function RunRateChart({ data }: { data: Array<{ over: number; avg
 
   return (
     <div className="chart-wrap">
-      <div className="chart-label-top">Average runs scored per over (BCC batting)</div>
+      <div className="chart-label-top">Average runs scored per over (our batting)</div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', overflow: 'visible' }}>
         {[0, 0.5, 1].map(pct => {
           const y = PAD.top + (1 - pct) * innerH

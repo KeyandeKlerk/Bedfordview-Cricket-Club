@@ -1,5 +1,8 @@
 import { ImageResponse } from 'next/og'
-import { anonSupabase as supabase } from '@/lib/supabase/server'
+import { createServerDb } from '@/lib/supabase/server'
+import { getClubSettings } from '@/lib/db/club'
+import { getSquadPlayer } from '@/lib/db/people'
+import { careerBattingTotals, careerBowlingTotals } from '@/lib/db/stats'
 
 export const runtime = 'nodejs'
 export const revalidate = 300
@@ -9,20 +12,23 @@ export const contentType = 'image/png'
 
 export default async function OGImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const db = await createServerDb()
 
-  const [playerRes, batRes, bowlRes] = await Promise.all([
-    supabase.from('players').select('first_name, last_name, batting_style, bowling_style').eq('id', id).single(),
-    supabase.from('career_batting_stats').select('total_runs, average, highest_score, hundreds, fifties').eq('player_id', id).maybeSingle(),
-    supabase.from('career_bowling_stats').select('wickets, average, economy').eq('player_id', id).maybeSingle(),
+  const [settingsRes, squadRes, batRes, bowlRes] = await Promise.allSettled([
+    getClubSettings(db),
+    getSquadPlayer(db, id),
+    careerBattingTotals(db, { playerId: id }),
+    careerBowlingTotals(db, { playerId: id }),
   ])
-
-  const player = playerRes.data
+  const clubName = settingsRes.status === 'fulfilled' ? settingsRes.value.name : 'Cricket Club'
+  // public_players only: junior display rules and archived players are applied by the view.
+  const player = squadRes.status === 'fulfilled' ? squadRes.value : null
   if (!player) return new ImageResponse(<div>Not found</div>, size)
 
-  const name = `${player.first_name} ${player.last_name}`
-  const initials = `${player.first_name[0]}${player.last_name[0]}`.toUpperCase()
-  const bat = batRes.data
-  const bowl = bowlRes.data
+  const name = player.display_name ?? 'Player'
+  const initials = name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()
+  const bat = batRes.status === 'fulfilled' ? batRes.value[0] : undefined
+  const bowl = bowlRes.status === 'fulfilled' ? bowlRes.value[0] : undefined
 
   return new ImageResponse(
     <div
@@ -34,8 +40,8 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
       }}
     >
       {/* Club name */}
-      <div style={{ fontSize: 16, fontWeight: 700, color: '#38bdf8', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 48 }}>
-        Bedfordview Cricket Club
+      <div style={{ display: 'flex', fontSize: 16, fontWeight: 700, color: '#38bdf8', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 48 }}>
+        {clubName}
       </div>
 
       {/* Player hero */}
@@ -48,22 +54,22 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
           boxShadow: '0 0 0 2px rgba(59,130,246,0.4)',
         }}>{initials}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 60, fontWeight: 900, color: '#f0f8ff', letterSpacing: '-0.03em', lineHeight: 1 }}>{name}</div>
-          {(player.batting_style || player.bowling_style) && (
-            <div style={{ fontSize: 18, color: 'rgba(147,197,253,0.6)' }}>
+          <div style={{ display: 'flex', fontSize: 60, fontWeight: 900, color: '#f0f8ff', letterSpacing: '-0.03em', lineHeight: 1 }}>{name}</div>
+          {(player.batting_style || player.bowling_style) ? (
+            <div style={{ display: 'flex', fontSize: 18, color: 'rgba(147,197,253,0.6)' }}>
               {[player.batting_style, player.bowling_style].filter(Boolean).join(' · ')}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 
       {/* Stats row */}
       <div style={{ display: 'flex', gap: 20 }}>
-        {bat && Number(bat.total_runs) > 0 && (
-          <>
+        {bat && Number(bat.total_runs) > 0 ? (
+          <div style={{ display: 'flex', gap: 20 }}>
             <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 10, padding: '14px 20px', minWidth: 100, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 11, color: 'rgba(147,197,253,0.45)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Runs</div>
-              <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa' }}>{bat.total_runs}</div>
+              <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa' }}>{String(bat.total_runs)}</div>
             </div>
             <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 10, padding: '14px 20px', minWidth: 80, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 11, color: 'rgba(147,197,253,0.45)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Avg</div>
@@ -71,22 +77,22 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
             </div>
             <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 10, padding: '14px 20px', minWidth: 80, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 11, color: 'rgba(147,197,253,0.45)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Best</div>
-              <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa' }}>{bat.highest_score ?? '—'}</div>
+              <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa' }}>{bat.highest_score != null ? String(bat.highest_score) : '—'}</div>
             </div>
-          </>
-        )}
-        {bowl && Number(bowl.wickets) > 0 && (
-          <>
+          </div>
+        ) : null}
+        {bowl && Number(bowl.wickets) > 0 ? (
+          <div style={{ display: 'flex', gap: 20 }}>
             <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 10, padding: '14px 20px', minWidth: 100, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 11, color: 'rgba(252,165,165,0.5)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Wickets</div>
-              <div style={{ fontSize: 36, fontWeight: 800, color: '#fca5a5' }}>{bowl.wickets}</div>
+              <div style={{ fontSize: 36, fontWeight: 800, color: '#fca5a5' }}>{String(bowl.wickets)}</div>
             </div>
             <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 10, padding: '14px 20px', minWidth: 80, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 11, color: 'rgba(252,165,165,0.5)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Econ</div>
               <div style={{ fontSize: 36, fontWeight: 800, color: '#fca5a5' }}>{bowl.economy != null ? Number(bowl.economy).toFixed(2) : '—'}</div>
             </div>
-          </>
-        )}
+          </div>
+        ) : null}
       </div>
 
       {/* Glow */}

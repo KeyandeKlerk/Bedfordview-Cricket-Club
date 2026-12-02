@@ -1,39 +1,8 @@
-import { anonSupabase as supabase } from '@/lib/supabase/server'
+import { createServerDb } from '@/lib/supabase/server'
+import { getClubSettings } from '@/lib/db/club'
+import { allStatsRows, bestBowlingInnings, careerBatting, careerBattingTotals, careerBowling, careerBowlingTotals } from '@/lib/db/stats'
 import { fmt, overs } from '@/lib/stats/formatters'
 import Link from 'next/link'
-
-export const revalidate = 300
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface BattingRecord {
-  player_id: string
-  player_name: string
-  total_runs: number
-  average: number | null
-  highest_score: number | null
-  hundreds: number
-  fifties: number
-  innings: number
-}
-
-interface BowlingRecord {
-  player_id: string
-  player_name: string
-  wickets: number
-  average: number | null
-  economy: number | null
-  legal_balls: number
-}
-
-interface BowlingInningsRecord {
-  player_id: string
-  player_name: string
-  wickets: number
-  runs_conceded: number
-  legal_balls: number
-  innings_id: string
-}
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
@@ -44,49 +13,29 @@ export default async function RecordsPage({
 }) {
   const { category } = await searchParams
   const cat = category === 'senior' || category === 'junior' ? category : null
+  const db = await createServerDb()
 
-  // When no category selected, use the totals views (one row per player, all categories combined).
-  // When a category is selected, use the category-scoped views with a team_category filter.
-  const battingView  = cat ? 'career_batting_stats'  : 'career_batting_totals'
-  const bowlingView  = cat ? 'career_bowling_stats'  : 'career_bowling_totals'
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function withCat(q: any) { return cat ? q.eq('team_category', cat) : q }
-
-  const [
-    { data: runScorers },
-    { data: highestScores },
-    { data: wicketTakers },
-    { data: bestBowlingRaw },
-  ] = await Promise.all([
-    withCat(supabase
-      .from(battingView)
-      .select('player_id, player_name, total_runs, average, highest_score, hundreds, fifties, innings'))
-      .order('total_runs', { ascending: false })
-      .limit(10),
-    withCat(supabase
-      .from(battingView)
-      .select('player_id, player_name, total_runs, average, highest_score, hundreds, fifties, innings'))
-      .order('highest_score', { ascending: false, nullsFirst: false })
-      .limit(5),
-    withCat(supabase
-      .from(bowlingView)
-      .select('player_id, player_name, wickets, average, economy, legal_balls'))
-      .order('wickets', { ascending: false })
-      .limit(10),
-    withCat(supabase
-      .from('bowling_scorecard')
-      .select('player_id, player_name, wickets, runs_conceded, legal_balls, innings_id')
-      .not('player_id', 'is', null))
-      .order('wickets', { ascending: false })
-      .order('runs_conceded', { ascending: true })
-      .limit(10),
+  // No category: the totals views (one row per player). With a category: the category-scoped views, filtered here.
+  const [batRows, bowlRows, bestBowling, settings] = await Promise.all([
+    allStatsRows(async (page) => {
+      const rows = cat ? await careerBatting(db, { page }) : await careerBattingTotals(db, { page })
+      return rows as Array<(typeof rows)[number] & { team_category?: string | null }>
+    }).catch(() => []),
+    allStatsRows(async (page) => {
+      const rows = cat ? await careerBowling(db, { page }) : await careerBowlingTotals(db, { page })
+      return rows as Array<(typeof rows)[number] & { team_category?: string | null }>
+    }).catch(() => []),
+    bestBowlingInnings(db, { category: cat ?? undefined, limit: 10 }).catch(() => []),
+    getClubSettings(db).catch(() => null),
   ])
+  const clubName = settings?.name ?? 'the club'
 
-  const rs = (runScorers ?? []) as BattingRecord[]
-  const hs = (highestScores ?? []) as BattingRecord[]
-  const wt = (wicketTakers ?? []) as BowlingRecord[]
-  const bb = (bestBowlingRaw ?? []) as BowlingInningsRecord[]
+  const inCat = <T extends { team_category?: string | null }>(r: T) => !cat || r.team_category === cat
+  const bats = batRows.filter(inCat)
+  const rs = [...bats].sort((a, b) => (b.total_runs ?? 0) - (a.total_runs ?? 0)).slice(0, 10)
+  const hs = [...bats].sort((a, b) => (b.highest_score ?? -1) - (a.highest_score ?? -1)).slice(0, 5)
+  const wt = [...bowlRows.filter(inCat)].sort((a, b) => (b.wickets ?? 0) - (a.wickets ?? 0)).slice(0, 10)
+  const bb = bestBowling
 
   return (
     <>
@@ -478,7 +427,7 @@ export default async function RecordsPage({
             <div className="records-hero-inner">
               <div className="records-eyebrow">Records</div>
               <h1 className="records-hero-title">Club Records</h1>
-              <p className="records-hero-sub">All-time bests for Bedfordview Cricket Club</p>
+              <p className="records-hero-sub">All-time bests for {clubName}</p>
               <div className="cat-filter">
                 <Link href="/records" className={`cat-btn${!cat ? ' active-all' : ''}`}>
                   <span className="cat-dot cat-dot-all" />
@@ -517,7 +466,7 @@ export default async function RecordsPage({
                 ) : (
                   rs.map((p, i) => (
                     <Link
-                      key={p.player_id}
+                      key={`${p.player_id}-${i}`}
                       href={`/stats/${p.player_id}`}
                       style={{ textDecoration: 'none', display: 'block' }}
                     >
@@ -575,7 +524,7 @@ export default async function RecordsPage({
                     {/* Remaining entries */}
                     {hs.slice(1).map((p, i) => (
                       <Link
-                        key={p.player_id}
+                        key={`${p.player_id}-${i}`}
                         href={`/stats/${p.player_id}`}
                         style={{ textDecoration: 'none', display: 'block' }}
                       >
@@ -606,7 +555,7 @@ export default async function RecordsPage({
                 ) : (
                   wt.map((p, i) => (
                     <Link
-                      key={p.player_id}
+                      key={`${p.player_id}-${i}`}
                       href={`/stats/${p.player_id}`}
                       style={{ textDecoration: 'none', display: 'block' }}
                     >

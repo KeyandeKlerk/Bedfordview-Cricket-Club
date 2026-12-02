@@ -1,8 +1,18 @@
 'use client'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { getPlayerBattingBalls, type BallPublic } from '@/lib/db/cricket'
+import { getEntitlements, hasFeature, listSeasons } from '@/lib/db/club'
+import { getSquadPlayer } from '@/lib/db/people'
+import {
+  careerBatting, careerBowling, careerFielding, seasonBatting, seasonBowling, seasonFielding,
+  matchups, phaseBatting, phaseBowling, scoringIntent, dismissals as dismissalAnalysis,
+  playerInnings, playerReliability,
+} from '@/lib/db/stats'
+import { listMatchesByIds } from '@/lib/db/cricket'
 import { useEffect, useState, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import { useSession } from '@/components/layout/SessionProvider'
 import { InfoTooltip } from '@/components/InfoTooltip'
 import { overs, fmt, bestFigures, formatDate, labelDismissal, getPhaseLabel, bowlingAvgFmt } from '@/lib/stats/formatters'
 import type { BattingInning, SeasonBatting } from '@/lib/stats/types'
@@ -23,8 +33,7 @@ import QualityScorePanel from '@/components/analytics/charts/QualityScorePanel'
 
 interface PlayerInfo {
   id: string
-  first_name: string
-  last_name: string
+  display_name: string
   nickname: string | null
   batting_style: string | null
   bowling_style: string | null
@@ -100,11 +109,30 @@ interface BowlingInning {
   match_date?: string | null
 }
 
+const PHASE_LABEL: Record<string, string> = {
+  powerplay: 'Powerplay (overs 1–6)',
+  middle: 'Middle (7–15)',
+  death: 'Death (16+)',
+}
+
+/** Sum the per-(season, category) phase rows into one row per phase, honouring the category pill. */
+function foldPhases(rows: any[], category: 'all' | 'senior' | 'junior', keys: string[]): any[] {
+  const out = new Map<string, any>()
+  for (const r of rows) {
+    if (category !== 'all' && r.team_category !== category) continue
+    const acc = out.get(r.phase) ?? { phase: r.phase, ...Object.fromEntries(keys.map(k => [k, 0])) }
+    for (const k of keys) acc[k] += Number(r[k] ?? 0)
+    out.set(r.phase, acc)
+  }
+  return ['powerplay', 'middle', 'death'].map(ph => out.get(ph)).filter(Boolean)
+}
+
 type ProfileTab = 'batting' | 'bowling' | 'fielding' | 'matchups' | 'advanced'
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function PlayerProfilePage() {
+  const { userId } = useSession()
   const params = useParams()
   const playerId = params.id as string
 
@@ -119,229 +147,176 @@ export default function PlayerProfilePage() {
   const [seasonField, setSeasonField] = useState<SeasonFielding[]>([])
   const [battingLog, setBattingLog] = useState<BattingInning[]>([])
   const [bowlingLog, setBowlingLog] = useState<BowlingInning[]>([])
-  const [bowlingWickets, setBowlingWickets] = useState<{ dismissal_type: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [showAllBat, setShowAllBat] = useState(false)
   const [showAllBowl, setShowAllBowl] = useState(false)
 
-  // Wave 3 state
-  const [batBalls, setBatBalls] = useState<any[]>([])
-  const [bowlBalls, setBowlBalls] = useState<any[]>([])
+  // Match context + analytics state
+  const [batBalls, setBatBalls] = useState<BallPublic[]>([])
   const [matchResultMap, setMatchResultMap] = useState<Record<string, string>>({})
   const [matchOpponentMap, setMatchOpponentMap] = useState<Record<string, string>>({})
   const [matchCategoryMap, setMatchCategoryMap] = useState<Record<string, string>>({})
-  const [matchOversMap, setMatchOversMap] = useState<Record<string, number>>({})
+  const [matchWinMap, setMatchWinMap] = useState<Record<string, boolean>>({})
   const [reliabilityData, setReliabilityData] = useState<any[] | null>(null)
-  const [fieldingEventMatchIds, setFieldingEventMatchIds] = useState<string[]>([])
-  const [mpBatPosMap, setMpBatPosMap] = useState<Record<string, number>>({})
 
-  const [plan, setPlan] = useState<'club' | 'pro'>('club')
+  // Analytics views return nothing when the 'analytics' entitlement is off. Entitlements are readable by signed-in
+  // users only, so for anon we show the tabs and let the views answer (empty => neutral message).
+  const [analyticsOff, setAnalyticsOff] = useState(false)
 
   useEffect(() => {
-    fetch('/api/admin/club-config')
-      .then(r => r.json())
-      .then(d => { if (d?.plan) setPlan(d.plan) })
+    if (!userId) return // anon cannot read entitlements; the views answer instead
+    getEntitlements(createBrowserDb())
+      .then(e => { if (!hasFeature(e, 'analytics')) setAnalyticsOff(true) })
       .catch(() => {})
-  }, [])
+  }, [userId])
 
   useEffect(() => {
-    if (plan === 'club' && (tab === 'matchups' || tab === 'advanced')) {
-      setTab('batting')
-    }
-  }, [plan, tab])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- leave a tab that the club does not have
+    if (analyticsOff && (tab === 'matchups' || tab === 'advanced')) setTab('batting')
+  }, [analyticsOff, tab])
 
   // Wave 4 state — matchups + advanced (lazy, loaded once per player)
   const [matchupBatterRows, setMatchupBatterRows] = useState<any[]>([])
   const [matchupBowlerRows, setMatchupBowlerRows] = useState<any[]>([])
-  const [phaseBatRows, setPhaseBatRows] = useState<any[]>([])
-  const [phaseBowlRows, setPhaseBowlRows] = useState<any[]>([])
-  const [scoringIntentRow, setScoringIntentRow] = useState<any | null>(null)
   const [dismissalRows, setDismissalRows] = useState<any[]>([])
   const [wave4Loaded, setWave4Loaded] = useState(false)
+  const [phaseBatRowsAll, setPhaseBatRowsAll] = useState<any[]>([])
+  const [phaseBowlRowsAll, setPhaseBowlRowsAll] = useState<any[]>([])
+  const [intentRows, setIntentRows] = useState<any[]>([])
 
   useEffect(() => {
     if (!playerId || wave4Loaded) return
     if (tab !== 'matchups' && tab !== 'advanced') return
 
     async function loadWave4() {
-      const [matchupsAsBatter, matchupsAsBowler, phaseBat, phaseBowl, scoringIntent, dismissals] = await Promise.all([
-        supabase.from('batter_bowler_matchups').select('bowler_name, balls, runs, strike_rate, dismissals, boundary_pct').eq('batter_player_id', playerId).order('balls', { ascending: false }),
-        supabase.from('batter_bowler_matchups').select('batter_name, balls, runs, strike_rate, dismissals, boundary_pct').eq('bowler_player_id', playerId).order('balls', { ascending: false }),
-        supabase.from('phase_batting_stats').select('phase, balls, runs, dots, fours, sixes, strike_rate').eq('player_id', playerId),
-        supabase.from('phase_bowling_stats').select('phase, legal_balls, runs_conceded, wickets, dots, economy').eq('player_id', playerId),
-        supabase.from('scoring_intent').select('dots, singles, twos, threes, fours, sixes').eq('player_id', playerId).maybeSingle(),
-        supabase.from('dismissal_analysis').select('dismissal_type, dismissal_count').eq('player_id', playerId).order('dismissal_count', { ascending: false }),
+      const db = createBrowserDb()
+      const safe = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
+      const [asBatter, asBowler, dismissals, ballsList] = await Promise.all([
+        safe(matchups(db, { playerId })),
+        Promise.resolve([] as any[]),
+        safe(dismissalAnalysis(db, { playerId })),
+        // Ball-level charts (wagon wheel, pitch map...) read this player's most recent matches only, per match.
+        (async () => {
+          try {
+            const recent = [...new Set(battingLog.map(i => i.match_id).filter((x): x is string => !!x))].slice(0, 10)
+            return await getPlayerBattingBalls(db, playerId, recent)
+          } catch { return [] as BallPublic[] }
+        })(),
       ])
-
-      setMatchupBatterRows(matchupsAsBatter.data ?? [])
-      setMatchupBowlerRows(matchupsAsBowler.data ?? [])
-      setPhaseBatRows(phaseBat.data ?? [])
-      setPhaseBowlRows(phaseBowl.data ?? [])
-      setScoringIntentRow(scoringIntent.data ?? null)
-      setDismissalRows(dismissals.data ?? [])
+      setMatchupBatterRows((asBatter as any[]).filter(r => r.batter_player_id === playerId)
+        .map(r => ({ ...r, boundary_pct: r.balls > 0 ? (r.boundaries / r.balls) * 100 : null }))
+        .sort((a, b) => b.balls - a.balls))
+      setMatchupBowlerRows((asBatter as any[]).filter(r => r.bowler_player_id === playerId)
+        .map(r => ({ ...r, boundary_pct: r.balls > 0 ? (r.boundaries / r.balls) * 100 : null }))
+        .sort((a, b) => b.balls - a.balls))
+      void asBowler
+      const merged = new Map<string, number>()
+      for (const d of dismissals as any[]) merged.set(d.dismissal_type, (merged.get(d.dismissal_type) ?? 0) + d.dismissal_count)
+      setDismissalRows([...merged].map(([dismissal_type, dismissal_count]) => ({ dismissal_type, dismissal_count }))
+        .sort((a, b) => b.dismissal_count - a.dismissal_count))
+      setBatBalls(ballsList)
       setWave4Loaded(true)
     }
 
     loadWave4()
-  }, [playerId, tab, wave4Loaded])
+  }, [playerId, tab, wave4Loaded, battingLog])
 
   useEffect(() => {
     if (!playerId) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset before the async reload
     setLoading(true)
     setNotFound(false)
 
     async function load() {
-      // Wave 1 — all parallel
+      const db = createBrowserDb()
+      const safe = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
       const [
-        playerRes,
+        playerRow,
         careerBatRes,
         careerBowlRes,
         careerFieldRes,
         seasonBatRes,
         seasonBowlRes,
         seasonFieldRes,
-        battingInningsRes,
-        bowlingInningsRes,
+        innings,
         reliabilityRes,
+        phaseBat,
+        phaseBowl,
+        intent,
+        seasons,
       ] = await Promise.all([
-        supabase.from('players').select('*').eq('id', playerId).maybeSingle(),
-        supabase.from('career_batting_stats').select('*').eq('player_id', playerId),
-        supabase.from('career_bowling_stats').select('*').eq('player_id', playerId),
-        supabase.from('career_fielding_stats').select('*').eq('player_id', playerId),
-        supabase.from('season_batting_stats').select('*, seasons(name)').eq('player_id', playerId).order('season_id'),
-        supabase.from('season_bowling_stats').select('*, seasons(name)').eq('player_id', playerId).order('season_id'),
-        supabase.from('season_fielding_stats').select('*, seasons(name)').eq('player_id', playerId).order('season_id'),
-        supabase.from('batting_scorecard')
-          .select('runs, balls_faced, fours, sixes, strike_rate, dismissal_type, actual_batting_position, opposition_name, match_id')
-          .eq('player_id', playerId),
-        supabase.from('bowling_scorecard')
-          .select('legal_balls, runs_conceded, wickets, wides, no_balls, maidens, economy, opposition_name, match_id')
-          .eq('player_id', playerId),
-        supabase.from('player_reliability').select('*').eq('player_id', playerId),
+        getSquadPlayer(db, playerId).catch(() => null),
+        careerBatting(db, { playerId }),
+        careerBowling(db, { playerId }),
+        careerFielding(db, { playerId }),
+        seasonBatting(db, { playerId }),
+        seasonBowling(db, { playerId }),
+        seasonFielding(db, { playerId }),
+        playerInnings(db, playerId),
+        // availability reliability is readable by signed-in users only
+        userId ? safe(playerReliability(db, { playerId })) : Promise.resolve([] as any[]),
+        safe(phaseBatting(db, { playerId })),
+        safe(phaseBowling(db, { playerId })),
+        safe(scoringIntent(db, { playerId })),
+        safe(listSeasons(db)),
       ])
 
-      if (!playerRes.data) {
+      if (!playerRow) {
         setNotFound(true)
         setLoading(false)
         return
       }
 
-      setPlayer(playerRes.data)
-      setCareerBatRows((careerBatRes.data ?? []) as Array<CareerBatting & { team_category: string }>)
-      setCareerBowlRows((careerBowlRes.data ?? []) as Array<CareerBowling & { team_category: string }>)
-      setCareerFieldRows((careerFieldRes.data ?? []) as Array<CareerFielding & { team_category: string }>)
-      setSeasonBat((seasonBatRes.data ?? []) as SeasonBatting[])
-      setSeasonBowl((seasonBowlRes.data ?? []) as SeasonBowling[])
-      setSeasonField((seasonFieldRes.data ?? []) as SeasonFielding[])
-      setReliabilityData(reliabilityRes.data ?? null)
+      const seasonName = new Map(seasons.map(s => [s.id, s.name]))
+      const withSeason = <T extends { season_id: string }>(rows: T[]) =>
+        rows.map(r => ({ ...r, seasons: { name: seasonName.get(r.season_id) ?? '' } }))
 
-      const rawBatLog = battingInningsRes.data ?? []
-      const rawBowlLog = bowlingInningsRes.data ?? []
+      setPlayer({
+        id: playerRow.id as string,
+        display_name: playerRow.display_name ?? 'Player',
+        nickname: innings.batting.find(i => i.nickname)?.nickname ?? null,
+        batting_style: playerRow.batting_style,
+        bowling_style: playerRow.bowling_style,
+        is_active: playerRow.is_active ?? false,
+      })
+      setCareerBatRows(careerBatRes as unknown as Array<CareerBatting & { team_category: string }>)
+      setCareerBowlRows(careerBowlRes as unknown as Array<CareerBowling & { team_category: string }>)
+      setCareerFieldRows(careerFieldRes as unknown as Array<CareerFielding & { team_category: string }>)
+      setSeasonBat(withSeason(seasonBatRes) as unknown as SeasonBatting[])
+      setSeasonBowl(withSeason(seasonBowlRes) as unknown as SeasonBowling[])
+      setSeasonField(withSeason(seasonFieldRes) as unknown as SeasonFielding[])
+      setReliabilityData(reliabilityRes.length ? reliabilityRes : null)
+      setPhaseBatRowsAll(phaseBat)
+      setPhaseBowlRowsAll(phaseBowl)
+      setIntentRows(intent)
 
-      // Wave 2 — match dates + bowling wicket types
-      const allMatchIds = [...new Set([
-        ...rawBatLog.map((i: any) => i.match_id).filter(Boolean),
-        ...rawBowlLog.map((i: any) => i.match_id).filter(Boolean),
-      ])]
+      setBattingLog(innings.batting as unknown as BattingInning[])
+      setBowlingLog(innings.bowling as unknown as BowlingInning[])
 
-      const [matchesRes, matchPlayersRes] = await Promise.all([
-        allMatchIds.length > 0
-          ? supabase.from('matches').select('id, match_date').in('id', allMatchIds)
-          : Promise.resolve({ data: [] as any[] }),
-        supabase.from('match_players').select('id').eq('player_id', playerId),
-      ])
-
-      const matchDateMap: Record<string, string> = {}
-      for (const m of (matchesRes.data ?? [])) {
-        matchDateMap[m.id] = m.match_date
-      }
-
-      const enriched = (arr: any[]) =>
-        arr
-          .map(i => ({ ...i, match_date: i.match_id ? matchDateMap[i.match_id] ?? null : null }))
-          .sort((a, b) => {
-            if (!a.match_date || !b.match_date) return 0
-            return new Date(b.match_date).getTime() - new Date(a.match_date).getTime()
-          })
-
-      setBattingLog(enriched(rawBatLog))
-      setBowlingLog(enriched(rawBowlLog))
-
-      const mpIds = (matchPlayersRes.data ?? []).map((mp: any) => mp.id)
-      if (mpIds.length > 0) {
-        const { data: wkData } = await supabase
-          .from('ball_events')
-          .select('dismissal_type')
-          .in('bowler_id', mpIds)
-          .not('dismissal_type', 'is', null)
-          .not('dismissal_type', 'in', '(run_out,retired_hurt,retired_out,timed_out,handled_ball,obstructing_field)')
-        setBowlingWickets(wkData ?? [])
-      }
-
-      // Wave 3 — ball-level analytics + match context
-      const [batBallsRes, bowlBallsRes, matchInfoRes, matchPlayersForImpactRes, fieldingEventsRes] = await Promise.all([
-        mpIds.length > 0
-          ? supabase.from('ball_events')
-              .select('over_number, runs_off_bat, extras_type, dismissed_player_id, match_id, is_boundary_four, is_boundary_six, wagon_x, wagon_y, pitch_length, pitch_line, shot_type, execution_quality, decision_quality')
-              .in('batter_id', mpIds)
-          : Promise.resolve({ data: [] as any[] }),
-        mpIds.length > 0
-          ? supabase.from('ball_events')
-              .select('over_number, runs_off_bat, extras_type, extras_runs, dismissal_type, dismissed_player_id, match_id, is_boundary_four, is_boundary_six')
-              .in('bowler_id', mpIds)
-          : Promise.resolve({ data: [] as any[] }),
-        allMatchIds.length > 0
-          ? supabase.from('matches').select('id, result_text, opponent_id, overs_per_innings, competitions(category)').in('id', allMatchIds)
-          : Promise.resolve({ data: [] as any[] }),
-        allMatchIds.length > 0
-          ? supabase.from('match_players').select('id, actual_batting_position')
-              .in('match_id', allMatchIds).not('player_id', 'is', null)
-          : Promise.resolve({ data: [] as any[] }),
-        mpIds.length > 0
-          ? supabase.from('ball_events').select('match_id').in('fielder_id', mpIds).not('dismissal_type', 'is', null)
-          : Promise.resolve({ data: [] as any[] }),
-      ])
-
-      // Fetch opponent names
-      const opponentIds = [...new Set((matchInfoRes.data ?? []).map((m: any) => m.opponent_id).filter(Boolean))]
-      const { data: oppData } = opponentIds.length > 0
-        ? await supabase.from('opponents').select('id, canonical_name').in('id', opponentIds)
-        : { data: [] as any[] }
-
-      const oppNameMap: Record<string, string> = {}
-      for (const o of (oppData ?? [])) oppNameMap[o.id] = o.canonical_name
-
+      // Match context (result / opponent / category) for the matches this player appears in
+      const allMatchIds = [...new Set([...innings.batting, ...innings.bowling].map(i => i.match_id).filter((x): x is string => !!x))]
+      const matchInfo = await listMatchesByIds(db, allMatchIds).catch(() => [])
       const resMap: Record<string, string> = {}
       const oppMatchMap: Record<string, string> = {}
       const catMap: Record<string, string> = {}
-      const ovsMap: Record<string, number> = {}
-      for (const m of (matchInfoRes.data ?? [])) {
+      const winMap: Record<string, boolean> = {}
+      for (const m of matchInfo) {
         resMap[m.id] = m.result_text ?? ''
-        oppMatchMap[m.id] = oppNameMap[m.opponent_id] ?? 'Unknown'
-        catMap[m.id] = (m.competitions as any)?.category ?? 'senior'
-        ovsMap[m.id] = m.overs_per_innings ?? 20
+        oppMatchMap[m.id] = m.opponent?.canonical_name ?? 'Unknown'
+        catMap[m.id] = m.competition?.category ?? 'senior'
+        winMap[m.id] = m.result_type === 'win' && m.winning_side === m.our_team_side
       }
-
-      const bpMap: Record<string, number> = {}
-      for (const mp of (matchPlayersForImpactRes.data ?? [])) {
-        if (mp.actual_batting_position) bpMap[mp.id] = mp.actual_batting_position
-      }
-
-      setBatBalls(batBallsRes.data ?? [])
-      setBowlBalls(bowlBallsRes.data ?? [])
       setMatchResultMap(resMap)
       setMatchOpponentMap(oppMatchMap)
       setMatchCategoryMap(catMap)
-      setMatchOversMap(ovsMap)
-      setFieldingEventMatchIds([...new Set((fieldingEventsRes.data ?? []).map((b: any) => b.match_id).filter(Boolean))])
-      setMpBatPosMap(bpMap)
+      setMatchWinMap(winMap)
 
       setLoading(false)
     }
 
     load()
-  }, [playerId])
+  }, [playerId, userId])
 
   // ── Derived career rows (category-aware) ────────────────────────────────
 
@@ -454,6 +429,7 @@ export default function PlayerProfilePage() {
 
   // Auto-switch tab if no batting data but has bowling
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- default to the tab that has data
     if (!loading && !careerBat && careerBowl) setTab('bowling')
   }, [loading, careerBat, careerBowl])
 
@@ -473,7 +449,7 @@ export default function PlayerProfilePage() {
       }))
       .filter(d => d.type !== 'not_out')
       .sort((a, b) => b.count - a.count)
-  }, [battingLog])
+  }, [filteredBattingLog])
 
   const positionData = useMemo(() => {
     const posMap: Record<number, { total: number; count: number }> = {}
@@ -491,18 +467,7 @@ export default function PlayerProfilePage() {
         innings: count,
       }))
       .sort((a, b) => a.position - b.position)
-  }, [battingLog])
-
-  const wicketTypes = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const ev of bowlingWickets) {
-      const key = ev.dismissal_type
-      counts[key] = (counts[key] ?? 0) + 1
-    }
-    return Object.entries(counts)
-      .map(([type, count]) => ({ type, label: labelDismissal(type), count }))
-      .sort((a, b) => b.count - a.count)
-  }, [bowlingWickets])
+  }, [filteredBattingLog])
 
   const visibleBatLog = showAllBat ? filteredBattingLog : filteredBattingLog.slice(0, 30)
   const visibleBowlLog = showAllBowl ? filteredBowlingLog : filteredBowlingLog.slice(0, 30)
@@ -532,56 +497,56 @@ export default function PlayerProfilePage() {
     return Math.round((h / (f + h)) * 100)
   }, [careerBat])
 
+  // Phase / scoring-intent rows are per (season, category); fold them (respecting the category pill).
+  const phaseBatRows = useMemo(() => foldPhases(phaseBatRowsAll, categoryFilter, ['balls', 'runs', 'dismissals', 'dot_balls', 'boundaries']).map(r => ({
+    ...r, strike_rate: r.balls > 0 ? (r.runs / r.balls) * 100 : null,
+  })), [phaseBatRowsAll, categoryFilter])
+  const phaseBowlRows = useMemo(() => foldPhases(phaseBowlRowsAll, categoryFilter, ['legal_balls', 'runs_conceded', 'wickets', 'dot_balls', 'boundaries']).map(r => ({
+    ...r, economy: r.legal_balls > 0 ? r.runs_conceded / (r.legal_balls / 6) : null,
+  })), [phaseBowlRowsAll, categoryFilter])
+  const scoringIntentRow = useMemo(() => {
+    const rows = categoryFilter === 'all' ? intentRows : intentRows.filter(r => r.team_category === categoryFilter)
+    if (!rows.length) return null
+    const sum = (k: string) => rows.reduce((t, r) => t + Number(r[k] ?? 0), 0)
+    return { legal_balls: sum('legal_balls'), dots: sum('dots'), singles: sum('singles'), twos: sum('twos'), threes: sum('threes'), fours: sum('fours'), sixes: sum('sixes') }
+  }, [intentRows, categoryFilter])
+
   // 4. Batting dot ball %
   const batDotPct = useMemo(() => {
-    const legal = batBalls.filter(b => b.extras_type !== 'wide')
-    if (!legal.length) return null
-    const dots = legal.filter(b => (b.runs_off_bat ?? 0) === 0).length
-    return Math.round((dots / legal.length) * 100)
-  }, [batBalls])
+    const si = scoringIntentRow
+    if (!si?.legal_balls) return null
+    return Math.round((si.dots / si.legal_balls) * 100)
+  }, [scoringIntentRow])
 
-  // 5. Batting phase analysis (% of overs, format-agnostic)
-  const battingPhase = useMemo(() => {
-    if (!batBalls.length) return []
-    const PHASES = [
-      { label: 'Early (0–30%)', key: 'early' as const },
-      { label: 'Middle (30–80%)', key: 'middle' as const },
-      { label: 'Death (80–100%)', key: 'death' as const },
-    ]
-    return PHASES.map(ph => {
-      const balls = batBalls.filter(b => {
-        const total = b.match_id ? (matchOversMap[b.match_id] ?? 20) : 20
-        return getPhaseLabel(b.over_number ?? 0, total) === ph.key
-      })
-      const legal = balls.filter(b => b.extras_type !== 'wide')
-      const runs = balls.reduce((s: number, b: any) => s + (b.runs_off_bat ?? 0), 0)
-      const wkts = balls.filter((b: any) => b.dismissed_player_id).length
-      const sr = legal.length > 0 ? ((runs / legal.length) * 100).toFixed(1) : '—'
-      return { label: ph.label, balls: legal.length, runs, wickets: wkts, sr }
-    }).filter(ph => ph.balls > 0)
-  }, [batBalls, matchOversMap])
+  // 5. Batting phase analysis
+  const battingPhase = useMemo(() => phaseBatRows
+    .map(r => ({
+      label: PHASE_LABEL[r.phase] ?? r.phase,
+      balls: r.balls,
+      runs: r.runs,
+      wickets: r.dismissals,
+      sr: r.balls > 0 ? ((r.runs / r.balls) * 100).toFixed(1) : '—',
+    }))
+    .filter(ph => ph.balls > 0), [phaseBatRows])
 
   // 6. Scoring breakdown
   const scoringBreakdown = useMemo(() => {
-    const legal = batBalls.filter(b => b.extras_type !== 'wide')
-    if (!legal.length) return []
-    const total = legal.length
-    const cnt: Record<string, number> = {}
-    for (const b of legal) {
-      const r = String(b.runs_off_bat ?? 0)
-      const key = ['0', '1', '2', '3', '4', '6'].includes(r) ? r : 'other'
-      cnt[key] = (cnt[key] ?? 0) + 1
-    }
+    const si = scoringIntentRow
+    if (!si) return []
+    const total = si.dots + si.singles + si.twos + si.threes + si.fours + si.sixes
+    if (!total) return []
     return [
-      { label: 'Dot balls', key: '0', color: '#ef4444' },
-      { label: 'Singles',   key: '1', color: '#3b82f6' },
-      { label: 'Twos',      key: '2', color: '#6366f1' },
-      { label: 'Threes',    key: '3', color: '#8b5cf6' },
-      { label: 'Fours',     key: '4', color: '#38bdf8' },
-      { label: 'Sixes',     key: '6', color: '#fbbf24' },
-    ].map(x => ({ ...x, count: cnt[x.key] ?? 0, pct: Math.round(((cnt[x.key] ?? 0) / total) * 100) }))
-     .filter(x => x.count > 0)
-  }, [batBalls])
+      { label: 'Dot balls', key: 'dots', color: '#ef4444' },
+      { label: 'Singles',   key: 'singles', color: '#3b82f6' },
+      { label: 'Twos',      key: 'twos', color: '#6366f1' },
+      { label: 'Threes',    key: 'threes', color: '#8b5cf6' },
+      { label: 'Fours',     key: 'fours', color: '#38bdf8' },
+      { label: 'Sixes',     key: 'sixes', color: '#fbbf24' },
+    ].map(x => {
+      const count = (si as any)[x.key] as number
+      return { ...x, count, pct: Math.round((count / total) * 100) }
+    }).filter(x => x.count > 0)
+  }, [scoringIntentRow])
 
   // 7. Performance vs opponent (batting)
   const oppPerformance = useMemo(() => {
@@ -605,7 +570,7 @@ export default function PlayerProfilePage() {
 
   // 8. Batting win/loss
   const batWinLoss = useMemo(() => {
-    const isWin = (id: string | null) => id ? (matchResultMap[id] ?? '').toLowerCase().includes('won') : false
+    const isWin = (id: string | null) => id ? !!matchWinMap[id] : false
     const wins = filteredBattingLog.filter(i => isWin(i.match_id))
     const losses = filteredBattingLog.filter(i => !isWin(i.match_id) && i.match_id)
     const calc = (arr: typeof filteredBattingLog) => {
@@ -622,72 +587,29 @@ export default function PlayerProfilePage() {
       { label: 'Wins',   color: '#4ade80', ...calc(wins) },
       { label: 'Losses', color: '#f87171', ...calc(losses) },
     ]
-  }, [filteredBattingLog, matchResultMap])
+  }, [filteredBattingLog, matchWinMap])
 
   // 9. Bowling phase
-  const bowlingPhase = useMemo(() => {
-    if (!bowlBalls.length) return []
-    const BOWLER_WKTS = ['run_out', 'retired_hurt', 'retired_out', 'timed_out', 'handled_ball', 'obstructing_field']
-    const PHASES = [
-      { label: 'Early (0–30%)', key: 'early' as const },
-      { label: 'Middle (30–80%)', key: 'middle' as const },
-      { label: 'Death (80–100%)', key: 'death' as const },
-    ]
-    return PHASES.map(ph => {
-      const balls = bowlBalls.filter((b: any) => {
-        const total = b.match_id ? (matchOversMap[b.match_id] ?? 20) : 20
-        return getPhaseLabel(b.over_number ?? 0, total) === ph.key
-      })
-      const legal = balls.filter((b: any) => b.extras_type !== 'wide' && b.extras_type !== 'no_ball')
-      const runs = balls.reduce((s: number, b: any) =>
-        s + (b.runs_off_bat ?? 0) + (['wide', 'no_ball'].includes(b.extras_type ?? '') ? (b.extras_runs ?? 0) : 0), 0)
-      const wkts = balls.filter((b: any) => b.dismissal_type && !BOWLER_WKTS.includes(b.dismissal_type)).length
-      const econ = legal.length > 0 ? (runs / (legal.length / 6)).toFixed(2) : '—'
-      return { label: ph.label, legalBalls: legal.length, runs, wickets: wkts, economy: econ }
-    }).filter(ph => ph.legalBalls > 0)
-  }, [bowlBalls, matchOversMap])
+  const bowlingPhase = useMemo(() => phaseBowlRows
+    .map(r => ({
+      label: PHASE_LABEL[r.phase] ?? r.phase,
+      legalBalls: r.legal_balls,
+      runs: r.runs_conceded,
+      wickets: r.wickets,
+      economy: r.legal_balls > 0 ? (r.runs_conceded / (r.legal_balls / 6)).toFixed(2) : '—',
+    }))
+    .filter(ph => ph.legalBalls > 0), [phaseBowlRows])
 
   // 10. Bowling dot ball %
   const bowlDotPct = useMemo(() => {
-    const legal = bowlBalls.filter((b: any) => b.extras_type !== 'wide' && b.extras_type !== 'no_ball')
-    if (!legal.length) return null
-    const dots = legal.filter((b: any) => (b.runs_off_bat ?? 0) === 0).length
-    return Math.round((dots / legal.length) * 100)
-  }, [bowlBalls])
-
-  // 11. Wicket over distribution
-  const wicketOvers = useMemo(() => {
-    const BOWLER_WKTS = ['run_out', 'retired_hurt', 'retired_out', 'timed_out', 'handled_ball', 'obstructing_field']
-    const wktBalls = bowlBalls.filter((b: any) => b.dismissal_type && !BOWLER_WKTS.includes(b.dismissal_type))
-    const map: Record<number, number> = {}
-    for (const b of wktBalls) {
-      const ov = (b.over_number ?? 0) + 1
-      map[ov] = (map[ov] ?? 0) + 1
-    }
-    return Object.entries(map).map(([ov, count]) => ({ over: Number(ov), count })).sort((a, b) => a.over - b.over)
-  }, [bowlBalls])
-
-  // 12. Impact wickets
-  const impactWickets = useMemo(() => {
-    const BOWLER_WKTS = ['run_out', 'retired_hurt', 'retired_out', 'timed_out', 'handled_ball', 'obstructing_field']
-    const wktBalls = bowlBalls.filter((b: any) => b.dismissal_type && !BOWLER_WKTS.includes(b.dismissal_type) && b.dismissed_player_id)
-    let top = 0, mid = 0, tail = 0
-    for (const b of wktBalls) {
-      const pos = mpBatPosMap[b.dismissed_player_id] ?? 99
-      if (pos <= 3) top++
-      else if (pos <= 7) mid++
-      else tail++
-    }
-    return [
-      { label: 'Top Order (1-3)', count: top, color: '#38bdf8' },
-      { label: 'Middle (4-7)', count: mid, color: '#3b82f6' },
-      { label: 'Tail (8-11)', count: tail, color: '#6366f1' },
-    ].filter(x => x.count > 0)
-  }, [bowlBalls, mpBatPosMap])
+    const legal = phaseBowlRows.reduce((t, r) => t + r.legal_balls, 0)
+    if (!legal) return null
+    return Math.round((phaseBowlRows.reduce((t, r) => t + r.dot_balls, 0) / legal) * 100)
+  }, [phaseBowlRows])
 
   // 13. Bowling win/loss
   const bowlWinLoss = useMemo(() => {
-    const isWin = (id: string | null) => id ? (matchResultMap[id] ?? '').toLowerCase().includes('won') : false
+    const isWin = (id: string | null) => id ? !!matchWinMap[id] : false
     const wins = filteredBowlingLog.filter(i => isWin(i.match_id))
     const losses = filteredBowlingLog.filter(i => !isWin(i.match_id) && i.match_id)
     const calc = (arr: typeof filteredBowlingLog) => {
@@ -703,73 +625,44 @@ export default function PlayerProfilePage() {
       { label: 'Wins',   color: '#4ade80', ...calc(wins) },
       { label: 'Losses', color: '#f87171', ...calc(losses) },
     ]
-  }, [filteredBowlingLog, matchResultMap])
+  }, [filteredBowlingLog, matchWinMap])
 
   // ── New batting metrics ───────────────────────────────────────────────────
 
   const strikeRotationRate = useMemo(() => {
-    const legal = batBalls.filter((b: any) => b.extras_type !== 'wide')
-    if (!legal.length) return null
-    const rotated = legal.filter((b: any) => b.runs_off_bat === 1 || b.runs_off_bat === 2).length
-    return Math.round((rotated / legal.length) * 100)
-  }, [batBalls])
+    const si = scoringIntentRow
+    if (!si?.legal_balls) return null
+    return Math.round(((si.singles + si.twos) / si.legal_balls) * 100)
+  }, [scoringIntentRow])
 
   const scoringFrequency = useMemo(() => {
-    const legal = batBalls.filter((b: any) => b.extras_type !== 'wide')
-    if (!legal.length) return null
-    const scoring = legal.filter((b: any) => (b.runs_off_bat ?? 0) > 0).length
-    return Math.round((scoring / legal.length) * 100)
-  }, [batBalls])
+    const si = scoringIntentRow
+    if (!si?.legal_balls) return null
+    return Math.round(((si.legal_balls - si.dots) / si.legal_balls) * 100)
+  }, [scoringIntentRow])
 
+  // Strike rate in the death phase
   const clutchScoringIndex = useMemo(() => {
-    const deathBalls = batBalls.filter((b: any) => {
-      if (b.extras_type === 'wide') return false
-      const total = b.match_id ? (matchOversMap[b.match_id] ?? 20) : 20
-      return (b.over_number ?? 0) >= total * 0.75
-    })
-    if (!deathBalls.length) return null
-    const runs = deathBalls.reduce((s: number, b: any) => s + (b.runs_off_bat ?? 0), 0)
-    return ((runs / deathBalls.length) * 100).toFixed(1)
-  }, [batBalls, matchOversMap])
+    const d = phaseBatRows.find(r => r.phase === 'death')
+    if (!d?.balls) return null
+    return ((d.runs / d.balls) * 100).toFixed(1)
+  }, [phaseBatRows])
 
   // ── New bowling metrics ───────────────────────────────────────────────────
 
+  // Wickets weighted by phase (powerplay 1.0, middle 1.2, death 1.5)
   const wicketImpactScore = useMemo(() => {
-    const BOWLER_EXCL = ['run_out','retired_hurt','retired_out','timed_out','handled_ball','obstructing_field']
-    const wktBalls = bowlBalls.filter((b: any) => b.dismissal_type && !BOWLER_EXCL.includes(b.dismissal_type))
-    if (!wktBalls.length) return null
-    const score = wktBalls.reduce((s: number, b: any) => {
-      const total = b.match_id ? (matchOversMap[b.match_id] ?? 20) : 20
-      const phase = getPhaseLabel(b.over_number ?? 0, total)
-      const weight = phase === 'early' ? 1.0 : phase === 'middle' ? 1.2 : 1.5
-      return s + weight
-    }, 0)
-    return score.toFixed(1)
-  }, [bowlBalls, matchOversMap])
-
-  const overConsistencyScore = useMemo(() => {
-    const EXCL = ['wide', 'no_ball']
-    const overMap: Record<string, number> = {}
-    for (const b of bowlBalls as any[]) {
-      const key = `${b.match_id}_${b.over_number}`
-      const runs = (b.runs_off_bat ?? 0) + (EXCL.includes(b.extras_type ?? '') ? (b.extras_runs ?? 0) : 0)
-      overMap[key] = (overMap[key] ?? 0) + runs
-    }
-    const vals = Object.values(overMap)
-    if (vals.length < 2) return null
-    const mean = vals.reduce((s, v) => s + v, 0) / vals.length
-    if (mean === 0) return null
-    const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / vals.length
-    return Math.round(Math.max(0, 1 - Math.sqrt(variance) / mean) * 100)
-  }, [bowlBalls])
+    const w = (ph: string) => (ph === 'powerplay' ? 1.0 : ph === 'middle' ? 1.2 : 1.5)
+    const total = phaseBowlRows.reduce((t, r) => t + r.wickets * w(r.phase), 0)
+    return total > 0 ? total.toFixed(1) : null
+  }, [phaseBowlRows])
 
   const dotToBoundaryRatio = useMemo(() => {
-    const legal = bowlBalls.filter((b: any) => b.extras_type !== 'wide' && b.extras_type !== 'no_ball')
-    const dots = legal.filter((b: any) => (b.runs_off_bat ?? 0) === 0).length
-    const boundaries = bowlBalls.filter((b: any) => b.is_boundary_four || b.is_boundary_six).length
+    const dots = phaseBowlRows.reduce((t, r) => t + r.dot_balls, 0)
+    const boundaries = phaseBowlRows.reduce((t, r) => t + r.boundaries, 0)
     if (!boundaries) return null
     return (dots / boundaries).toFixed(1)
-  }, [bowlBalls])
+  }, [phaseBowlRows])
 
   // ── New fielding metrics ──────────────────────────────────────────────────
 
@@ -778,12 +671,6 @@ export default function PlayerProfilePage() {
     if (!m || m === 0) return null
     return ((careerField.total_dismissals ?? 0) / m).toFixed(2)
   }, [careerField])
-
-  const matchImpactFrequency = useMemo(() => {
-    if (!careerField?.matches || careerField.matches === 0) return null
-    const unique = new Set(fieldingEventMatchIds).size
-    return Math.round((unique / careerField.matches) * 100)
-  }, [careerField, fieldingEventMatchIds])
 
   // ── General Insights metrics ──────────────────────────────────────────────
 
@@ -819,15 +706,11 @@ export default function PlayerProfilePage() {
 
   const matchInfluenceScore = useMemo(() => {
     const m = Math.max(Number(careerBat?.matches ?? 0), Number(careerBowl?.matches ?? 0), 1)
-    const deathRuns = (batBalls as any[]).filter(b => {
-      if (b.extras_type === 'wide') return false
-      const total = b.match_id ? (matchOversMap[b.match_id] ?? 20) : 20
-      return (b.over_number ?? 0) >= total * 0.75
-    }).reduce((s: number, b: any) => s + (b.runs_off_bat ?? 0), 0)
+    const deathRuns = phaseBatRows.filter(r => r.phase === 'death').reduce((t, r) => t + r.runs, 0)
     const wkts = Number(careerBowl?.wickets ?? 0)
     const score = (wkts + deathRuns) / m
     return score > 0 ? score.toFixed(2) : null
-  }, [batBalls, matchOversMap, careerBat, careerBowl])
+  }, [phaseBatRows, careerBat, careerBowl])
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -1262,9 +1145,9 @@ export default function PlayerProfilePage() {
               <h1 style={{ color: 'rgba(147,197,253,0.3)' }}>Player Not Found</h1>
             ) : player ? (
               <>
-                <h1>{player.first_name} {player.last_name}</h1>
+                <h1>{player.display_name}</h1>
                 {player.nickname && (
-                  <div className="player-nickname">"{player.nickname}"</div>
+                  <div className="player-nickname">&ldquo;{player.nickname}&rdquo;</div>
                 )}
                 <div className="player-meta">
                   {player.batting_style && (
@@ -1401,7 +1284,7 @@ export default function PlayerProfilePage() {
               >
                 <span className="profile-tab-icon">🧤</span> Fielding
               </button>
-              {plan === 'pro' && (
+              {!analyticsOff && (
                 <button
                   className={`profile-tab${tab === 'matchups' ? ' active' : ''}`}
                   onClick={() => setTab('matchups')}
@@ -1409,7 +1292,7 @@ export default function PlayerProfilePage() {
                   <span className="profile-tab-icon">⚔</span> Matchups
                 </button>
               )}
-              {plan === 'pro' && (
+              {!analyticsOff && (
                 <button
                   className={`profile-tab${tab === 'advanced' ? ' active' : ''}`}
                   onClick={() => setTab('advanced')}
@@ -1852,12 +1735,6 @@ export default function PlayerProfilePage() {
                             <div className="stat-chip-lbl">Wicket Impact<InfoTooltip text="Wickets weighted by phase: Early ×1.0, Middle ×1.2, Death ×1.5." /></div>
                           </div>
                         )}
-                        {overConsistencyScore != null && (
-                          <div className="stat-chip">
-                            <div className={`stat-chip-val${overConsistencyScore >= 60 ? ' green' : ''}`}>{overConsistencyScore}%</div>
-                            <div className="stat-chip-lbl">Over Consistency<InfoTooltip text="1 − (σ/μ) of runs per over, as a percentage. Higher = more consistent economy." /></div>
-                          </div>
-                        )}
                         {dotToBoundaryRatio != null && (
                           <div className="stat-chip">
                             <div className="stat-chip-val sky">{dotToBoundaryRatio}</div>
@@ -1926,36 +1803,6 @@ export default function PlayerProfilePage() {
                             </tbody>
                           </table>
                         </div>
-                      </CollapsiblePanel>
-                    )}
-
-                    {/* Wicket type breakdown */}
-                    {wicketTypes.length > 0 && (
-                      <CollapsiblePanel title="Wicket Types">
-                        <CSSBarChart
-                          items={wicketTypes.map(w => ({ label: w.label, value: w.count }))}
-                          maxVal={Math.max(...wicketTypes.map(w => w.count), 1)}
-                        />
-                      </CollapsiblePanel>
-                    )}
-
-                    {/* When Do You Take Wickets */}
-                    {wicketOvers.length > 0 && (
-                      <CollapsiblePanel title="When Do You Take Wickets?">
-                        <ColorBarChart
-                          items={wicketOvers.map(w => ({ label: `Over ${w.over}`, value: w.count }))}
-                          maxVal={Math.max(...wicketOvers.map(w => w.count), 1)}
-                        />
-                      </CollapsiblePanel>
-                    )}
-
-                    {/* Wicket Quality */}
-                    {impactWickets.length > 0 && (
-                      <CollapsiblePanel title="Wicket Quality">
-                        <ColorBarChart
-                          items={impactWickets.map(w => ({ label: w.label, value: w.count, color: w.color }))}
-                          maxVal={Math.max(...impactWickets.map(w => w.count), 1)}
-                        />
                       </CollapsiblePanel>
                     )}
 
@@ -2045,19 +1892,13 @@ export default function PlayerProfilePage() {
                     </div>
 
                     {/* Fielding Metrics */}
-                    {(fieldingPerMatch != null || matchImpactFrequency != null) && (
+                    {fieldingPerMatch != null && (
                       <CollapsiblePanel title="Fielding Metrics">
                         <div className="stat-chips">
                           {fieldingPerMatch != null && (
                             <div className="stat-chip">
                               <div className="stat-chip-val sky">{fieldingPerMatch}</div>
                               <div className="stat-chip-lbl">Fielding / Match<InfoTooltip text="Average fielding dismissals per match played." /></div>
-                            </div>
-                          )}
-                          {matchImpactFrequency != null && (
-                            <div className="stat-chip">
-                              <div className={`stat-chip-val${matchImpactFrequency >= 50 ? ' green' : ''}`}>{matchImpactFrequency}%</div>
-                              <div className="stat-chip-lbl">Match Impact %<InfoTooltip text="Percentage of matches with at least one fielding contribution." /></div>
                             </div>
                           )}
                         </div>
@@ -2128,8 +1969,7 @@ export default function PlayerProfilePage() {
                                 <th>Runs</th>
                                 <th>SR</th>
                                 <th>Dots</th>
-                                <th>4s</th>
-                                <th>6s</th>
+                                <th>Bdry</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -2142,9 +1982,8 @@ export default function PlayerProfilePage() {
                                     <td>{fmt(r.balls, 0)}</td>
                                     <td><span className="key-val">{fmt(r.runs, 0)}</span></td>
                                     <td>{fmt(r.strike_rate)}</td>
-                                    <td>{fmt(r.dots, 0)}</td>
-                                    <td>{fmt(r.fours, 0)}</td>
-                                    <td>{fmt(r.sixes, 0)}</td>
+                                    <td>{fmt(r.dot_balls, 0)}</td>
+                                    <td>{fmt(r.boundaries, 0)}</td>
                                   </tr>
                                 )
                               })}
@@ -2181,7 +2020,7 @@ export default function PlayerProfilePage() {
                                     <td>{fmt(r.runs_conceded, 0)}</td>
                                     <td><span className="key-val">{fmt(r.wickets, 0)}</span></td>
                                     <td>{fmt(r.economy)}</td>
-                                    <td>{fmt(r.dots, 0)}</td>
+                                    <td>{fmt(r.dot_balls, 0)}</td>
                                   </tr>
                                 )
                               })}
@@ -2258,7 +2097,7 @@ export default function PlayerProfilePage() {
                     )}
 
                     {matchupBatterRows.length === 0 && matchupBowlerRows.length === 0 && phaseBatRows.length === 0 && phaseBowlRows.length === 0 && (
-                      <div className="empty-profile">No matchup data available yet.</div>
+                      <div className="empty-profile">Matchup data isn&apos;t available for this player.</div>
                     )}
                   </>
                 )}
@@ -2350,7 +2189,7 @@ export default function PlayerProfilePage() {
                     )}
 
                     {!scoringIntentRow && dismissalRows.length === 0 && !batBalls.some((b: any) => b.wagon_x != null) && (
-                      <div className="empty-profile">No advanced data available yet.</div>
+                      <div className="empty-profile">Advanced data isn&apos;t available for this player.</div>
                     )}
                   </>
                 )}

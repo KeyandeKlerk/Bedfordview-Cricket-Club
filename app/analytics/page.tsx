@@ -1,86 +1,54 @@
 'use client'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { listSeasons } from '@/lib/db/club'
+import { listBattingForMatches, listInningsForMatches, listResults, type BattingLine, type InningsPublic, type MatchWithRefs } from '@/lib/db/cricket'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import RunRateChart from '@/components/analytics/charts/RunRateChart'
+import { useClub } from '@/components/layout/SessionProvider'
 import ResultsTrajectory from '@/components/analytics/charts/ResultsTrajectory'
 import AnalyticsBarChart from '@/components/analytics/charts/AnalyticsBarChart'
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function AnalyticsPage() {
+  const club = useClub()
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | 'career'>('career')
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | 'all'>('all')
   const [seasons, setSeasons] = useState<any[]>([])
-  const [competitions, setCompetitions] = useState<any[]>([])
-  const [matches, setMatches] = useState<any[]>([])
-  const [innings, setInnings] = useState<any[]>([])
-  const [batting, setBatting] = useState<any[]>([])
-  const [overBalls, setOverBalls] = useState<any[]>([])
-  const [opponents, setOpponents] = useState<any[]>([])
+  const [matches, setMatches] = useState<MatchWithRefs[]>([])
+  const [innings, setInnings] = useState<InningsPublic[]>([])
+  const [batting, setBatting] = useState<BattingLine[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Init: load seasons, all completed matches, all innings
+  // Init: load seasons and every completed match (results list, paged)
   useEffect(() => {
     async function init() {
-      const [seasonsRes, allMatchesRes, allInningsRes, competitionsRes] = await Promise.all([
-        supabase.from('seasons').select('id, name, is_active').order('start_date', { ascending: false }),
-        supabase
-          .from('matches')
-          .select('id, season_id, competition_id, opponent_id, match_date, status, result_text, our_team_side')
-          .eq('status', 'completed')
-          .order('match_date'),
-        supabase.from('innings').select('id, match_id, innings_number, batting_side, target'),
-        supabase.from('competitions').select('id, name').order('name'),
-      ])
-      setSeasons(seasonsRes.data ?? [])
-      setMatches(allMatchesRes.data ?? [])
-      setInnings(allInningsRes.data ?? [])
-      setCompetitions(competitionsRes.data ?? [])
-      const active = (seasonsRes.data ?? []).find((s: any) => s.is_active)
-      setSelectedSeasonId(active ? active.id : 'career')
+      try {
+        const db = createBrowserDb()
+        const all: MatchWithRefs[] = []
+        for (let page = 0; page < 50; page++) {
+          const rows = await listResults(db, { page })
+          all.push(...rows)
+          if (rows.length < 100) break
+        }
+        const seasonList = await listSeasons(db)
+        setSeasons(seasonList)
+        setMatches([...all].sort((a, b) => a.match_date.localeCompare(b.match_date)))
+        const active = seasonList.find(s => s.is_active)
+        setSelectedSeasonId(active ? active.id : 'career')
+      } catch {
+        setMatches([])
+      }
+      setLoading(false)
     }
     init()
   }, [])
 
-  // Load analytics data when season/competition or matches change
-  useEffect(() => {
-    if (matches.length === 0) return
-    setLoading(true)
-    async function load() {
-      let filtered = selectedSeasonId === 'career'
-        ? matches
-        : matches.filter((m: any) => m.season_id === selectedSeasonId)
-      if (selectedCompetitionId !== 'all')
-        filtered = filtered.filter((m: any) => m.competition_id === selectedCompetitionId)
-      const matchIds = filtered.map((m: any) => m.id)
-      if (matchIds.length === 0) {
-        setLoading(false)
-        return
-      }
-
-      const [battingRes, overBallsRes, opponentsRes] = await Promise.all([
-        supabase
-          .from('batting_scorecard')
-          .select('innings_id, match_id, player_id, player_name, actual_batting_position, runs, balls_faced, dismissal_type')
-          .in('match_id', matchIds)
-          .not('player_id', 'is', null),
-        supabase
-          .from('ball_events')
-          .select('innings_id, match_id, over_number, runs_off_bat, extras_type, extras_runs, dismissed_player_id')
-          .in('match_id', matchIds),
-        supabase.from('opponents').select('id, canonical_name, short_name'),
-      ])
-
-      setBatting(battingRes.data ?? [])
-      setOverBalls(overBallsRes.data ?? [])
-      setOpponents(opponentsRes.data ?? [])
-      setLoading(false)
-    }
-    load()
-  }, [selectedSeasonId, selectedCompetitionId, matches])
-
-  // ── Computed Data ──────────────────────────────────────────────────────────
+  const competitions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const m of matches) map.set(m.competition_id, m.competition?.name ?? 'Competition')
+    return [...map].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [matches])
 
   const filteredMatches = useMemo(() => {
     let ms = selectedSeasonId === 'career' ? matches : matches.filter(m => m.season_id === selectedSeasonId)
@@ -88,25 +56,39 @@ export default function AnalyticsPage() {
     return ms
   }, [matches, selectedSeasonId, selectedCompetitionId])
 
-  const opponentMap = useMemo(() => {
-    const map: Record<string, string> = {}
-    for (const o of opponents) map[o.id] = o.canonical_name ?? o.short_name ?? 'Unknown'
-    return map
-  }, [opponents])
+  // Per-match scorecards and innings for the selected set (views, never raw balls)
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const ids = filteredMatches.map(m => m.id)
+      if (ids.length === 0) { setInnings([]); setBatting([]); return }
+      setLoading(true)
+      try {
+        const db = createBrowserDb()
+        const [inn, bat] = await Promise.all([listInningsForMatches(db, ids), listBattingForMatches(db, ids)])
+        if (cancelled) return
+        setInnings(inn)
+        setBatting(bat)
+      } catch {
+        if (!cancelled) { setInnings([]); setBatting([]) }
+      }
+      if (!cancelled) setLoading(false)
+    }
+    load()
+    return () => { cancelled = true }
+  }, [filteredMatches])
 
   // Section 1: Results Timeline
   const results = useMemo(
     () =>
       filteredMatches.map(m => ({
         ...m,
-        isWin: (m.result_text ?? '').toLowerCase().includes('won'),
-        isTie:
-          (m.result_text ?? '').toLowerCase().includes('tie') ||
-          (m.result_text ?? '').toLowerCase().includes('no result'),
-        opponentName: opponentMap[m.opponent_id] ?? 'Unknown',
+        isWin: m.result_type === 'win',
+        isTie: m.result_type === 'tie' || m.result_type === 'no_result' || m.result_type === 'draw' || m.result_type === 'abandoned',
+        opponentName: m.opponent?.canonical_name ?? 'Unknown',
         dateStr: new Date(m.match_date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }),
       })),
-    [filteredMatches, opponentMap]
+    [filteredMatches]
   )
 
   const wins = results.filter(r => r.isWin).length
@@ -114,7 +96,7 @@ export default function AnalyticsPage() {
   const ties = results.filter(r => r.isTie).length
   const winRate = results.length > 0 ? Math.round((wins / results.length) * 100) : 0
 
-  // BCC batting innings IDs
+  // Our batting innings IDs
   const bccBattingInningsIds = useMemo(() => {
     const set = new Set<string>()
     for (const m of filteredMatches) {
@@ -128,7 +110,7 @@ export default function AnalyticsPage() {
 
   // Section 2: Batting Order Contribution
   const battingOrderContrib = useMemo(() => {
-    const bccBat = batting.filter(b => bccBattingInningsIds.has(b.innings_id))
+    const bccBat = batting.filter(b => bccBattingInningsIds.has(b.innings_id!))
     const totalRuns = bccBat.reduce((s, b) => s + (b.runs ?? 0), 0) || 1
     const tiers = [
       { label: 'Top 3', min: 1, max: 3, color: '#38bdf8' },
@@ -166,7 +148,7 @@ export default function AnalyticsPage() {
       group.push(m)
     }
     const calc = (arr: any[]) => {
-      const w = arr.filter(m => (m.result_text ?? '').toLowerCase().includes('won')).length
+      const w = arr.filter(m => m.result_type === 'win').length
       return {
         total: arr.length,
         wins: w,
@@ -176,28 +158,11 @@ export default function AnalyticsPage() {
     return { chasing: calc(chasing), defending: calc(defending) }
   }, [filteredMatches, innings])
 
-  // Section 4: Run Rate by Over
-  const runRateByOver = useMemo(() => {
-    const bccBallsMap: Record<number, { totalRuns: number; innings: Set<string> }> = {}
-    for (const b of overBalls) {
-      if (!bccBattingInningsIds.has(b.innings_id)) continue
-      const ov = b.over_number
-      if (!bccBallsMap[ov]) bccBallsMap[ov] = { totalRuns: 0, innings: new Set() }
-      bccBallsMap[ov].totalRuns += (b.runs_off_bat ?? 0) + (b.extras_runs ?? 0)
-      bccBallsMap[ov].innings.add(b.innings_id)
-    }
-    return Array.from({ length: 20 }, (_, i) => {
-      const data = bccBallsMap[i]
-      if (!data) return { over: i + 1, avgRuns: 0 }
-      return { over: i + 1, avgRuns: Number((data.totalRuns / data.innings.size).toFixed(1)) }
-    }).filter(d => d.avgRuns > 0 || Object.keys(bccBallsMap).length > 0)
-  }, [overBalls, bccBattingInningsIds])
-
   // Section 5: Opening Partnerships
   const openingPartnerships = useMemo(() => {
     const inningsMap: Record<string, any[]> = {}
     for (const b of batting) {
-      if (!bccBattingInningsIds.has(b.innings_id)) continue
+      if (!b.innings_id || !bccBattingInningsIds.has(b.innings_id)) continue
       if (!inningsMap[b.innings_id]) inningsMap[b.innings_id] = []
       inningsMap[b.innings_id].push(b)
     }
@@ -249,17 +214,17 @@ export default function AnalyticsPage() {
     > = {}
     for (const m of filteredMatches) {
       const oppId = m.opponent_id
-      const name = opponentMap[oppId] ?? 'Unknown'
+      const name = m.opponent?.canonical_name ?? 'Unknown'
       if (!oppMap[oppId]) oppMap[oppId] = { name, matches: 0, wins: 0, lastResult: '', lastDate: '' }
       oppMap[oppId].matches += 1
-      if ((m.result_text ?? '').toLowerCase().includes('won')) oppMap[oppId].wins += 1
+      if (m.result_type === 'win') oppMap[oppId].wins += 1
       oppMap[oppId].lastResult = m.result_text ?? ''
       oppMap[oppId].lastDate = m.match_date
     }
     return Object.values(oppMap)
       .map(o => ({ ...o, winRate: Math.round((o.wins / o.matches) * 100) }))
       .sort((a, b) => b.matches - a.matches)
-  }, [filteredMatches, opponentMap])
+  }, [filteredMatches])
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -602,7 +567,7 @@ export default function AnalyticsPage() {
               <div className="analytics-section">
                 <div className="section-header">
                   <div className="section-title">Batting Order Contribution</div>
-                  <div className="section-subtitle">Where do BCC&apos;s runs come from?</div>
+                  <div className="section-subtitle">Where do {club.shortName}&apos;s runs come from?</div>
                 </div>
                 <div className="profile-panel">
                   <div className="panel-header">
@@ -659,22 +624,6 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
               </div>
-
-              {/* Section 4: Run Rate by Over */}
-              {runRateByOver.some(d => d.avgRuns > 0) && (
-                <div className="analytics-section">
-                  <div className="section-header">
-                    <div className="section-title">Run Rate by Over</div>
-                    <div className="section-subtitle">Average runs scored per over across all BCC batting innings</div>
-                  </div>
-                  <div className="profile-panel">
-                    <div className="panel-header">
-                      <div className="panel-title">Scoring Pattern</div>
-                    </div>
-                    <RunRateChart data={runRateByOver.filter(d => d.avgRuns > 0)} />
-                  </div>
-                </div>
-              )}
 
               {/* Section 5: Opening Partnerships */}
               {openingPartnerships.length > 0 && (
@@ -746,7 +695,7 @@ export default function AnalyticsPage() {
                 <div className="analytics-section">
                   <div className="section-header">
                     <div className="section-title">Head-to-Head Records</div>
-                    <div className="section-subtitle">BCC performance against each opponent</div>
+                    <div className="section-subtitle">{club.shortName} performance against each opponent</div>
                   </div>
                   <div className="profile-panel">
                     <div className="panel-header">
@@ -808,7 +757,7 @@ export default function AnalyticsPage() {
                         </thead>
                         <tbody>
                           {[...filteredMatches].reverse().slice(0, 20).map((m: any) => {
-                            const opp = opponents.find((o: any) => o.id === m.opponent_id)
+                            const opp = m.opponent
                             return (
                               <tr key={m.id}>
                                 <td style={{ textAlign: 'left', fontSize: 11, color: 'var(--muted)' }}>
