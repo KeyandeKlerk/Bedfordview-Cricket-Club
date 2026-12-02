@@ -1,12 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useSession } from '@/components/layout/SessionProvider'
+import { listSquad, listClaims, submitClaim, type SquadPlayer } from '@/lib/db/people'
+import { toDbError, userMessage } from '@/lib/db/errors'
 
 interface Player {
   id: string
-  first_name: string
-  last_name: string
+  name: string
   batting_style: string | null
   bowling_style: string | null
 }
@@ -14,107 +16,74 @@ interface Player {
 interface PendingClaim {
   id: string
   player_id: string
-  status: string
-  created_at: string
-  player: { first_name: string; last_name: string } | null
+  player: { name: string } | null
 }
+
+function toPlayer(p: SquadPlayer): Player {
+  return { id: p.id!, name: p.display_name ?? '', batting_style: p.batting_style, bowling_style: p.bowling_style }
+}
+
+const initialsOf = (name: string) =>
+  name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()
 
 export default function ClaimProfilePage() {
   const router = useRouter()
+  const session = useSession()
   const [players, setPlayers]       = useState<Player[]>([])
-  const [filtered, setFiltered]     = useState<Player[]>([])
   const [selected, setSelected]     = useState<Player | null>(null)
   const [search, setSearch]         = useState('')
-  const [loading, setLoading]       = useState(true)
+  const [fetching, setFetching]     = useState(true)
   const [saving, setSaving]         = useState(false)
   const [error, setError]           = useState<string | null>(null)
-  const [alreadyLinked, setAlreadyLinked] = useState(false)
   const [pendingClaim, setPendingClaim]   = useState<PendingClaim | null>(null)
   const [submitted, setSubmitted]         = useState(false)
+  const alreadyLinked = !!session.playerId
+  const loading = !!session.userId && !alreadyLinked && fetching
+  const q = search.toLowerCase()
+  const filtered = q ? players.filter(p => p.name.toLowerCase().includes(q)) : players
 
   useEffect(() => {
+    if (!session.userId) { router.push('/login?next=/claim-profile'); return }
+    if (session.playerId) return
+    let cancelled = false
     async function init() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-
-      // Already linked to a player?
-      const { data: linked } = await supabase
-        .from('players')
-        .select('id')
-        .eq('user_id', user.id)
-        .maybeSingle()
-      if (linked) { setAlreadyLinked(true); setLoading(false); return }
-
-      // Existing pending claim?
-      const { data: claim } = await supabase
-        .from('player_claims')
-        .select('id, player_id, status, created_at')
-        .eq('user_id', user.id)
-        .eq('status', 'pending')
-        .maybeSingle()
-
-      if (claim) {
-        const { data: claimedPlayer } = await supabase
-          .from('players')
-          .select('first_name, last_name')
-          .eq('id', claim.player_id)
-          .maybeSingle()
-        setPendingClaim({ ...claim, player: claimedPlayer })
-        setLoading(false)
-        return
+      try {
+        const db = createBrowserDb()
+        // Own pending claim (RLS limits non-admins to their own; admins filter by user).
+        const claims = (await listClaims(db, { status: 'pending' })).filter(c => c.user_id === session.userId)
+        const squad = (await listSquad(db)).filter(p => !p.is_junior).map(toPlayer)
+        if (cancelled) return
+        if (claims[0]) {
+          const c = claims[0]
+          const who = squad.find(p => p.id === c.player_id)
+          setPendingClaim({ id: c.id, player_id: c.player_id, player: who ? { name: who.name } : null })
+        } else {
+          setPlayers(squad)
+        }
+      } catch (err) {
+        if (!cancelled) setError(userMessage(toDbError(err).code))
+      } finally {
+        if (!cancelled) setFetching(false)
       }
-
-      // Get players with pending claims so we can exclude them
-      const { data: activeClaims } = await supabase
-        .from('player_claims')
-        .select('player_id')
-        .eq('status', 'pending')
-      const claimedIds = new Set((activeClaims ?? []).map(c => c.player_id))
-
-      // Unclaimed active players
-      const { data } = await supabase
-        .from('players')
-        .select('id, first_name, last_name, batting_style, bowling_style')
-        .is('user_id', null)
-        .eq('is_active', true)
-        .order('last_name')
-
-      const available = (data ?? []).filter(p => !claimedIds.has(p.id))
-      setPlayers(available)
-      setFiltered(available)
-      setLoading(false)
     }
     init()
-  }, [router])
-
-  useEffect(() => {
-    const q = search.toLowerCase()
-    setFiltered(q ? players.filter(p => `${p.first_name} ${p.last_name}`.toLowerCase().includes(q)) : players)
-  }, [search, players])
+    return () => { cancelled = true }
+  }, [router, session.userId, session.playerId])
 
   async function handleSubmitClaim() {
     if (!selected) return
     setSaving(true); setError(null)
-
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { setError('Not logged in'); setSaving(false); return }
-
-    const { error: err } = await supabase.from('player_claims').insert({
-      player_id: selected.id,
-      user_id: user.id,
-      claimant_email: user.email,
-    })
-
-    setSaving(false)
-    if (err) {
-      if (err.code === '23505') {
-        setError('This player already has a pending claim, or you already have one in progress.')
-      } else {
-        setError(err.message)
-      }
-      return
+    try {
+      await submitClaim(createBrowserDb(), selected.id)
+      setSubmitted(true)
+    } catch (err) {
+      const e = toDbError(err)
+      setError(e.code === 'CLAIM_EXISTS'
+        ? 'This player already has a pending claim, is already linked, or you already have a claim in progress.'
+        : userMessage(e.code))
+    } finally {
+      setSaving(false)
     }
-    setSubmitted(true)
   }
 
   if (loading) return (
@@ -199,7 +168,7 @@ export default function ClaimProfilePage() {
               <div className="cl-state-title" style={{ color: '#fbbf24' }}>Claim Pending Approval</div>
               <div className="cl-state-sub">
                 Your claim for <strong style={{ color: 'var(--text)' }}>
-                  {pendingClaim.player?.first_name} {pendingClaim.player?.last_name}
+                  {pendingClaim.player?.name ?? 'the selected player'}
                 </strong> is waiting for admin review. You&apos;ll be notified once it&apos;s approved.
               </div>
               <button className="btn btn-ghost" onClick={() => router.push('/dashboard')}>Back to Dashboard</button>
@@ -211,7 +180,7 @@ export default function ClaimProfilePage() {
               <div className="cl-state-title" style={{ color: '#86efac' }}>Claim Submitted</div>
               <div className="cl-state-sub">
                 Your claim for <strong style={{ color: 'var(--text)' }}>
-                  {selected?.first_name} {selected?.last_name}
+                  {selected?.name}
                 </strong> has been sent to an admin for approval. You&apos;ll receive a notification when it&apos;s reviewed.
               </div>
               <button className="btn btn-primary" onClick={() => router.push('/dashboard')}>Back to Dashboard</button>
@@ -239,7 +208,7 @@ export default function ClaimProfilePage() {
               ) : (
                 filtered.map(p => {
                   const isSelected = selected?.id === p.id
-                  const initials = `${p.first_name[0]}${p.last_name[0]}`.toUpperCase()
+                  const initials = initialsOf(p.name)
                   const meta = [p.batting_style, p.bowling_style].filter(Boolean).join(' · ')
                   return (
                     <div
@@ -249,7 +218,7 @@ export default function ClaimProfilePage() {
                     >
                       <div className="cl-avatar">{initials}</div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text)' }}>{p.first_name} {p.last_name}</div>
+                        <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text)' }}>{p.name}</div>
                         {meta && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{meta}</div>}
                       </div>
                       {isSelected && (
@@ -266,7 +235,7 @@ export default function ClaimProfilePage() {
                 <div className="cl-confirm-panel">
                   <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}>Claiming:</div>
                   <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, color: '#93c5fd', marginBottom: 4 }}>
-                    {selected.first_name} {selected.last_name}
+                    {selected.name}
                   </div>
                   {(selected.batting_style || selected.bowling_style) && (
                     <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14 }}>

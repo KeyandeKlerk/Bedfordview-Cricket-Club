@@ -9,17 +9,11 @@ const PROTECTED_PREFIXES = [
   '/selection',
   '/notifications',
   '/claim-profile',
+  '/admin/mfa', // already covered by /admin; listed explicitly so it stays protected if /admin is ever narrowed
 ]
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request: { headers: request.headers } })
-
-  // E2E test bypass — only active when E2E_AUTH_BYPASS_ENABLED=true (never set in production).
-  const bypassEnabled = process.env.E2E_AUTH_BYPASS_ENABLED === 'true'
-  const isE2eTest = bypassEnabled && request.cookies.get('e2e-bypass')?.value === 'e2e-test-mode'
-  if (isE2eTest) {
-    return NextResponse.next({ request: { headers: request.headers } })
-  }
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -48,11 +42,11 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   const path = request.nextUrl.pathname
-  const isProtected = PROTECTED_PREFIXES.some(p => path.startsWith(p))
+  const isProtected = PROTECTED_PREFIXES.some(p => path === p || path.startsWith(p + '/'))
 
   if (!user && isProtected) {
     const loginUrl = new URL('/login', request.url)
-    loginUrl.searchParams.set('next', path)
+    loginUrl.searchParams.set('next', path + request.nextUrl.search)
     return NextResponse.redirect(loginUrl)
   }
 
