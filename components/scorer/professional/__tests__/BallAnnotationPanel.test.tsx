@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -6,6 +7,8 @@ import userEvent from '@testing-library/user-event'
 // the queued ball payload and correct_ball). These tests cover the panel's UI and that hand-off.
 
 import BallAnnotationPanel from '../BallAnnotationPanel'
+
+type PanelProps = ComponentProps<typeof BallAnnotationPanel>
 
 const mockPersist = vi.fn()
 
@@ -16,16 +19,16 @@ function makeProps(overrides: Partial<{
   knownBowlingType: import('@/lib/cricket/types').BowlingType | null
   knownBatterHandedness: 'right' | 'left' | null
   onPersist: (ballId: string, a: import('@/lib/cricket/types').BallAnnotation) => Promise<void>
-  onAnnotated: ReturnType<typeof vi.fn>
-  onSkip: ReturnType<typeof vi.fn>
+  onAnnotated: Mock<PanelProps['onAnnotated']>
+  onSkip: Mock<PanelProps['onSkip']>
 }> = {}) {
   return {
     ballId: 'ball-test-1',
     knownBowlingType: null as import('@/lib/cricket/types').BowlingType | null,
     knownBatterHandedness: null as 'right' | 'left' | null,
     onPersist: mockPersist as (ballId: string, a: import('@/lib/cricket/types').BallAnnotation) => Promise<void>,
-    onAnnotated: vi.fn(),
-    onSkip: vi.fn(),
+    onAnnotated: vi.fn<PanelProps['onAnnotated']>(),
+    onSkip: vi.fn<PanelProps['onSkip']>(),
     ...overrides,
   }
 }
@@ -90,8 +93,8 @@ describe('BallAnnotationPanel — renders all pickers', () => {
 describe('BallAnnotationPanel — Skip button calls onSkip without calling onAnnotated', () => {
   it('footer Skip button calls onSkip and not onAnnotated', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
-    const onAnnotated = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, onAnnotated })} />)
 
     // Footer skip button has class "btn btn-ghost"
@@ -107,7 +110,7 @@ describe('BallAnnotationPanel — Skip button calls onSkip without calling onAnn
 
   it('Skip button calls onSkip with current handedness (default right)', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, knownBatterHandedness: null })} />)
 
     const allSkipButtons = screen.getAllByRole('button', { name: /^skip$/i })
@@ -118,8 +121,8 @@ describe('BallAnnotationPanel — Skip button calls onSkip without calling onAnn
 
   it('header "Skip →" button also calls onSkip without onAnnotated', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
-    const onAnnotated = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, onAnnotated })} />)
 
     const headerSkip = screen.getByRole('button', { name: /skip →/i })
@@ -147,7 +150,7 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 
   it('calls onAnnotated once with annotation containing shot_type after save', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^drive$/i }))
@@ -161,14 +164,14 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 
   it('annotation object has all expected keys with correct values', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^cut$/i }))
     await user.click(screen.getByRole('button', { name: /save annotation/i }))
 
     await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-    const [annotation] = onAnnotated.mock.calls[0] as [Record<string, unknown>]
+    const [annotation] = onAnnotated.mock.calls[0]
     // wagon wheel was not tapped — coordinates should be null
     expect(annotation).toHaveProperty('wagon_x', null)
     expect(annotation).toHaveProperty('wagon_y', null)
@@ -183,20 +186,20 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 
   it('calls onAnnotated with execution_quality when quality picker is selected', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^excellent$/i }))
     await user.click(screen.getByRole('button', { name: /save annotation/i }))
 
     await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-    const [annotation] = onAnnotated.mock.calls[0] as [Record<string, unknown>]
+    const [annotation] = onAnnotated.mock.calls[0]
     expect(annotation.execution_quality).toBe('excellent')
   })
 
   it('passes the correct handedness to onAnnotated when LHB is selected', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     // Switch to LHB
@@ -212,7 +215,7 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 
   it('hands the annotation to onPersist with the ballId before calling onAnnotated', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ ballId: 'ball-abc-123', onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^cut$/i }))
@@ -226,7 +229,7 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 describe('BallAnnotationPanel — persistence failure never blocks the scorer', () => {
   it('still calls onAnnotated when onPersist rejects', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     mockPersist.mockImplementationOnce(() => Promise.reject(new Error('network down')))
 
     render(<BallAnnotationPanel {...makeProps({ ballId: 'ball-fail-2', onAnnotated })} />)
@@ -241,8 +244,8 @@ describe('BallAnnotationPanel — persistence failure never blocks the scorer', 
 
 describe('BallAnnotationPanel — panel does not auto-submit on render', () => {
   it('neither onSkip nor onAnnotated is called on initial render', () => {
-    const onSkip = vi.fn()
-    const onAnnotated = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, onAnnotated })} />)
     expect(onSkip).not.toHaveBeenCalled()
     expect(onAnnotated).not.toHaveBeenCalled()
@@ -280,7 +283,7 @@ describe('BallAnnotationPanel — knownBowlingType prop pre-fills the bowling ty
 
   it('initialises handedness to left when knownBatterHandedness is left', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
     render(<BallAnnotationPanel {...makeProps({ knownBatterHandedness: 'left', onSkip })} />)
 
     const allSkipButtons = screen.getAllByRole('button', { name: /^skip$/i })

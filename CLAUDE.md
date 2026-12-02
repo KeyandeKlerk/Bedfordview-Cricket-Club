@@ -20,7 +20,7 @@ npm run check:bundle      # After a build: fail if service-role code/keys reache
 
 ### Test tiers
 ```bash
-npx vitest run                                        # Unit (vitest project "unit"; no database). `npm test` = watch mode
+npx vitest run                                        # Unit: vitest projects "unit" (.ts, node) + "dom" (.tsx, jsdom); no database. `npm test` = watch mode
 npx vitest run lib/cricket/__tests__/engine.test.ts   # One unit test file
 npm run db:reset && npm run test:integration          # Integration: tests/integration/*.test.ts, lib/db against the local stack (serial)
 npm run db:reset && npx playwright test               # E2E journeys against the REAL seeded local stack (no mocks)

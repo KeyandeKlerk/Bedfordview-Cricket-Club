@@ -13,12 +13,13 @@ export default defineConfig({
     },
   },
   test: {
-    name: 'unit',
     globals: true,
-    environment: 'node',
-    environmentMatchGlobs: [['**/*.test.tsx', 'jsdom']],
     setupFiles: ['./vitest.setup.ts'],
-    include: ['**/*.test.{ts,tsx}'],
     exclude: ['tests/e2e/**', 'tests/integration/**', 'node_modules/**', '.claude/**', '.claire/**'],
+    // `.ts` tests run in node, `.tsx` (component) tests in jsdom. `npx vitest run` runs both projects.
+    projects: [
+      { extends: true, test: { name: 'unit', environment: 'node', include: ['**/*.test.ts'] } },
+      { extends: true, test: { name: 'dom', environment: 'jsdom', include: ['**/*.test.tsx'] } },
+    ],
   },
 })
