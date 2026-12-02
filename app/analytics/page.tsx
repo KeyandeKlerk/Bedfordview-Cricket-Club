@@ -5,6 +5,8 @@ import { listBattingForMatches, listInningsForMatches, listResults, type Batting
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useClub } from '@/components/layout/SessionProvider'
+import { allStatsRows, overScoring } from '@/lib/db/stats'
+import RunRateChart from '@/components/analytics/charts/RunRateChart'
 import ResultsTrajectory from '@/components/analytics/charts/ResultsTrajectory'
 import AnalyticsBarChart from '@/components/analytics/charts/AnalyticsBarChart'
 
@@ -19,6 +21,7 @@ export default function AnalyticsPage() {
   const [innings, setInnings] = useState<InningsPublic[]>([])
   const [batting, setBatting] = useState<BattingLine[]>([])
   const [loading, setLoading] = useState(true)
+  const [overRows, setOverRows] = useState<Awaited<ReturnType<typeof overScoring>>>([])
 
   // Init: load seasons and every completed match (results list, paged)
   useEffect(() => {
@@ -77,6 +80,39 @@ export default function AnalyticsPage() {
     load()
     return () => { cancelled = true }
   }, [filteredMatches])
+
+  // Run rate by over comes from the over_scoring_stats view (filtered in SQL), not from raw balls.
+  useEffect(() => {
+    let cancelled = false
+    async function loadOvers() {
+      try {
+        const db = createBrowserDb()
+        const rows = await allStatsRows((page) => overScoring(db, {
+          page,
+          seasonId: selectedSeasonId === 'career' ? undefined : selectedSeasonId,
+          competitionId: selectedCompetitionId === 'all' ? undefined : selectedCompetitionId,
+        }))
+        if (!cancelled) setOverRows(rows)
+      } catch {
+        if (!cancelled) setOverRows([])
+      }
+    }
+    loadOvers()
+    return () => { cancelled = true }
+  }, [selectedSeasonId, selectedCompetitionId])
+
+  const runRateByOver = useMemo(() => {
+    const byOver = new Map<number, { runs: number; innings: number }>()
+    for (const r of overRows) {
+      const cur = byOver.get(r.over_number ?? 0) ?? { runs: 0, innings: 0 }
+      cur.runs += r.total_runs ?? 0
+      cur.innings += r.innings_count ?? 0
+      byOver.set(r.over_number ?? 0, cur)
+    }
+    return [...byOver.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([over, v]) => ({ over: over + 1, avgRuns: v.innings > 0 ? Number((v.runs / v.innings).toFixed(1)) : 0 }))
+  }, [overRows])
 
   // Section 1: Results Timeline
   const results = useMemo(
@@ -624,6 +660,22 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Section 4: Run Rate by Over */}
+              {runRateByOver.some(d => d.avgRuns > 0) && (
+                <div className="analytics-section">
+                  <div className="section-header">
+                    <div className="section-title">Run Rate by Over</div>
+                    <div className="section-subtitle">Average runs scored per over across all our batting innings</div>
+                  </div>
+                  <div className="profile-panel">
+                    <div className="panel-header">
+                      <div className="panel-title">Scoring Pattern</div>
+                    </div>
+                    <RunRateChart data={runRateByOver.filter(d => d.avgRuns > 0)} />
+                  </div>
+                </div>
+              )}
 
               {/* Section 5: Opening Partnerships */}
               {openingPartnerships.length > 0 && (

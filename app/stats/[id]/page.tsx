@@ -5,6 +5,7 @@ import { getEntitlements, hasFeature, listSeasons } from '@/lib/db/club'
 import { getSquadPlayer } from '@/lib/db/people'
 import {
   careerBatting, careerBowling, careerFielding, seasonBatting, seasonBowling, seasonFielding,
+  bowlerWicketBreakdown, bowlerOverConsistency, fieldingMatchImpact,
   matchups, phaseBatting, phaseBowling, scoringIntent, dismissals as dismissalAnalysis,
   playerInnings, playerReliability,
 } from '@/lib/db/stats'
@@ -184,6 +185,9 @@ export default function PlayerProfilePage() {
   const [phaseBatRowsAll, setPhaseBatRowsAll] = useState<any[]>([])
   const [phaseBowlRowsAll, setPhaseBowlRowsAll] = useState<any[]>([])
   const [intentRows, setIntentRows] = useState<any[]>([])
+  const [wicketRows, setWicketRows] = useState<any[]>([])
+  const [consistencyRows, setConsistencyRows] = useState<any[]>([])
+  const [impactRows, setImpactRows] = useState<any[]>([])
 
   useEffect(() => {
     if (!playerId || wave4Loaded) return
@@ -244,6 +248,9 @@ export default function PlayerProfilePage() {
         phaseBat,
         phaseBowl,
         intent,
+        wickets,
+        consistency,
+        impact,
         seasons,
       ] = await Promise.all([
         getSquadPlayer(db, playerId).catch(() => null),
@@ -259,6 +266,9 @@ export default function PlayerProfilePage() {
         safe(phaseBatting(db, { playerId })),
         safe(phaseBowling(db, { playerId })),
         safe(scoringIntent(db, { playerId })),
+        safe(bowlerWicketBreakdown(db, { playerId })),
+        safe(bowlerOverConsistency(db, { playerId })),
+        safe(fieldingMatchImpact(db, { playerId })),
         safe(listSeasons(db)),
       ])
 
@@ -290,6 +300,9 @@ export default function PlayerProfilePage() {
       setPhaseBatRowsAll(phaseBat)
       setPhaseBowlRowsAll(phaseBowl)
       setIntentRows(intent)
+      setWicketRows(wickets)
+      setConsistencyRows(consistency)
+      setImpactRows(impact)
 
       setBattingLog(innings.batting as unknown as BattingInning[])
       setBowlingLog(innings.bowling as unknown as BowlingInning[])
@@ -607,6 +620,47 @@ export default function PlayerProfilePage() {
     return Math.round((phaseBowlRows.reduce((t, r) => t + r.dot_balls, 0) / legal) * 100)
   }, [phaseBowlRows])
 
+  const wicketsInCategory = useMemo(
+    () => categoryFilter === 'all' ? wicketRows : wicketRows.filter(r => r.team_category === categoryFilter),
+    [wicketRows, categoryFilter])
+
+  const wicketTypes = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const r of wicketsInCategory) counts[r.dismissal_type] = (counts[r.dismissal_type] ?? 0) + r.wickets
+    return Object.entries(counts)
+      .map(([type, count]) => ({ type, label: labelDismissal(type), count }))
+      .sort((a, b) => b.count - a.count)
+  }, [wicketsInCategory])
+
+  const wicketOvers = useMemo(() => {
+    const map: Record<number, number> = {}
+    for (const r of wicketsInCategory) map[r.over_number + 1] = (map[r.over_number + 1] ?? 0) + r.wickets
+    return Object.entries(map).map(([ov, count]) => ({ over: Number(ov), count })).sort((a, b) => a.over - b.over)
+  }, [wicketsInCategory])
+
+  const impactWickets = useMemo(() => {
+    const t = { top: 0, middle: 0, tail: 0 }
+    for (const r of wicketsInCategory) t[r.batting_tier as 'top' | 'middle' | 'tail'] += r.wickets
+    return [
+      { label: 'Top Order (1-3)', count: t.top, color: '#38bdf8' },
+      { label: 'Middle (4-7)', count: t.middle, color: '#3b82f6' },
+      { label: 'Tail (8-11)', count: t.tail, color: '#6366f1' },
+    ].filter(x => x.count > 0)
+  }, [wicketsInCategory])
+
+  // 1 - sigma/mean of runs per over, from the per-bowler sums (n, sum, sum of squares)
+  const overConsistencyScore = useMemo(() => {
+    const rows = categoryFilter === 'all' ? consistencyRows : consistencyRows.filter(r => r.team_category === categoryFilter)
+    const n = rows.reduce((t, r) => t + r.overs, 0)
+    if (n < 2) return null
+    const sum = rows.reduce((t, r) => t + r.runs_total, 0)
+    const sq = rows.reduce((t, r) => t + r.runs_sq_total, 0)
+    const mean = sum / n
+    if (mean === 0) return null
+    const variance = Math.max(0, sq / n - mean * mean)
+    return Math.round(Math.max(0, 1 - Math.sqrt(variance) / mean) * 100)
+  }, [consistencyRows, categoryFilter])
+
   // 13. Bowling win/loss
   const bowlWinLoss = useMemo(() => {
     const isWin = (id: string | null) => id ? !!matchWinMap[id] : false
@@ -665,6 +719,13 @@ export default function PlayerProfilePage() {
   }, [phaseBowlRows])
 
   // ── New fielding metrics ──────────────────────────────────────────────────
+
+  const matchImpactFrequency = useMemo(() => {
+    if (!careerField?.matches || careerField.matches === 0) return null
+    const rows = categoryFilter === 'all' ? impactRows : impactRows.filter(r => r.team_category === categoryFilter)
+    const unique = rows.reduce((t, r) => t + r.matches_with_dismissal, 0)
+    return Math.round((unique / careerField.matches) * 100)
+  }, [careerField, impactRows, categoryFilter])
 
   const fieldingPerMatch = useMemo(() => {
     const m = careerField?.matches
@@ -1735,6 +1796,12 @@ export default function PlayerProfilePage() {
                             <div className="stat-chip-lbl">Wicket Impact<InfoTooltip text="Wickets weighted by phase: Early ×1.0, Middle ×1.2, Death ×1.5." /></div>
                           </div>
                         )}
+                        {overConsistencyScore != null && (
+                          <div className="stat-chip">
+                            <div className={`stat-chip-val${overConsistencyScore >= 60 ? ' green' : ''}`}>{overConsistencyScore}%</div>
+                            <div className="stat-chip-lbl">Over Consistency<InfoTooltip text="1 − (σ/μ) of runs per over, as a percentage. Higher = more consistent economy." /></div>
+                          </div>
+                        )}
                         {dotToBoundaryRatio != null && (
                           <div className="stat-chip">
                             <div className="stat-chip-val sky">{dotToBoundaryRatio}</div>
@@ -1803,6 +1870,36 @@ export default function PlayerProfilePage() {
                             </tbody>
                           </table>
                         </div>
+                      </CollapsiblePanel>
+                    )}
+
+                    {/* Wicket type breakdown */}
+                    {wicketTypes.length > 0 && (
+                      <CollapsiblePanel title="Wicket Types">
+                        <CSSBarChart
+                          items={wicketTypes.map(w => ({ label: w.label, value: w.count }))}
+                          maxVal={Math.max(...wicketTypes.map(w => w.count), 1)}
+                        />
+                      </CollapsiblePanel>
+                    )}
+
+                    {/* When Do You Take Wickets */}
+                    {wicketOvers.length > 0 && (
+                      <CollapsiblePanel title="When Do You Take Wickets?">
+                        <ColorBarChart
+                          items={wicketOvers.map(w => ({ label: `Over ${w.over}`, value: w.count }))}
+                          maxVal={Math.max(...wicketOvers.map(w => w.count), 1)}
+                        />
+                      </CollapsiblePanel>
+                    )}
+
+                    {/* Wicket Quality */}
+                    {impactWickets.length > 0 && (
+                      <CollapsiblePanel title="Wicket Quality">
+                        <ColorBarChart
+                          items={impactWickets.map(w => ({ label: w.label, value: w.count, color: w.color }))}
+                          maxVal={Math.max(...impactWickets.map(w => w.count), 1)}
+                        />
                       </CollapsiblePanel>
                     )}
 
@@ -1892,13 +1989,19 @@ export default function PlayerProfilePage() {
                     </div>
 
                     {/* Fielding Metrics */}
-                    {fieldingPerMatch != null && (
+                    {(fieldingPerMatch != null || matchImpactFrequency != null) && (
                       <CollapsiblePanel title="Fielding Metrics">
                         <div className="stat-chips">
                           {fieldingPerMatch != null && (
                             <div className="stat-chip">
                               <div className="stat-chip-val sky">{fieldingPerMatch}</div>
                               <div className="stat-chip-lbl">Fielding / Match<InfoTooltip text="Average fielding dismissals per match played." /></div>
+                            </div>
+                          )}
+                          {matchImpactFrequency != null && (
+                            <div className="stat-chip">
+                              <div className={`stat-chip-val${matchImpactFrequency >= 50 ? ' green' : ''}`}>{matchImpactFrequency}%</div>
+                              <div className="stat-chip-lbl">Match Impact %<InfoTooltip text="Percentage of matches with at least one fielding contribution." /></div>
                             </div>
                           )}
                         </div>

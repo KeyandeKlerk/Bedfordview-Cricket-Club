@@ -41,8 +41,12 @@ describe('stats', () => {
       const on = await stats.matchups(db)
       expect(on.length).toBeGreaterThan(0)
       expect((await stats.phaseBatting(db)).length).toBeGreaterThan(0)
+      expect((await stats.overScoring(db)).length).toBeGreaterThan(0)
+      expect((await stats.bowlerOverConsistency(db)).length).toBeGreaterThan(0)
+      expect(Array.isArray(await stats.bowlerWicketBreakdown(db))).toBe(true)
+      expect(Array.isArray(await stats.fieldingMatchImpact(db))).toBe(true)
       await setAnalytics(false)
-      for (const getter of [stats.matchups, stats.phaseBatting, stats.phaseBowling, stats.partnerships,
+      for (const getter of [stats.overScoring, stats.bowlerWicketBreakdown, stats.bowlerOverConsistency, stats.matchups, stats.phaseBatting, stats.phaseBowling, stats.partnerships,
         stats.dismissals, stats.scoringIntent, stats.bowlingPairs]) {
         expect(await getter(db)).toEqual([])
       }

@@ -84,6 +84,20 @@ export const bowlingPairs = (db: Db, f?: StatsFilter) =>
     player: ['player1_id', 'player2_id'], order: [['combined_wickets', false], ['innings_id'], ['player1_id'], ['player2_id']],
   }, f)
 
+// ── stats extras (20261202000200) ───────────────────────────────────────────
+export const overScoring = (db: Db, f?: StatsFilter) =>
+  fetchView(db, 'over_scoring_stats', {
+    player: [], season: true, competition: true, order: [['season_id'], ['competition_id'], ['team_category'], ['over_number']],
+  }, f)
+export const bowlerWicketBreakdown = (db: Db, f?: StatsFilter) =>
+  fetchView(db, 'bowler_wicket_breakdown', {
+    player: P, season: true, order: [['player_id'], ['season_id'], ['team_category'], ['over_number'], ['dismissal_type'], ['batting_tier']],
+  }, f)
+export const bowlerOverConsistency = (db: Db, f?: StatsFilter) =>
+  fetchView(db, 'bowler_over_consistency', { player: P, season: true, order: [['player_id'], ['season_id'], ['team_category']] }, f)
+export const fieldingMatchImpact = (db: Db, f?: StatsFilter) =>
+  fetchView(db, 'fielding_match_impact', { player: P, season: true, order: [['player_id'], ['season_id'], ['team_category']] }, f)
+
 // ── per-player innings logs (scorecard views) ───────────────────────────────
 export type PlayerBattingInning = Views['batting_scorecard']['Row'] & { match_date: string | null }
 export type PlayerBowlingInning = Views['bowling_scorecard']['Row'] & { match_date: string | null }

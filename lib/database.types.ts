@@ -742,6 +742,34 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"bowler_over_consistency": {
+                  Row: {
+                    "overs": number | null,"player_id": string | null,"player_name": string | null,"runs_sq_total": number | null,"runs_total": number | null,"season_id": string,"team_category": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "matches_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bowler_wicket_breakdown": {
+                  Row: {
+                    "batting_tier": string | null,"dismissal_type": Database["public"]['Enums']["dismissal_type"] | null,"over_number": number,"player_id": string | null,"player_name": string | null,"season_id": string,"team_category": string,"wickets": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "matches_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"bowling_pair_stats": {
                   Row: {
                     "combined_balls": number | null,"combined_economy": number | null,"combined_runs": number | null,"combined_wickets": number | null,"innings_id": string,"match_id": string,"player1_id": string | null,"player1_name": string | null,"player2_id": string | null,"player2_name": string | null
@@ -836,6 +864,14 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"fielding_match_impact": {
+                  Row: {
+                    "matches_with_dismissal": number | null,"player_id": string | null,"player_name": string | null,"season_id": string,"team_category": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
                 },"live_match_state": {
                   Row: {
                     "batting_side": Database["public"]['Enums']["team_side"],"current_bowler_id": string | null,"current_non_striker_id": string | null,"current_striker_id": string | null,"extras_byes": number | null,"extras_leg_byes": number | null,"extras_no_balls": number | null,"extras_wides": number | null,"innings_id": string,"innings_number": number,"legal_balls": number | null,"match_id": string,"next_ball_is_free_hit": boolean | null,"status": Database["public"]['Enums']["innings_status"],"total_runs": number | null,"wickets": number | null
@@ -875,6 +911,26 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     
+                  ]
+                },"over_scoring_stats": {
+                  Row: {
+                    "competition_id": string,"innings_count": number | null,"over_number": number,"season_id": string,"team_category": string,"total_runs": number | null,"wickets": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "matches_competition_id_fkey"
+      columns: ["competition_id"]
+isOneToOne: false
+      referencedRelation: "competitions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "matches_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"partnership_stats": {
                   Row: {
