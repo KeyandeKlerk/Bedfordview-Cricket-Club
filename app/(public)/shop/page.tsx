@@ -681,7 +681,13 @@ export default function ShopPage() {
                     <div className="tier-name">{product.name}</div>
                     <div className="tier-price">{formatPrice(product.price_cents)}</div>
                     <div className="tier-price-sub">per season</div>
-                    {product.description && <div className="tier-desc">{product.description}</div>}
+                    {product.description && (() => {
+                      // Plain text, one benefit per line (rendered as text nodes, never HTML).
+                      const lines = product.description.split('\n').map(l => l.trim()).filter(Boolean)
+                      return lines.length > 1
+                        ? <ul className="tier-benefits">{lines.map((l, i) => <li key={i} className="tier-benefit">{l}</li>)}</ul>
+                        : <div className="tier-desc">{lines[0]}</div>
+                    })()}
                     {membership?.status === 'active' ? (
                       <div style={{ padding: '10px 0', fontSize: 13, color: '#86efac', textAlign: 'center' }}>You have an active membership</div>
                     ) : activeMembershipForm === product.id ? (

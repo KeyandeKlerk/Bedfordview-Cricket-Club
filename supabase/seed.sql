@@ -165,10 +165,17 @@ select s.id, c.id, (select id from public.opponents where canonical_name = 'Hill
        (select id from public.availability_windows limit 1)
   from public.seasons s, public.competitions c;
 
+-- ── Club contact + bank details (local dev samples) ─────────────────────────
+update public.club_settings set
+  address = '12 Example Road, Sampletown, 2000',
+  social_links = '{"facebook":"https://www.facebook.com/example-club","instagram":"https://www.instagram.com/example_club"}',
+  bank_name = 'Sample Bank', bank_account_name = 'Local Dev Cricket Club',
+  bank_account_number = '1234567890', bank_branch_code = '250655';
+
 -- ── Shop ────────────────────────────────────────────────────────────────────
 insert into public.products (name, description, category, price_cents, sizes) values
   ('Club Playing Shirt', 'Official playing shirt', 'kit', 45000, array['S','M','L','XL']);
 insert into public.products (name, description, category, membership_tier, price_cents) values
-  ('Senior Membership', 'Annual senior membership', 'membership', 'senior', 120000);
+  ('Senior Membership', E'Annual senior membership\nAll home matches\nClub events', 'membership', 'senior', 120000);
 
 commit;

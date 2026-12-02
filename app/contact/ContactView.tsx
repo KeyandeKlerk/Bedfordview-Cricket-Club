@@ -10,7 +10,15 @@ import { validateEnquiry } from '@/lib/contact'
 type FormState = { name: string; email: string; phone: string; subject: string; message: string; website: string }
 type SubmitState = 'idle' | 'submitting' | 'success' | 'error'
 
-export default function ContactView({ email }: { email: string | null }) {
+const SOCIAL: Record<string, { icon: string; label: string }> = {
+  facebook: { icon: '📘', label: 'Facebook' },
+  instagram: { icon: '📷', label: 'Instagram' },
+  x: { icon: '✖', label: 'X' },
+  youtube: { icon: '▶️', label: 'YouTube' },
+  website: { icon: '🌐', label: 'Website' },
+}
+
+export default function ContactView({ email, address, socialLinks }: { email: string | null; address: string | null; socialLinks: [string, string][] }) {
   const { readOnly } = useClubStatus()
   const [form, setForm] = useState<FormState>({ name: '', email: '', phone: '', subject: '', message: '', website: '' })
   const [submitState, setSubmitState] = useState<SubmitState>('idle')
@@ -211,11 +219,31 @@ export default function ContactView({ email }: { email: string | null }) {
                   <a href={`mailto:${email}`} className="contact-item-value">{email}</a>
                 </div>
               </div>
-            ) : (
+            ) : null}
+
+            {address && (
               <div className="contact-item">
+                <div className="contact-item-icon">📍</div>
                 <div>
-                  <div className="contact-item-value plain">Use the form to send us a message.</div>
+                  <div className="contact-item-label">Address</div>
+                  <div className="contact-item-value plain" style={{ whiteSpace: 'pre-line' }}>{address}</div>
                 </div>
+              </div>
+            )}
+
+            {socialLinks.filter(([k]) => SOCIAL[k]).map(([k, url]) => (
+              <div className="contact-item" key={k}>
+                <div className="contact-item-icon">{SOCIAL[k].icon}</div>
+                <div>
+                  <div className="contact-item-label">{SOCIAL[k].label}</div>
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="contact-item-value">{url.replace(/^https:\/\/(www\.)?/, '')}</a>
+                </div>
+              </div>
+            ))}
+
+            {!email && !address && socialLinks.length === 0 && (
+              <div className="contact-item">
+                <div className="contact-item-value plain">Use the form to send us a message.</div>
               </div>
             )}
           </div>
