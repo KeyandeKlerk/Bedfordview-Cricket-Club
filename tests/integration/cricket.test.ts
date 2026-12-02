@@ -118,4 +118,26 @@ describe('cricket', () => {
     off()
     expect(db.removeChannel).toHaveBeenCalledWith(channel)
   })
+
+  it('subscribeMatch_twice_uses_distinct_topics_and_independent_unsubscribe', () => {
+    const channels: any[] = []
+    const db: any = {
+      channel: vi.fn((topic: string) => {
+        const ch: any = { topic, on: vi.fn(() => ch), subscribe: vi.fn(() => ch) }
+        channels.push(ch)
+        return ch
+      }),
+      removeChannel: vi.fn(),
+    }
+    const off1 = subscribeMatch(db, 'm1', () => {})
+    const off2 = subscribeMatch(db, 'm1', () => {})
+    expect(channels).toHaveLength(2)
+    expect(channels[0].topic).not.toBe(channels[1].topic)
+    off1()
+    expect(db.removeChannel).toHaveBeenCalledTimes(1)
+    expect(db.removeChannel).toHaveBeenCalledWith(channels[0])
+    expect(db.removeChannel).not.toHaveBeenCalledWith(channels[1])
+    off2()
+    expect(db.removeChannel).toHaveBeenCalledWith(channels[1])
+  })
 })

@@ -25,7 +25,8 @@ export type FixturePatch = Partial<FixtureInput>
 
 // Mirror the anon column-level grants on innings / ball_events; anon must never `select('*')` these.
 const INNINGS_COLUMNS =
-  'id, match_id, innings_number, batting_side, status, target, bonus_runs, is_dls, total_overs_override, created_at, updated_at'
+  'id, match_id, innings_number, batting_side, status, target, bonus_runs, is_dls, total_overs_override, ' +
+  'opening_striker_id, opening_non_striker_id, opening_bowler_id, created_at, updated_at'
 const BALL_COLUMNS =
   'id, innings_id, match_id, sequence_number, over_number, ball_in_over, batter_id, non_striker_id, bowler_id, runs_off_bat, ' +
   'extras_type, extras_runs, noball_runs_type, is_boundary_four, is_boundary_six, is_non_delivery, dismissal_type, ' +
@@ -122,6 +123,8 @@ export async function countWins(db: Db, seasonId?: string): Promise<number> {
 
 // ── realtime ────────────────────────────────────────────────────────────────
 
+let channelSeq = 0 // realtime-js returns the existing channel for a repeated topic, so each subscription needs its own
+
 export type MatchChange = { table: 'matches' | 'innings' | 'ball_events'; eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: unknown; old: unknown }
 
 /** Subscribes to one match's rows on matches/innings/ball_events. Returns a synchronous unsubscribe. */
@@ -130,7 +133,7 @@ export function subscribeMatch(db: Db, matchId: string, onChange: (change: Match
   const handle = (table: MatchChange['table']) => (p: { eventType: MatchChange['eventType']; new: unknown; old: unknown }) =>
     onChange({ table, eventType: p.eventType, new: p.new, old: p.old })
   const channel = db
-    .channel(`match:${matchId}`)
+    .channel(`match:${matchId}:${++channelSeq}`)
     .on('postgres_changes', watch('matches', `id=eq.${matchId}`), handle('matches'))
     .on('postgres_changes', watch('innings', `match_id=eq.${matchId}`), handle('innings'))
     .on('postgres_changes', watch('ball_events', `match_id=eq.${matchId}`), handle('ball_events'))
