@@ -5,9 +5,10 @@ import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { uploadImage } from '@/lib/db/content'
+import { toDbError } from '@/lib/db/errors'
 import { resizeImageFile } from '@/lib/images/resize'
-import { uploadNewsImage } from '@/lib/supabase/storage'
 
 const AlignableImage = Image.extend({
   addAttributes() {
@@ -28,10 +29,9 @@ const AlignableImage = Image.extend({
 type ArticleEditorProps = {
   value: string
   onChange: (html: string) => void
-  userId: string
 }
 
-async function insertImageFile(editor: Editor, file: File, userId: string) {
+async function insertImageFile(editor: Editor, file: File) {
   if (!file.type.startsWith('image/')) return
   let blob: Blob
   try {
@@ -40,12 +40,17 @@ async function insertImageFile(editor: Editor, file: File, userId: string) {
     window.alert(err instanceof Error ? err.message : 'Image processing failed.')
     return
   }
-  const { url, error } = await uploadNewsImage(supabase, blob, userId, 'jpg')
-  if (error || !url) { window.alert(`Image upload failed: ${error ?? 'unknown error'}`); return }
+  let url: string
+  try {
+    url = await uploadImage(createBrowserDb(), 'news-images', blob)
+  } catch (err) {
+    window.alert(`Image upload failed: ${toDbError(err).message}`)
+    return
+  }
   editor.chain().focus().setImage({ src: url, alt: file.name.replace(/\.[^.]+$/, '') }).run()
 }
 
-export default function ArticleEditor({ value, onChange, userId }: ArticleEditorProps) {
+export default function ArticleEditor({ value, onChange }: ArticleEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // editorProps callbacks are created once by Tiptap, before `editor` exists —
@@ -66,7 +71,7 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
         const file = event.dataTransfer?.files?.[0]
         if (!file || !file.type.startsWith('image/')) return false
         event.preventDefault()
-        insertImageFile(editorRef.current!, file, userId)
+        insertImageFile(editorRef.current!, file)
         return true
       },
       handlePaste: (_view, event) => {
@@ -74,7 +79,7 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
           .find(item => item.type.startsWith('image/'))
           ?.getAsFile()
         if (!file) return false
-        insertImageFile(editorRef.current!, file, userId)
+        insertImageFile(editorRef.current!, file)
         return true
       },
     },
@@ -92,8 +97,8 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
   const onPickImage = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (file && editor) insertImageFile(editor, file, userId)
-  }, [editor, userId])
+    if (file && editor) insertImageFile(editor, file)
+  }, [editor])
 
   if (!editor) return null
 

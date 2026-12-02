@@ -27,6 +27,10 @@ export async function listArticlesAdmin(db: Db, opts?: PageOpts): Promise<Articl
   return unwrap(await db.from('articles').select('*').order('created_at', { ascending: false }).order('id').range(a, b))
 }
 
+export async function getArticleById(db: Db, id: string): Promise<Article | null> {
+  return unwrap(await db.from('articles').select('*').eq('id', id).maybeSingle())
+}
+
 export async function getArticleBySlug(db: Db, slug: string): Promise<Article | null> {
   return unwrap(await db.from('articles').select('*').eq('slug', slug).maybeSingle())
 }

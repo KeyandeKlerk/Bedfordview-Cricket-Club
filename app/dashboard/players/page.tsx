@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
 import { hasCapability } from '@/lib/db/session'
 import { createPlayer, listPlayersAdmin, setPlayerActive, type Player } from '@/lib/db/people'
 import { PAGE_SIZE } from '@/lib/db/paging'
@@ -21,6 +22,8 @@ const fullName = (p: Player) => `${p.first_name} ${p.last_name}`
 export default function PlayersPage() {
   const router = useRouter()
   const session = useSession()
+  const { readOnly } = useClubStatus()
+  const roProps = { title: readOnly ? READ_ONLY_HINT : undefined }
   const canManage = hasCapability(session, 'coach')
   const [players, setPlayers] = useState<Player[]>([])
   const [loading, setLoading] = useState(true)
@@ -311,7 +314,7 @@ export default function PlayersPage() {
                 <div className="pl-subtitle">{players.length} player{players.length !== 1 ? 's' : ''}{players.some(p => !p.is_active && !p.archived_at) ? ` · ${players.filter(p => !p.is_active && !p.archived_at).length} awaiting approval` : ''}</div>
               </div>
               {!showForm && (
-                <button className="btn btn-primary" onClick={openForm} style={{ flexShrink: 0 }}>
+                <button className="btn btn-primary" onClick={openForm} disabled={readOnly} {...roProps} style={{ flexShrink: 0 }}>
                   + Add Player
                 </button>
               )}
@@ -327,7 +330,7 @@ export default function PlayersPage() {
             <div className="success-banner">
               <div className="success-banner-title">Player added</div>
               <p><strong style={{ color: 'var(--text)' }}>{created}</strong> has been added to the squad. They can claim the profile from their own account.</p>
-              <button className="btn btn-ghost" style={{ marginTop: 14, fontSize: 13 }} onClick={() => { setCreated(null); openForm() }}>
+              <button className="btn btn-ghost" style={{ marginTop: 14, fontSize: 13 }} onClick={() => { setCreated(null); openForm() }} disabled={readOnly} {...roProps}>
                 Add Another
               </button>
             </div>
@@ -364,7 +367,7 @@ export default function PlayersPage() {
               </div>
 
               <div className="add-form-actions">
-                <button className="btn btn-primary" onClick={handleCreate} disabled={creating}>
+                <button className="btn btn-primary" onClick={handleCreate} disabled={creating || readOnly} {...roProps}>
                   {creating ? 'Adding…' : 'Add Player'}
                 </button>
                 <button className="btn btn-ghost" onClick={() => setShowForm(false)} disabled={creating}>
@@ -423,7 +426,8 @@ export default function PlayersPage() {
                       ) : (
                         <button
                           className="copy-btn"
-                          disabled={saving === p.id}
+                          disabled={saving === p.id || readOnly}
+                          {...roProps}
                           onClick={() => toggleActive(p)}
                           title={p.is_active ? 'Deactivate' : 'Approve and activate'}
                         >

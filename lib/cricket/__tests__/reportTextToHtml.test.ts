@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { reportTextToHtml } from '../page'
+import { reportTextToHtml } from '../scorecardReport'
 
 describe('reportTextToHtml', () => {
   it('wraps each blank-line-separated paragraph in <p> tags', () => {
