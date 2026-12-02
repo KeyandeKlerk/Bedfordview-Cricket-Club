@@ -1,3 +1,4 @@
+import type { BallPublic } from '@/lib/db/cricket'
 import type { BallEvent, InningsState } from './types'
 
 /**
@@ -10,7 +11,7 @@ import type { BallEvent, InningsState } from './types'
  */
 export function generateCommentary(
   ball: BallEvent,
-  stateBefore: InningsState,
+  stateBefore: InningsState | null,
   playerName: (id: string) => string,
 ): string {
   const batter  = playerName(ball.batter_id)
@@ -20,7 +21,7 @@ export function generateCommentary(
   let text = buildBase(ball, batter, bowler, fielder)
 
   // Milestone detection: batter's runs before this ball + runs_off_bat
-  const batterBefore = stateBefore.batterStats[ball.batter_id]?.runs ?? 0
+  const batterBefore = stateBefore?.batterStats[ball.batter_id]?.runs ?? 0
   const batterAfter  = batterBefore + ball.runs_off_bat
   if (!ball.dismissal_type) {
     if (batterBefore < 100 && batterAfter >= 100) {
@@ -115,4 +116,23 @@ function buildBase(
     return `${batter} finds the gap — 3 runs.`
   }
   return `${batter} hits it for ${runs} runs.`
+}
+
+/**
+ * Ball text for public pages. Anon readers never receive `commentary` or substitute-fielder names, so the text is
+ * generated client-side from structured fields only (no milestone lines: they need the pre-ball innings state).
+ */
+export function publicBallText(ball: BallPublic, playerName: (id: string) => string): string {
+  return generateCommentary(
+    {
+      ...ball,
+      extras_type: ball.extras_type,
+      fielder_substitute_name: null,
+      fielder2_substitute_name: null,
+      penalty_reason: null,
+      commentary: null,
+    } as unknown as BallEvent,
+    null,
+    playerName,
+  )
 }

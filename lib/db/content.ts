@@ -31,6 +31,22 @@ export async function getArticleBySlug(db: Db, slug: string): Promise<Article | 
   return unwrap(await db.from('articles').select('*').eq('slug', slug).maybeSingle())
 }
 
+/** Public URL for an article's cover image (the column holds either a storage path or a full URL). */
+export function articleCoverUrl(db: Db, coverImagePath: string | null): string | null {
+  if (!coverImagePath) return null
+  if (/^https?:\/\//i.test(coverImagePath)) return coverImagePath
+  return db.storage.from('news-images').getPublicUrl(coverImagePath).data.publicUrl
+}
+
+/** The published match report linked to a match, if any. */
+export async function getMatchReportArticle(db: Db, matchId: string): Promise<Article | null> {
+  const rows = unwrap(
+    await db.from('articles').select('*').eq('match_id', matchId).not('published_at', 'is', null)
+      .lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }).limit(1),
+  )
+  return rows[0] ?? null
+}
+
 /** Insert, or update when `input.id` is given. HTML is sanitised before it is saved. */
 export async function upsertArticle(db: Db, input: ArticleInput): Promise<Article> {
   const { id, ...rest } = input

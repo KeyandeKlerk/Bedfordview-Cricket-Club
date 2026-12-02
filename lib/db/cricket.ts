@@ -15,7 +15,7 @@ export type BowlingLine = Views['bowling_scorecard']['Row']
 export type MatchPlayer = Views['public_match_players']['Row']
 export type LiveInningsState = Views['live_match_state']['Row']
 export type Scorecard = { innings: InningsPublic[]; batting: BattingLine[]; bowling: BowlingLine[]; players: MatchPlayer[] }
-export type LiveMatch = { match: MatchWithRefs; innings: LiveInningsState[] }
+export type LiveMatch = { match: MatchWithRefs; innings: LiveInningsState[]; inningsRows: InningsPublic[] }
 
 /** Fixture metadata: the only matches columns authenticated may insert/update directly (status/result come from RPCs). */
 export type FixtureInput = Pick<Tables['matches']['Insert'],
@@ -55,6 +55,16 @@ export async function listResults(db: Db, opts?: PageOpts & { seasonId?: string;
   return unwrap(await q.order('match_date', { ascending: false }).order('id').range(a, b)) as unknown as MatchWithRefs[]
 }
 
+/** Matches (with opponent/ground/competition) for a set of ids; used to attach dates/results to per-player rows. */
+export async function listMatchesByIds(db: Db, ids: string[]): Promise<MatchWithRefs[]> {
+  const out: MatchWithRefs[] = []
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50)
+    out.push(...(unwrap(await db.from('matches').select(MATCH_SELECT).in('id', chunk).range(0, 49)) as unknown as MatchWithRefs[]))
+  }
+  return out
+}
+
 export async function getMatch(db: Db, id: string): Promise<MatchWithRefs> {
   const row = unwrap(await db.from('matches').select(MATCH_SELECT).eq('id', id).maybeSingle())
   if (!row) throw new DbError('NOT_FOUND')
@@ -66,10 +76,18 @@ export async function listLiveMatches(db: Db): Promise<LiveMatch[]> {
     await db.from('matches').select(MATCH_SELECT).in('status', LIVE_STATUSES).order('match_date').order('id').range(0, 99),
   ) as unknown as MatchWithRefs[]
   if (matches.length === 0) return []
-  const states = unwrap(
-    await db.from('live_match_state').select('*').in('match_id', matches.map((m) => m.id)).order('innings_number'),
-  )
-  return matches.map((match) => ({ match, innings: states.filter((s) => s.match_id === match.id) }))
+  const ids = matches.map((m) => m.id)
+  const [statesRes, rowsRes] = await Promise.all([
+    db.from('live_match_state').select('*').in('match_id', ids).order('innings_number'),
+    db.from('innings').select(INNINGS_COLUMNS).in('match_id', ids).order('innings_number'),
+  ])
+  const states = unwrap(statesRes)
+  const rows = unwrap(rowsRes) as unknown as InningsPublic[]
+  return matches.map((match) => ({
+    match,
+    innings: states.filter((s) => s.match_id === match.id),
+    inningsRows: rows.filter((r) => r.match_id === match.id),
+  }))
 }
 
 // ── scorecard / ball-by-ball ────────────────────────────────────────────────
@@ -89,12 +107,71 @@ export async function getScorecard(db: Db, matchId: string): Promise<Scorecard> 
   }
 }
 
+/** Per-innings totals (runs, wickets, legal balls) for any match, from the live state view. */
+export async function getInningsStates(db: Db, matchId: string): Promise<LiveInningsState[]> {
+  return unwrap(await db.from('live_match_state').select('*').eq('match_id', matchId).order('innings_number'))
+}
+
+/** Innings rows for many matches (chunked; innings are few per match). */
+export async function listInningsForMatches(db: Db, matchIds: string[]): Promise<InningsPublic[]> {
+  const out: InningsPublic[] = []
+  for (let i = 0; i < matchIds.length; i += 25) {
+    const chunk = matchIds.slice(i, i + 25)
+    out.push(...(unwrap(await db.from('innings').select(INNINGS_COLUMNS).in('match_id', chunk).range(0, 199)) as unknown as InningsPublic[]))
+  }
+  return out
+}
+
+/** Batting scorecard lines for many matches (chunked and paged; a chunk can exceed one page). */
+export async function listBattingForMatches(db: Db, matchIds: string[]): Promise<BattingLine[]> {
+  const out: BattingLine[] = []
+  for (let i = 0; i < matchIds.length; i += 10) {
+    const chunk = matchIds.slice(i, i + 10)
+    for (let page = 0; page < 10; page++) {
+      const [a, b] = pageRange({ page })
+      const rows = unwrap(
+        await db.from('batting_scorecard').select('*').in('match_id', chunk).order('innings_id').order('actual_batting_position').range(a, b),
+      )
+      out.push(...rows)
+      if (rows.length < 100) break
+    }
+  }
+  return out
+}
+
 /** sequence_number restarts per innings, so rows are ordered (innings_id, sequence_number); group client-side. */
 export async function getMatchBalls(db: Db, matchId: string, opts?: PageOpts & { inningsId?: string }): Promise<BallPublic[]> {
   const [a, b] = pageRange(opts, BALLS_PAGE_SIZE)
   let q = db.from('ball_events').select(BALL_COLUMNS).eq('match_id', matchId)
   if (opts?.inningsId) q = q.eq('innings_id', opts.inningsId)
   return unwrap(await q.order('innings_id').order('sequence_number').range(a, b)) as unknown as BallPublic[]
+}
+
+/** Every ball of one innings (or the whole match), reading `getMatchBalls` pages until a short page comes back. */
+export async function getAllMatchBalls(db: Db, matchId: string, inningsId?: string): Promise<BallPublic[]> {
+  const out: BallPublic[] = []
+  for (let page = 0; page < 200; page++) {
+    const rows = await getMatchBalls(db, matchId, { page, inningsId })
+    out.push(...rows)
+    if (rows.length < BALLS_PAGE_SIZE) break
+  }
+  return out
+}
+
+/**
+ * One player's batted balls across the given matches (per-match fetches, never a whole-career pull):
+ * resolves the player's match_player ids through public_match_players, then filters each match's balls.
+ */
+export async function getPlayerBattingBalls(db: Db, playerId: string, matchIds: string[]): Promise<BallPublic[]> {
+  const out: BallPublic[] = []
+  for (const matchId of matchIds) {
+    const mps = unwrap(await db.from('public_match_players').select('id').eq('match_id', matchId).eq('player_id', playerId))
+    const mine = new Set(mps.map((m) => m.id as string))
+    if (mine.size === 0) continue
+    const balls = await getAllMatchBalls(db, matchId)
+    out.push(...balls.filter((b) => mine.has(b.batter_id)))
+  }
+  return out
 }
 
 // ── fixture writes (coach/admin; RLS limits to upcoming matches) ────────────
@@ -121,6 +198,14 @@ export async function countWins(db: Db, seasonId?: string): Promise<number> {
   return r.count ?? 0
 }
 
+export async function countCompleted(db: Db, seasonId?: string): Promise<number> {
+  let q = db.from('matches').select('id', { count: 'exact', head: true }).eq('status', 'completed')
+  if (seasonId) q = q.eq('season_id', seasonId)
+  const r = await q
+  unwrap({ data: null, error: r.error })
+  return r.count ?? 0
+}
+
 // ── realtime ────────────────────────────────────────────────────────────────
 
 let channelSeq = 0 // realtime-js returns the existing channel for a repeated topic, so each subscription needs its own
@@ -128,7 +213,12 @@ let channelSeq = 0 // realtime-js returns the existing channel for a repeated to
 export type MatchChange = { table: 'matches' | 'innings' | 'ball_events'; eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: unknown; old: unknown }
 
 /** Subscribes to one match's rows on matches/innings/ball_events. Returns a synchronous unsubscribe. */
-export function subscribeMatch(db: Db, matchId: string, onChange: (change: MatchChange) => void): () => void {
+export function subscribeMatch(
+  db: Db,
+  matchId: string,
+  onChange: (change: MatchChange) => void,
+  onStatus?: (status: string) => void,
+): () => void {
   const watch = (table: MatchChange['table'], filter: string) => ({ event: '*' as const, schema: 'public', table, filter })
   const handle = (table: MatchChange['table']) => (p: { eventType: MatchChange['eventType']; new: unknown; old: unknown }) =>
     onChange({ table, eventType: p.eventType, new: p.new, old: p.old })
@@ -137,6 +227,6 @@ export function subscribeMatch(db: Db, matchId: string, onChange: (change: Match
     .on('postgres_changes', watch('matches', `id=eq.${matchId}`), handle('matches'))
     .on('postgres_changes', watch('innings', `match_id=eq.${matchId}`), handle('innings'))
     .on('postgres_changes', watch('ball_events', `match_id=eq.${matchId}`), handle('ball_events'))
-    .subscribe()
+    .subscribe(onStatus ? (status) => onStatus(status) : undefined)
   return () => { void db.removeChannel(channel) }
 }

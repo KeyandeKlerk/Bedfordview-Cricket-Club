@@ -1,6 +1,8 @@
 import type { Database } from '@/lib/database.types'
 import { unwrap } from './errors'
 import { pageRange, type PageOpts } from './paging'
+import { getEntitlements, hasFeature } from './club'
+import { listMatchesByIds } from './cricket'
 import type { Db } from './types'
 
 type Views = Database['public']['Views']
@@ -81,3 +83,67 @@ export const bowlingPairs = (db: Db, f?: StatsFilter) =>
   fetchView(db, 'bowling_pair_stats', {
     player: ['player1_id', 'player2_id'], order: [['combined_wickets', false], ['innings_id'], ['player1_id'], ['player2_id']],
   }, f)
+
+// ── per-player innings logs (scorecard views) ───────────────────────────────
+export type PlayerBattingInning = Views['batting_scorecard']['Row'] & { match_date: string | null }
+export type PlayerBowlingInning = Views['bowling_scorecard']['Row'] & { match_date: string | null }
+
+export const playerReliability = (db: Db, f?: StatsFilter) =>
+  fetchView(db, 'player_reliability', { player: P, season: true, order: [['season_id']] }, f)
+
+async function allPages<T>(page: (n: number) => Promise<T[]>): Promise<T[]> {
+  const out: T[] = []
+  for (let n = 0; n < 50; n++) {
+    const rows = await page(n)
+    out.push(...rows)
+    if (rows.length < 100) break
+  }
+  return out
+}
+
+/** A player's innings (most recent first), with the match date attached from `matches`. */
+export async function playerInnings(db: Db, playerId: string): Promise<{ batting: PlayerBattingInning[]; bowling: PlayerBowlingInning[] }> {
+  const [bat, bowl] = await Promise.all([
+    allPages((page) => fetchView(db, 'batting_scorecard', { player: P, order: [['innings_id']] }, { playerId, page })),
+    allPages((page) => fetchView(db, 'bowling_scorecard', { player: P, order: [['innings_id']] }, { playerId, page })),
+  ])
+  const ids = [...new Set([...bat, ...bowl].map((r) => r.match_id).filter((x): x is string => !!x))]
+  const matches = await listMatchesByIds(db, ids)
+  const dates = new Map(matches.map((m) => [m.id, m.match_date]))
+  const withDate = <T extends { match_id: string | null }>(rows: T[]) =>
+    rows
+      .map((r) => ({ ...r, match_date: r.match_id ? dates.get(r.match_id) ?? null : null }))
+      .sort((a, b) => (b.match_date ?? '').localeCompare(a.match_date ?? ''))
+  return { batting: withDate(bat), bowling: withDate(bowl) }
+}
+
+/** Best bowling innings (most wickets, then fewest runs), optionally for one team category. */
+export async function bestBowlingInnings(db: Db, opts?: { category?: string; limit?: number }): Promise<Views['bowling_scorecard']['Row'][]> {
+  let q = db.from('bowling_scorecard').select('*').not('player_id', 'is', null)
+  if (opts?.category) q = q.eq('team_category', opts.category)
+  return unwrap(
+    await q.order('wickets', { ascending: false }).order('runs_conceded').order('innings_id').range(0, (opts?.limit ?? 10) - 1),
+  )
+}
+
+/** Reads every page of a stats getter (club-scale lists; capped). */
+export async function allStatsRows<T>(page: (n: number) => Promise<T[]>, maxPages = 20): Promise<T[]> {
+  return allPages(page).then((r) => r.slice(0, maxPages * 100))
+}
+
+/**
+ * Is the 'analytics' feature on for this club? Entitlements are readable by signed-in users only; for anon the
+ * entitlement-gated views answer instead (they return no rows while the feature is off), so a non-empty probe means on.
+ */
+export async function isAnalyticsAvailable(db: Db): Promise<boolean> {
+  try {
+    return hasFeature(await getEntitlements(db), 'analytics')
+  } catch {
+    try {
+      const rows = unwrap(await db.from('phase_batting_stats').select('player_id').range(0, 0))
+      return rows.length > 0
+    } catch {
+      return false
+    }
+  }
+}

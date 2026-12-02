@@ -28,6 +28,11 @@ export async function listSquad(db: Db, opts?: PageOpts): Promise<SquadPlayer[]>
   return unwrap(await db.from('public_players').select('*').order('display_name').range(a, b))
 }
 
+/** One public player (null when archived, inactive or a hidden junior). */
+export async function getSquadPlayer(db: Db, id: string): Promise<SquadPlayer | null> {
+  return unwrap(await db.from('public_players').select('*').eq('id', id).maybeSingle())
+}
+
 export async function listPlayersAdmin(db: Db, opts?: PageOpts & { status?: PlayerStatus }): Promise<Player[]> {
   const [a, b] = pageRange(opts)
   let q = db.from('players').select(PLAYER_COLUMNS)

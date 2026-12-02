@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { generateCommentary } from '../commentary'
+import { generateCommentary, publicBallText } from '../commentary'
+import type { BallPublic } from '@/lib/db/cricket'
 import type { BallEvent, InningsState } from '../types'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -480,4 +481,22 @@ describe('Section 5 — Player name resolution', () => {
     expect(c).toContain('RUN OUT')
   })
 
+})
+
+describe('publicBallText (anon-safe, structured fields only)', () => {
+  const name = (id: string) => ({ b1: 'Smith', bw: 'Jones', f1: 'Brown' }[id] ?? id)
+  const base = {
+    id: 'x', innings_id: 'i', match_id: 'm', sequence_number: 1, over_number: 0, ball_in_over: 0,
+    batter_id: 'b1', non_striker_id: 'b2', bowler_id: 'bw', runs_off_bat: 0, extras_type: null, extras_runs: 0,
+    noball_runs_type: null, is_boundary_four: false, is_boundary_six: false, is_non_delivery: false,
+    dismissal_type: null, dismissed_player_id: null, fielder_id: null, fielder2_id: null,
+    penalty_to_fielding: false, created_at: '2026-01-01T00:00:00Z',
+  } as unknown as BallPublic
+
+  it('renders a six without commentary or substitute names', () => {
+    expect(publicBallText({ ...base, runs_off_bat: 6, is_boundary_six: true }, name)).toMatch(/SIX!/)
+  })
+  it('renders a catch from the fielder id', () => {
+    expect(publicBallText({ ...base, dismissal_type: 'caught', fielder_id: 'f1' }, name)).toContain('caught by Brown')
+  })
 })
