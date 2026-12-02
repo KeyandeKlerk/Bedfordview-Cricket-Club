@@ -1,7 +1,7 @@
 -- App switch-over DB additions (20261202000100): create_my_player, award_penalty_runs, list_audit_events,
 -- anon read of the innings openers.
 begin;
-select plan(39);
+select plan(48);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -61,7 +61,10 @@ update public.club_entitlements set billing_status = 'active';
 select is((select count(*) from public.players where last_name = 'Pended'), 0::bigint, 'create_my_player_suspended');
 
 -- ── award_penalty_runs ───────────────────────────────────────────────────────
-insert into t values ('m', tests.seed_upcoming_match(11)), ('s', gen_random_uuid()), ('s2', gen_random_uuid());
+insert into t values ('m', tests.seed_upcoming_match(11)), ('s', gen_random_uuid()), ('m2', tests.seed_upcoming_match(11)), ('s2', gen_random_uuid());
+create function pg_temp.m2() returns uuid language sql stable as $$ select v from t where k = 'm2' $$;
+create function pg_temp.sess2() returns uuid language sql stable as $$ select v from t where k = 's2' $$;
+grant execute on function pg_temp.m2(), pg_temp.sess2() to authenticated;
 create function pg_temp.mid() returns uuid language sql stable as $$ select v from t where k = 'm' $$;
 create function pg_temp.sess() returns uuid language sql stable as $$ select v from t where k = 's' $$;
 create function pg_temp.inn(n int) returns public.innings language sql stable as
@@ -90,6 +93,11 @@ select is((select row(status, bonus_runs, target)::text from public.innings
 select public.award_penalty_runs(pg_temp.mid(), 'home', 2, 'late penalty', pg_temp.sess());
 select is((pg_temp.inn(2)).target, 8, 'award_penalty_updates_pending_target');
 select is((pg_temp.inn(1)).bonus_runs, 7, 'award_penalty_accumulates');
+select is((select array_agg(row(to_side, runs, reason, awarded_by = tests.user_id('scorer'))::text order by to_side, runs)
+             from public.penalty_awards where match_id = pg_temp.mid()),
+  array['(home,2,"late penalty",t)', '(home,5,"ball hit helmet",t)', '(away,3,"pitch damage",t)'], 'award_penalty_records_each_award_with_reason');
+select is((select count(*) from public.penalty_awards where match_id = pg_temp.mid()), 3::bigint, 'award_penalty_failed_calls_record_nothing');
+select throws_ok($$insert into public.penalty_awards (match_id, innings_id, to_side, runs, reason) select match_id, id, 'home', 1, 'x' from public.innings limit 1$$, '42501', null, 'penalty_awards_no_client_insert');
 select tests.authenticate_as_persona('other_scorer');
 select tests.expect_error(format($$select public.award_penalty_runs(%L, 'home', 1, 'x', %L)$$, pg_temp.mid(), gen_random_uuid()), 'NOT_LOCK_HOLDER');
 select tests.authenticate_as_persona('coach');
@@ -102,6 +110,30 @@ insert into t values ('inn1', (pg_temp.inn(1)).id), ('opener', tests.match_playe
 select tests.authenticate_as_anon();
 select is((select opening_striker_id from public.innings where id = (select v from t where k = 'inn1')),
   (select v from t where k = 'opener'), 'anon_reads_innings_openers');
+select tests.clear_authentication();
+
+select tests.authenticate_as_anon();
+select is((select sum(runs) from public.penalty_awards), 10::bigint, 'anon_reads_penalty_awards_runs');
+select throws_ok($$select reason from public.penalty_awards$$, '42501', null, 'anon_cannot_select_penalty_award_reason');
+select tests.clear_authentication();
+
+-- start_innings re-call (change openers) before the first ball with a pending later innings pre-created
+select tests.authenticate_as_persona('scorer');
+select public.acquire_scoring_lock(pg_temp.m2(), pg_temp.sess2());
+select public.start_match(pg_temp.m2(), tests.xi_json(pg_temp.m2(), true), tests.xi_json(pg_temp.m2(), false), 'home', 'bat');
+select public.start_innings(pg_temp.m2(), 1, tests.match_player_id(pg_temp.m2(), 'home', 1),
+  tests.match_player_id(pg_temp.m2(), 'home', 2), tests.match_player_id(pg_temp.m2(), 'away', 11));
+select public.award_penalty_runs(pg_temp.m2(), 'away', 5, 'before first ball', pg_temp.sess2());
+select lives_ok(format($$select public.start_innings(%L, 1, %L, %L, %L)$$, pg_temp.m2(),
+  tests.match_player_id(pg_temp.m2(), 'home', 3), tests.match_player_id(pg_temp.m2(), 'home', 4),
+  tests.match_player_id(pg_temp.m2(), 'away', 10)), 'start_innings_recall_with_pending_later_innings');
+select is((select row(opening_striker_id = tests.match_player_id(pg_temp.m2(), 'home', 3), status)::text from public.innings
+            where match_id = pg_temp.m2() and innings_number = 1), '(t,in_progress)', 'start_innings_recall_replaced_openers');
+select is((select row(status, bonus_runs)::text from public.innings where match_id = pg_temp.m2() and innings_number = 2),
+  '(pending,5)', 'start_innings_recall_keeps_pending_innings');
+select tests.expect_error(format($$select public.start_innings(%L, 2, %L, %L, %L)$$, pg_temp.m2(),
+  tests.match_player_id(pg_temp.m2(), 'away', 1), tests.match_player_id(pg_temp.m2(), 'away', 2),
+  tests.match_player_id(pg_temp.m2(), 'home', 11)), 'INVALID_TRANSITION');
 select tests.clear_authentication();
 
 -- ── list_audit_events ────────────────────────────────────────────────────────

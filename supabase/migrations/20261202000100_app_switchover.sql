@@ -122,6 +122,9 @@ begin
   end if;
 
   update public.innings i set bonus_runs = i.bonus_runs + award_penalty_runs_impl.runs where i.id = target.id;
+  insert into public.penalty_awards (match_id, innings_id, to_side, runs, reason)
+  values (m.id, target.id, award_penalty_runs_impl.to_side, award_penalty_runs_impl.runs,
+          btrim(award_penalty_runs_impl.reason));
   if target.innings_number = 1 then
     perform private.set_next_target(target.id);
   end if;
@@ -136,7 +139,7 @@ comment on function public.award_penalty_runs(uuid, public.team_side, int, text,
   'Lock holder only (scorer, with session_id). Awards 1-10 penalty runs to the side''s innings (innings.bonus_runs): '
   'its live or pending innings; while the other side is batting its next innings is created pending (end_innings '
   'then keeps it); otherwise its latest finished innings. The chase target follows a first-innings award. A '
-  'reason (1-200 characters) is required but not stored. MATCH_COMPLETED once the match has finished.';
+  'reason (1-200 characters) is required and recorded in penalty_awards. MATCH_COMPLETED once the match has finished.';
 
 -- close_innings (20261201000500) inserts the next pending innings; award_penalty_runs may have created it
 -- already (holding bonus_runs), so keep that row and only refresh its provisional side.
@@ -231,6 +234,149 @@ comment on function public.list_audit_events(text, text, uuid, timestamptz, time
   'Admin only (FORBIDDEN otherwise). Audit events newest first (id desc), filtered by table_name, record_id, '
   'actor (actor_user_id) and an occurred_at range; page with before_id (the last id of the previous page); '
   'page_size is clamped to 1-200 (default 50). A read: allowed while the club is suspended.';
+
+-- ── start_innings: re-calling for the live innings before its first ball (change openers) is scoped to that
+-- innings, so a pending later innings created ahead by award_penalty_runs does not interfere. Otherwise as
+-- 20261201000500.
+create or replace function private.start_innings_impl(
+  match_id uuid, innings_no int, striker_id uuid, non_striker_id uuid, bowler_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  m public.matches;
+  prev public.innings;
+  pend public.innings;
+  bat_side public.team_side;
+  striker_side public.team_side;
+  non_striker_side public.team_side;
+  bowler_side public.team_side;
+  first_side public.team_side;
+  result uuid;
+begin
+  perform private.begin_rpc('start_innings');
+  perform private.assert_scorer();
+  m := private.lock_match(start_innings_impl.match_id);
+  perform private.assert_lock_holder(m.id);
+  if m.status not in ('in_progress', 'innings_break') then
+    perform private.raise_error('INVALID_TRANSITION', 'The match is not in progress.');
+  end if;
+
+  select mp.side into striker_side from public.match_players mp
+   where mp.id = start_innings_impl.striker_id and mp.match_id = m.id;
+  select mp.side into non_striker_side from public.match_players mp
+   where mp.id = start_innings_impl.non_striker_id and mp.match_id = m.id;
+  select mp.side into bowler_side from public.match_players mp
+   where mp.id = start_innings_impl.bowler_id and mp.match_id = m.id;
+  if striker_side is null or non_striker_side is null or bowler_side is null then
+    perform private.raise_error('INVALID_INPUT', 'Striker, non-striker and bowler must be players in this match.');
+  end if;
+  if start_innings_impl.striker_id = start_innings_impl.non_striker_id
+     or striker_side <> non_striker_side or bowler_side = striker_side then
+    perform private.raise_error('INVALID_INPUT',
+      'Striker and non-striker must be two different batters from one side; the bowler from the other.');
+  end if;
+  bat_side := striker_side;
+
+  -- Re-calling for the live innings before its first ball replaces the openers. Looked up by number so a
+  -- pending later innings (created ahead by award_penalty_runs) does not hide it.
+  select * into prev from public.innings i
+   where i.match_id = m.id and i.innings_number = start_innings_impl.innings_no and i.status = 'in_progress'
+   for update;
+  if found then
+    if exists (select 1 from public.ball_events b where b.innings_id = prev.id) then
+      perform private.raise_error('INVALID_INPUT', 'This innings is already under way.');
+    end if;
+    if bat_side <> prev.batting_side then
+      perform private.raise_error('INVALID_INPUT', 'The openers must come from the batting side.');
+    end if;
+    update public.innings i
+       set opening_striker_id = start_innings_impl.striker_id,
+           opening_non_striker_id = start_innings_impl.non_striker_id,
+           opening_bowler_id = start_innings_impl.bowler_id
+     where i.id = prev.id;
+    return prev.id;
+  end if;
+
+  select * into prev from public.innings i where i.match_id = m.id
+   order by i.innings_number desc limit 1 for update;
+
+  -- end_innings / declare_innings leave the next innings 'pending' (holding its target): start that row.
+  if found and prev.status = 'pending' then
+    pend := prev;
+    select * into prev from public.innings i
+     where i.match_id = m.id and i.innings_number = pend.innings_number - 1 for update;
+  end if;
+
+  -- 2 innings per match, 4 in a test: nothing follows the last one (complete_match ends the match).
+  if coalesce(prev.innings_number, 0) >= private.max_innings(m.match_format)
+     or start_innings_impl.innings_no > private.max_innings(m.match_format) then
+    perform private.raise_error('INVALID_TRANSITION', format('A %s match has at most %s innings.',
+      m.match_format, private.max_innings(m.match_format)));
+  end if;
+  if start_innings_impl.innings_no is distinct from coalesce(prev.innings_number, 0) + 1 then
+    perform private.raise_error('INVALID_INPUT', format('The next innings is number %s.', coalesce(prev.innings_number, 0) + 1));
+  end if;
+  if prev.id is not null and prev.status not in ('completed', 'declared') then
+    perform private.raise_error('INVALID_TRANSITION', 'The previous innings has not finished.');
+  end if;
+  if prev.id is null then
+    -- First innings: the toss decides who bats.
+    first_side := case when m.toss_decision = 'bat' then m.toss_won_by
+                       when m.toss_won_by = 'home' then 'away'::public.team_side
+                       else 'home'::public.team_side end;
+    if bat_side <> first_side then
+      perform private.raise_error('INVALID_INPUT', 'The toss decides which side bats first.');
+    end if;
+  elsif start_innings_impl.innings_no = 2 and bat_side = prev.batting_side then
+    perform private.raise_error('INVALID_INPUT', 'The second innings is batted by the other side.');
+  end if;
+
+  if pend.id is not null then
+    update public.innings i
+       set batting_side = bat_side, status = 'in_progress',
+           opening_striker_id = start_innings_impl.striker_id,
+           opening_non_striker_id = start_innings_impl.non_striker_id,
+           opening_bowler_id = start_innings_impl.bowler_id
+     where i.id = pend.id
+    returning i.id into result;
+  else
+    insert into public.innings (match_id, innings_number, batting_side, status,
+                                opening_striker_id, opening_non_striker_id, opening_bowler_id)
+    values (m.id, start_innings_impl.innings_no, bat_side, 'in_progress',
+            start_innings_impl.striker_id, start_innings_impl.non_striker_id, start_innings_impl.bowler_id)
+    returning id into result;
+  end if;
+  if m.status = 'innings_break' then
+    update public.matches x set status = 'in_progress' where x.id = m.id;
+  end if;
+  return result;
+end;
+$$;
+
+-- ── penalty_awards: every award_penalty_runs call, with the scorer's reason (innings.bonus_runs is the total) ──
+create table public.penalty_awards (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches(id) on delete cascade,
+  innings_id uuid not null references public.innings(id) on delete cascade,
+  to_side public.team_side not null,
+  runs int not null check (runs between 1 and 10),
+  reason text not null check (length(btrim(reason)) between 1 and 200),
+  awarded_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index penalty_awards_match_id_idx on public.penalty_awards (match_id);
+create index penalty_awards_innings_id_idx on public.penalty_awards (innings_id);
+create index penalty_awards_awarded_by_idx on public.penalty_awards (awarded_by);
+alter table public.penalty_awards enable row level security;
+-- No client writes: only the SECURITY DEFINER award_penalty_runs inserts. anon never reads `reason` (scorer free
+-- text can carry junior names; pinned by the anon free-text denylist meta-test).
+grant select on public.penalty_awards to authenticated;
+grant select (id, match_id, innings_id, to_side, runs, created_at) on public.penalty_awards to anon;
+grant select, insert, update, delete on public.penalty_awards to service_role;
+create policy penalty_awards_select on public.penalty_awards for select to anon, authenticated using (true);
 
 -- ── Grants ─────────────────────────────────────────────────────────────────────
 grant execute on function

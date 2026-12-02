@@ -459,6 +459,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"penalty_awards": {
+                  Row: {
+                    "awarded_by": string | null,"created_at": string,"id": string,"innings_id": string,"match_id": string,"reason": string,"runs": number,"to_side": Database["public"]['Enums']["team_side"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awarded_by"?: string | null,"created_at"?: string,"id"?: string,"innings_id": string,"match_id": string,"reason": string,"runs": number,"to_side": Database["public"]['Enums']["team_side"]
+                  }
+                  Update: {
+                    "awarded_by"?: string | null,"created_at"?: string,"id"?: string,"innings_id"?: string,"match_id"?: string,"reason"?: string,"runs"?: number,"to_side"?: Database["public"]['Enums']["team_side"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "penalty_awards_innings_id_fkey"
+      columns: ["innings_id"]
+isOneToOne: false
+      referencedRelation: "innings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "penalty_awards_innings_id_fkey"
+      columns: ["innings_id"]
+isOneToOne: false
+      referencedRelation: "live_match_state"
+      referencedColumns: ["innings_id"]
+    },{
+      foreignKeyName: "penalty_awards_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "matches"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"player_availability": {
                   Row: {
                     "note": string | null,"player_id": string,"status": string,"submitted_at": string,"submitted_by": string | null,"updated_at": string,"window_id": string

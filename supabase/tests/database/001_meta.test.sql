@@ -155,7 +155,7 @@ select is(
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
       and a.attnum > 0 and not a.attisdropped
       and has_column_privilege('anon', c.oid, a.attnum, 'select')
-      and (a.attname in ('commentary', 'penalty_reason', 'end_reason', 'note', 'notes', 'message', 'body')
+      and (a.attname in ('commentary', 'penalty_reason', 'end_reason', 'note', 'notes', 'message', 'body', 'reason')
            or a.attname like '%substitute\_name')),
   null,
   'no_anon_readable_free_text_columns');
