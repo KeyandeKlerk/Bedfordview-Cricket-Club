@@ -156,3 +156,33 @@ export async function awardPenaltyRuns(
 ): Promise<void> {
   unwrap(await db.rpc('award_penalty_runs', { match_id: matchId, to_side: toSide, runs, reason, session_id: sessionId }))
 }
+
+// ── scorer page reads ───────────────────────────────────────────────────────
+
+export type ScorerInnings = Pick<Tables['innings']['Row'],
+  'id' | 'match_id' | 'innings_number' | 'batting_side' | 'status' | 'target' | 'bonus_runs' | 'is_dls' |
+  'total_overs_override' | 'opening_striker_id' | 'opening_non_striker_id' | 'opening_bowler_id'>
+/** A match_players row (real player_id, for amend_match_setup) with its public display name. */
+export type ScorerMatchPlayer = Pick<Tables['match_players']['Row'],
+  'id' | 'match_id' | 'side' | 'player_id' | 'display_name' | 'batting_order' | 'actual_batting_position' |
+  'is_captain' | 'is_keeper' | 'is_substitute'> & { name: string }
+
+const SCORER_INNINGS_COLUMNS =
+  'id, match_id, innings_number, batting_side, status, target, bonus_runs, is_dls, total_overs_override, ' +
+  'opening_striker_id, opening_non_striker_id, opening_bowler_id'
+const SCORER_PLAYER_COLUMNS =
+  'id, match_id, side, player_id, display_name, batting_order, actual_batting_position, is_captain, is_keeper, is_substitute'
+
+/** Scorer/staff read of one match's innings and XIs (names follow the public junior display rule). */
+export async function getScoringSetup(db: Db, matchId: string): Promise<{ innings: ScorerInnings[]; players: ScorerMatchPlayer[] }> {
+  const [inn, mp, names] = await Promise.all([
+    db.from('innings').select(SCORER_INNINGS_COLUMNS).eq('match_id', matchId).order('innings_number').range(0, 9),
+    db.from('match_players').select(SCORER_PLAYER_COLUMNS).eq('match_id', matchId).order('side').order('batting_order').range(0, 99),
+    db.from('public_match_players').select('id, display_name').eq('match_id', matchId).range(0, 99),
+  ])
+  const nameById = new Map((unwrap(names) as { id: string | null; display_name: string | null }[]).map((n) => [n.id, n.display_name]))
+  const players = (unwrap(mp) as unknown as Omit<ScorerMatchPlayer, 'name'>[]).map((p) => ({
+    ...p, name: nameById.get(p.id) ?? p.display_name ?? 'Player',
+  }))
+  return { innings: unwrap(inn) as unknown as ScorerInnings[], players }
+}

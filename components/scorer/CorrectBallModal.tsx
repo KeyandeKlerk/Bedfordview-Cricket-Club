@@ -5,8 +5,11 @@ import type { BallEvent, ExtrasType } from '@/lib/cricket/types'
 interface Props {
   ball: BallEvent
   playerName: (id: string) => string
+  /** Persists through correct_ball (online only). */
   onSave: (updated: BallEvent) => void
   onClose: () => void
+  /** Why corrections are unavailable right now (offline, unsynced ball, read-only); null when allowed. */
+  disabledReason?: string | null
 }
 
 const EXTRAS: (ExtrasType | '')[] = ['', 'wide', 'no_ball', 'bye', 'leg_bye', 'penalty']
@@ -19,7 +22,7 @@ const EXTRAS_LABELS: Record<string, string> = {
   penalty: 'Penalty',
 }
 
-export default function CorrectBallModal({ ball, playerName, onSave, onClose }: Props) {
+export default function CorrectBallModal({ ball, playerName, onSave, onClose, disabledReason }: Props) {
   const [runsOffBat, setRunsOffBat]     = useState(ball.runs_off_bat)
   const [extrasType, setExtrasType]     = useState<ExtrasType | ''>(ball.extras_type ?? '')
   const [extrasRuns, setExtrasRuns]     = useState(ball.extras_runs)
@@ -30,6 +33,7 @@ export default function CorrectBallModal({ ball, playerName, onSave, onClose }: 
   const overLabel = `Over ${ball.over_number + 1}, ball ${ball.ball_in_over + 1}`
 
   async function handleSave() {
+    if (disabledReason) return
     setSaving(true)
     const updated: BallEvent = {
       ...ball,
@@ -199,6 +203,10 @@ export default function CorrectBallModal({ ball, playerName, onSave, onClose }: 
           </div>
         )}
 
+        {disabledReason && (
+          <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>{disabledReason}</p>
+        )}
+
         <div style={{ display: 'flex', gap: 10 }}>
           <button
             onClick={onClose}
@@ -208,8 +216,9 @@ export default function CorrectBallModal({ ball, playerName, onSave, onClose }: 
           </button>
           <button
             onClick={handleSave}
-            disabled={saving || !!ball.dismissal_type}
-            style={{ flex: 2, padding: '11px', borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: saving || ball.dismissal_type ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: saving || ball.dismissal_type ? 0.5 : 1 }}
+            disabled={saving || !!ball.dismissal_type || !!disabledReason}
+            title={disabledReason ?? undefined}
+            style={{ flex: 2, padding: '11px', borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: saving || ball.dismissal_type || disabledReason ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: saving || ball.dismissal_type || disabledReason ? 0.5 : 1 }}
           >
             {saving ? 'Saving…' : 'Save Correction'}
           </button>

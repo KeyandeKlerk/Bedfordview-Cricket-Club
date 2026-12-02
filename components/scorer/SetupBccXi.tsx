@@ -1,6 +1,5 @@
 'use client'
 import { useState } from 'react'
-import { supabase } from '@/lib/supabase/client'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
 interface AvailablePlayer {
@@ -15,23 +14,29 @@ interface Props {
   matchId: string
   ourSide: 'home' | 'away'
   availablePlayers: AvailablePlayer[]
-  onComplete: (inserted: MatchPlayer[]) => void
+  /** Players per side (matches.xi_size); the server requires exactly this many. */
+  xiSize?: number
+  /** Current XI (player ids in batting order) when re-entering setup; else the coach's selection. */
+  initialPlayerIds?: string[]
+  /** Setup is client-side: the XI is sent with the toss by start_match (or amend_match_setup) at the end. */
+  onComplete: (drafts: MatchPlayer[]) => void
 }
 
-export default function SetupBccXi({ matchId, ourSide, availablePlayers, onComplete }: Props) {
-  const isPrePopulated = availablePlayers.some(p => p._preselected)
+export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize = 11, initialPlayerIds, onComplete }: Props) {
+  const isPrePopulated = !initialPlayerIds?.length && availablePlayers.some(p => p._preselected)
 
   const initialSelected = new Set(
-    availablePlayers
-      .filter(p => p._preselected)
-      .sort((a, b) => (a._position ?? 99) - (b._position ?? 99))
-      .map(p => p.id)
+    initialPlayerIds?.length
+      ? initialPlayerIds
+      : availablePlayers
+          .filter(p => p._preselected)
+          .sort((a, b) => (a._position ?? 99) - (b._position ?? 99))
+          .map(p => p.id)
   )
 
   const [search, setSearch]     = useState('')
   const [selected, setSelected] = useState<Set<string>>(initialSelected)
-  const [saving, setSaving]     = useState(false)
-  const [error, setError]       = useState<string | null>(null)
+    const [error, setError]       = useState<string | null>(null)
 
   const filtered = availablePlayers.filter(p =>
     `${p.first_name} ${p.last_name}`.toLowerCase().includes(search.toLowerCase())
@@ -45,54 +50,30 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, onCompl
     })
   }
 
-  async function handleConfirm() {
-    if (selected.size < 11) { setError(`Select at least 11 players (${selected.size} selected).`); return }
-    setSaving(true); setError(null)
+  function handleConfirm() {
+    if (selected.size !== xiSize) { setError(`Select exactly ${xiSize} players (${selected.size} selected).`); return }
+    setError(null)
 
-    const orderedIds = [
-      ...availablePlayers
-        .filter(p => p._preselected && selected.has(p.id))
-        .sort((a, b) => (a._position ?? 99) - (b._position ?? 99))
-        .map(p => p.id),
-      ...Array.from(selected).filter(id => !availablePlayers.find(p => p.id === id && p._preselected)),
-    ]
+    // Batting order: the current XI / coach's order first, then players added here in the order picked.
+    const ordered = initialPlayerIds?.length
+      ? initialPlayerIds.filter(id => selected.has(id))
+      : availablePlayers
+          .filter(p => p._preselected && selected.has(p.id))
+          .sort((a, b) => (a._position ?? 99) - (b._position ?? 99))
+          .map(p => p.id)
+    const orderedIds = [...ordered, ...Array.from(selected).filter(id => !ordered.includes(id))]
 
-    const rows = orderedIds.map((playerId, i) => ({
+    onComplete(orderedIds.map((playerId, i) => ({
+      id: `draft-${ourSide}-${i + 1}`,
       match_id: matchId,
       player_id: playerId,
+      opposition_name: null,
       side: ourSide,
       batting_position: i + 1,
-    }))
-
-    // Refuse to delete match_players if ball_events already exist for this match —
-    // those events reference match_players.id values and deleting the rows would
-    // leave dangling FKs (or corrupt the innings log if cascade-deleted).
-    const { count: ballCount } = await supabase
-      .from('ball_events')
-      .select('id', { count: 'exact', head: true })
-      .eq('match_id', matchId)
-    if (ballCount && ballCount > 0) {
-      setSaving(false)
-      setError('Scoring has already started for this match. Re-entering setup is not allowed.')
-      return
-    }
-
-    const { error: delError } = await supabase
-      .from('match_players')
-      .delete()
-      .eq('match_id', matchId)
-      .eq('side', ourSide)
-      .not('player_id', 'is', null)
-
-    if (delError) { setSaving(false); setError(delError.message); return }
-
-    const { data, error } = await supabase
-      .from('match_players')
-      .insert(rows)
-      .select()
-    setSaving(false)
-    if (error) { setError(error.message); return }
-    onComplete(data as MatchPlayer[])
+      actual_batting_position: null,
+      is_captain: false,
+      is_keeper: false,
+    })))
   }
 
   return (
@@ -102,7 +83,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, onCompl
           BCC XI
         </h2>
         {selected.size > 0 && (
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--lime)' }}>{selected.size}/11</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--lime)' }}>{selected.size}/{xiSize}</span>
         )}
       </div>
 
@@ -141,10 +122,10 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, onCompl
       </div>
 
       {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
-      <button className="btn btn-primary" disabled={saving || selected.size < 11}
+      <button className="btn btn-primary" disabled={selected.size !== xiSize}
         style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16 }}
         onClick={handleConfirm}>
-        {saving ? 'Saving...' : `Confirm Squad (${selected.size}/11) →`}
+        {`Confirm Squad (${selected.size}/${xiSize}) →`}
       </button>
     </div>
   )

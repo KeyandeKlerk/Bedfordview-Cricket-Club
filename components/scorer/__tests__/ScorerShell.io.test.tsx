@@ -1,0 +1,359 @@
+/**
+ * ScorerShell I/O behaviour on the lock-checked scoring RPCs (spec §7.6): the scoring lock lifecycle,
+ * read-only modes, online ball submission vs. the offline queue, and the queue's "needs attention" actions.
+ * lib/db/scoring, lib/offline/queue and lib/db/cricket are stubbed — these are pure UI tests.
+ */
+import React from 'react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
+import ScorerShell from '../ScorerShell'
+import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
+import { DbError } from '@/lib/db/errors'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import type { FlushHooks } from '@/lib/offline/queue'
+import { club, cricket, fakeDb, queue, resetScorerMocks, scoring } from './scorerMocks'
+
+vi.mock('@/lib/db/scoring', async () => (await import('./scorerMocks')).scoring)
+vi.mock('@/lib/offline/queue', async () => (await import('./scorerMocks')).queue)
+vi.mock('@/lib/db/cricket', async () => (await import('./scorerMocks')).cricket)
+vi.mock('@/lib/supabase/browser', async () => (await import('./scorerMocks')).browser)
+vi.mock('@/components/layout/SessionProvider', async () => (await import('./scorerMocks')).sessionProvider)
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}))
+
+// ── Fixtures ──────────────────────────────────────────────────────────────────
+
+const MATCH = {
+  id: 'match-1',
+  overs_per_innings: 20,
+  free_hit_on_no_ball: true,
+  our_team_side: 'home' as const,
+  opponentName: 'Edenvale CC',
+  initialTossWonBy: 'home' as const,
+  initialTossDecision: 'bat' as const,
+  scoring_mode: 'club' as const,
+  status: 'in_progress',
+  xi_size: 11,
+}
+
+const INNINGS = {
+  id: 'innings-1', innings_number: 1, batting_side: 'home' as const, status: 'in_progress',
+  target: null, bonus_runs: 0, is_dls: false,
+}
+
+function mp(id: string, side: 'home' | 'away', pos: number): MatchPlayer {
+  return {
+    id, match_id: 'match-1', player_id: side === 'home' ? `p-${id}` : null, opposition_name: side === 'away' ? `Opp ${pos}` : null,
+    side, batting_position: pos, actual_batting_position: null, is_captain: pos === 1, is_keeper: pos === 2,
+  }
+}
+const PLAYERS: MatchPlayer[] = [
+  ...Array.from({ length: 11 }, (_, i) => mp(`mp${i + 1}`, 'home', i + 1)),
+  ...Array.from({ length: 11 }, (_, i) => mp(`mp${i + 12}`, 'away', i + 1)),
+]
+
+function makeBall(seq: number, ballInOver: number, overrides: Partial<BallEvent> = {}): BallEvent {
+  return {
+    id: `ball-${seq}`, innings_id: 'innings-1', match_id: 'match-1', sequence_number: seq, over_number: 0,
+    ball_in_over: ballInOver, batter_id: 'mp1', non_striker_id: 'mp2', bowler_id: 'mp12', runs_off_bat: 0,
+    extras_type: null, extras_runs: 0, is_boundary_four: false, is_boundary_six: false, dismissal_type: null,
+    dismissed_player_id: null, fielder_id: null, fielder_substitute_name: null, penalty_reason: null,
+    penalty_to_fielding: false, commentary: null, created_at: new Date().toISOString(), ...overrides,
+  }
+}
+// Mid-over: 3 dot balls, nothing pending.
+const BALLS = [makeBall(1, 0), makeBall(2, 1), makeBall(3, 2)]
+
+function setOnline(v: boolean) {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => v })
+}
+
+async function renderShell(balls: BallEvent[] = BALLS, match: typeof MATCH | (Omit<typeof MATCH, 'scoring_mode'> & { scoring_mode: 'professional' }) = MATCH) {
+  let result: ReturnType<typeof render> | undefined
+  await act(async () => {
+    result = render(
+      <ScorerShell
+        match={match}
+        innings={INNINGS}
+        initialBalls={balls}
+        allPlayers={PLAYERS}
+        availablePlayers={[]}
+      />
+    )
+  })
+  return result!
+}
+
+/** A run button ("1") in the run pad. */
+function runButton(n: number) {
+  return screen.getAllByRole('button').find(b => b.textContent?.trim() === String(n))!
+}
+
+beforeEach(() => {
+  resetScorerMocks()
+  setOnline(true)
+})
+
+afterEach(() => {
+  setOnline(true)
+})
+
+// ── Lock lifecycle ────────────────────────────────────────────────────────────
+
+describe('scoring lock', () => {
+  it('locks_on_mount_releases_on_pagehide', async () => {
+    const { unmount } = await renderShell()
+    expect(scoring.acquireLock).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
+    expect(scoring.releaseLock).not.toHaveBeenCalled()
+
+    await act(async () => { window.dispatchEvent(new Event('pagehide')) })
+    await waitFor(() => expect(scoring.releaseLock).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1'))
+
+    // Already released: unmounting does not release a second time.
+    unmount()
+    await act(async () => { await Promise.resolve() })
+    expect(scoring.releaseLock).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases on unmount and renews every 30 s while held', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    // waitFor polls with setInterval (faked here), so settle promises by hand.
+    const settle = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
+    try {
+      const { unmount } = await renderShell()
+      expect(scoring.renewLock).not.toHaveBeenCalled()
+      await act(async () => { vi.advanceTimersByTime(30_000) })
+      await settle()
+      expect(scoring.renewLock).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
+      unmount()
+      await settle()
+      expect(scoring.releaseLock).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('read_only_when_lock_held', async () => {
+    scoring.acquireLock.mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
+    await renderShell()
+
+    expect(await screen.findByText('Jane S. is scoring this match. You are viewing it read-only.')).toBeInTheDocument()
+    expect(screen.getByText('WICKET').closest('button')).toBeDisabled()
+    expect(runButton(1)).toBeDisabled()
+    // Nothing is replayed without the lock.
+    expect(queue.flushQueue).not.toHaveBeenCalled()
+
+    // "Request handover" takes the lock only if the holder handed it over.
+    scoring.acceptHandover.mockRejectedValueOnce(new DbError('INVALID_TRANSITION', 'No handover is pending for this match.'))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Request handover' })) })
+    expect(scoring.acceptHandover).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
+    expect(screen.getByText(/No handover is waiting for you yet/)).toBeInTheDocument()
+  })
+
+  it('lock_lost_pauses_and_goes_read_only (flush reports NOT_LOCK_HOLDER)', async () => {
+    queue.pendingCount.mockResolvedValue(2)
+    scoring.getScoringStatus.mockResolvedValue({ match_id: 'match-1', scorer_display_name: 'Jane S.', since: '' })
+    queue.flushQueue.mockImplementationOnce(async (_db: unknown, _m: string, _s: string, hooks: FlushHooks) => {
+      hooks.onLockLost()
+      return 'paused'
+    })
+    await renderShell()
+
+    expect(await screen.findByText(/Another scorer has taken over scoring for this match\. You are now in read-only mode\. Now scoring: Jane S\./)).toBeInTheDocument()
+    expect(screen.getByText('WICKET').closest('button')).toBeDisabled()
+    expect(queue.flushQueue).toHaveBeenCalledTimes(1)
+
+    // Coming back online does not restart the queue while read-only.
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(queue.flushQueue).toHaveBeenCalledTimes(1)
+    // The queued balls are kept (not discarded) for a later handover.
+    expect(queue.clearQueue).not.toHaveBeenCalled()
+  })
+
+  it('lock_lost_pauses_and_goes_read_only (record_ball reports NOT_LOCK_HOLDER)', async () => {
+    scoring.recordBall.mockRejectedValueOnce(new DbError('NOT_LOCK_HOLDER'))
+    await renderShell()
+    await act(async () => { fireEvent.click(runButton(1)) })
+
+    expect(await screen.findAllByText(/Another scorer has taken over scoring for this match/)).not.toHaveLength(0)
+    expect(runButton(2)).toBeDisabled()
+    // The refused ball is not queued for replay.
+    expect(queue.enqueueBall).not.toHaveBeenCalled()
+  })
+
+  it('a suspended club takes no lock and disables writes', async () => {
+    club.status = { state: 'suspended', graceEndsAt: null, readOnly: true }
+    await renderShell()
+    expect(scoring.acquireLock).not.toHaveBeenCalled()
+    expect(screen.getByTestId('read-only-banner')).toHaveTextContent(READ_ONLY_HINT)
+    expect(screen.getByText('WICKET').closest('button')).toBeDisabled()
+  })
+})
+
+// ── Ball submission ───────────────────────────────────────────────────────────
+
+describe('ball submission', () => {
+  it('records online with a client id and the next expected sequence; the server row replaces the optimistic one', async () => {
+    await renderShell()
+    await act(async () => { fireEvent.click(runButton(1)) })
+
+    expect(scoring.recordBall).toHaveBeenCalledTimes(1)
+    const [, ball, expected, session] = scoring.recordBall.mock.calls[0]
+    expect(ball).toEqual(expect.objectContaining({ innings_id: 'innings-1', runs_off_bat: 1, batter_id: 'mp1', bowler_id: 'mp12' }))
+    expect(typeof ball.id).toBe('string')
+    expect(ball).not.toHaveProperty('sequence_number')
+    expect(expected).toBe(4)
+    expect(session).toBe('session-1')
+    expect(queue.enqueueBall).not.toHaveBeenCalled()
+  })
+
+  it('queues the ball when offline and shows the unsynced chip', async () => {
+    setOnline(false)
+    await renderShell()
+    queue.pendingCount.mockResolvedValue(1)
+    await act(async () => { fireEvent.click(runButton(2)) })
+
+    expect(scoring.recordBall).not.toHaveBeenCalled()
+    expect(queue.enqueueBall).toHaveBeenCalledWith(expect.objectContaining({
+      matchId: 'match-1', inningsId: 'innings-1', expectedSequence: 4,
+      ball: expect.objectContaining({ runs_off_bat: 2 }),
+    }))
+    expect(await screen.findByText('1 unsynced')).toBeInTheDocument()
+  })
+
+  it('queues the ball when the request fails on the network', async () => {
+    scoring.recordBall.mockRejectedValueOnce(new DbError('UNKNOWN', 'TypeError: Failed to fetch'))
+    await renderShell()
+    await act(async () => { fireEvent.click(runButton(1)) })
+    expect(queue.enqueueBall).toHaveBeenCalledWith(expect.objectContaining({ expectedSequence: 4 }))
+  })
+
+  it('records a batting-side penalty as a non-delivery ball event', async () => {
+    await renderShell()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /penalty/i })) })
+    await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /Helmet on field/.test(b.textContent ?? ''))!) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /award/i })) })
+    expect(scoring.recordBall).toHaveBeenCalledWith(fakeDb, expect.objectContaining({
+      extras_type: 'penalty', extras_runs: 5, is_non_delivery: true, penalty_to_fielding: false,
+    }), 4, 'session-1')
+    expect(scoring.awardPenaltyRuns).not.toHaveBeenCalled()
+  })
+
+  it('awards a fielding-side penalty with award_penalty_runs', async () => {
+    await renderShell()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /penalty/i })) })
+    await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /^Fielding/.test(b.textContent ?? ''))!) })
+    await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /Deliberate short run/.test(b.textContent ?? ''))!) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /award/i })) })
+    expect(scoring.awardPenaltyRuns).toHaveBeenCalledWith(fakeDb, 'match-1', 'away', 5, expect.stringMatching(/Deliberate short run/), 'session-1')
+    expect(scoring.recordBall).not.toHaveBeenCalled()
+  })
+})
+
+// ── Online-only actions ───────────────────────────────────────────────────────
+
+describe('online-only actions', () => {
+  it('undo is disabled offline with an explanation', async () => {
+    setOnline(false)
+    await renderShell()
+    const undo = screen.getByRole('button', { name: /undo last ball/i })
+    expect(undo).toBeDisabled()
+    expect(screen.getByText('Needs a connection — reconnect and try again.')).toBeInTheDocument()
+  })
+
+  it('undo calls undo_last_ball online', async () => {
+    await renderShell()
+    fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /confirm undo/i })) })
+    expect(scoring.undoLastBall).toHaveBeenCalledWith(fakeDb, 'innings-1', 'session-1')
+  })
+
+  it('undo waits for unsynced balls', async () => {
+    queue.pendingCount.mockResolvedValue(2)
+    await renderShell()
+    expect(screen.getByRole('button', { name: /undo last ball/i })).toBeDisabled()
+    expect(screen.getByText('Sync the 2 unsynced balls first.')).toBeInTheDocument()
+  })
+})
+
+// ── Queue needs attention ─────────────────────────────────────────────────────
+
+describe('offline queue needs attention', () => {
+  it('discard_unsynced_offers_after_innings_closed', async () => {
+    queue.pendingCount.mockResolvedValue(2)
+    queue.flushQueue.mockImplementationOnce(async (_db: unknown, _m: string, _s: string, hooks: FlushHooks) => {
+      hooks.onError?.(new DbError('INNINGS_NOT_IN_PROGRESS'))
+      return 'paused'
+    })
+    await renderShell()
+
+    expect(await screen.findByText('2 unsynced')).toBeInTheDocument()
+    expect(screen.getByText(/needs attention/)).toBeInTheDocument()
+    expect(screen.getByText(/The unsynced balls can no longer be recorded/)).toBeInTheDocument()
+    // Retrying cannot help once the innings is closed; discarding is offered.
+    expect(screen.queryByRole('button', { name: /refresh & retry/i })).not.toBeInTheDocument()
+
+    queue.pendingCount.mockResolvedValue(0)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /discard unsynced balls/i })) })
+    expect(queue.clearQueue).toHaveBeenCalledWith('match-1')
+    await waitFor(() => expect(screen.queryByText(/needs attention/)).not.toBeInTheDocument())
+  })
+
+  it('on SEQUENCE_CONFLICT, "Refresh & retry" refetches balls, resequences the queue and flushes again', async () => {
+    queue.pendingCount.mockResolvedValue(1)
+    queue.listQueued.mockResolvedValue([{
+      id: 'q1', matchId: 'match-1', inningsId: 'innings-1', expectedSequence: 4, enqueuedAt: 1,
+      ball: { id: 'q1', innings_id: 'innings-1', batter_id: 'mp1', non_striker_id: 'mp2', bowler_id: 'mp12', runs_off_bat: 1 },
+    }])
+    queue.flushQueue.mockImplementationOnce(async (_db: unknown, _m: string, _s: string, hooks: FlushHooks) => {
+      hooks.onConflict(5)
+      return 'paused'
+    })
+    cricket.getAllMatchBalls.mockResolvedValue([...BALLS, makeBall(4, 3), makeBall(5, 4)])
+    await renderShell()
+
+    expect(await screen.findByText(/needs attention/)).toBeInTheDocument()
+    expect(queue.flushQueue).toHaveBeenCalledTimes(1)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /refresh & retry/i })) })
+
+    expect(cricket.getAllMatchBalls).toHaveBeenCalledWith(fakeDb, 'match-1', 'innings-1')
+    expect(queue.resequenceQueue).toHaveBeenCalledWith('match-1', 6)
+    expect(queue.flushQueue).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ── Professional annotations ─────────────────────────────────────────────────
+
+describe('professional annotations', () => {
+  const PRO = { ...MATCH, scoring_mode: 'professional' as const }
+
+  async function annotateShot(shot: RegExp) {
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: shot })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /save annotation/i })) })
+  }
+
+  it('a recorded ball is annotated with correct_ball', async () => {
+    await renderShell(BALLS, PRO)
+    await act(async () => { fireEvent.click(runButton(1)) })
+    const ballId = (scoring.recordBall.mock.calls[0][1] as { id: string }).id
+    await annotateShot(/^drive$/i)
+    expect(scoring.correctBall).toHaveBeenCalledWith(fakeDb, ballId, expect.objectContaining({ shot_type: 'drive' }), 'session-1')
+  })
+
+  it('a queued ball carries the annotation in its payload (re-enqueued in place)', async () => {
+    setOnline(false)
+    await renderShell(BALLS, PRO)
+    await act(async () => { fireEvent.click(runButton(1)) })
+    const first = queue.enqueueBall.mock.calls[0][0] as { matchId: string; inningsId: string; ball: { id: string }; expectedSequence: number }
+    queue.listQueued.mockResolvedValue([{ ...first, id: first.ball.id, enqueuedAt: 1 }])
+    await annotateShot(/^cut$/i)
+
+    expect(queue.enqueueBall).toHaveBeenCalledTimes(2)
+    expect(queue.enqueueBall.mock.calls[1][0]).toEqual(expect.objectContaining({
+      expectedSequence: first.expectedSequence,
+      ball: expect.objectContaining({ id: first.ball.id, shot_type: 'cut' }),
+    }))
+    expect(scoring.correctBall).not.toHaveBeenCalled()
+  })
+})

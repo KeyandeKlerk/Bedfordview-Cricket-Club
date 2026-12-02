@@ -1,15 +1,26 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BallAnnotation, BallEvent, BowlingType, DismissalType, ExtrasType, InningsState, MatchPlayer, ScoringMode } from '@/lib/cricket/types'
-import { computeInningsState, isNaturalEnd, deriveResultText, totalBallRuns, recomputeBatterSequence } from '@/lib/cricket/engine'
+import { computeInningsState, isNaturalEnd, totalBallRuns, recomputeBatterSequence } from '@/lib/cricket/engine'
 import { deriveEffectivePositions } from '@/lib/cricket/positions'
 import { detectPhase as _detectPhase, type Phase } from '@/lib/cricket/phases'
 import { validateBall } from '@/lib/cricket/validators'
 import { generateCommentary } from '@/lib/cricket/commentary'
-import { queueBall, flushQueue, getQueueCount, getQueueMaxSequence } from '@/lib/offline/queue'
-import { dlsTarget } from '@/lib/cricket/dls'
-import { supabase } from '@/lib/supabase/client'
-import { subscribeBallEvents } from '@/lib/supabase/realtime'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { isDbError, toDbError, userMessage, type DbError } from '@/lib/db/errors'
+import { getAllMatchBalls, subscribeMatch } from '@/lib/db/cricket'
+import {
+  abandonMatch, amendMatchSetup, awardPenaltyRuns, completeMatch, correctBall as correctBallRpc, declareInnings,
+  endInnings, getScoringSetup, recordBall, startInnings, startMatch, undoLastBall as undoLastBallRpc,
+  type BallPatch, type BallRow, type ScorerInnings,
+} from '@/lib/db/scoring'
+import { clearQueue, enqueueBall, flushQueue, listQueued, pendingCount, resequenceQueue } from '@/lib/offline/queue'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useScorerLock } from './useScorerLock'
+import {
+  ANNOTATION_KEYS, isNetworkError, naturalEndReason, queuedToBall, remapId, rowToBall, toBallInput, toScorerPlayer, xiFor,
+} from './scorerIo'
 import Link from 'next/link'
 import ScorerErrorBoundary from './ScorerErrorBoundary'
 import RunButtons from './RunButtons'
@@ -22,6 +33,7 @@ import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
 import CorrectBallModal from './CorrectBallModal'
 import CorrectOverBowlerModal from './CorrectOverBowlerModal'
+import HandoverModal from './HandoverModal'
 import PenaltyModal from './PenaltyModal'
 import SetupBccXi from './SetupBccXi'
 import SetupOppXi from './SetupOppXi'
@@ -38,7 +50,13 @@ interface MatchData {
   matchDate?: string
   initialTossWonBy?: 'home' | 'away' | null
   initialTossDecision?: 'bat' | 'field' | null
+  /** Effective mode: 'professional' only when the match is professional AND the club has professional_scoring. */
   scoring_mode: ScoringMode
+  /** matches.status: upcoming | in_progress | innings_break | completed | abandoned | cancelled */
+  status?: string
+  /** Players per side (start_match requires exactly this many). */
+  xi_size?: number
+  resultText?: string | null
 }
 
 interface InningsData {
@@ -49,6 +67,10 @@ interface InningsData {
   target: number | null
   bonus_runs: number
   is_dls: boolean
+  total_overs_override?: number | null
+  opening_striker_id?: string | null
+  opening_non_striker_id?: string | null
+  opening_bowler_id?: string | null
 }
 
 interface AvailablePlayer {
@@ -64,18 +86,56 @@ interface AvailablePlayer {
 interface Props {
   match: MatchData
   innings: InningsData | null
+  /** The pending next innings (after end_innings), holding the server-set chase target. */
+  nextInnings?: InningsData | null
   initialBalls: BallEvent[]
   allPlayers: MatchPlayer[]
+  /** match_players.id → display name (server names; club players follow the junior display rule). */
+  playerNames?: Record<string, string>
   availablePlayers: AvailablePlayer[]
+  /** auth user id (handover excludes self). */
+  currentUserId?: string | null
 }
 
+const SETUP_PHASES: Phase[] = ['setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
+const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
+const NOT_AVAILABLE_HINT = 'Not available yet (needs a server update).'
+
+const bySeq = (a: BallEvent, b: BallEvent) => a.sequence_number - b.sequence_number
+const maxSeq = (balls: BallEvent[]) => balls.reduce((m, b) => Math.max(m, b.sequence_number), 0)
+
 function detectPhase(
+  match: MatchData,
   matchPlayers: MatchPlayer[],
   innings: InningsData | null,
   balls: BallEvent[],
-  ourSide: 'home' | 'away'
 ): Phase {
-  return _detectPhase(matchPlayers, innings, balls.length, ourSide)
+  if (match.status === 'completed' || match.status === 'abandoned') return 'match_complete'
+  const phase = _detectPhase(matchPlayers, innings, balls.length, match.our_team_side)
+  // Once start_match has run, the XIs and toss are on the server (xi_size may differ from 11): skip setup.
+  if (match.status && match.status !== 'upcoming' && SETUP_PHASES.includes(phase)) {
+    if (!innings) return 'select_openers'
+    if (innings.status === 'completed' || innings.status === 'declared') {
+      return innings.innings_number >= 2 ? 'match_complete' : 'innings_break'
+    }
+    return balls.length > 0 ? 'scoring' : 'select_openers'
+  }
+  return phase
+}
+
+function toInningsData(i: ScorerInnings): InningsData {
+  return {
+    id: i.id, innings_number: i.innings_number, batting_side: i.batting_side, status: i.status, target: i.target,
+    bonus_runs: i.bonus_runs, is_dls: i.is_dls, total_overs_override: i.total_overs_override,
+    opening_striker_id: i.opening_striker_id, opening_non_striker_id: i.opening_non_striker_id,
+    opening_bowler_id: i.opening_bowler_id,
+  }
+}
+
+function annotationPatch(a: BallAnnotation): BallPatch {
+  const patch: Record<string, unknown> = {}
+  for (const k of ANNOTATION_KEYS) if (a[k] != null) patch[k] = a[k]
+  return patch as BallPatch
 }
 
 function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
@@ -111,26 +171,53 @@ export default function ScorerShell(props: Props) {
   )
 }
 
+type Attention = { message: string; canRetry: boolean }
 
 function ScorerShellInner({
   match,
   innings: initialInnings,
+  nextInnings: initialNextInnings = null,
   initialBalls,
   allPlayers: initialMatchPlayers,
+  playerNames: initialPlayerNames = {},
   availablePlayers,
+  currentUserId = null,
   queueCount,
   onQueueCount,
 }: Props & { queueCount: number; onQueueCount: (n: number) => void }) {
 
+  const db = useMemo(() => createBrowserDb(), [])
+  const club = useClubStatus()
+  const [matchStatus, setMatchStatus] = useState(match.status ?? 'upcoming')
+  const finished = matchStatus === 'completed' || matchStatus === 'abandoned'
+  // Lock lifecycle (§7.6): acquire on mount, renew every 30 s, release on pagehide/unmount.
+  const lock = useScorerLock(db, match.id, !club.readOnly && !(match.status === 'completed' || match.status === 'abandoned'))
+  const lockRef = useRef(lock)
+  const canWrite = lock.status === 'held' && !club.readOnly && !finished
+  const readOnlyReason: string | null = club.readOnly
+    ? READ_ONLY_HINT
+    : canWrite ? null
+    : lock.status === 'acquiring' ? 'Connecting to scoring…'
+    : 'Read-only — you do not hold the scoring lock for this match.'
+
   const [matchPlayers, setMatchPlayers] = useState<MatchPlayer[]>(initialMatchPlayers)
+  const [serverNames, setServerNames] = useState<Record<string, string>>(initialPlayerNames)
   const [balls, setBalls]   = useState<BallEvent[]>(initialBalls)
   const [innings, setInnings] = useState<InningsData | null>(initialInnings)
+  const [nextInnings, setNextInnings] = useState<InningsData | null>(initialNextInnings)
   const [phase, setPhase]   = useState<Phase>(() =>
-    detectPhase(initialMatchPlayers, initialInnings, initialBalls, match.our_team_side)
+    detectPhase(match, initialMatchPlayers, initialInnings, initialBalls)
   )
-  const [online, setOnline]           = useState(true)
+  const [matchStarted, setMatchStarted] = useState(!!match.status && match.status !== 'upcoming')
+  const [setupDirty, setSetupDirty]     = useState(false)
+  const [online, setOnline]           = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
   const [authWarning, setAuthWarning] = useState(false)
   const [error, setError]             = useState<string | null>(null)
+  const [notice, setNotice]           = useState<string | null>(null)
+  const [attention, setAttentionState] = useState<Attention | null>(null)
+  const [handoverMessage, setHandoverMessage] = useState<string | null>(null)
+  const [showHandover, setShowHandover] = useState(false)
+  const [setupBusy, setSetupBusy]     = useState(false)
   const [showWicketModal, setShowWicketModal]       = useState(false)
   const [showNewBatter, setShowNewBatter]           = useState(false)
   const [showChangeBowler, setShowChangeBowler]     = useState(false)
@@ -141,16 +228,10 @@ function ScorerShellInner({
   const [showDeclareConfirm, setShowDeclareConfirm] = useState(false)
   const [showAbandonFlow, setShowAbandonFlow]       = useState(false)
   const [abandonReason, setAbandonReason]           = useState<string>('')
-  const [showEditFormat, setShowEditFormat]         = useState(false)
-  const [newOversInput, setNewOversInput]           = useState('')
-  const [oversPerInnings, setOversPerInnings]       = useState(match.overs_per_innings)
+  const oversPerInnings = innings?.total_overs_override ?? match.overs_per_innings
   const [showCorrectBowler, setShowCorrectBowler]   = useState(false)
   const [showInjuryBowler, setShowInjuryBowler]     = useState(false)
   const [showPenaltyModal, setShowPenaltyModal]     = useState(false)
-  const [showReviseDlsDialog, setShowReviseDlsDialog] = useState(false)
-  const [revisedTeam2Overs, setRevisedTeam2Overs]     = useState(match.overs_per_innings)
-  const [team1Score, setTeam1Score]                   = useState(0)
-  const [team1OversAllocated, setTeam1OversAllocated] = useState(match.overs_per_innings)
   const [endInningsBallId, setEndInningsBallId] = useState<string | null>(null)
   // Professional scoring mode — annotation panel shown after each ball
   const [pendingAnnotationBallId, setPendingAnnotationBallId] = useState<string | null>(null)
@@ -166,18 +247,35 @@ function ScorerShellInner({
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
   const [tossWonBy, setTossWonBy]     = useState<'home' | 'away' | null>(match.initialTossWonBy ?? null)
   const [tossDecision, setTossDecision] = useState<'bat' | 'field' | null>(match.initialTossDecision ?? null)
-  const [matchResultText, setMatchResultText] = useState<string | null>(null)
-  const [opener1, setOpener1]         = useState<string | null>(null)
-  const [opener2, setOpener2]         = useState<string | null>(null)
-  const [openingBowler, setOpeningBowler] = useState<string | null>(null)
+  const [matchResultText, setMatchResultText] = useState<string | null>(match.resultText ?? null)
+  const [opener1, setOpener1]         = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_striker_id ?? null : null)
+  const [opener2, setOpener2]         = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_non_striker_id ?? null : null)
+  const [openingBowler, setOpeningBowler] = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_bowler_id ?? null : null)
 
-  const lastKnownSequenceRef = useRef(
-    initialBalls.length > 0 ? initialBalls[initialBalls.length - 1].sequence_number : 0
-  )
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // Highest sequence_number the server has stored for the current innings; unsynced balls (queued or in
+  // flight) follow it, so the next ball's expected sequence is serverMax + unsynced + 1.
+  const serverMaxRef = useRef(maxSeq(initialBalls))
+  const unsyncedRef = useRef<Set<string>>(new Set())
+  const inningsRef = useRef(innings)
+  const attentionRef = useRef<Attention | null>(null)
+  const canWriteRef = useRef(canWrite)
+  // Callbacks used by timers, realtime and the queue read the latest render's values through refs.
+  useEffect(() => {
+    lockRef.current = lock
+    inningsRef.current = innings
+    canWriteRef.current = canWrite
+  })
+  // Annotations waiting for their ball to reach the server (applied with correct_ball after it is recorded).
+  const pendingAnnotationsRef = useRef(new Map<string, BallAnnotation>())
   // Prevents double-tap and submit/undo races — checked synchronously before any async work
   const submittingRef = useRef(false)
   const [submitting, setSubmitting] = useState(false)
+  const setupBusyRef = useRef(false)
+
+  function setAttention(a: Attention | null) {
+    attentionRef.current = a
+    setAttentionState(a)
+  }
 
   // Name resolution: match_players.id → display name
   const availableMap = new Map(
@@ -186,7 +284,7 @@ function ScorerShellInner({
   const playerNameMap = new Map(
     matchPlayers.map(p => [
       p.id,
-      p.opposition_name ?? availableMap.get(p.player_id ?? '') ?? `Player ${p.batting_position ?? '?'}`,
+      p.opposition_name ?? availableMap.get(p.player_id ?? '') ?? serverNames[p.id] ?? `Player ${p.batting_position ?? '?'}`,
     ])
   )
   const playerName = (id: string) => playerNameMap.get(id) ?? id
@@ -194,80 +292,179 @@ function ScorerShellInner({
   const oppSide = match.our_team_side === 'home' ? 'away' : 'home'
   const bccPlayers = matchPlayers.filter(p => p.side === match.our_team_side)
   const oppPlayers = matchPlayers.filter(p => p.side === oppSide)
+  const professional = match.scoring_mode === 'professional'
 
   const state: InningsState = computeInningsState(balls, playerNameMap)
 
-  // Online/offline
-  useEffect(() => {
-    const go  = () => {
-      setOnline(true)
-      flushQueue(supabase).then(() => getQueueCount().then(onQueueCount))
+  const refreshPending = useCallback(async () => {
+    try { onQueueCount(await pendingCount(match.id)) } catch { /* queue unavailable */ }
+  }, [match.id, onQueueCount])
+
+  /** A stored row from the server replaces its optimistic copy (or is added: realtime, flush). */
+  const applyServerRow = useCallback((row: BallRow) => {
+    unsyncedRef.current.delete(row.id)
+    if (row.innings_id !== inningsRef.current?.id) return
+    serverMaxRef.current = Math.max(serverMaxRef.current, row.sequence_number)
+    const ball = rowToBall(row)
+    setBalls(prev => {
+      const next = prev.some(b => b.id === row.id) ? prev.map(b => (b.id === row.id ? ball : b)) : [...prev, ball]
+      return [...next].sort(bySeq)
+    })
+  }, [])
+
+  /** Server truth for the current innings, plus this device's still-queued balls after it. */
+  const reloadBalls = useCallback(async () => {
+    const inn = inningsRef.current
+    if (!inn) return
+    const [rows, queued] = await Promise.all([getAllMatchBalls(db, match.id, inn.id), listQueued(match.id)])
+    const server = rows as unknown as BallEvent[]
+    const ids = new Set(server.map(b => b.id))
+    const pending = queued.filter(q => q.inningsId === inn.id && !ids.has(q.id)).map(q => queuedToBall(q, match.id))
+    serverMaxRef.current = maxSeq(server)
+    unsyncedRef.current = new Set(pending.map(b => b.id))
+    setBalls([...server, ...pending].sort(bySeq))
+  }, [db, match.id])
+
+  /** A write failed: NOT_LOCK_HOLDER drops to read-only; everything else is shown. */
+  const handleWriteError = useCallback((e: DbError, prefix = '') => {
+    if (isDbError(e, 'NOT_LOCK_HOLDER')) lockRef.current.markLost()
+    setError(prefix + e.message)
+  }, [])
+
+  /** After a ball reaches the server: apply an annotation made while it was in flight (correct_ball). */
+  // `row` is the server's copy when `fromServer` (skip if it already carries the annotation: it travelled in the
+  // queued payload); otherwise only the ball id is used.
+  const syncAnnotation = useCallback(async (row: BallRow, fromServer = true) => {
+    const ann = pendingAnnotationsRef.current.get(row.id)
+    if (!ann) return
+    const patch = annotationPatch(ann)
+    const stored = row as unknown as Record<string, unknown>
+    if (fromServer && Object.entries(patch).every(([k, v]) => stored[k] === v)) {
+      pendingAnnotationsRef.current.delete(row.id)
+      return
     }
+    try {
+      const updated = await correctBallRpc(db, row.id, patch, lockRef.current.sessionId())
+      pendingAnnotationsRef.current.delete(row.id)
+      applyServerRow(updated)
+    } catch (raw) {
+      const e = toDbError(raw)
+      if (isNetworkError(e)) return // kept; retried after the next sync
+      pendingAnnotationsRef.current.delete(row.id)
+      handleWriteError(e, 'Annotation not saved: ')
+    }
+  }, [db, applyServerRow, handleWriteError])
+
+  const syncPendingAnnotations = useCallback(async () => {
+    for (const ballId of [...pendingAnnotationsRef.current.keys()]) {
+      if (unsyncedRef.current.has(ballId)) continue
+      await syncAnnotation({ id: ballId } as BallRow, false)
+    }
+  }, [syncAnnotation])
+  const syncPendingAnnotationsRef = useRef(syncPendingAnnotations)
+  useEffect(() => { syncPendingAnnotationsRef.current = syncPendingAnnotations }, [syncPendingAnnotations])
+
+  /**
+   * Replays this match's queued balls (lib/offline/queue): never while read-only (lock not held, club
+   * suspended) or while the queue needs attention. NOT_LOCK_HOLDER stops it and drops to read-only.
+   */
+  const flush = useCallback(() => {
+    if (!canWriteRef.current || attentionRef.current) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    void flushQueue(db, match.id, lockRef.current.sessionId(), {
+      onRecorded: (row) => { applyServerRow(row); void syncAnnotation(row) },
+      onConflict: () => setAttention({ message: 'The scorebook on the server changed while balls were waiting to sync.', canRetry: true }),
+      onLockLost: () => lockRef.current.markLost(),
+      onError: (e) => {
+        if (isNetworkError(e)) return // still offline in practice: the balls stay queued
+        const closed = e.code === 'INNINGS_NOT_IN_PROGRESS' || e.code === 'MATCH_COMPLETED' || e.code === 'NOT_FOUND'
+        setAttention({
+          message: closed ? `${e.message} The unsynced balls can no longer be recorded.` : e.message,
+          canRetry: !closed,
+        })
+      },
+    }).then((result) => {
+      if (result === 'done') void syncPendingAnnotationsRef.current()
+    }).catch(() => undefined).finally(() => void refreshPending())
+  }, [db, match.id, applyServerRow, syncAnnotation, refreshPending])
+  const flushRef = useRef(flush)
+  useEffect(() => { flushRef.current = flush }, [flush])
+
+  // Online/offline: flush when the connection returns.
+  useEffect(() => {
+    const go  = () => { setOnline(true); flushRef.current() }
     const off = () => setOnline(false)
     window.addEventListener('online',  go)
     window.addEventListener('offline', off)
     return () => { window.removeEventListener('online', go); window.removeEventListener('offline', off) }
   }, [])
 
+  // Flush on mount, as soon as the lock is ours.
+  useEffect(() => {
+    if (lock.status === 'held') flushRef.current()
+  }, [lock.status])
+
   // Auth check
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    const { data: { subscription } } = db.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') setAuthWarning(true)
       else setAuthWarning(false)
     })
     return () => subscription.unsubscribe()
-  }, [])
+  }, [db])
 
-  // Realtime subscription
+  // Realtime: ball inserts/updates/deletes for the current innings (other devices, flush replays); a 15 s
+  // poll takes over when the channel fails.
   useEffect(() => {
     if (!innings?.id) return
-    const channel = subscribeBallEvents(
-      innings.id,
-      lastKnownSequenceRef.current,
-      (ball) => {
-        setBalls(prev => prev.some(b => b.id === ball.id) ? prev : [...prev, ball].sort((a, b) => a.sequence_number - b.sequence_number))
-        lastKnownSequenceRef.current = Math.max(lastKnownSequenceRef.current, ball.sequence_number)
-      },
-      (ballId) => setBalls(prev => prev.filter(b => b.id !== ballId)),
-      () => {
-        if (!pollingRef.current) {
-          pollingRef.current = setInterval(async () => {
-            const { data } = await supabase.from('ball_events').select('*')
-              .eq('innings_id', innings!.id)
-              .gt('sequence_number', lastKnownSequenceRef.current)
-              .order('sequence_number')
-            if (data?.length) {
-              setBalls(prev => {
-                const existing = new Set(prev.map(b => b.id))
-                const newBalls = data.filter((b: BallEvent) => !existing.has(b.id))
-                if (!newBalls.length) return prev
-                const merged = [...prev, ...newBalls].sort((a, b) => a.sequence_number - b.sequence_number)
-                lastKnownSequenceRef.current = merged[merged.length - 1].sequence_number
-                return merged
-              })
-            }
-          }, 10000)
-        }
+    const inningsId = innings.id
+    let poll: ReturnType<typeof setInterval> | null = null
+    const unsubscribe = subscribeMatch(db, match.id, (change) => {
+      if (change.table !== 'ball_events') return
+      if (change.eventType === 'DELETE') {
+        const id = (change.old as { id?: string } | null)?.id
+        if (!id || unsyncedRef.current.has(id)) return
+        setBalls(prev => {
+          const next = prev.filter(b => b.id !== id)
+          serverMaxRef.current = maxSeq(next.filter(b => !unsyncedRef.current.has(b.id)))
+          return next
+        })
+        return
       }
-    )
-    return () => {
-      channel.unsubscribe()
-      if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null }
-    }
-  }, [innings?.id])
-
-  useEffect(() => { getQueueCount().then(onQueueCount) }, [])
-
-  // On mount, advance lastKnownSequenceRef past any balls that are still in the
-  // offline queue from a previous session. Without this, a page reload mid-offline
-  // would re-use sequence numbers already assigned to queued balls, causing the
-  // first online ball to collide with the first queued ball on flush.
-  useEffect(() => {
-    getQueueMaxSequence().then(maxQueued => {
-      if (maxQueued > lastKnownSequenceRef.current) {
-        lastKnownSequenceRef.current = maxQueued
+      const row = change.new as BallRow | null
+      if (row?.innings_id === inningsId) applyServerRow(row)
+    }, (status) => {
+      if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !poll) {
+        poll = setInterval(() => { void reloadBalls().catch(() => undefined) }, 15000)
       }
     })
+    return () => {
+      unsubscribe()
+      if (poll) clearInterval(poll)
+    }
+  }, [db, match.id, innings?.id, applyServerRow, reloadBalls])
+
+  // Queued balls from an earlier visit: show them (after the server's) and count them.
+  useEffect(() => {
+    void (async () => {
+      try {
+        const inn = inningsRef.current
+        const queued = await listQueued(match.id)
+        if (inn) {
+          const pending = queued.filter(q => q.inningsId === inn.id).map(q => queuedToBall(q, match.id))
+          if (pending.length) {
+            setBalls(prev => {
+              const have = new Set(prev.map(b => b.id))
+              const add = pending.filter(b => !have.has(b.id))
+              for (const b of add) unsyncedRef.current.add(b.id)
+              return add.length ? [...prev, ...add].sort(bySeq) : prev
+            })
+          }
+        }
+      } catch { /* queue unavailable */ }
+      await refreshPending()
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Over boundary → prompt new bowler (must be before any early returns)
@@ -313,17 +510,161 @@ function ScorerShellInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // mount-only — captures initialBalls from the first render's closure
 
-  // ── PHASE: setup_bcc_xi ───────────────────────────────────────
-  if (phase === 'setup_bcc_xi') {
+  /** An online-only write (setup, undo, correct, end, complete, penalty to fielding side). */
+  async function runWrite<T>(fn: () => Promise<T>, prefix = ''): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
+    if (!canWriteRef.current) {
+      const message = readOnlyReason ?? 'Read-only.'
+      setError(message)
+      return { ok: false, message }
+    }
+    if (!online) { setError(OFFLINE_HINT); return { ok: false, message: OFFLINE_HINT } }
+    try {
+      return { ok: true, value: await fn() }
+    } catch (raw) {
+      const e = toDbError(raw)
+      handleWriteError(e, prefix)
+      return { ok: false, message: prefix + e.message }
+    }
+  }
+
+  async function refreshAndRetry() {
+    try {
+      const queued = await listQueued(match.id)
+      if (queued.length) {
+        const rows = await getAllMatchBalls(db, match.id, queued[0].inningsId)
+        await resequenceQueue(match.id, maxSeq(rows as unknown as BallEvent[]) + 1)
+      }
+      setAttention(null)
+      await reloadBalls()
+      flush()
+    } catch (raw) {
+      setError(toDbError(raw).message)
+    }
+  }
+
+  async function discardUnsynced() {
+    try {
+      await clearQueue(match.id)
+    } catch (raw) {
+      setError(toDbError(raw).message)
+      return
+    }
+    const dropped = unsyncedRef.current
+    for (const id of dropped) pendingAnnotationsRef.current.delete(id)
+    setBalls(prev => prev.filter(b => !dropped.has(b.id)))
+    unsyncedRef.current = new Set()
+    setAttention(null)
+    await refreshPending()
+  }
+
+  async function requestHandoverClick() {
+    setHandoverMessage(null)
+    const r = await lock.acceptHandover()
+    if (r.ok) window.location.reload() // another scorer wrote in the meantime: start from the server's state
+    else setHandoverMessage(r.message ?? null)
+  }
+
+  async function retryLock() {
+    setHandoverMessage(null)
+    if (await lock.acquire()) window.location.reload()
+  }
+
+  /** Lock / club / queue status strip (shared by every phase). */
+  function statusBanners() {
+    const lockBanner = club.readOnly ? (
+      <div data-testid="read-only-banner" style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
+        {READ_ONLY_HINT}
+      </div>
+    ) : (lock.status === 'held_by_other' || lock.status === 'lost' || lock.status === 'error') ? (
+      <div data-testid="lock-banner" style={{ background: 'rgba(224,60,46,0.12)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
+        <div style={{ fontWeight: 700, marginBottom: 6 }}>
+          {lock.status === 'held_by_other'
+            ? `${lock.holder ?? 'Another scorer'} is scoring this match. You are viewing it read-only.`
+            : lock.status === 'lost'
+            ? `${userMessage('NOT_LOCK_HOLDER')}${lock.holder ? ` Now scoring: ${lock.holder}.` : ''}`
+            : lock.message ?? 'Could not take the scoring lock.'}
+        </div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          {lock.status !== 'error' && (
+            <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36 }} onClick={() => void requestHandoverClick()}>
+              Request handover
+            </button>
+          )}
+          <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36 }} onClick={() => void retryLock()}>
+            Try again
+          </button>
+        </div>
+        {handoverMessage && <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>{handoverMessage}</div>}
+      </div>
+    ) : null
+
+    const chip = (queueCount > 0 || attention) ? (
+      <div data-testid="sync-chip" style={{ background: attention ? 'rgba(224,60,46,0.12)' : 'rgba(255,200,0,0.1)', borderBottom: `1px solid ${attention ? 'var(--red)' : 'var(--gold)'}`, padding: '8px 20px', textAlign: 'center', fontSize: 13, color: attention ? 'var(--text)' : 'var(--gold)', fontWeight: 600 }}>
+        <span>{queueCount} unsynced</span>
+        {attention && <span style={{ color: 'var(--red)' }}> · needs attention</span>}
+        {!attention && online && canWrite && (
+          <button onClick={() => flush()} style={{ marginLeft: 10, background: 'none', border: '1px solid var(--gold)', borderRadius: 6, color: 'var(--gold)', fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>
+            Sync now
+          </button>
+        )}
+        {attention && (
+          <div style={{ marginTop: 6, fontWeight: 400 }}>
+            <div style={{ marginBottom: 6 }}>{attention.message}</div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              {attention.canRetry && (
+                <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36 }} disabled={!canWrite || !online} onClick={() => void refreshAndRetry()}>
+                  Refresh &amp; retry
+                </button>
+              )}
+              <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36, color: 'var(--red)' }} onClick={() => void discardUnsynced()}>
+                Discard unsynced balls
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    ) : null
+
+    return <>{lockBanner}{chip}</>
+  }
+
+  /** Read-only stand-in for the setup steps (another scorer holds the lock, or the club is suspended). */
+  function readOnlySetup(step: number, title: string) {
     return (
       <div style={{ minHeight: '100vh' }}>
+        {statusBanners()}
+        <SetupPhaseHeader step={step} title={title} />
+        <div style={{ maxWidth: 500, margin: '0 auto', padding: '32px 20px', color: 'var(--muted)', textAlign: 'center' }}>
+          {readOnlyReason ?? 'Read-only.'}
+        </div>
+      </div>
+    )
+  }
+
+  // ── PHASE: setup_bcc_xi ───────────────────────────────────────
+  if (phase === 'setup_bcc_xi') {
+    if (!canWrite) return readOnlySetup(1, 'BCC XI')
+    return (
+      <div style={{ minHeight: '100vh' }}>
+        {statusBanners()}
         <SetupPhaseHeader step={1} title="BCC XI" />
         <SetupBccXi
           matchId={match.id}
           ourSide={match.our_team_side}
           availablePlayers={availablePlayers}
-          onComplete={(inserted) => {
-            setMatchPlayers(prev => [...prev, ...inserted])
+          xiSize={match.xi_size ?? 11}
+          initialPlayerIds={[...bccPlayers]
+            .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
+            .map(p => p.player_id)
+            .filter((id): id is string => !!id)}
+          onComplete={(drafts) => {
+            // Keep captain/keeper flags of players who stay in the XI.
+            const kept = drafts.map(d => {
+              const prev = bccPlayers.find(p => p.player_id === d.player_id)
+              return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
+            })
+            setMatchPlayers(prev => [...prev.filter(p => p.side !== match.our_team_side), ...kept])
+            setSetupDirty(true)
             setPhase('setup_opp_xi')
           }}
         />
@@ -333,14 +674,25 @@ function ScorerShellInner({
 
   // ── PHASE: setup_opp_xi ───────────────────────────────────────
   if (phase === 'setup_opp_xi') {
+    if (!canWrite) return readOnlySetup(2, 'Opposition XI')
     return (
       <div style={{ minHeight: '100vh' }}>
+        {statusBanners()}
         <SetupPhaseHeader step={2} title="Opposition XI" />
         <SetupOppXi
           matchId={match.id}
           oppSide={oppSide}
-          onComplete={(inserted) => {
-            setMatchPlayers(prev => [...prev, ...inserted])
+          xiSize={match.xi_size ?? 11}
+          initialNames={[...oppPlayers]
+            .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
+            .map(p => p.opposition_name ?? '')}
+          onComplete={(drafts) => {
+            const kept = drafts.map(d => {
+              const prev = oppPlayers.find(p => p.opposition_name === d.opposition_name)
+              return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
+            })
+            setMatchPlayers(prev => [...prev.filter(p => p.side !== oppSide), ...kept])
+            setSetupDirty(true)
             setPhase('captain_keeper')
           }}
         />
@@ -350,15 +702,21 @@ function ScorerShellInner({
 
   // ── PHASE: captain_keeper ─────────────────────────────────────
   if (phase === 'captain_keeper') {
+    if (!canWrite) return readOnlySetup(3, 'Captain & Keeper')
     return (
       <div style={{ paddingTop: 'var(--nav-h)' }}>
+        {statusBanners()}
         <SetupPhaseHeader step={3} title="Captain & Keeper" />
         <CaptainKeeperSetup
           matchId={match.id}
           homePlayers={bccPlayers}
           awayPlayers={oppPlayers}
           playerName={playerName}
-          onComplete={() => setPhase('toss')}
+          onComplete={(players) => {
+            setMatchPlayers(players)
+            setSetupDirty(true)
+            setPhase('toss')
+          }}
         />
       </div>
     )
@@ -366,17 +724,23 @@ function ScorerShellInner({
 
   // ── PHASE: toss ───────────────────────────────────────────────
   if (phase === 'toss') {
+    if (!canWrite) return readOnlySetup(4, 'Toss')
     return (
       <div style={{ minHeight: '100vh' }}>
+        {statusBanners()}
         <SetupPhaseHeader step={4} title="Toss" />
       <div style={{ maxWidth: 500, margin: '0 auto', padding: '32px 20px 40px' }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', marginBottom: 24 }}>Toss</h2>
+
+        {matchStarted && (
+          <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>The toss was recorded when the match started and cannot be changed.</p>
+        )}
 
         <div style={{ marginBottom: 20 }}>
           <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>Toss won by</div>
           <div style={{ display: 'flex', gap: 10 }}>
             {(['home', 'away'] as const).map(side => (
-              <button key={side} className={tossWonBy === side ? 'btn btn-primary' : 'btn btn-ghost'}
+              <button key={side} className={tossWonBy === side ? 'btn btn-primary' : 'btn btn-ghost'} disabled={matchStarted}
                 onClick={() => setTossWonBy(side)} style={{ flex: 1, justifyContent: 'center', minHeight: 52, fontSize: 15 }}>
                 {side === match.our_team_side ? 'BCC (us)' : 'Opposition'}
               </button>
@@ -388,7 +752,7 @@ function ScorerShellInner({
           <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>Elected to</div>
           <div style={{ display: 'flex', gap: 10 }}>
             {(['bat', 'field'] as const).map(dec => (
-              <button key={dec} className={tossDecision === dec ? 'btn btn-primary' : 'btn btn-ghost'}
+              <button key={dec} className={tossDecision === dec ? 'btn btn-primary' : 'btn btn-ghost'} disabled={matchStarted}
                 onClick={() => setTossDecision(dec)} style={{ flex: 1, justifyContent: 'center', minHeight: 52, fontSize: 15, textTransform: 'capitalize' }}>
                 {dec}
               </button>
@@ -411,10 +775,7 @@ function ScorerShellInner({
           </button>
           <button className="btn btn-primary" disabled={!tossWonBy || !tossDecision}
             style={{ flex: 1, justifyContent: 'center', padding: 14, fontSize: 16, minHeight: 50 }}
-            onClick={async () => {
-              await supabase.from('matches').update({ toss_won_by: tossWonBy, toss_decision: tossDecision }).eq('id', match.id)
-              setPhase('select_openers')
-            }}>
+            onClick={() => setPhase('select_openers')}>
             Continue →
           </button>
         </div>
@@ -423,8 +784,59 @@ function ScorerShellInner({
     )
   }
 
+  /**
+   * Final setup confirm: start_match (XI + toss) — or amend_match_setup when the XI was edited after the match
+   * started (before its first ball) — then start_innings with the openers.
+   */
+  async function confirmOpeners(battingSide: 'home' | 'away') {
+    if (setupBusyRef.current || !opener1 || !opener2 || !openingBowler) return
+    setupBusyRef.current = true
+    setSetupBusy(true)
+    setError(null)
+    try {
+      let current = innings?.status === 'in_progress' ? innings : null
+      if (!matchStarted || setupDirty) {
+        const home = xiFor(matchPlayers, 'home')
+        const away = xiFor(matchPlayers, 'away')
+        const r = await runWrite(() => matchStarted
+          ? amendMatchSetup(db, match.id, home, away)
+          : startMatch(db, match.id, home, away, tossWonBy!, tossDecision!))
+        if (!r.ok) return
+        if (matchStarted) current = null // amend_match_setup clears a started innings (no balls yet)
+        setMatchStarted(true)
+        setSetupDirty(false)
+        setMatchStatus('in_progress')
+      }
+      const setup = await getScoringSetup(db, match.id)
+      const fresh = setup.players.map(toScorerPlayer)
+      const striker = remapId(opener1, matchPlayers, fresh)
+      const nonStriker = remapId(opener2, matchPlayers, fresh)
+      const bowler = remapId(openingBowler, matchPlayers, fresh)
+      setMatchPlayers(fresh)
+      setServerNames(Object.fromEntries(setup.players.map(p => [p.id, p.name])))
+      setOpener1(striker); setOpener2(nonStriker); setOpeningBowler(bowler)
+      if (!striker || !nonStriker || !bowler) { setError('Choose the openers and bowler again.'); return }
+      const inningsNo = current?.innings_number ?? 1
+      const r = await runWrite(() => startInnings(db, match.id, inningsNo, striker, nonStriker, bowler))
+      if (!r.ok) return
+      const row = (await getScoringSetup(db, match.id)).innings.find(i => i.id === r.value)
+      setInnings(row ? toInningsData(row) : {
+        id: r.value, innings_number: inningsNo, batting_side: battingSide, status: 'in_progress', target: null, bonus_runs: 0, is_dls: false,
+      })
+      serverMaxRef.current = 0
+      unsyncedRef.current = new Set()
+      setPhase('scoring')
+    } catch (raw) {
+      setError(toDbError(raw).message)
+    } finally {
+      setupBusyRef.current = false
+      setSetupBusy(false)
+    }
+  }
+
   // ── PHASE: select_openers ─────────────────────────────────────
   if (phase === 'select_openers') {
+    if (!canWrite) return readOnlySetup(5, 'Select Openers')
     // Use innings.batting_side from DB when available (handles page reload correctly).
     // Fall back to toss calculation only when creating innings 1 fresh.
     const battingSide: 'home' | 'away' = innings?.batting_side
@@ -432,9 +844,12 @@ function ScorerShellInner({
          : (tossWonBy === 'home' ? 'away' : 'home'))
     const batters = matchPlayers.filter(p => p.side === battingSide)
     const bowlers = matchPlayers.filter(p => p.side !== battingSide)
+    // The XI can be amended until the first ball of the match (amend_match_setup).
+    const canGoBack = !innings || innings.innings_number === 1
 
     return (
       <div style={{ minHeight: '100vh' }}>
+        {statusBanners()}
         <SetupPhaseHeader step={5} title="Select Openers" />
       <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 20px 40px' }}>
         <div style={{ marginBottom: 24 }}>
@@ -475,94 +890,121 @@ function ScorerShellInner({
           />
         </div>
 
+        {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+        {!online && <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>{OFFLINE_HINT}</p>}
+
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-ghost"
-            style={{ padding: 14, fontSize: 16 }}
-            onClick={() => setPhase('toss')}>
-            ← Back
-          </button>
+          {canGoBack && (
+            <button className="btn btn-ghost"
+              style={{ padding: 14, fontSize: 16 }}
+              onClick={() => setPhase(matchStarted ? 'setup_bcc_xi' : 'toss')}>
+              {matchStarted ? '← Amend XI' : '← Back'}
+            </button>
+          )}
           <button className="btn btn-primary"
-          disabled={!opener1 || !opener2 || !openingBowler}
+          disabled={!opener1 || !opener2 || !openingBowler || setupBusy || !online}
           style={{ flex: 1, justifyContent: 'center', padding: 14, fontSize: 16 }}
-          onClick={async () => {
-            if (!innings) {
-              // Innings 1 — create it in the DB and mark match as in_progress
-              const { data } = await supabase
-                .from('innings')
-                .upsert({ match_id: match.id, innings_number: 1, batting_side: battingSide, status: 'in_progress', bonus_runs: 0 }, { onConflict: 'match_id,innings_number' })
-                .select().single()
-              if (data) {
-                setInnings({ id: data.id, innings_number: 1, batting_side: battingSide, status: 'in_progress', target: null, bonus_runs: 0, is_dls: false })
-              }
-              await supabase.from('matches').update({ status: 'in_progress' }).eq('id', match.id)
-            } else if (innings.status !== 'in_progress') {
-              // Innings already exists but status not yet in_progress (e.g. innings 2 reload)
-              await supabase.from('innings').update({ status: 'in_progress' }).eq('id', innings.id)
-              setInnings(prev => prev ? { ...prev, status: 'in_progress' } : prev)
-            }
-            if (opener1) await supabase.from('match_players').update({ actual_batting_position: 1 }).eq('id', opener1)
-            if (opener2) await supabase.from('match_players').update({ actual_batting_position: 2 }).eq('id', opener2)
-            setPhase('scoring')
-          }}>
-          Start Scoring →
+          onClick={() => void confirmOpeners(battingSide)}>
+          {setupBusy ? 'Starting…' : 'Start Scoring →'}
           </button>
         </div>
       </div>
       </div>
     )
+  }
+
+  /** complete_match: the server writes the result and releases the lock. */
+  async function finishMatch() {
+    const r = await runWrite(() => completeMatch(db, match.id, lock.sessionId()))
+    setPhase('match_complete')
+    if (!r.ok) return
+    const res = r.value as { result_text?: string } | null
+    setMatchResultText(res?.result_text ?? null)
+    setMatchStatus('completed')
+    lock.stop()
+  }
+
+  /** After innings 1 closes: the pending innings 2 row (with the server's chase target). */
+  async function loadNextInnings(afterNumber: number) {
+    try {
+      const next = (await getScoringSetup(db, match.id)).innings.find(i => i.innings_number === afterNumber + 1)
+      setNextInnings(next ? toInningsData(next) : null)
+    } catch { /* target falls back to runs + 1 */ }
   }
 
   // ── PHASE: innings_break ──────────────────────────────────────
   if (phase === 'innings_break' && innings) {
     const bowlingSide = innings.batting_side === 'home' ? 'away' : 'home'
     return (
+      <>
+      {statusBanners()}
       <InningsBreakFlow
-        matchId={match.id}
-        completedInningsId={innings.id}
         completedState={state}
-        innings2Id={null}
         innings2BattingSide={bowlingSide}
         oversPerInnings={oversPerInnings}
+        target={nextInnings?.target ?? null}
         battingPlayers={matchPlayers.filter(p => p.side === bowlingSide)}
         bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side)}
         playerName={playerName}
-        onResumeScoring={(inn2Id, op1, op2, bowler, target, bonusRuns, t1Score, t1Overs, isDls) => {
+        disabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}
+        onStartInnings2={async (op1, op2, bowler) => {
+          const inningsNo = innings.innings_number + 1
+          const r = await runWrite(() => startInnings(db, match.id, inningsNo, op1, op2, bowler))
+          if (!r.ok) { setError(null); return r.message }
+          let row: ScorerInnings | undefined
+          try { row = (await getScoringSetup(db, match.id)).innings.find(i => i.id === r.value) } catch { /* use defaults */ }
           // Reset all innings-1 state that must not leak into innings 2
           prevLegalBalls.current = 0
           prevWickets.current = 0
-          lastKnownSequenceRef.current = 0
+          serverMaxRef.current = 0
+          unsyncedRef.current = new Set()
           setPendingNewBatterId(null)
           setPendingNewBowlerId(null)
           setShowChangeBowler(false)
           setShowNewBatter(false)
           setShowWicketModal(false)
           setMatchOptionsSheet(null)
-          // Store team 1 data for possible DLS revision during innings 2
-          setTeam1Score(t1Score)
-          setTeam1OversAllocated(t1Overs)
-          setRevisedTeam2Overs(oversPerInnings)
-          // Start innings 2
-          setInnings({ id: inn2Id, innings_number: 2, batting_side: bowlingSide, status: 'in_progress', target, bonus_runs: bonusRuns, is_dls: isDls })
+          setInnings(row ? toInningsData(row) : {
+            id: r.value, innings_number: inningsNo, batting_side: bowlingSide, status: 'in_progress',
+            target: nextInnings?.target ?? state.totalRuns + 1, bonus_runs: nextInnings?.bonus_runs ?? 0, is_dls: false,
+          })
+          setNextInnings(null)
           setOpener1(op1); setOpener2(op2); setOpeningBowler(bowler)
           setBalls([])
           setPhase('scoring')
+          return null
         }}
-        onMatchComplete={() => setPhase('match_complete')}
       />
+      </>
     )
   }
 
   // ── PHASE: match_complete ─────────────────────────────────────
   if (phase === 'match_complete') {
+    const abandoned = matchStatus === 'abandoned'
+    const recorded = matchStatus === 'completed' || abandoned
     return (
       <div style={{ textAlign: 'center', padding: '48px 24px' }}>
+        {statusBanners()}
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 48, fontWeight: 900, color: 'var(--lime)', marginBottom: 16 }}>
-          Match Complete
+          {abandoned ? 'Match Abandoned' : 'Match Complete'}
         </div>
         {matchResultText && (
           <p style={{ fontSize: 18, color: 'var(--text)', marginBottom: 8 }}>{matchResultText}</p>
         )}
-        <p style={{ color: 'var(--muted)', marginBottom: 24 }}>The match has been marked as complete.</p>
+        {recorded ? (
+          <p style={{ color: 'var(--muted)', marginBottom: 24 }}>The match has been marked as {abandoned ? 'abandoned' : 'complete'}.</p>
+        ) : (
+          <>
+            <p style={{ color: 'var(--muted)', marginBottom: 16 }}>All innings are closed. Record the result to finish the match.</p>
+            {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+            <button className="btn btn-primary" disabled={!canWrite || !online} title={readOnlyReason ?? (online ? undefined : OFFLINE_HINT)}
+              style={{ marginBottom: 16 }} onClick={() => void finishMatch()}>
+              Complete match →
+            </button>
+            <br />
+          </>
+        )}
         <Link href={`/results/${match.id}`} className="btn btn-primary">
           View Scorecard →
         </Link>
@@ -604,11 +1046,19 @@ function ScorerShellInner({
   const prevBowlerId = state.legalBalls >= 6
     ? balls.filter(b => b.over_number === Math.floor(state.legalBalls / 6) - 1)[0]?.bowler_id
     : undefined
+  const battingSideSize = matchPlayers.filter(p => p.side === innings.batting_side).length || 11
+  // Undo / correct / end / declare / complete / abandon / penalty-to-fielding are online-only and need the
+  // queue empty (they act on the server's balls, not on balls still waiting to sync).
+  const onlineOnlyReason: string | null = readOnlyReason
+    ?? (!online ? OFFLINE_HINT
+      : queueCount > 0 ? `Sync the ${queueCount} unsynced ball${queueCount !== 1 ? 's' : ''} first.`
+      : null)
 
   async function submitBall(partialBall: Partial<BallEvent>) {
     // Double-tap / submit+undo race guard — checked synchronously before any async work
     if (submittingRef.current) return
     if (!innings?.id) return
+    if (!canWriteRef.current) { setError(readOnlyReason ?? 'Read-only.'); return }
     if (['completed', 'declared', 'abandoned'].includes(innings.status)) {
       setError('Innings is already complete.'); return
     }
@@ -630,7 +1080,8 @@ function ScorerShellInner({
     submittingRef.current = true
     setSubmitting(true)
     try {
-      const nextSeq = lastKnownSequenceRef.current + 1
+      // The server computes sequence/over/ball; the client sends the sequence it expects (last stored + unsynced + 1).
+      const expected = serverMaxRef.current + unsyncedRef.current.size + 1
       // ball_in_over: at an over boundary currentOverBalls shows the completed over (6 balls),
       // not the new (empty) over — so force 0 when we're starting a fresh over.
       const isStartOfNewOver = state.legalBalls > 0 && state.legalBalls % 6 === 0
@@ -638,7 +1089,7 @@ function ScorerShellInner({
         id: crypto.randomUUID(),
         innings_id: innings.id,
         match_id: match.id,
-        sequence_number: nextSeq,
+        sequence_number: expected,
         over_number: Math.floor(state.legalBalls / 6),
         ball_in_over: isStartOfNewOver ? 0 : state.currentOverBalls.length,
         batter_id: effectiveStrikerId!,
@@ -667,36 +1118,54 @@ function ScorerShellInner({
       const nextState = computeInningsState([...balls, newBall], playerNameMap)
       const endsInnings = isNaturalEnd(nextState, oversPerInnings, innings.target)
 
+      // Optimistic row (replaced by the server's row once recorded)
       setBalls(prev => [...prev, newBall])
-      lastKnownSequenceRef.current = nextSeq
+      unsyncedRef.current.add(newBall.id)
       // Consume pending selections — engine will now derive positions from ball events
       setPendingNewBatterId(null)
       setPendingNewBowlerId(null)
 
-      // Fallback: ensure match is marked in_progress on first ball (catches matches started before this fix)
-      if (online && balls.length === 0) {
-        supabase.from('matches').update({ status: 'in_progress' }).eq('id', match.id).then(() => {})
+      const input = toBallInput(newBall)
+      const dropOptimistic = () => {
+        unsyncedRef.current.delete(newBall.id)
+        setBalls(prev => prev.filter(b => b.id !== newBall.id))
       }
-
-      if (online) {
-        const { error } = await supabase.from('ball_events').insert(newBall)
-        if (error) {
-          setBalls(prev => prev.filter(b => b.id !== newBall.id))
-          const { blocked } = await queueBall(newBall)
-          if (blocked) setError('Offline queue full (300 balls). Connect to sync.')
-          else setError('Save failed — ball queued for retry when connection restores.')
-          getQueueCount().then(onQueueCount)
-          return
+      // Balls already waiting must reach the server first (sequence order), so a new ball joins the queue.
+      const queuedBefore = await pendingCount(match.id).catch(() => 0)
+      let recorded = false
+      let networkFailed = false
+      if (online && queuedBefore === 0 && !attentionRef.current) {
+        try {
+          applyServerRow(await recordBall(db, input, expected, lock.sessionId()))
+          recorded = true
+        } catch (raw) {
+          const e = toDbError(raw)
+          if (!isNetworkError(e)) {
+            dropOptimistic()
+            if (isDbError(e, 'SEQUENCE_CONFLICT')) {
+              void reloadBalls().catch(() => undefined)
+              setError(`${e.message} Please enter the ball again.`)
+            } else {
+              handleWriteError(e)
+            }
+            return
+          }
+          networkFailed = true
         }
-      } else {
-        const { warned, blocked } = await queueBall(newBall)
-        if (blocked) setError('Offline queue full (300 balls). Connect to sync.')
-        else if (warned) setError('Warning: 250+ balls in offline queue.')
-        getQueueCount().then(onQueueCount)
+      }
+      if (!recorded) {
+        const { warned, blocked } = await enqueueBall({ matchId: match.id, inningsId: innings.id, ball: input, expectedSequence: expected })
+        if (blocked) { dropOptimistic(); setError('Offline queue full (300 balls). Connect to sync.'); return }
+        if (warned) setError('Warning: 250+ balls in offline queue.')
+        else if (networkFailed) setError('Save failed — ball queued for retry when connection restores.')
+        await refreshPending()
+        if (online && !networkFailed) flush()
+      } else if ((await pendingCount(match.id).catch(() => 0)) > 0) {
+        flush()
       }
 
       // Professional mode: show annotation panel for this ball (always skippable)
-      if (match.scoring_mode === 'professional') {
+      if (professional) {
         setPendingAnnotationBallId(newBall.id)
         setPendingAnnotationBowlerId(effectiveBowlerId ?? null)
         setPendingAnnotationBatterId(effectiveStrikerId ?? null)
@@ -712,16 +1181,37 @@ function ScorerShellInner({
     }
   }
 
+  /**
+   * Professional annotation: part of the payload while the ball is still queued (re-enqueue keeps its place);
+   * once sent (or in flight) it is applied with correct_ball after the server has the ball.
+   */
+  async function persistAnnotation(ballId: string, annotation: BallAnnotation) {
+    const patch = annotationPatch(annotation)
+    if (Object.keys(patch).length === 0) return
+    pendingAnnotationsRef.current.set(ballId, annotation)
+    setBalls(prev => prev.map(b => (b.id === ballId ? { ...b, ...(patch as Partial<BallEvent>) } : b)))
+    if (unsyncedRef.current.has(ballId)) {
+      const item = (await listQueued(match.id)).find(q => q.id === ballId)
+      if (item) {
+        await enqueueBall({ matchId: item.matchId, inningsId: item.inningsId, ball: { ...item.ball, ...patch }, expectedSequence: item.expectedSequence })
+      }
+      return // in flight: syncAnnotation runs when the row comes back
+    }
+    if (!online || !canWriteRef.current) return // applied after the next sync
+    await syncAnnotation({ id: ballId } as BallRow, false)
+  }
+
   async function undoLastBall(ballId: string) {
     // Don't allow undo while a ball submit is in flight — state would be stale
     if (submittingRef.current) return
+    if (onlineOnlyReason) { setError(onlineOnlyReason); return }
     submittingRef.current = true
     setSubmitting(true)
     try {
       const ballToUndo = balls.find(b => b.id === ballId)
 
       // Snapshot ref values BEFORE the optimistic removal so we can restore them
-      // if the DB delete fails — otherwise the rollback setBalls call triggers the
+      // if the server refuses — otherwise the rollback triggers the
       // over-boundary and wicket useEffects spuriously.
       const preUndoLegalBalls = prevLegalBalls.current
       const preUndoWickets    = prevWickets.current
@@ -751,15 +1241,16 @@ function ScorerShellInner({
         setShowChangeBowler(false)
       }
 
-      const { error } = await supabase.from('ball_events').delete().eq('id', ballId)
-      if (error) {
-        setError('Failed to delete ball: ' + error.message)
-        // Restore pre-undo ref values before re-adding the ball so the useEffects
+      const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
+      if (r.ok) {
+        serverMaxRef.current = maxSeq(balls.filter(b => b.id !== ballId))
+        if (r.value !== ballId) await reloadBalls() // the server's last ball was another one
+      } else {
+        // Restore pre-undo ref values before re-reading so the useEffects
         // see no net change and don't re-fire the change-bowler / new-batter modals.
         prevLegalBalls.current = preUndoLegalBalls
         prevWickets.current    = preUndoWickets
-        const { data } = await supabase.from('ball_events').select('*').eq('id', ballId).single()
-        if (data) setBalls(prev => [...prev, data as BallEvent].sort((a, b) => a.sequence_number - b.sequence_number))
+        await reloadBalls().catch(() => undefined)
       }
     } finally {
       submittingRef.current = false
@@ -782,9 +1273,7 @@ function ScorerShellInner({
     if (updated.extras_type === 'wide' && updated.runs_off_bat > 0) {
       setError('Bat runs cannot be scored off a wide.'); return
     }
-
-    // Snapshot for rollback
-    const originalBalls = balls
+    if (onlineOnlyReason) { setError(onlineOnlyReason); return }
 
     // Build corrected list and compute which downstream balls need batter swaps
     const correctedList = balls.map(b => b.id === updated.id ? updated : b)
@@ -798,89 +1287,73 @@ function ScorerShellInner({
     }))
     setCorrectingBall(null)
 
-    // Persist: main correction + cascade batter updates in parallel
-    const results = await Promise.all([
-      supabase.from('ball_events').update({
+    // Persist through correct_ball (the server re-validates the innings after each one).
+    const sid = lock.sessionId()
+    const r = await runWrite(async () => {
+      await correctBallRpc(db, updated.id, {
         runs_off_bat:      updated.runs_off_bat,
         extras_type:       updated.extras_type,
         extras_runs:       updated.extras_runs,
         is_boundary_four:  updated.is_boundary_four,
         is_boundary_six:   updated.is_boundary_six,
-      }).eq('id', updated.id),
-      ...cascades.map(c =>
-        supabase.from('ball_events')
-          .update({ batter_id: c.batter_id, non_striker_id: c.non_striker_id })
-          .eq('id', c.id)
-      ),
-    ])
-
-    const firstError = results.find(r => r.error)?.error
-    if (firstError) {
-      setError('Failed to save correction: ' + firstError.message)
-      setBalls(originalBalls)
-    }
+      }, sid)
+      for (const c of cascades) {
+        await correctBallRpc(db, c.id, { batter_id: c.batter_id, non_striker_id: c.non_striker_id }, sid)
+      }
+    }, 'Failed to save correction: ')
+    void r
+    await reloadBalls().catch(() => undefined) // server truth (over numbers are renumbered server-side)
   }
 
   async function correctOverBowler(overNumber: number, newBowlerId: string) {
-    const overBalls = balls.filter(b => b.over_number === overNumber)
-    const ballIds = overBalls.map(b => b.id)
-    const originalBalls = [...balls]
+    if (onlineOnlyReason) { setError(onlineOnlyReason); return }
+    const ballIds = balls.filter(b => b.over_number === overNumber).map(b => b.id)
     setBalls(prev => prev.map(b => b.over_number === overNumber ? { ...b, bowler_id: newBowlerId } : b))
     setShowCorrectBowler(false)
-    const { error } = await supabase
-      .from('ball_events')
-      .update({ bowler_id: newBowlerId })
-      .in('id', ballIds)
-    if (error) {
-      setError('Failed to correct bowler: ' + error.message)
-      setBalls(originalBalls)
-    }
+    const sid = lock.sessionId()
+    await runWrite(async () => {
+      for (const id of ballIds) await correctBallRpc(db, id, { bowler_id: newBowlerId }, sid)
+    }, 'Failed to correct bowler: ')
+    await reloadBalls().catch(() => undefined)
   }
 
   async function handlePenalty(reason: string, toFielding: boolean) {
     setShowPenaltyModal(false)
-    await submitBall({ extras_type: 'penalty', extras_runs: 5, runs_off_bat: 0, penalty_reason: reason, penalty_to_fielding: toFielding })
-    if (toFielding && innings) {
-      const fieldingSide = innings.batting_side === match.our_team_side ? oppSide : match.our_team_side
-      const { data: opponentInnings } = await supabase
-        .from('innings')
-        .select('id, bonus_runs')
-        .eq('match_id', match.id)
-        .eq('batting_side', fieldingSide)
-        .maybeSingle()
-      if (opponentInnings) {
-        await supabase
-          .from('innings')
-          .update({ bonus_runs: opponentInnings.bonus_runs + 5 })
-          .eq('id', opponentInnings.id)
-      }
-      // If no opponent innings yet: the penalty_to_fielding=true ball is stored in ball_events.
-      // InningsBreakFlow seeds bonus_runs from those balls when innings 2 is created.
+    if (!toFielding) {
+      // Penalty runs to the batting side: a penalty event (non-delivery) in this innings.
+      await submitBall({ extras_type: 'penalty', extras_runs: 5, runs_off_bat: 0, penalty_reason: reason, penalty_to_fielding: false })
+      return
+    }
+    if (!innings) return
+    // To the fielding side: award_penalty_runs adds them to that side's (next) innings.
+    const fieldingSide = innings.batting_side === 'home' ? 'away' : 'home'
+    const r = await runWrite(() => awardPenaltyRuns(db, match.id, fieldingSide, 5, reason, lock.sessionId()))
+    if (r.ok) {
+      setNotice(`5 penalty runs awarded to ${fieldingSide === match.our_team_side ? 'BCC' : (match.opponentName ?? 'Opponents')}.`)
+      if (innings.innings_number === 1) void loadNextInnings(1)
     }
   }
 
-  async function handleEndInnings() {
+  async function handleEndInnings(reason?: string) {
     if (submittingRef.current) return
     if (!innings) return
+    if (onlineOnlyReason) { setError(onlineOnlyReason); return }
     submittingRef.current = true
     setSubmitting(true)
     try {
+      if (innings.status === 'in_progress') {
+        const why = reason ?? naturalEndReason(
+          innings.target != null && state.totalRuns >= innings.target,
+          state.wickets >= battingSideSize - 1,
+        )
+        const r = await runWrite(() => endInnings(db, innings.id, why, lock.sessionId()))
+        if (!r.ok) return
+        setInnings(prev => prev ? { ...prev, status: 'completed' } : prev)
+      }
       if (innings.innings_number >= 2) {
-        const resultText = innings.target != null
-          ? deriveResultText(
-              innings.target - 1,
-              state.totalRuns,
-              state.wickets,
-              innings.batting_side === match.our_team_side,
-            )
-          : null
-
-        await supabase.from('innings').update({ status: 'completed' }).eq('id', innings.id)
-        await supabase.from('matches').update({ status: 'completed', result_text: resultText }).eq('id', match.id)
-        setMatchResultText(resultText)
-        setPhase('match_complete')
+        await finishMatch()
       } else {
-        // First innings: InningsBreakFlow handles DB update + innings 2 creation
+        await loadNextInnings(innings.innings_number)
         setPhase('innings_break')
       }
     } finally {
@@ -891,21 +1364,24 @@ function ScorerShellInner({
 
   async function handleDeclare() {
     if (!innings) return
-    await supabase.from('innings').update({ status: 'declared' }).eq('id', innings.id)
-    setInnings(prev => prev ? { ...prev, status: 'declared' } : prev)
     setShowDeclareConfirm(false)
+    if (onlineOnlyReason) { setError(onlineOnlyReason); return }
+    const r = await runWrite(() => declareInnings(db, innings.id, lock.sessionId()))
+    if (!r.ok) return
+    setInnings(prev => prev ? { ...prev, status: 'declared' } : prev)
     if (innings.innings_number >= 2) {
-      await supabase.from('matches').update({ status: 'completed' }).eq('id', match.id)
-      setPhase('match_complete')
+      await finishMatch()
     } else {
+      await loadNextInnings(innings.innings_number)
       setPhase('innings_break')
     }
   }
 
   async function handleAbandon() {
     if (!innings) return
-    await supabase.from('innings').update({ status: 'abandoned' }).eq('id', innings.id)
-    await supabase.from('matches').update({ status: 'abandoned', result_text: abandonReason || 'Match abandoned' }).eq('id', match.id)
+    const r = await runWrite(() => abandonMatch(db, match.id, abandonReason || 'Match abandoned'))
+    if (!r.ok) return
+    lock.stop() // abandon_match releases the lock
     setShowAbandonFlow(false)
     window.location.href = '/admin/matches'
   }
@@ -972,14 +1448,10 @@ function ScorerShellInner({
     `}</style>
     <div className="scorer-shell">
       {/* Status banners */}
+      {statusBanners()}
       {!online && (
         <div style={{ background: 'rgba(224,60,46,0.15)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--red)', fontWeight: 600, letterSpacing: '0.03em' }}>
           OFFLINE — balls are being saved locally
-        </div>
-      )}
-      {online && queueCount > 0 && (
-        <div style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)', fontWeight: 600 }}>
-          Syncing {queueCount} ball{queueCount !== 1 ? 's' : ''}…
         </div>
       )}
       {authWarning && (
@@ -1149,6 +1621,12 @@ function ScorerShellInner({
             <button onClick={() => setError(null)} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0, opacity: 0.7 }} aria-label="Dismiss error">×</button>
           </div>
         )}
+        {notice && (
+          <div style={{ margin: '0 16px 4px', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <span style={{ flex: 1, lineHeight: 1.5 }}>{notice}</span>
+            <button onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0 }} aria-label="Dismiss notice">×</button>
+          </div>
+        )}
       </div>
 
       {/* Zone C — Secondary actions (extras + undo) */}
@@ -1161,11 +1639,11 @@ function ScorerShellInner({
               <ExtrasRow
                 onExtra={(type, extrasRuns, batRuns) => submitBall({ extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns })}
                 onPenalty={() => setShowPenaltyModal(true)}
-                disabled={submitting}
+                disabled={submitting || !canWrite}
               />
             </div>
             <div style={{ marginBottom: 4 }}>
-              <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} />
+              <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
             </div>
           </>
         )}
@@ -1174,26 +1652,30 @@ function ScorerShellInner({
       {/* Zone D — Primary actions (wicket + run buttons) */}
       <div className="scorer-primary">
         {needsNewBatter ? (
-          <button className="btn btn-primary scorer-block-btn" onClick={() => setShowNewBatter(true)}>
+          <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowNewBatter(true)}>
             Wicket — Choose next batter →
           </button>
         ) : needsNewBowler ? (
-          <button className="btn btn-primary scorer-block-btn" onClick={() => setShowChangeBowler(true)}>
+          <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowChangeBowler(true)}>
             Over complete — Choose bowler →
           </button>
         ) : isNaturalEnd(state, oversPerInnings, innings.target) ? (
-          <button className="btn btn-primary" onClick={handleEndInnings}
+          <>
+          <button className="btn btn-primary" onClick={() => void handleEndInnings()} disabled={!!onlineOnlyReason || submitting}
+            title={onlineOnlyReason ?? undefined}
             style={{ fontSize: 17, width: '100%', justifyContent: 'center', minHeight: 64 }}>
             End Innings →
           </button>
+          {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 6 }}>{onlineOnlyReason}</div>}
+          </>
         ) : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', opacity: submitting ? 0.3 : 1, pointerEvents: submitting ? 'none' : 'auto' }}>
             {/* Wicket — full width, above run buttons, in the hot zone */}
-            <button onClick={() => setShowWicketModal(true)} disabled={submitting} className="scorer-wicket-btn">
+            <button onClick={() => setShowWicketModal(true)} disabled={submitting || !canWrite} className="scorer-wicket-btn">
               <span style={{ fontSize: 22, fontWeight: 900 }}>W</span>
               {freeHit ? 'WICKET (RO only)' : 'WICKET'}
             </button>
-            <RunButtons onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })} fill />
+            <RunButtons onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })} disabled={!canWrite} fill />
           </div>
         )}
       </div>
@@ -1203,7 +1685,9 @@ function ScorerShellInner({
         <div className="scorer-actions-bar">
           <button
             onClick={() => setMatchOptionsSheet('menu')}
+            disabled={!canWrite}
             style={{
+              opacity: canWrite ? 1 : 0.45,
               width: '100%', minHeight: 44, borderRadius: 9,
               background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.15)',
               color: 'var(--muted)', fontSize: 13, fontWeight: 600,
@@ -1254,8 +1738,8 @@ function ScorerShellInner({
                     style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(224,60,46,0.25)', color: 'var(--red)', cursor: 'pointer', fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
                     Abandon
                   </button>
-                  <button onClick={() => { setNewOversInput(String(oversPerInnings)); setShowEditFormat(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                  <button disabled title={NOT_AVAILABLE_HINT}
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'not-allowed', fontSize: 13, fontWeight: 600, opacity: 0.4 }}>
                     Edit overs
                   </button>
                   <button onClick={() => { setShowCorrectBowler(true); setMatchOptionsSheet(null) }}
@@ -1273,11 +1757,19 @@ function ScorerShellInner({
                     </button>
                   )}
                   {innings?.innings_number === 2 && (
-                    <button onClick={() => { setRevisedTeam2Overs(oversPerInnings); setShowReviseDlsDialog(true); setMatchOptionsSheet(null) }}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    <button disabled title={NOT_AVAILABLE_HINT}
+                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'not-allowed', fontSize: 13, fontWeight: 600, opacity: 0.4 }}>
                       Revise target (DLS)
                     </button>
                   )}
+                  <button onClick={() => { setShowHandover(true); setMatchOptionsSheet(null) }} disabled={!online}
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    Hand over scoring
+                  </button>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--dim)', marginBottom: 16 }}>
+                  Edit overs and DLS revision are {NOT_AVAILABLE_HINT.toLowerCase()}
+                  {onlineOnlyReason && <> Undo, corrections, ending or declaring an innings and abandoning: {onlineOnlyReason}</>}
                 </div>
               </>
             )}
@@ -1310,59 +1802,14 @@ function ScorerShellInner({
                     style={{ flex: 1, padding: '10px', minHeight: 44, borderRadius: 7, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                     ← Back
                   </button>
-                  <button onClick={async () => { setMatchOptionsSheet(null); await handleEndInnings() }}
-                    disabled={!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim())}
+                  <button onClick={async () => { setMatchOptionsSheet(null); await handleEndInnings(endEarlyReason === 'Other' ? endEarlyOtherText.trim().slice(0, 200) : endEarlyReason) }}
+                    disabled={!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim()) || !!onlineOnlyReason}
                     style={{ flex: 2, padding: '10px', minHeight: 44, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: (!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim())) ? 'rgba(251,146,60,0.05)' : 'rgba(251,146,60,0.18)', border: '1px solid rgba(251,146,60,0.45)', color: '#fb923c', opacity: (!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim())) ? 0.5 : 1 }}>
                     Confirm End
                   </button>
                 </div>
               </>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* DLS revision dialog */}
-      {showReviseDlsDialog && innings && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <div style={{ maxWidth: 360, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>Revise Target — Rain / DLS</div>
-            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>
-              Team 1 scored <strong style={{ color: 'var(--text)' }}>{team1Score}</strong> from <strong style={{ color: 'var(--text)' }}>{team1OversAllocated}</strong> overs.
-              Enter Team 2&apos;s revised overs allocation.
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Team 2 overs</div>
-              <input
-                type="number"
-                min={1}
-                max={oversPerInnings}
-                value={revisedTeam2Overs}
-                onChange={e => setRevisedTeam2Overs(Math.max(1, Math.min(oversPerInnings, Number(e.target.value))))}
-                style={{ width: 80, padding: '8px 12px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 18, textAlign: 'center' }}
-              />
-            </div>
-            <div style={{ fontSize: 13, marginBottom: 20 }}>
-              DLS target: <strong style={{ color: 'var(--gold)', fontSize: 20, fontFamily: 'var(--font-display)' }}>
-                {dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs)}
-              </strong>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setShowReviseDlsDialog(false)}
-                style={{ flex: 1, padding: '10px', minHeight: 40, borderRadius: 7, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                Cancel
-              </button>
-              <button onClick={async () => {
-                const newTarget = dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs)
-                const { error: e } = await supabase.from('innings').update({ target: newTarget, is_dls: true }).eq('id', innings.id)
-                if (e) { setError(e.message); return }
-                setInnings(prev => prev ? { ...prev, target: newTarget, is_dls: true } : prev)
-                setShowReviseDlsDialog(false)
-              }}
-                style={{ flex: 2, padding: '10px', minHeight: 40, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.45)', color: 'var(--sky)' }}>
-                Apply new target
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -1384,7 +1831,9 @@ function ScorerShellInner({
                 Cancel
               </button>
               <button
-                onClick={handleDeclare}
+                onClick={() => void handleDeclare()}
+                disabled={!!onlineOnlyReason}
+                title={onlineOnlyReason ?? undefined}
                 style={{ flex: 2, padding: '12px', borderRadius: 8, background: 'rgba(59,130,246,0.15)', border: '1px solid #3b82f6', color: '#3b82f6', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
               >
                 Declare
@@ -1426,60 +1875,11 @@ function ScorerShellInner({
                 Cancel
               </button>
               <button
-                onClick={handleAbandon}
-                disabled={!abandonReason}
+                onClick={() => void handleAbandon()}
+                disabled={!abandonReason || !online}
                 style={{ flex: 2, padding: '12px', borderRadius: 8, background: abandonReason ? 'rgba(224,60,46,0.15)' : 'transparent', border: '1px solid var(--red)', color: 'var(--red)', cursor: abandonReason ? 'pointer' : 'not-allowed', fontSize: 14, fontWeight: 700, opacity: abandonReason ? 1 : 0.4 }}
               >
                 Confirm Abandon
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showEditFormat && innings && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <div style={{ maxWidth: 380, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28 }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--text)', marginBottom: 8 }}>Edit match overs</h2>
-            <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.6, marginBottom: 20 }}>
-              Currently set to <strong style={{ color: 'var(--text)' }}>{oversPerInnings} overs</strong>.
-              {state.legalBalls > 0 && (
-                <> {Math.ceil(state.legalBalls / 6)} over{Math.ceil(state.legalBalls / 6) !== 1 ? 's' : ''} already started — minimum is {Math.ceil(state.legalBalls / 6)}.</>
-              )}
-            </p>
-            <input
-              type="number"
-              min={Math.max(1, Math.ceil(state.legalBalls / 6))}
-              value={newOversInput}
-              onChange={e => setNewOversInput(e.target.value)}
-              style={{ width: '100%', padding: '10px 14px', marginBottom: 20, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontSize: 18, fontWeight: 700, boxSizing: 'border-box', textAlign: 'center' }}
-              autoFocus
-            />
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                onClick={() => setShowEditFormat(false)}
-                style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
-              >
-                Cancel
-              </button>
-              <button
-                disabled={(() => {
-                  const v = parseInt(newOversInput, 10)
-                  return !Number.isInteger(v) || v < Math.max(1, Math.ceil(state.legalBalls / 6))
-                })()}
-                onClick={async () => {
-                  const v = parseInt(newOversInput, 10)
-                  const { error: rpcErr } = await supabase.rpc('update_match_overs', {
-                    p_match_id: match.id,
-                    p_new_overs: v,
-                  })
-                  if (rpcErr) { setError(rpcErr.message); return }
-                  setOversPerInnings(v)
-                  setShowEditFormat(false)
-                }}
-                style={{ flex: 2, padding: '12px', borderRadius: 8, background: 'rgba(56,189,248,0.15)', border: '1px solid var(--sky)', color: 'var(--sky)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
-              >
-                Update overs
               </button>
             </div>
           </div>
@@ -1567,6 +1967,7 @@ function ScorerShellInner({
           ball={correctingBall}
           playerName={playerName}
           onSave={correctBall}
+          disabledReason={onlineOnlyReason}
           onClose={() => setCorrectingBall(null)}
         />
       )}
@@ -1577,14 +1978,16 @@ function ScorerShellInner({
           fieldingTeamName={innings.batting_side !== match.our_team_side ? 'BCC' : (match.opponentName ?? 'Opponents')}
           onConfirm={handlePenalty}
           onClose={() => setShowPenaltyModal(false)}
+          fieldingDisabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}
         />
       )}
 
-      {pendingAnnotationBallId && match.scoring_mode === 'professional' && (
+      {pendingAnnotationBallId && professional && (
         <BallAnnotationPanel
           ballId={pendingAnnotationBallId}
           knownBowlingType={pendingAnnotationBowlerId ? (bowlerTypeMap[pendingAnnotationBowlerId] ?? null) : null}
           knownBatterHandedness={pendingAnnotationBatterId ? (batterHandednessMap[pendingAnnotationBatterId] ?? null) : null}
+          onPersist={persistAnnotation}
           onAnnotated={(annotation: BallAnnotation, handedness: 'right' | 'left') => {
             if (annotation.bowling_type && pendingAnnotationBowlerId) {
               setBowlerTypeMap(prev => ({ ...prev, [pendingAnnotationBowlerId]: annotation.bowling_type! }))
@@ -1609,6 +2012,16 @@ function ScorerShellInner({
         />
       )}
 
+      {showHandover && (
+        <HandoverModal
+          matchId={match.id}
+          currentUserId={currentUserId ?? ''}
+          onInitiated={(_id, display) => { setShowHandover(false); setNotice(`Handover offered to ${display}. They have 5 minutes to accept on their device.`) }}
+          onLockLost={() => lock.markLost()}
+          onClose={() => setShowHandover(false)}
+        />
+      )}
+
       {endInningsBallId && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
           <div style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 32, textAlign: 'center' }}>
@@ -1627,6 +2040,8 @@ function ScorerShellInner({
               <button
                 className="btn btn-primary"
                 style={{ width: '100%', justifyContent: 'center', fontSize: 15, padding: '13px' }}
+                disabled={!!onlineOnlyReason}
+                title={onlineOnlyReason ?? undefined}
                 onClick={async () => {
                   setEndInningsBallId(null)
                   await handleEndInnings()
@@ -1634,9 +2049,11 @@ function ScorerShellInner({
               >
                 {innings.innings_number >= 2 ? 'End Match' : 'End Innings'}
               </button>
+              {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{onlineOnlyReason}</div>}
               <button
                 className="btn"
                 style={{ width: '100%', justifyContent: 'center', fontSize: 14, padding: '11px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)' }}
+                disabled={!!onlineOnlyReason}
                 onClick={async () => {
                   const ballId = endInningsBallId
                   setEndInningsBallId(null)

@@ -1,14 +1,14 @@
 'use client'
 import { useState } from 'react'
 import type { MatchPlayer } from '@/lib/cricket/types'
-import { supabase } from '@/lib/supabase/client'
 
 interface Props {
   matchId: string
   homePlayers: MatchPlayer[]
   awayPlayers: MatchPlayer[]
   playerName: (id: string) => string
-  onComplete: () => void
+  /** Setup is client-side: returns both XIs with captain/keeper flags set (sent later by start_match). */
+  onComplete: (players: MatchPlayer[]) => void
 }
 
 interface SideState {
@@ -16,7 +16,7 @@ interface SideState {
   keeperId: string | null
 }
 
-export default function CaptainKeeperSetup({ matchId, homePlayers, awayPlayers, playerName, onComplete }: Props) {
+export default function CaptainKeeperSetup({ homePlayers, awayPlayers, playerName, onComplete }: Props) {
   const [home, setHome] = useState<SideState>({
     captainId: homePlayers.find(p => p.is_captain)?.id ?? null,
     keeperId: homePlayers.find(p => p.is_keeper)?.id ?? null,
@@ -25,26 +25,18 @@ export default function CaptainKeeperSetup({ matchId, homePlayers, awayPlayers, 
     captainId: awayPlayers.find(p => p.is_captain)?.id ?? null,
     keeperId: awayPlayers.find(p => p.is_keeper)?.id ?? null,
   })
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function setSide(
+  function setSide(
     side: 'home' | 'away',
     field: 'captainId' | 'keeperId',
     newId: string
   ) {
-    const dbField = field === 'captainId' ? 'is_captain' : 'is_keeper'
-    const current = side === 'home' ? home : away
-    const previousId = current[field]
-    if (previousId && previousId !== newId) {
-      await supabase.from('match_players').update({ [dbField]: false }).eq('id', previousId)
-    }
-    await supabase.from('match_players').update({ [dbField]: true }).eq('id', newId)
     if (side === 'home') setHome(s => ({ ...s, [field]: newId }))
     else setAway(s => ({ ...s, [field]: newId }))
   }
 
-  async function handleSave() {
+  function handleSave() {
     setError(null)
     if (!home.captainId || !home.keeperId) {
       setError('Select captain and keeper for your team.')
@@ -54,18 +46,8 @@ export default function CaptainKeeperSetup({ matchId, homePlayers, awayPlayers, 
       setError('Select captain and keeper for the opposition.')
       return
     }
-    setSaving(true)
-    try {
-      for (const [side, state] of [['home', home], ['away', away]] as const) {
-        if (state.captainId) await setSide(side, 'captainId', state.captainId)
-        if (state.keeperId)  await setSide(side, 'keeperId',  state.keeperId)
-      }
-      onComplete()
-    } catch (e: any) {
-      setError(e.message ?? 'Failed to save.')
-    } finally {
-      setSaving(false)
-    }
+    const flag = (p: MatchPlayer, s: SideState) => ({ ...p, is_captain: p.id === s.captainId, is_keeper: p.id === s.keeperId })
+    onComplete([...homePlayers.map(p => flag(p, home)), ...awayPlayers.map(p => flag(p, away))])
   }
 
   const selectStyle = (hasValue: boolean): React.CSSProperties => ({
@@ -146,10 +128,10 @@ export default function CaptainKeeperSetup({ matchId, homePlayers, awayPlayers, 
       <button
         className="btn btn-primary"
         onClick={handleSave}
-        disabled={saving || !home.captainId || !home.keeperId || !away.captainId || !away.keeperId}
+        disabled={!home.captainId || !home.keeperId || !away.captainId || !away.keeperId}
         style={{ width: '100%', justifyContent: 'center', fontSize: 16, minHeight: 52 }}
       >
-        {saving ? 'Saving…' : 'Continue →'}
+        Continue →
       </button>
     </div>
   )
