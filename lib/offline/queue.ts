@@ -1,268 +1,158 @@
-import type { BallAnnotation, BallEvent } from '../cricket/types'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Table } from 'dexie'
+import { toDbError, isDbError, type DbError } from '@/lib/db/errors'
+import { conflictCurrentMax, isUndoneBall, recordBall, type BallInput, type BallRow } from '@/lib/db/scoring'
+import type { Db } from '@/lib/db/types'
+
+/**
+ * Offline ball queue (minimal adapter, P2b redesigns it as an outbox). Each queued ball is a record_ball call
+ * waiting to be replayed: record_ball is idempotent on ball.id, so replaying an already-stored ball is safe.
+ * Annotations travel in the ball payload; annotating a ball after it synced is correctBall (online only).
+ */
 
 const QUEUE_WARN_THRESHOLD = 250
 const QUEUE_HARD_CAP = 300
 
-// In-memory fallback (used when IndexedDB is unavailable)
-let memoryQueue: BallEvent[] = []
-let memoryAnnotationQueue: Array<{ ballId: string } & BallAnnotation> = []
+export type QueuedBall = {
+  id: string // = ball.id
+  matchId: string
+  inningsId: string
+  ball: BallInput
+  expectedSequence: number
+  enqueuedAt: number
+}
 
-// Dexie instance — lazily initialised
-let db: any = null
+export type EnqueueInput = Pick<QueuedBall, 'matchId' | 'inningsId' | 'ball' | 'expectedSequence'>
 
-async function getDb(): Promise<any> {
-  if (db) return db
+export type FlushHooks = {
+  onRecorded?: (row: BallRow) => void
+  /** SEQUENCE_CONFLICT: refetch balls; the item stays queued. currentMax is null if the detail was unparseable. */
+  onConflict: (currentMax: number | null) => void
+  /** NOT_LOCK_HOLDER: go read-only; the item stays queued. */
+  onLockLost: () => void
+  /** Any other failure (network, validation): the item stays queued and the flush pauses. */
+  onError?: (e: DbError) => void
+}
+
+export type FlushResult = 'done' | 'paused'
+
+// In-memory fallback (used when IndexedDB is unavailable: private browsing, some WebViews)
+let memoryQueue: QueuedBall[] = []
+
+type QueueDb = { pendingBalls: Table<QueuedBall, string> }
+let dexie: QueueDb | null = null
+
+async function getDb(): Promise<QueueDb | null> {
+  if (dexie) return dexie
   try {
     const { default: Dexie } = await import('dexie')
     const database = new Dexie('BCCScorerQueue')
-    database.version(1).stores({
-      balls: 'id, innings_id, sequence_number',
-    })
-    // v2 adds pendingAnnotations for professional scoring mode.
-    // balls store is unchanged — the upgrade is additive.
-    database.version(2).stores({
-      balls: 'id, innings_id, sequence_number',
-      pendingAnnotations: 'ballId',
-    })
-    db = database
-    return db
+    database.version(1).stores({ balls: 'id, innings_id, sequence_number' })
+    database.version(2).stores({ balls: 'id, innings_id, sequence_number', pendingAnnotations: 'ballId' })
+    // v3: record_ball replay queue. The v1/v2 tables held direct table-write payloads for the retired schema,
+    // which cannot be replayed through record_ball, so they are dropped.
+    database.version(3).stores({ balls: null, pendingAnnotations: null, pendingBalls: 'id, matchId, enqueuedAt' })
+    dexie = database as unknown as QueueDb
+    return dexie
   } catch {
-    // Private browsing, iOS WebView, or Dexie not available
     return null
   }
 }
 
-async function dbCount(): Promise<number> {
+const byAge = (a: QueuedBall, b: QueuedBall) => a.enqueuedAt - b.enqueuedAt || a.expectedSequence - b.expectedSequence
+
+async function all(matchId?: string): Promise<QueuedBall[]> {
   const d = await getDb()
-  if (!d) return memoryQueue.length
-  try {
-    return await d.balls.count()
-  } catch {
-    return memoryQueue.length
+  let rows: QueuedBall[] = []
+  if (d) {
+    try {
+      rows = await (matchId ? d.pendingBalls.where('matchId').equals(matchId).toArray() : d.pendingBalls.toArray())
+    } catch { /* IndexedDB failed mid-session: memory fallback only */ }
+  }
+  // A ball whose IndexedDB write failed lives in memory; include it (IndexedDB copy wins on a shared id).
+  const ids = new Set(rows.map((r) => r.id))
+  rows.push(...memoryQueue.filter((b) => !ids.has(b.id) && (!matchId || b.matchId === matchId)))
+  return rows.sort(byAge)
+}
+
+async function remove(id: string): Promise<void> {
+  memoryQueue = memoryQueue.filter((b) => b.id !== id)
+  const d = await getDb()
+  if (d) {
+    try { await d.pendingBalls.delete(id) } catch { /* memory fallback already updated */ }
   }
 }
 
-export async function getQueueCount(): Promise<number> {
-  return dbCount()
+/** Queued balls, oldest first (optionally for one match): for optimistic display and the next expected sequence. */
+export async function listQueued(matchId?: string): Promise<QueuedBall[]> {
+  return all(matchId)
+}
+
+export async function pendingCount(matchId?: string): Promise<number> {
+  return (await all(matchId)).length
 }
 
 /**
- * Returns the highest sequence_number across all queued balls, or 0 if the queue
- * is empty. Used on page load to advance lastKnownSequenceRef past any offline balls
- * that were queued but not yet flushed, preventing sequence number collisions when
- * the scorer scores online after a reload mid-offline session.
+ * Queue a ball for replay. Re-enqueuing the same ball id replaces it.
+ * { warned } from QUEUE_WARN_THRESHOLD queued balls; { blocked } (nothing stored) at QUEUE_HARD_CAP.
  */
-export async function getQueueMaxSequence(): Promise<number> {
+export async function enqueueBall(input: EnqueueInput): Promise<{ warned: boolean; blocked: boolean }> {
+  const count = await pendingCount()
+  if (count >= QUEUE_HARD_CAP) return { warned: false, blocked: true }
+  const row: QueuedBall = {
+    id: input.ball.id, matchId: input.matchId, inningsId: input.inningsId,
+    ball: input.ball, expectedSequence: input.expectedSequence, enqueuedAt: Date.now(),
+  }
   const d = await getDb()
+  let stored = false
   if (d) {
-    try {
-      const last = await d.balls.orderBy('sequence_number').last()
-      if (last) return last.sequence_number
-    } catch { /* fall through */ }
+    try { await d.pendingBalls.put(row); stored = true } catch { /* fall back to memory */ }
   }
-  if (memoryQueue.length === 0) return 0
-  return Math.max(...memoryQueue.map(b => b.sequence_number))
-}
-
-/**
- * Enqueue a ball event for later sync.
- * Returns { warned: true } when approaching the hard cap (>= 250),
- * and { blocked: true } when at the hard cap (>= 300).
- */
-export async function queueBall(
-  ball: BallEvent
-): Promise<{ warned: boolean; blocked: boolean }> {
-  const count = await dbCount()
-  if (count >= QUEUE_HARD_CAP) {
-    return { warned: false, blocked: true }
-  }
-
-  const d = await getDb()
-  if (d) {
-    try {
-      await d.balls.put(ball)
-    } catch {
-      memoryQueue.push(ball)
-    }
-  } else {
-    memoryQueue.push(ball)
-  }
-
+  if (!stored) memoryQueue = [...memoryQueue.filter((b) => b.id !== row.id), row]
   return { warned: count + 1 >= QUEUE_WARN_THRESHOLD, blocked: false }
 }
 
+let inFlight: Promise<FlushResult> | null = null
+
 /**
- * Flush the offline queue to Supabase.
- * Uses upsert with onConflict on innings_id+sequence_number for safe partial-sync recovery.
+ * Replays queued balls oldest first, strictly one at a time, through record_ball. Each success (or idempotent
+ * replay) is removed. Pauses (item kept, nothing after it sent) on SEQUENCE_CONFLICT → onConflict,
+ * NOT_LOCK_HOLDER → onLockLost, or any other error → onError. An undone ball (INVALID_BALL / UNDONE) is dropped.
+ * A flush already running is shared: a concurrent call gets its result and its hooks are not called.
  */
-export async function flushQueue(
-  supabase: SupabaseClient
-): Promise<{ flushed: number; errors: number }> {
-  const d = await getDb()
+export function flushQueue(db: Db, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
+  inFlight ??= runFlush(db, sessionId, hooks).finally(() => { inFlight = null })
+  return inFlight
+}
 
-  let balls: BallEvent[] = []
-  if (d) {
+async function runFlush(db: Db, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
+  for (const item of await all()) {
+    let row: BallRow
     try {
-      balls = await d.balls.orderBy('sequence_number').toArray()
-    } catch {
-      balls = [...memoryQueue]
-    }
-  } else {
-    balls = [...memoryQueue]
-  }
-
-  if (balls.length === 0) return { flushed: 0, errors: 0 }
-
-  let flushed = 0
-  let errors = 0
-
-  for (const ball of balls) {
-    try {
-      const { error } = await supabase
-        .from('ball_events')
-        .upsert(ball, { onConflict: 'innings_id,sequence_number' })
-
-      if (error) {
-        errors++
-      } else {
-        // Remove from queue on success
-        if (d) {
-          try { await d.balls.delete(ball.id) } catch { /* ignore */ }
-        } else {
-          memoryQueue = memoryQueue.filter(b => b.id !== ball.id)
-        }
-        flushed++
+      row = await recordBall(db, item.ball, item.expectedSequence, sessionId)
+    } catch (raw) {
+      const e = toDbError(raw)
+      if (isUndoneBall(e)) {
+        await remove(item.id)
+        continue
       }
-    } catch {
-      errors++
+      if (isDbError(e, 'NOT_LOCK_HOLDER')) hooks.onLockLost()
+      else if (isDbError(e, 'SEQUENCE_CONFLICT')) hooks.onConflict(conflictCurrentMax(e))
+      else hooks.onError?.(e)
+      return 'paused'
     }
+    await remove(item.id)
+    hooks.onRecorded?.(row)
   }
-
-  // After balls are flushed, flush any pending annotations (ordering invariant:
-  // the ball must exist in the DB before its annotation UPDATE is sent).
-  await flushAnnotations(supabase)
-
-  return { flushed, errors }
+  return 'done'
 }
 
-/** Remove all queued balls (e.g. after confirmed full sync) */
-export async function clearQueue(): Promise<void> {
+/** Remove queued balls (one match, or all). */
+export async function clearQueue(matchId?: string): Promise<void> {
+  memoryQueue = matchId ? memoryQueue.filter((b) => b.matchId !== matchId) : []
   const d = await getDb()
-  if (d) {
-    try { await d.balls.clear() } catch { /* ignore */ }
-  }
-  memoryQueue = []
-}
-
-// ── Annotation queue (professional scoring mode) ─────────────────────────────
-
-/** Returns true if a ball with this id is still sitting in the local offline queue (not yet synced). */
-export async function isInBallQueue(ballId: string): Promise<boolean> {
-  const d = await getDb()
-  if (d) {
-    try {
-      const row = await d.balls.get(ballId)
-      return row != null
-    } catch { /* fall through */ }
-  }
-  return memoryQueue.some(b => b.id === ballId)
-}
-
-/**
- * Merge annotation fields into a queued ball so they are sent together in one upsert.
- * Call this when the ball is still in the queue (offline) and the annotation arrives offline.
- *
- * Returns true if a queued ball was found and merged, false if no matching ball was
- * found (e.g. it was flushed — and thus already synced — between the caller's
- * isInBallQueue() check and this call). Callers MUST treat a false return as "not
- * applied" and fall back to another delivery path (direct update / queueAnnotation)
- * so the annotation is never silently dropped.
- */
-export async function mergeAnnotationIntoBallQueue(ballId: string, annotation: BallAnnotation): Promise<boolean> {
-  const d = await getDb()
-  if (d) {
-    try {
-      const existing = await d.balls.get(ballId)
-      if (existing) {
-        await d.balls.put({ ...existing, ...annotation })
-        return true
-      }
-      return false
-    } catch { /* fall through */ }
-  }
-  const idx = memoryQueue.findIndex(b => b.id === ballId)
-  if (idx !== -1) {
-    memoryQueue[idx] = { ...memoryQueue[idx], ...annotation }
-    return true
-  }
-  return false
-}
-
-/**
- * Queue an annotation UPDATE for a ball that has already been synced to Supabase.
- * The annotation will be flushed (as an UPDATE on ball_events) when connectivity restores.
- */
-export async function queueAnnotation(ballId: string, annotation: BallAnnotation): Promise<void> {
-  const d = await getDb()
-  const row = { ballId, ...annotation }
-  if (d) {
-    try {
-      await d.pendingAnnotations.put(row)
-      return
-    } catch { /* fall through */ }
-  }
-  const idx = memoryAnnotationQueue.findIndex(a => a.ballId === ballId)
-  if (idx !== -1) memoryAnnotationQueue[idx] = row
-  else memoryAnnotationQueue.push(row)
-}
-
-/**
- * Flush pending annotation UPDATEs to Supabase.
- * MUST be called AFTER flushQueue() so the parent balls exist in the DB.
- */
-export async function flushAnnotations(
-  supabase: SupabaseClient
-): Promise<{ flushed: number; errors: number }> {
-  const d = await getDb()
-
-  let annotations: Array<{ ballId: string } & BallAnnotation> = []
-  if (d) {
-    try {
-      annotations = await d.pendingAnnotations.toArray()
-    } catch {
-      annotations = [...memoryAnnotationQueue]
-    }
-  } else {
-    annotations = [...memoryAnnotationQueue]
-  }
-
-  if (annotations.length === 0) return { flushed: 0, errors: 0 }
-
-  let flushed = 0
-  let errors = 0
-
-  for (const { ballId, ...annotation } of annotations) {
-    try {
-      const { error } = await supabase
-        .from('ball_events')
-        .update(annotation)
-        .eq('id', ballId)
-
-      if (error) {
-        errors++
-      } else {
-        if (d) {
-          try { await d.pendingAnnotations.delete(ballId) } catch { /* ignore */ }
-        } else {
-          memoryAnnotationQueue = memoryAnnotationQueue.filter(a => a.ballId !== ballId)
-        }
-        flushed++
-      }
-    } catch {
-      errors++
-    }
-  }
-
-  return { flushed, errors }
+  if (!d) return
+  try {
+    if (matchId) await d.pendingBalls.where('matchId').equals(matchId).delete()
+    else await d.pendingBalls.clear()
+  } catch { /* ignore */ }
 }
