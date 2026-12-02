@@ -137,6 +137,20 @@ export async function listMemberships(db: Db, opts?: PageOpts & { playerId?: str
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b))
 }
 
+/** True for a real calendar date written YYYY-MM-DD (rejects 2026-02-31, 2026-13-45). */
+export function isValidIsoDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(`${v}T00:00:00.000Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
+}
+
+/** Error text for an invalid export range, or null when both dates are real and from <= to. */
+export function validateExportRange(from: string, to: string): string | null {
+  if (!isValidIsoDate(from) || !isValidIsoDate(to)) return 'from and to must be valid dates (YYYY-MM-DD).'
+  if (from > to) return 'from must be on or before to.'
+  return null
+}
+
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
 /**

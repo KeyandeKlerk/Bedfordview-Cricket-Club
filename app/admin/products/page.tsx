@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
+import { hasCapability } from '@/lib/db/session'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { uploadImage } from '@/lib/db/content'
 import { deleteProduct, listProductsAdmin, upsertProduct, type Product } from '@/lib/db/commerce'
@@ -56,6 +57,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly
     product?.price_cents ? (product.price_cents / 100).toFixed(2) : ''
   )
   const [uploading, setUploading] = useState(false)
+  const [priceError, setPriceError] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const roTitle = readOnly ? READ_ONLY_HINT : undefined
 
@@ -81,6 +83,8 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const cents = Math.round(parseFloat(priceInput || '0') * 100)
+    if (!Number.isFinite(cents) || cents < 0) { setPriceError('Enter a valid price.'); return }
+    setPriceError(null)
     await onSave({ ...form, price_cents: cents })
   }
 
@@ -276,7 +280,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly
             </span>
           </div>
 
-          {error && (
+          {(priceError ?? error) && (
             <div style={{
               background: 'rgba(239,68,68,0.1)',
               border: '1px solid rgba(239,68,68,0.28)',
@@ -286,7 +290,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly
               fontSize: 13,
               marginBottom: 16,
             }}>
-              {error}
+              {priceError ?? error}
             </div>
           )}
 
@@ -763,6 +767,7 @@ function ProductCard({
   readOnly: boolean
 }) {
   const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
+  const isAdmin = hasCapability(useSession(), 'admin')
   return (
     <div className={`prod-card${product.is_active ? '' : ' inactive'}`}>
       <div className="prod-card-info">
@@ -793,9 +798,11 @@ function ProductCard({
         <button className="prod-action-btn" onClick={onEdit} {...ro}>
           Edit
         </button>
-        <button className="prod-action-btn danger" onClick={onDelete} {...ro}>
-          Delete
-        </button>
+        {isAdmin && (
+          <button className="prod-action-btn danger" onClick={onDelete} {...ro}>
+            Delete
+          </button>
+        )}
       </div>
     </div>
   )
