@@ -2,44 +2,23 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
-const alias = {
-  '@': path.resolve(__dirname, '.'),
-  // `server-only` throws outside a React Server build; stub it for tests.
-  'server-only': path.resolve(__dirname, 'tests/stubs/server-only.ts'),
-}
-const exclude = ['tests/e2e/**', 'node_modules/**', '.claude/**', '.claire/**']
-
+// Unit tests only. Integration tests (need local Supabase) live in vitest.integration.config.ts.
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, '.'),
+      // `server-only` throws outside a React Server build; stub it for tests.
+      'server-only': path.resolve(__dirname, 'tests/stubs/server-only.ts'),
+    },
+  },
   test: {
+    name: 'unit',
     globals: true,
-    // Root-only option in Vitest 3 (not allowed per project); needed so integration files run serially.
-    fileParallelism: false,
-    projects: [
-      {
-        plugins: [react()],
-        resolve: { alias },
-        test: {
-          name: 'unit',
-          globals: true,
-          environment: 'node',
-          setupFiles: ['./vitest.setup.ts'],
-          include: ['**/*.test.{ts,tsx}'],
-          exclude: [...exclude, 'tests/integration/**'],
-          environmentMatchGlobs: [['**/*.test.tsx', 'jsdom']],
-        },
-      },
-      {
-        resolve: { alias },
-        test: {
-          name: 'integration',
-          globals: true,
-          environment: 'node',
-          include: ['tests/integration/**/*.test.ts'],
-          testTimeout: 20000,
-        },
-      },
-    ],
+    environment: 'node',
+    environmentMatchGlobs: [['**/*.test.tsx', 'jsdom']],
+    setupFiles: ['./vitest.setup.ts'],
+    include: ['**/*.test.{ts,tsx}'],
+    exclude: ['tests/e2e/**', 'tests/integration/**', 'node_modules/**', '.claude/**', '.claire/**'],
   },
 })
