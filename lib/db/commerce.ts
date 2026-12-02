@@ -153,3 +153,10 @@ export async function ordersCsvRows(db: Db, range: { from: string; to: string })
   }
   return out
 }
+
+/** Public URL for a product image (column holds a storage path in `product-images` or a full URL). */
+export function productImageUrl(db: Db, imagePath: string | null): string | null {
+  if (!imagePath) return null
+  if (/^https?:\/\//i.test(imagePath)) return imagePath
+  return db.storage.from('product-images').getPublicUrl(imagePath).data.publicUrl
+}

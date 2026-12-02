@@ -1,40 +1,20 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClub, useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { createOrder, listMemberships, listProducts, productImageUrl, type Membership, type Product } from '@/lib/db/commerce'
+import { getClubSettings, getEntitlements, hasFeature } from '@/lib/db/club'
+import { getMyPlayer, listMyDependants } from '@/lib/db/people'
+import { toDbError } from '@/lib/db/errors'
+import {
+  addToCart as addItem, cartCount as countItems, cartToLines, cartTotalCents, formatMoney, formatShippingAddress, setQty,
+  validateCustomer, type CartItem,
+} from '@/lib/shop'
 
-interface Product {
-  id: string
-  name: string
-  description: string | null
-  image_url: string | null
-  price_zar: number
-  sizes: string[]
-  category: string
-  benefits?: string[]
-}
-
-interface Membership {
-  status: string
-  tier: string
-  valid_until: string | null
-}
-
-interface Dependent {
-  player: { id: string; first_name: string; last_name: string }
-}
-
-type CartItem = {
-  productId: string
-  name: string
-  size: string
-  qty: number
-  unitPrice: number
-}
-
-function formatPrice(cents: number) {
-  return `R ${(cents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
+type Buyer = { id: string; name: string }
 
 function ProductCardSkeleton() {
   return (
@@ -60,28 +40,35 @@ function ProductCardSkeleton() {
 
 export default function ShopPage() {
   const router = useRouter()
+  const db = useMemo(() => createBrowserDb(), [])
+  const { userId, email: sessionEmail } = useSession()
+  const club = useClub()
+  const { readOnly } = useClubStatus()
+  const roTitle = readOnly ? READ_ONLY_HINT : undefined
+  const [currency, setCurrency] = useState('ZAR')
+  const formatPrice = (cents: number) => formatMoney(cents, currency)
+
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [shopOff, setShopOff] = useState(false)
   const [cart, setCart] = useState<CartItem[]>([])
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({})
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [authToken, setAuthToken] = useState<string | null>(null)
 
   // Membership state
-  const [membership, setMembership] = useState<Membership | null | undefined>(undefined)
+  const [memberships, setMemberships] = useState<{ playerId: string; current: Membership | null } | undefined>(undefined)
   const [activeMembershipForm, setActiveMembershipForm] = useState<string | null>(null)
   const [memForm, setMemForm] = useState({ customerName: '', customerEmail: '' })
   const [memSubmitting, setMemSubmitting] = useState(false)
   const [memSubmitError, setMemSubmitError] = useState<string | null>(null)
 
-  // Guardian/dependent state — "who is this order for?"
-  const [sessionUserId, setSessionUserId] = useState<string | null>(null)
-  const [dependents, setDependents] = useState<Dependent[]>([])
+  // "Who is this for?": the signed-in user's own player plus their dependants.
+  const [buyers, setBuyers] = useState<Buyer[]>([])
   const [orderingForPlayerId, setOrderingForPlayerId] = useState<string | null>(null)
 
-  // Kit checkout form state
   const [form, setForm] = useState({
     customerName: '',
     customerEmail: '',
@@ -93,91 +80,78 @@ export default function ShopPage() {
   })
 
   useEffect(() => {
-    fetch('/api/products')
-      .then(r => r.json())
-      .then(data => {
-        if (Array.isArray(data)) setProducts(data)
-        setLoading(false)
-      })
-      .catch(() => setLoading(false))
-
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session) {
-        setAuthToken(session.access_token)
-        setSessionUserId(session.user.id)
-        const name = session.user.user_metadata?.full_name || ''
-        const email = session.user.email || ''
-        setForm(prev => ({ ...prev, customerEmail: email, customerName: name }))
-        setMemForm({ customerName: name, customerEmail: email })
-
-        const res = await fetch('/api/dependents', {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        })
-        if (res.ok) {
-          const data = await res.json()
-          setDependents(data.dependents ?? [])
+    let cancelled = false
+    async function load() {
+      try {
+        if (userId) {
+          const ent = await getEntitlements(db)
+          if (!hasFeature(ent, 'shop')) { if (!cancelled) setShopOff(true); return }
         }
-      } else {
-        setMembership(null)
+        const [prods, settings] = await Promise.all([listProducts(db), getClubSettings(db)])
+        if (cancelled) return
+        setProducts(prods)
+        setCurrency(settings.currency)
+        if (userId) {
+          const [me, deps] = await Promise.all([getMyPlayer(db, userId), listMyDependants(db)])
+          if (cancelled) return
+          const list: Buyer[] = []
+          if (me) list.push({ id: me.id, name: `${me.first_name} ${me.last_name}` })
+          for (const d of deps) list.push({ id: d.id, name: `${d.first_name} ${d.last_name}` })
+          setBuyers(list)
+          setOrderingForPlayerId(me?.id ?? list[0]?.id ?? null)
+          const name = me ? `${me.first_name} ${me.last_name}` : ''
+          setForm(prev => ({ ...prev, customerEmail: sessionEmail ?? '', customerName: name }))
+          setMemForm({ customerName: name, customerEmail: sessionEmail ?? '' })
+        }
+      } catch (e) {
+        if (!cancelled) setLoadError(toDbError(e).message)
+      } finally {
+        if (!cancelled) setLoading(false)
       }
-    })
-  }, [])
+    }
+    load()
+    return () => { cancelled = true }
+  }, [db, userId, sessionEmail])
 
-  // Re-check membership status for whichever beneficiary (self or a linked
-  // child) is currently selected in the "who is this for?" selector.
+  // Membership state for whoever is currently selected.
   useEffect(() => {
-    if (!sessionUserId) return
-    let query = supabase
-      .from('memberships')
-      .select('status, tier, valid_until')
-      .eq('user_id', sessionUserId)
-    query = orderingForPlayerId ? query.eq('player_id', orderingForPlayerId) : query.is('player_id', null)
-    query.maybeSingle().then(({ data }) => setMembership(data as Membership | null))
-  }, [sessionUserId, orderingForPlayerId])
+    if (!userId || !orderingForPlayerId) return
+    const playerId = orderingForPlayerId
+    let cancelled = false
+    listMemberships(db, { playerId })
+      .then(rows => {
+        if (cancelled) return
+        const now = Date.now()
+        const active = rows.find(m => m.status === 'active' && (!m.valid_until || new Date(m.valid_until).getTime() > now))
+        setMemberships({ playerId, current: active ?? rows.find(m => m.status === 'pending') ?? null })
+      })
+      .catch(() => { if (!cancelled) setMemberships(undefined) })
+    return () => { cancelled = true }
+  }, [db, userId, orderingForPlayerId])
+
+  const membership = userId && memberships?.playerId === orderingForPlayerId ? memberships.current : null
 
   const kitProducts = products.filter(p => p.category === 'kit')
   const membershipProducts = products.filter(p => p.category === 'membership')
-  const isFamilyMembership = (product: Product) => product.name.toLowerCase().includes('family')
 
   async function handleMembershipJoin(product: Product, e: React.FormEvent) {
     e.preventDefault()
+    if (!orderingForPlayerId) { setMemSubmitError('Choose the player this membership is for.'); return }
+    const invalid = validateCustomer({ name: memForm.customerName, email: memForm.customerEmail })
+    if (invalid) { setMemSubmitError(invalid); return }
     setMemSubmitting(true)
     setMemSubmitError(null)
-
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`
-
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          orderType: 'membership',
-          lineItems: [{
-            productId: product.id,
-            name: product.name,
-            size: '',
-            qty: 1,
-            unitPrice: product.price_zar,
-            tier: isFamilyMembership(product) ? 'family' : 'standard',
-          }],
-          customerName: memForm.customerName,
-          customerEmail: memForm.customerEmail,
-          // A Family Membership always covers the whole household under the
-          // guardian's own account — only an individual tier can be
-          // attributed to a specific linked child.
-          playerId: isFamilyMembership(product) ? null : orderingForPlayerId,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        setMemSubmitError(data.error || 'Failed to submit')
-        setMemSubmitting(false)
-        return
-      }
-      router.push(`/membership/order/${data.orderId}`)
-    } catch {
-      setMemSubmitError('Network error — please try again')
+      // The tier comes from products.membership_tier, resolved inside the RPC.
+      const created = await createOrder(
+        db,
+        [{ product_id: product.id, qty: 1 }],
+        { name: memForm.customerName.trim(), email: memForm.customerEmail.trim() },
+        orderingForPlayerId,
+      )
+      router.push(`/membership/order/${created.orderId}`)
+    } catch (err) {
+      setMemSubmitError(toDbError(err).message)
       setMemSubmitting(false)
     }
   }
@@ -188,71 +162,57 @@ export default function ShopPage() {
 
   function addToCart(product: Product) {
     const size = selectedSizes[product.id]
-    if (!size && product.sizes.length > 0) return // must pick a size
-
-    setCart(prev => {
-      const existing = prev.find(c => c.productId === product.id && c.size === (size || ''))
-      if (existing) {
-        return prev.map(c =>
-          c.productId === product.id && c.size === (size || '')
-            ? { ...c, qty: c.qty + 1 }
-            : c
-        )
-      }
-      return [...prev, { productId: product.id, name: product.name, size: size || '', qty: 1, unitPrice: product.price_zar }]
-    })
+    if (!size && (product.sizes ?? []).length > 0) return // must pick a size
+    setCart(prev => addItem(prev, { productId: product.id, name: product.name, size: size || '', unitCents: product.price_cents }))
   }
 
   function removeFromCart(productId: string, size: string) {
-    setCart(prev => prev.filter(c => !(c.productId === productId && c.size === size)))
+    setCart(prev => setQty(prev, productId, size, 0))
   }
 
   function updateQty(productId: string, size: string, qty: number) {
-    if (qty <= 0) { removeFromCart(productId, size); return }
-    setCart(prev => prev.map(c => c.productId === productId && c.size === size ? { ...c, qty } : c))
+    setCart(prev => setQty(prev, productId, size, qty))
   }
 
-  const cartTotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0)
-  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0)
+  const cartTotal = cartTotalCents(cart)
+  const cartCount = countItems(cart)
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault()
     if (cart.length === 0) return
+    const customer = {
+      name: form.customerName.trim(),
+      email: form.customerEmail.trim(),
+      phone: form.phone.trim(),
+      shipping_address: formatShippingAddress(form),
+    }
+    const invalid = validateCustomer(customer)
+    if (invalid) { setSubmitError(invalid); return }
     setSubmitting(true)
     setSubmitError(null)
-
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`
-
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          orderType: 'kit',
-          lineItems: cart,
-          shippingAddress: {
-            street: form.street,
-            city: form.city,
-            province: form.province,
-            postalCode: form.postalCode,
-          },
-          customerName: form.customerName,
-          customerEmail: form.customerEmail,
-          playerId: orderingForPlayerId,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        setSubmitError(data.error || 'Failed to place order')
-        setSubmitting(false)
-        return
+      // Browser client: a guest's rate limit keys on their own IP, not the server's.
+      const created = await createOrder(db, cartToLines(cart), customer, userId ? orderingForPlayerId ?? undefined : undefined)
+      if (created.guestAccessToken) {
+        router.push(`/order?token=${encodeURIComponent(created.guestAccessToken)}`)
+      } else {
+        router.push(`/shop/order/${created.orderId}`)
       }
-      router.push(`/shop/order/${data.orderId}`)
-    } catch {
-      setSubmitError('Network error — please try again')
+    } catch (err) {
+      setSubmitError(toDbError(err).message)
       setSubmitting(false)
     }
+  }
+
+  if (shopOff) {
+    return (
+      <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh' }}>
+        <div className="container" style={{ textAlign: 'center', padding: '96px 16px' }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>The shop isn&apos;t available</div>
+          <p style={{ color: 'var(--muted)', fontSize: 14 }}>Please check back later or contact the club.</p>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -665,7 +625,7 @@ export default function ShopPage() {
       <div className="shop-page">
         <div className="shop-hero">
           <div className="container" style={{ position: 'relative', zIndex: 1 }}>
-            <div className="shop-hero-eyebrow">Bedfordview Cricket Club</div>
+            <div className="shop-hero-eyebrow">{club.name}</div>
             <div className="shop-hero-title">Club Shop</div>
             <p className="shop-hero-sub">
               Membership, playing kit &amp; more — order online, pay by EFT.
@@ -673,13 +633,19 @@ export default function ShopPage() {
           </div>
         </div>
 
+        {loadError && (
+          <div className="container" style={{ paddingTop: 24 }}>
+            <div className="error-msg">{loadError}</div>
+          </div>
+        )}
+
         {/* Membership section */}
         {(loading || membershipProducts.length > 0) && (
           <div className="mem-section">
             <div className="container">
-              <div className="section-heading">Bedfordview Cricket Club</div>
+              <div className="section-heading">{club.name}</div>
               <div className="section-title">Membership</div>
-              <p className="section-sub">Join BCC and be part of our cricket family. Season membership includes access to all home matches and club events.</p>
+              <p className="section-sub">Join {club.shortName} and be part of our cricket family. Season membership includes access to all home matches and club events.</p>
 
               {membership?.status === 'active' && (
                 <div className="active-mem-banner">
@@ -713,28 +679,26 @@ export default function ShopPage() {
                 ) : membershipProducts.map(product => (
                   <div key={product.id} className="tier-card">
                     <div className="tier-name">{product.name}</div>
-                    <div className="tier-price">{formatPrice(product.price_zar)}</div>
+                    <div className="tier-price">{formatPrice(product.price_cents)}</div>
                     <div className="tier-price-sub">per season</div>
                     {product.description && <div className="tier-desc">{product.description}</div>}
-                    {product.benefits && product.benefits.length > 0 && (
-                      <ul className="tier-benefits">
-                        {product.benefits.map((b, i) => <li key={i} className="tier-benefit">{b}</li>)}
-                      </ul>
-                    )}
                     {membership?.status === 'active' ? (
                       <div style={{ padding: '10px 0', fontSize: 13, color: '#86efac', textAlign: 'center' }}>You have an active membership</div>
                     ) : activeMembershipForm === product.id ? (
                       <form className="mem-join-form" onSubmit={e => handleMembershipJoin(product, e)}>
                         <div style={{ fontFamily: 'var(--font-display)', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 12 }}>Your Details</div>
-                        {dependents.length > 0 && !isFamilyMembership(product) && (
+                        {buyers.length > 0 ? (
                           <div style={{ marginBottom: 10 }}>
                             <label>Who is this for?</label>
                             <select className="input" value={orderingForPlayerId ?? ''} onChange={e => setOrderingForPlayerId(e.target.value || null)}>
-                              <option value="">Myself</option>
-                              {dependents.map(d => (
-                                <option key={d.player.id} value={d.player.id}>{d.player.first_name} {d.player.last_name}</option>
+                              {buyers.map(d => (
+                                <option key={d.id} value={d.id}>{d.name}</option>
                               ))}
                             </select>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
+                            A membership is held by a player. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your player profile</Link> first.
                           </div>
                         )}
                         <div style={{ marginBottom: 10 }}>
@@ -748,11 +712,15 @@ export default function ShopPage() {
                         {memSubmitError && <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.28)', color: '#fca5a5', padding: '9px 12px', borderRadius: 7, fontSize: 13, marginBottom: 10 }}>{memSubmitError}</div>}
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button type="button" onClick={() => setActiveMembershipForm(null)} style={{ flex: 1, padding: 11, borderRadius: 8, border: '1px solid var(--border)', background: 'rgba(255,255,255,0.02)', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font-display)', fontSize: 13, fontWeight: 700, minHeight: 44 }}>Cancel</button>
-                          <button type="submit" className="btn btn-primary" disabled={memSubmitting} style={{ flex: 2, justifyContent: 'center', fontSize: 13 }}>{memSubmitting ? 'Processing...' : `Proceed — ${formatPrice(product.price_zar)}`}</button>
+                          <button type="submit" className="btn btn-primary" disabled={memSubmitting || readOnly || buyers.length === 0} title={roTitle} style={{ flex: 2, justifyContent: 'center', fontSize: 13 }}>{memSubmitting ? 'Processing...' : `Proceed — ${formatPrice(product.price_cents)}`}</button>
                         </div>
                       </form>
                     ) : (
-                      <button className="btn btn-primary" onClick={() => { setActiveMembershipForm(product.id); setMemSubmitError(null) }} style={{ width: '100%', justifyContent: 'center' }}>Join Now →</button>
+                      userId ? (
+                        <button className="btn btn-primary" onClick={() => { setActiveMembershipForm(product.id); setMemSubmitError(null) }} style={{ width: '100%', justifyContent: 'center' }}>Join Now →</button>
+                      ) : (
+                        <Link className="btn btn-primary" href="/login?next=/shop" style={{ width: '100%', justifyContent: 'center' }}>Sign in to join →</Link>
+                      )
                     )}
                   </div>
                 ))}
@@ -767,7 +735,7 @@ export default function ShopPage() {
           <div style={{ marginBottom: 24 }}>
             <div className="section-heading">Club Kit</div>
             <div className="section-title">Official Playing Kit</div>
-            <p className="section-sub">Official BCC playing kit — order online, pay by EFT.</p>
+            <p className="section-sub">Official {club.shortName} playing kit — order online, pay by EFT.</p>
           </div>
           <div className="shop-layout">
             {/* Products */}
@@ -785,28 +753,29 @@ export default function ShopPage() {
                   </div>
                 ) : kitProducts.map(product => {
                   const selectedSize = selectedSizes[product.id]
-                  const needsSize = product.sizes.length > 0
+                  const sizes = product.sizes ?? []
+                  const needsSize = sizes.length > 0
                   const canAdd = !needsSize || !!selectedSize
                   return (
                     <div key={product.id} className="product-card">
                       <div className="product-image">
-                        {product.image_url ? (
+                        {product.image_path ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={product.image_url} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img src={productImageUrl(db, product.image_path) ?? ''} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
                           <span style={{ fontSize: 56, opacity: 0.4 }}>👕</span>
                         )}
                       </div>
                       <div className="product-body">
                         <div className="product-name">{product.name}</div>
-                        <div className="product-price">{formatPrice(product.price_zar)}</div>
+                        <div className="product-price">{formatPrice(product.price_cents)}</div>
                         {product.description && (
                           <div className="product-desc">{product.description}</div>
                         )}
-                        {product.sizes.length > 0 && (
+                        {sizes.length > 0 && (
                           <>
                             <div className="size-pills">
-                              {product.sizes.map(s => (
+                              {sizes.map(s => (
                                 <button
                                   key={s}
                                   className={`size-pill${selectedSize === s ? ' selected' : ''}`}
@@ -843,6 +812,7 @@ export default function ShopPage() {
                 cart={cart}
                 cartCount={cartCount}
                 cartTotal={cartTotal}
+                formatPrice={formatPrice}
                 onUpdateQty={updateQty}
                 onRemove={removeFromCart}
                 onCheckout={() => setCheckoutOpen(true)}
@@ -887,7 +857,7 @@ export default function ShopPage() {
               {cart.map(item => (
                 <div key={`${item.productId}-${item.size}`} className="checkout-summary-item">
                   <span>{item.name}{item.size ? ` (${item.size})` : ''} ×{item.qty}</span>
-                  <span>{formatPrice(item.unitPrice * item.qty)}</span>
+                  <span>{formatPrice(item.unitCents * item.qty)}</span>
                 </div>
               ))}
               <div className="checkout-summary-total">
@@ -897,13 +867,12 @@ export default function ShopPage() {
             </div>
 
             <form onSubmit={handleCheckout}>
-              {dependents.length > 0 && (
+              {userId && buyers.length > 0 && (
                 <div style={{ marginBottom: 14 }}>
                   <label>Who is this order for?</label>
                   <select className="input" value={orderingForPlayerId ?? ''} onChange={e => setOrderingForPlayerId(e.target.value || null)}>
-                    <option value="">Myself</option>
-                    {dependents.map(d => (
-                      <option key={d.player.id} value={d.player.id}>{d.player.first_name} {d.player.last_name}</option>
+                    {buyers.map(d => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
                     ))}
                   </select>
                 </div>
@@ -962,7 +931,7 @@ export default function ShopPage() {
                     required
                     value={form.city}
                     onChange={e => setForm(prev => ({ ...prev, city: e.target.value }))}
-                    placeholder="Bedfordview"
+                    placeholder="Suburb or city"
                   />
                 </div>
                 <div>
@@ -1020,7 +989,8 @@ export default function ShopPage() {
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={submitting}
+                  disabled={submitting || readOnly}
+                  title={roTitle}
                   style={{ flex: 2, justifyContent: 'center', fontSize: 14 }}
                 >
                   {submitting ? 'Placing Order...' : `Place Order — ${formatPrice(cartTotal)}`}
@@ -1035,8 +1005,9 @@ export default function ShopPage() {
 }
 
 function CartPanel({
-  cart, cartCount, cartTotal, onUpdateQty, onRemove, onCheckout,
+  cart, cartCount, cartTotal, formatPrice, onUpdateQty, onRemove, onCheckout,
 }: {
+  formatPrice: (cents: number) => string
   cart: CartItem[]
   cartCount: number
   cartTotal: number
@@ -1071,7 +1042,7 @@ function CartPanel({
                 <span className="qty-num">{item.qty}</span>
                 <button className="qty-btn" onClick={() => onUpdateQty(item.productId, item.size, item.qty + 1)}>+</button>
               </div>
-              <span className="cart-item-price">{formatPrice(item.unitPrice * item.qty)}</span>
+              <span className="cart-item-price">{formatPrice(item.unitCents * item.qty)}</span>
             </div>
           ))}
         </div>
