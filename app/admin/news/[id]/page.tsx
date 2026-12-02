@@ -248,7 +248,7 @@ export default function ArticleEditorPage() {
               <button className="btn btn-outline" onClick={() => save('draft')} disabled={saving || uploadingFeatured || readOnly} {...ro}>
                 {saving ? 'Saving…' : uploadingFeatured ? 'Uploading image…' : 'Save Draft'}
               </button>
-              <button className="btn btn-outline" onClick={() => setShowPreview(true)} disabled={saving || uploadingFeatured || readOnly} {...ro}>
+              <button className="btn btn-outline" onClick={() => setShowPreview(true)} disabled={saving || uploadingFeatured}>
                 Preview
               </button>
               <button
@@ -370,7 +370,7 @@ export default function ArticleEditorPage() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={featuredImageUrl} alt={featuredImageAlt} style={{ maxWidth: 320, borderRadius: 8, marginBottom: 10, display: 'block' }} />
             )}
-            <input type="file" accept="image/*" onChange={onPickFeaturedImage} disabled={uploadingFeatured} />
+            <input type="file" accept="image/*" onChange={onPickFeaturedImage} disabled={uploadingFeatured || readOnly} title={readOnly ? READ_ONLY_HINT : undefined} />
             {uploadingFeatured && <div className="save-msg">Uploading…</div>}
             {featuredImageUrl && (
               <input
@@ -386,7 +386,7 @@ export default function ArticleEditorPage() {
 
           <div className="field" style={{ marginTop: 20 }}>
             <label>Content</label>
-            <ArticleEditor value={content} onChange={setContent} />
+            <ArticleEditor value={content} onChange={setContent} readOnly={readOnly} />
           </div>
 
           {saveMsg && <div className="save-msg">{saveMsg}</div>}
