@@ -33,9 +33,9 @@ project; update the **Status** column as items land and note the commit/PR in **
 
 | Project | Scope | Design doc | Status |
 |---------|-------|------------|--------|
-| **P0** | Immediate hygiene (secrets, dependencies) | — | In progress (P0-1 done) |
+| **P0** | Immediate hygiene (secrets, dependencies) | — | In progress (P0-1, P0-3 done) |
 | **P1** | Database foundation: schema, RLS, RPCs, audit log, pgTAP tests | `docs/superpowers/specs/2026-12-01-database-foundation-design.md` · plan: `docs/superpowers/plans/2026-12-01-database-foundation.md` | Done on branch `p1-database-foundation` (commits from `10007f5` to the branch head, including the final-review fixes; not yet merged — app moves in P2) |
-| **P2** | App fixes on the new schema: API routes, scoring correctness, checkout, UX | TBD | Not started |
+| **P2** | App fixes on the new schema: API routes, scoring correctness, checkout, UX | P2a switch-over: `docs/superpowers/specs/2026-12-02-app-schema-switchover-design.md` · plan: `docs/superpowers/plans/2026-12-02-app-schema-switchover.md` | P2a (app switch-over) done on branch `p1-database-foundation` (`baa01a7`..branch head); P2b (scoring engine/outbox) and UX/security hardening open — see **P2a follow-ups** |
 | **P3** | SaaS layer: provisioning, fleet rollouts, de-branding, entitlements, onboarding, demo | TBD | Not started |
 | **P4** | Club ecosystem features: email, POPIA, payments, renewals, ICS, rosters | TBD | Not started |
 
@@ -47,7 +47,7 @@ project; update the **Status** column as items land and note the commit/PR in **
 |----|-----|---|---------|-------|-----|--------|------------|
 | P0-1 | Critical | ✔ | Real `WEBHOOK_SECRET` committed and pushed to GitHub (commit `25976c2`). | `.env.local.example:17` | Replace with placeholder. Treat value as burned: never reuse. If repo is public, consider it public. New deployments generate fresh secrets (P3 provisioning). Add secret scanning (gitleaks pre-commit + GitHub secret scanning). | Done | Secret scrubbed from `.env.local.example` in `10007f5`. The burned value must never be reused; new deployments generate fresh secrets (P3). Secret scanning not yet added. |
 | P0-2 | Critical | ✔ | 37 npm vulnerabilities (1 critical: `next@16.2.6`; high: tiptap/prosemirror, sharp, postcss, undici, ws, nanoid). | `package.json` | `npm audit fix`, bump `next`, re-run tests. Add Dependabot/Renovate + `npm audit --omit=dev` in CI. | Open | |
-| P0-3 | Medium | ✔ | 41 ESLint errors (React 19 hook rules, unescaped entities); typecheck fails in test files (vitest globals). | `components/scorer/ScorerShell.tsx` et al. | Fix or explicitly disable per rule with justification; add `vitest/globals` types; make lint + `tsc --noEmit` CI gates. | Open | |
+| P0-3 | Medium | ✔ | 41 ESLint errors (React 19 hook rules, unescaped entities); typecheck fails in test files (vitest globals). | `components/scorer/ScorerShell.tsx` et al. | Fix or explicitly disable per rule with justification; add `vitest/globals` types; make lint + `tsc --noEmit` CI gates. | Done | `npm run lint` 0 errors and `npx tsc --noEmit` clean (vitest globals typed); both are CI gates in the `lint` job. `eaf14fc`, `2dbd8d1` |
 | P0-4 | Low | | Vitest `environmentMatchGlobs` deprecated; cold first run failed 146 tests with `document is not defined`. | `vitest.config.ts` | Migrate to vitest `projects` or per-file `// @vitest-environment jsdom`. | Open | |
 
 ## P1 — Database foundation
@@ -88,15 +88,15 @@ Most of these are fixed *structurally* by the rebuild; each must have a pgTAP te
 Found during P1 and deferred. P2/P3/P4 items to schedule:
 
 **P2 (app / new migrations)**
-- Migrate the app to the new schema; replace app auth helpers (`getCurrentPlayerServer`, `isAdmin`, hierarchy assumptions) with `my_capabilities()`.
-- Remove or rework `app/api/cron/availability-deadline-reminder`, `app/api/on-selection-announced`, `/api/admin/set-role` and the `vercel.json` crons that reference retired edge functions / reset-demo.
-- Add `award_penalty_runs(match_id, to_side, runs, reason, session_id)` migration: fielding-side penalties (stored as `innings.bonus_runs`) cannot be recorded or counted in stats until it exists.
-- Parameterised admin audit RPC (filters pushed into SQL) when building the audit page; `audit_events` currently full-scans.
+- **Done** (P2a, `baa01a7`..`eaf14fc`) — Migrate the app to the new schema; replace app auth helpers (`getCurrentPlayerServer`, `isAdmin`, hierarchy assumptions) with `my_capabilities()`.
+- **Done** (`eaf14fc`; `vercel.json` is `{}`) — Remove or rework `app/api/cron/availability-deadline-reminder`, `app/api/on-selection-announced`, `/api/admin/set-role` and the `vercel.json` crons that reference retired edge functions / reset-demo.
+- **Done** — `award_penalty_runs(match_id, to_side, runs, reason, session_id)` with per-award rows in `penalty_awards` (anon cannot read the reason); in 4-innings formats it never pre-creates the next innings. `1f967f5`, `db1b3f4`, `001b23f`
+- **Done** — parameterised `list_audit_events` RPC (filters in SQL) behind `/admin/audit` with actor/date filters. `1f967f5`, `00e6a93`, `9b0113b`
 - See **P2 contract** below for the database rules the app must follow.
 - Scorer UI must render last-man-stands lone-batter rows specially; adapt to stats behaviour changes (fifties 50–99, NULL strike rate/nickname, live extras as runs, matchup dismissals = bowler wickets).
 - Whole-innings revalidation in `correct_ball` is ~1.5s for 50 overs; revisit if UX suffers.
 - Svg in `club-assets` bucket: render via `<img>` only.
-- Anon cannot read `innings.opening_striker_id`, `opening_non_striker_id`, `opening_bowler_id` (added in migration 500 after migration 400's anon column grant), so public pages can't show openers before the first ball. Fix: `grant select (opening_striker_id, opening_non_striker_id, opening_bowler_id) on public.innings to anon;` in migration 500, plus a meta-test pinning the anon column sets of `innings` and `ball_events`. Any new column on these tables is anon-invisible until granted.
+- **Done** (`1f967f5`: anon granted the opener columns; public pages read them via `INNINGS_COLUMNS`, `66fb2d3`) — Anon cannot read `innings.opening_striker_id`, `opening_non_striker_id`, `opening_bowler_id` (added in migration 500 after migration 400's anon column grant), so public pages can't show openers before the first ball. Fix: `grant select (opening_striker_id, opening_non_striker_id, opening_bowler_id) on public.innings to anon;` in migration 500, plus a meta-test pinning the anon column sets of `innings` and `ball_events`. Any new column on these tables is anon-invisible until granted.
 - Consider a separate `matches.abandon_reason` column revoked from anon, so `result_text` never carries scorer free text.
 
 **P3 (from P1 final review)**
@@ -111,7 +111,7 @@ Found during P1 and deferred. P2/P3/P4 items to schedule:
 - **Squad pages read `public_players`** (junior display rule; only active, unarchived players). Never join `players` for anon-facing pages; historical names come from `public_player_names` / `public_match_players`.
 - **Dependants need activation**: `add_dependant` creates an inactive junior (max 10 per guardian). It is not on `public_players`, not selectable and not notified until a coach/admin sets `players.is_active = true`; the admin players page needs an "activate" action and a pending-dependants list. Guardians still see and edit their own inactive dependants.
 - **Selection notifications**: `selection_announced` keys are `selection_announced:<match>:<player>:<announced_at µs>:<user>` and coach removals send `selection_removed`; the notifications UI should handle both types.
-- **`award_penalty_runs` follow-up**: fielding-side penalties (stored as `innings.bonus_runs`) cannot be recorded until the `award_penalty_runs(match_id, to_side, runs, reason, session_id)` RPC lands (see P2 list above); the scorer UI must not offer them before then.
+- **`award_penalty_runs` follow-up**: done (`1f967f5`); the scorer's Penalty control uses it.
 
 **P4**
 - Erasure flow must capture the auth email before deleting the auth user and pass it as `subject_email` to `audit.pseudonymise_subject`; free-text fields (notes, notification bodies) are not redacted.
@@ -129,54 +129,83 @@ Found during P1 and deferred. P2/P3/P4 items to schedule:
 - *Stats views:* `fielder2` not credited in fielding stats; opposition bowlers with the same name merge in matchups; partnerships per pair not per wicket; phase boundaries hard-coded for T20; `public_player_names` lists archived players without stats.
 - *Tooling:* `npm run db:test` resets without the seed (tests assume an empty club); run `npm run db:reset` afterwards to restore dev data. CI checks the seed applies in a separate step.
 
+### P2a follow-ups
+
+Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-app-schema-switchover.md`; ledger `.superpowers/sdd/2026-12-02-app-schema-switchover/progress.md`) and deferred.
+
+**P2b (scoring engine / offline outbox)**
+- Engine assumes 10 wickets for all-out; with a short side (fewer than `xi_size` players) the innings should end at players − 1.
+- "Select Bowler" prompt renders behind the end-of-innings dialog on the last ball of an over.
+- Offline queue is a minimal adapter: redesign as an outbox (P2-7). No discard/retry UI for queued balls after a lock loss unless the queue is flagged for attention; queue idles after a failed reconnect revive until the next ball or `online` event.
+- Lock edge cases: flush ↔ revive can cycle when renew fails with a non-`NOT_LOCK_HOLDER` error (add a one-shot flag); a revive landing after unmount leaks the lock for ≤ 2 min; a post-revive `NOT_LOCK_HOLDER` is mislabelled; duplicate browser tabs share the sessionStorage scorer session; `pagehide` release has no keepalive (2-min TTL is the fallback).
+- Annotation re-enqueue race (harmless); flush hooks joined twice by the same caller get duplicate outcomes (dedupe); `resequenceQueue` must only follow `onConflict` and renumbers the oldest innings only; queue cap warning/block untested.
+- Scorers see archived/inactive players and adult `user_id` in the scorer roster (approved for P2a).
+
+**Data layer (`lib/db`)**
+- `PGRST116` multi-row mislabelled `NOT_FOUND`; `unwrap` returns `null` typed as `T`; `getSession` makes two auth calls; browser client singleton lacks a `typeof window` guard; `setAll` ignores the headers argument.
+- Stats filters silently ignored on views lacking the column; `any` cast in `fetchView`; `countWins` unwrap trick; lists silently capped at 100 (`listLiveMatches`, pending counts, claim names, product/membership caps).
+- `23505` detail may surface raw column values to the user; `updatePlayer` maps 0 rows to `NOT_FOUND` where other updates say `FORBIDDEN`; `ordersCsvRows` `to` boundary semantics; `listMyOrders` by `user_id` only.
+- Realtime helpers have no SUBSCRIBED readiness signal (tests wait on UI evidence instead).
+
+**Pages / UX**
+- Hard-coded "BCC" labels remain (dashboard, availability, selection, scorer setup/toss/penalty notices) — not caught by `no-hardcoded-club.test.ts` (it checks "Bedfordview" and "BCC-" only). Use `club_settings.short_name`. (P3-1)
+- Public `/matches/[id]` header does not name the opposition; `list_scorers` shows every scorer without a player profile as "Scorer" (indistinguishable in the handover list).
+- Admin nav can be stale after a soft navigation (`x-pathname` in a shared layout); a shop + coach user at aal1 is sent from the hub to MFA; audit "load more" race and hard-coded table list; deactivated vs never-activated players both shown as pending; invite error detail lost.
+- Article editor text is not locked while read-only (save is disabled); `/live` keeps polling while the tab is hidden; notification bell count does not drop when notifications are read elsewhere; N+1 `getPlayerPrivate` on the family page; availability error shown under "No Player Profile".
+- Contact honeypot field is named `website` (autofill risk); `bowler_over_consistency` splits a mid-over bowler change; upload extension fallback from the file name; `uploadImage` untested; `reportGenerator` label naming.
+
+**Tests / tooling**
+- CRUD tests missing for competition/ground/opponent deletes and the `seasonId` filter; non-owner reliability/membership RLS test; csv row test order-dependent.
+- E2E membership journey assumes a fresh `npm run db:reset` (the seeded player starts without a membership). Locally only one `next dev` can run per checkout — use `E2E_PROD=1` with a build when another dev server is up.
+
 ## P2 — Application fixes (on the new schema)
 
 | ID | Sev | ✔ | Finding | Where | Fix | Status | Resolution |
 |----|-----|---|---------|-------|-----|--------|------------|
-| P2-1 | Critical | ✔ | Scoring lock never acquired/renewed/released — two devices can score one innings. | `lib/scoring-lock.ts` (no callers) | Acquire on mount, heartbeat, release on `pagehide`; read-only mode when not holder; uses P1 `record_ball()`. | Open | |
+| P2-1 | Critical | ✔ | Scoring lock never acquired/renewed/released — two devices can score one innings. | `lib/scoring-lock.ts` (no callers) | Acquire on mount, heartbeat, release on `pagehide`; read-only mode when not holder; uses P1 `record_ball()`. | Done | `components/scorer/useScorerLock.ts`: acquire on mount, ~30s heartbeat, release on `pagehide`, revive a lapsed lock, read-only banner + handover accept; writes via lock-checked `record_ball`; `NOT_LOCK_HOLDER` pauses the queue. `0bf5fde`, `39f8ff1`, `08a403a`, `67321de`; pinned by e2e `scorer/lock-takeover.spec.ts` (`2dbd8d1`) |
 | P2-2 | High | ✔ | Wide/no-ball as first delivery of an over triggers end-of-over strike swap (reproduced). | `lib/cricket/engine.ts:139` | `isEndOfOver = isLegalDelivery(ball) && …`; regression test. | Open | |
 | P2-3 | High | ✔ | Penalty runs counted as legal ball, ball faced, and cause crossing (reproduced). | `engine.ts:17,148` | Exclude `penalty` from legal deliveries/balls faced/physical runs. | Open | |
-| P2-4 | High | ✔ | Order confirmation pages query with session-less anon client → RLS returns nothing → 404 after checkout. | `app/(public)/{shop,membership}/order/[id]/page.tsx:22` | Cookie-bound server client; guest access via signed order token. | Open | |
-| P2-5 | High | ✔ | Contact form fakes success, sends nothing. | `app/contact/page.tsx:26` | Server action → `enquiries` table + email to club; rate limit + honeypot/Turnstile. | Open | |
-| P2-6 | High | ✔ | No password reset flow. | `app/login` | `/forgot-password` + `/reset-password` via Supabase Auth. | Open | |
+| P2-4 | High | ✔ | Order confirmation pages query with session-less anon client → RLS returns nothing → 404 after checkout. | `app/(public)/{shop,membership}/order/[id]/page.tsx:22` | Cookie-bound server client; guest access via signed order token. | Done | Member order pages read with the cookie-bound client; guests get a token page `/order?token=` via `get_order_by_token` (bank details from the RPC). `8854121`; e2e `anon/guest-checkout`, `player/membership-paid-by-shop` (`2dbd8d1`) |
+| P2-5 | High | ✔ | Contact form fakes success, sends nothing. | `app/contact/page.tsx:26` | Server action → `enquiries` table + email to club; rate limit + honeypot/Turnstile. | Done (email → P4) | `/contact` calls `submit_enquiry` (DB rate limit) with a honeypot; admins triage in `/admin/enquiries`. Email to the club waits for the P4 outbox; no Turnstile. `8854121`, `00e6a93`; e2e `anon/contact-enquiry` (`2dbd8d1`) |
+| P2-6 | High | ✔ | No password reset flow. | `app/login` | `/forgot-password` + `/reset-password` via Supabase Auth. | Done | `/forgot-password` → mailed link → `/auth/confirm` (PKCE / token_hash) → `/reset-password`. `f330caf`; e2e `anon/password-reset` via Mailpit (`2dbd8d1`) |
 | P2-7 | High | | Offline queue: failed insert drops ball from UI; no flush on mount/timer; undo doesn't remove queued ball (resurrects); offline undo/correct not queued; upsert can overwrite other device's ball; global max-sequence. | `ScorerShell.tsx:683,715`; `lib/offline/queue.ts` | Redesign queue as an outbox of idempotent commands (client-generated UUID per ball) consumed by `record_ball()`; flush on mount/interval/visibility; dead-letter UI. | Open | |
 | P2-8 | High | | Ball correction cascade can resurrect a dismissed batter. | `engine.ts:173-207` | Stop cascade at dismissal / carry replacement; tests. | Open | |
 | P2-9 | High | | Scorer stuck when no batter available; no all-out < 11; retired-hurt can't return; setup forces ≥ 11. | `ScorerShell.tsx:1519`, `engine.ts:50`, `SetupBccXi.tsx:49` | Configurable XI size + last-man-standing setting; "End innings" always reachable; retired-hurt return. | Open | |
-| P2-10 | High | | Public match page doesn't follow innings 2; no UPDATE handling; no resume backfill; `/live` drops match during innings break. | `app/(public)/matches/[id]`, `app/live` | Subscribe to match/innings, handle UPDATE/DELETE, refetch on `visibilitychange`; live = match status not innings status. | Open | |
-| P2-11 | High | | Client-side ball fetches truncated at PostgREST 1000-row cap → wrong season/career stats. | `app/analytics/page.tsx:69`, `app/stats/[id]` | Aggregate in SQL views/RPCs; never pull raw balls for stats. | Open | |
-| P2-12 | Medium | | Registration: no rate limit/CAPTCHA, auto-confirmed email, enumeration via 409, weak validation. | `app/api/auth/register/route.ts` | Supabase email confirmation; Turnstile; generic responses; zod validation. | Open | |
-| P2-13 | Medium | | Order state machine missing; re-paying extends membership; cancel doesn't revoke; guest orders never create membership; reference race (`count+1`). | `app/api/orders/**` | Moves into P1 RPCs; route becomes thin. Reference from sequence with club prefix. | Open | |
+| P2-10 | High | | Public match page doesn't follow innings 2; no UPDATE handling; no resume backfill; `/live` drops match during innings break. | `app/(public)/matches/[id]`, `app/live` | Subscribe to match/innings, handle UPDATE/DELETE, refetch on `visibilitychange`; live = match status not innings status. | Done | `/matches/[id]` uses `subscribeMatch` (INSERT/UPDATE/DELETE on matches/innings/balls, unique channel per call) + poll + `visibilitychange` refetch and follows the active innings; `/live` selects by match status (`in_progress`/`innings_break`). `83ee3bb`, `66fb2d3`; e2e `anon/live-second-innings` (`2dbd8d1`) |
+| P2-11 | High | | Client-side ball fetches truncated at PostgREST 1000-row cap → wrong season/career stats. | `app/analytics/page.tsx:69`, `app/stats/[id]` | Aggregate in SQL views/RPCs; never pull raw balls for stats. | Done | Career/season/analytics stats come from SQL views (`lib/db/stats.ts`, plus the restored extras views); raw balls are only fetched per match/innings, paged (`getAllMatchBalls`, `getPlayerBattingBalls` for a bounded set of recent matches). `179220c`, `83ee3bb`, `4162828` |
+| P2-12 | Medium | | Registration: no rate limit/CAPTCHA, auto-confirmed email, enumeration via 409, weak validation. | `app/api/auth/register/route.ts` | Supabase email confirmation; Turnstile; generic responses; zod validation. | Done (CAPTCHA → P3) | Custom register API removed; `/register` uses Supabase `signUp` with email confirmation (no session until confirmed) and Supabase Auth's sign-up rate limits; the profile is created after confirmation from `/dashboard`. Turnstile remains a P3 item. `f330caf`, `d14b907`, `eaf14fc`; e2e `anon/register-confirm` (`2dbd8d1`) |
+| P2-13 | Medium | | Order state machine missing; re-paying extends membership; cancel doesn't revoke; guest orders never create membership; reference race (`count+1`). | `app/api/orders/**` | Moves into P1 RPCs; route becomes thin. Reference from sequence with club prefix. | Done | `app/api/orders/**` (except the CSV export) deleted; checkout and lifecycle call the P1 order RPCs (`create_order`, `mark_order_paid`, `fulfil_order`, `cancel_order`, `refund_order`; reference from the club prefix + sequence). `8854121`, `04f415b`, `eaf14fc`; e2e `player/membership-paid-by-shop` (`2dbd8d1`) |
 | P2-14 | Medium | | No CSP header. | `next.config.js` | Nonce-based CSP via middleware; report-only first. | Open | |
-| P2-15 | Medium | | Admin layout admits scorer/coach/shop to every admin page; no per-page gating. | `app/admin/layout.tsx:9` | Per-section capability guard + nav filtered by capability. | Open | |
-| P2-16 | Medium | | Notifications page leaks Realtime channel (cleanup returned from async fn). Similar `cancelled`-not-checked leaks on public match page. | `app/notifications/page.tsx:66-82` | Register cleanup synchronously; abort on unmount. | Open | |
-| P2-17 | Medium | | Homepage "Wins" counts `result_text ILIKE '%won%'` (counts losses). | `app/page.tsx:28` | Structured `result` / `winner_side` column. | Open | |
+| P2-15 | Medium | | Admin layout admits scorer/coach/shop to every admin page; no per-page gating. | `app/admin/layout.tsx:9` | Per-section capability guard + nav filtered by capability. | Done | Per-section capability guard (`lib/auth/sections.ts`, `guardSection` → 404) and capability-filtered admin nav; scorers reach only the match list + scorer, coaches fixtures/selection. `00e6a93`, `9b0113b`, `04f415b`; e2e `admin/sections-gating` (`2dbd8d1`) |
+| P2-16 | Medium | | Notifications page leaks Realtime channel (cleanup returned from async fn). Similar `cancelled`-not-checked leaks on public match page. | `app/notifications/page.tsx:66-82` | Register cleanup synchronously; abort on unmount. | Done | Notifications page registers the Realtime cleanup synchronously and checks `cancelled`; public match page drops superseded fetches. `d14b907`, `83ee3bb` |
+| P2-17 | Medium | | Homepage "Wins" counts `result_text ILIKE '%won%'` (counts losses). | `app/page.tsx:28` | Structured `result` / `winner_side` column. | Done | Wins counted from the structured `matches.result_type = 'win'` (`countWins`). `83ee3bb` |
 | P2-18 | Medium | | Root layout `force-dynamic` disables ISR site-wide. | `app/layout.tsx:7` | Cache club config with tag revalidation; restore ISR. | Open | |
 | P2-19 | Medium | | Scorer mistake recovery: undo hidden while pickers open; stale pending bowler after undo; correction limited to current over and runs/extras only; retirements count as a ball; no confirm on retire hurt/timed out. | `ScorerShell.tsx`, `CorrectBallModal`, `WicketModal.tsx` | Undo always available; full correction modal (dismissal, players); non-delivery events not balls. | Open | |
 | P2-20 | Medium | | Over-end bowler prompt fires on the innings' final ball. | `ScorerShell.tsx:292,1171` | Check natural end first. | Open | |
 | P2-21 | Medium | | No max overs per bowler; consecutive-over rule UI-only. | — | Competition setting + server validation in `record_ball()`. | Open | |
 | P2-22 | Medium | | No-ball + byes/leg-byes not representable; crossing wrong. | engine model | Separate `noball_extra_type` or composite extras model. | Open | |
 | P2-23 | Medium | | Fielding-side penalty (`bonus_runs`) ignored by target/natural end/live/result. | `ScorerShell.tsx:840` | Include in target calculation everywhere. | Open | |
-| P2-24 | Medium | | `validate-ball` edge function dead & divergent. | `supabase/functions/validate-ball` | Delete; validation lives in `record_ball()` + shared TS validator. | Open | |
+| P2-24 | Medium | | `validate-ball` edge function dead & divergent. | `supabase/functions/validate-ball` | Delete; validation lives in `record_ball()` + shared TS validator. | Done | Edge function deleted in P1; ball validation is `record_ball` + the client `lib/cricket/validators.ts`. `10007f5`, `0bf5fde` |
 | P2-25 | Medium | | Hat-trick detection ignores delivery adjacency. | `app/results/[id]/page.tsx:67` | Consecutive legal deliveries by bowler (across overs). | Open | |
-| P2-26 | Medium | | `/live` uses competition overs not match overs; fetches all balls + all match_players every 30s. | `app/live/page.tsx:100` | Use match overs; summary view. | Open | |
-| P2-27 | Low | | Login `next` open-redirect check may be bypassable with tab/newline; middleware drops query string. | `app/login/page.tsx:12` | Parse with `new URL(next, origin)`, require same origin. | Open | |
-| P2-28 | Low | | Auth helper duplicated ~12× with drift; inconsistent 401/403. | `app/api/**` | Single `requireCapability()`; `import 'server-only'` in server clients. | Open | |
-| P2-29 | Low | | Regex `sanitizeHtml` in results page. | `app/results/[id]/page.tsx:695` | Use `lib/content/sanitize.ts` everywhere. | Open | |
-| P2-30 | Low | | CSV export misses `\t`/`\r` formula prefixes; no BOM; may truncate at 1000 rows. | `lib/csv.ts`, `orders/export` | Extend guard; paginate. | Open | |
+| P2-26 | Medium | | `/live` uses competition overs not match overs; fetches all balls + all match_players every 30s. | `app/live/page.tsx:100` | Use match overs; summary view. | Done | `/live` uses the match's own overs and the `live_match_state` view (no per-poll ball/match_players fetch). `83ee3bb` |
+| P2-27 | Low | | Login `next` open-redirect check may be bypassable with tab/newline; middleware drops query string. | `app/login/page.tsx:12` | Parse with `new URL(next, origin)`, require same origin. | Done | `lib/auth/safe-next.ts` (decodes, rejects control chars/backslashes, requires same origin); the proxy keeps the query string in `next`. `f330caf`, `9b0113b` |
+| P2-28 | Low | | Auth helper duplicated ~12× with drift; inconsistent 401/403. | `app/api/**` | Single `requireCapability()`; `import 'server-only'` in server clients. | Done | One `getSession` / `requireCapability` (`lib/db/session.ts`), `server-only` server/admin clients, the service client fenced by ESLint; the duplicated API-route auth helpers were deleted with the routes. `baa01a7`, `eaf14fc` |
+| P2-29 | Low | | Regex `sanitizeHtml` in results page. | `app/results/[id]/page.tsx:695` | Use `lib/content/sanitize.ts` everywhere. | Done | Results page renders match reports through `sanitizeArticleHtml` (`lib/content/sanitize.ts`). `83ee3bb` |
+| P2-30 | Low | | CSV export misses `\t`/`\r` formula prefixes; no BOM; may truncate at 1000 rows. | `lib/csv.ts`, `orders/export` | Extend guard; paginate. | Done | `lib/csv.ts` guards `= + - @ \t \r` prefixes and adds a UTF-8 BOM; `ordersCsvRows` pages through all orders; export dates validated. `3e31dea`, `16de809` |
 | P2-31 | Low | | Scorer tap targets < 44px (extras 36, penalty 28, undo 34); 400ms debounce silently drops taps; no persistent unsynced count / retry. | `ExtrasRow.tsx`, `RunButtons` | 44px min; visible debounce feedback; sync status chip. | Open | |
 | P2-32 | Low | | End-early reason collected but never saved; end/declare/abandon ignore errors. | `ScorerShell.tsx` | Persist; surface errors. | Open | |
 | P2-33 | Low | | Accessibility: low-contrast muted/placeholder text; `outline: none` focus; modals without focus trap; `alert/confirm` dialogs. | `globals.css:211`, admin pages | WCAG 2.2 AA pass; shared accessible Dialog. | Open | |
-| P2-34 | Low | | Navigation: Squad, Gallery, Contact, Junior unlinked; gallery is placeholder tiles. | `components/layout` , `app/gallery` | Nav from config; real gallery (P4) or hide. | Open | |
+| P2-34 | Low | | Navigation: Squad, Gallery, Contact, Junior unlinked; gallery is placeholder tiles. | `components/layout` , `app/gallery` | Nav from config; real gallery (P4) or hide. | Done (gallery → P4) | Squad and Contact added to the main nav (desktop breakpoint raised to 1240px so the signed-in nav fits); junior pages redirect to the category-filtered public pages. Gallery is still a placeholder and stays unlinked until the P4 gallery. `885b10d` |
 | P2-35 | Low | | Very large page files (900–1100 lines) — admin players/availability/orders/products, shop. | `app/admin/**`, `app/(public)/shop` | Split into components as touched. | Open | |
 | P2-36 | Low | | Maiden rule: engine says byes break a maiden; MCC Laws say they don't. | `engine.ts:436` | Align engine + views with Laws; test. | Open | |
 | P2-37 | Low | | DLS is a simplified formula, always sets `is_dls`. | scorer | Label "approximate" or integrate proper resource table; separate "revise target" from DLS. | Open | |
-| P2-38 | Medium | | E2E tests mock Supabase entirely → RLS, API auth, checkout never exercised. | `tests/e2e` | Add integration tier against local Supabase (`supabase start`) for critical flows. | Open | |
+| P2-38 | Medium | | E2E tests mock Supabase entirely → RLS, API auth, checkout never exercised. | `tests/e2e` | Add integration tier against local Supabase (`supabase start`) for critical flows. | Done | Mocked suite deleted; 16 Playwright journeys run against the real seeded local stack (personas via `/login`, fixtures via `lib/db`, Mailpit for auth email), plus the `lib/db` integration tier; CI runs both on `supabase start` + `db reset`. `2dbd8d1` |
 
 ## P3 — SaaS layer
 
 | ID | Sev | Finding / need | Fix | Status | Resolution |
 |----|-----|----------------|-----|--------|------------|
-| P3-1 | High | Hard-coded Bedfordview / "BCC-" references across ~20 files (login, contact, orders, OG images, report generator, CSV). | Every club-specific string from club settings; lint rule / test that greps for "Bedfordview". | Open | |
+| P3-1 | High | Hard-coded Bedfordview / "BCC-" references across ~20 files (login, contact, orders, OG images, report generator, CSV). | Every club-specific string from club settings; lint rule / test that greps for "Bedfordview". | In progress | P2a: club name, colours, contact, bank details and order prefix come from `club_settings`; `lib/__tests__/no-hardcoded-club.test.ts` fails on "Bedfordview"/"BCC-" in `app/`, `components/`, `lib/` (`eaf14fc`). Remaining: hard-coded "BCC" labels (see P2a follow-ups). |
 | P3-2 | High | Provisioning is manual / old script assumes dashboard steps. | `scripts/provision-club` (Supabase Management API + Vercel API): project, secrets, Vault, migrations, first admin, domain. Idempotent. | Open | |
 | P3-3 | High | No fleet rollout of migrations/app updates. | GitHub Action: migrate each club project (from a fleet manifest), staged (canary club first), halt on failure. | Open | |
 | P3-4 | Medium | Entitlements (feature tiers) need operator-only control. | `club_entitlements` (P1) + `hasFeature()` server helper; UI shows upgrade prompt. | Open | |

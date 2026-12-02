@@ -1,6 +1,6 @@
-# Bedfordview Cricket Club — Web App
+# Cricket Club Web App
 
-A full-featured cricket club management platform built with Next.js 15 and Supabase. Covers live scoring, player stats, analytics, team selection, availability tracking, membership, shop, and notifications.
+A full-featured, white-label cricket club management platform built with Next.js 16 and Supabase (club name, colours, contact and bank details come from `club_settings`). Covers live scoring, player stats, analytics, team selection, availability tracking, membership, shop, and notifications.
 
 ---
 
@@ -10,13 +10,14 @@ A full-featured cricket club management platform built with Next.js 15 and Supab
 
 > After deploying, apply the migrations with the Supabase CLI (`supabase db push`). See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide.
 >
-> **Status:** the database was rebuilt in P1 and the app has not yet been migrated to the new schema (P2); expect the app to be broken against it until then.
+> **Status:** database rebuilt in P1, app switched over to it in P2a. Open work: `docs/production-readiness.md`.
 
 ---
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 20+
+- Docker + the Supabase CLI (`npx supabase`, CLI 3.4.0) for the local stack
 - Supabase account (free at supabase.com)
 - Vercel account (free at vercel.com)
 
@@ -30,41 +31,48 @@ A full-featured cricket club management platform built with Next.js 15 and Supab
 npm install
 ```
 
-### 2. Environment variables
+### 2. Start the local database
+
+Migrations in `supabase/migrations/` are managed by the Supabase CLI — never paste them into the SQL Editor.
+
+```bash
+npm run db:start      # local Supabase (Docker); prints the API URL, keys and the Mailpit URL
+npm run db:reset      # apply all migrations + dev seed (supabase/seed.sql; local only)
+```
+
+The seed creates a club, a season, players, a completed and an upcoming match, products and the personas
+`admin@`, `coach@`, `scorer@`, `shop@`, `player@`, `guardian@` `local.test` (password `Password123!`).
+Local sign-up confirmation and password-reset emails are caught by Mailpit (`npx supabase status`).
+
+### 3. Environment variables
 
 ```bash
 cp .env.local.example .env.local
 ```
 
-Fill in:
-- `NEXT_PUBLIC_SUPABASE_URL`
+Fill in from `npx supabase status` (locally) or your hosted project:
+- `NEXT_PUBLIC_SUPABASE_URL` (API URL)
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `NEXT_PUBLIC_SITE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server only)
+- `NEXT_PUBLIC_SITE_URL` (`http://localhost:3000` locally)
 
-### 3. Apply migrations
-
-Migrations in `supabase/migrations/` are managed by the Supabase CLI — never paste them into the SQL Editor.
-
-```bash
-npm run db:start      # local Supabase (Docker)
-npm run db:reset      # apply all migrations + dev seed (supabase/seed.sql; local only)
-supabase link --project-ref <ref> && supabase db push   # remote project
-```
-
-The app has not yet been migrated to the new schema (P2); it is expected to be broken against it until then.
-
-### 4. Grant admin access
-
-The first admin is set up by `private.bootstrap_club(settings, admin_user_id)` (service role). Afterwards an admin grants roles with `select public.grant_role('<auth-user-uuid>', 'coach');` (capabilities: `admin`, `coach`, `scorer`, `shop`). Locally, the seed creates `admin@local.test` (password `Password123!`) and other personas.
-
-### 5. Run locally
+### 4. Run locally
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000
+Open http://localhost:3000 and sign in as one of the seeded personas.
+
+### 5. Roles and remote projects
+
+Roles are independent capabilities (`admin`, `coach`, `scorer`, `shop`; admin implies all). On a new project the
+first admin is set up by `private.bootstrap_club(settings, admin_user_id)` (service role); afterwards admins grant
+roles in **Admin → Accounts** (or `select public.grant_role('<auth-user-uuid>', 'coach');`).
+
+```bash
+supabase link --project-ref <ref> && supabase db push   # apply migrations to a remote project
+```
 
 ### 6. Deploy
 
@@ -80,8 +88,9 @@ Add the same environment variables in the Vercel dashboard.
 
 ### Scoring
 - **Club mode** — streamlined ball-by-ball scoring, no extra input required
-- **Professional mode** — post-ball annotation panel (wagon wheel, pitch map, shot type, bowling type, quality ratings) with full offline support via IndexedDB queue
-- Scoring lock — only one session can score at a time; HandoverModal transfers control without losing state
+- **Professional mode** — post-ball annotation panel (wagon wheel, pitch map, shot type, bowling type, quality ratings)
+- Offline scoring — balls queue in IndexedDB and replay through the idempotent `record_ball` RPC when back online
+- Server-enforced scoring lock — one session scores at a time; others watch read-only; handover between scorers
 - Free hit, DLS, penalty runs, no-ball/wide crossing logic, undo
 - Pre-populated XI from coach selections
 
@@ -101,7 +110,7 @@ Add the same environment variables in the Vercel dashboard.
 - News articles
 
 ### Public pages
-- Live scores (`/live`) — polls every 30s
+- Live scores (`/live`) — polls every 30s, follows innings breaks and chases
 - Real-time scorecard (`/matches/[id]`) — Supabase Realtime + polling fallback
 - Fixtures, results, full scorecards, squad, junior section equivalents
 - Career stats tables and individual player profiles
@@ -111,12 +120,26 @@ Add the same environment variables in the Vercel dashboard.
 ## Commands
 
 ```bash
-npm run dev          # Dev server at http://localhost:3000
-npm run build        # Production build
-npm run lint         # ESLint
-npm test             # Unit tests (vitest)
-npm run test:e2e     # Playwright e2e tests
+npm run dev                  # Dev server at http://localhost:3000
+npm run build && npm start   # Production build + serve
+npm run lint                 # ESLint
+npx tsc --noEmit             # Typecheck
 ```
+
+### Tests
+
+| Tier | Command | Needs |
+|------|---------|-------|
+| Unit (vitest) | `npx vitest run` (`npm test` = watch) | nothing |
+| Integration (`lib/db` against the database) | `npm run db:reset && npm run test:integration` | local Supabase |
+| E2E journeys (Playwright, no mocks) | `npm run db:reset && npx playwright test` | local Supabase + Chromium (`npx playwright install chromium`) |
+| Database (pgTAP) | `npm run db:test && npm run db:reset` | local Supabase |
+
+E2E starts the app on port 3100 (`next dev`; with `E2E_PROD=1` or in CI it serves `npm run build` output) and signs
+in the seeded personas through the real login page. Only one `next dev` can run per checkout — if one is already
+running, use `npm run build && E2E_PROD=1 npx playwright test`. CI (`.github/workflows/ci.yml`) runs unit, lint +
+typecheck, integration and e2e (the last two against a fresh `supabase start` + `db reset`); `db.yml` runs pgTAP,
+schema lint and the types drift check.
 
 ---
 
@@ -124,10 +147,11 @@ npm run test:e2e     # Playwright e2e tests
 
 ```
 app/
-  admin/              ← Scorer, match management, player admin, settings
+  admin/              ← Capability-gated admin sections, scorer
   analytics/          ← Match analytics + overview charts
   stats/[id]/         ← Individual player stats (5 tabs including Matchups + Advanced)
-  matches/[id]/       ← Real-time public scorecard
+  (public)/           ← matches/[id] real-time scorecard, news, shop, membership
+  dashboard/          ← Member hub, family (dependants), squad approvals
   live/               ← Live scores list
   results/[id]/       ← Full match scorecard
   junior/             ← Junior section fixtures/results/stats
@@ -136,13 +160,19 @@ components/
   scorer/             ← ScorerShell + all scoring sub-components
   scorer/professional/← Annotation panel, wagon wheel, pitch map, shot/bowling pickers
   analytics/charts/   ← SVG chart components (run rate, wagon wheel, heatmap, etc.)
-  layout/             ← SessionGuard, nav, notification bell
+  layout/             ← SessionProvider (session, club, read-only state), nav, notification bell
 
 lib/
   cricket/            ← engine, validators, phases, types, commentary, DLS
-  offline/queue.ts    ← Dexie IndexedDB queue + annotation queuing
-  scoring-lock.ts     ← Optimistic scoring lock
+  db/                 ← Typed data layer (the only place that queries Supabase), DbError + messages, session
+  supabase/           ← browser / server / admin (service role) clients
+  auth/               ← admin sections + guards, safe redirects, MFA helpers
+  offline/queue.ts    ← IndexedDB ball queue replayed through record_ball
   stats/              ← Formatters and TypeScript types for stats views
+
+tests/
+  integration/        ← lib/db against the local stack (vitest.integration.config.ts)
+  e2e/                ← Playwright journeys (auth.setup.ts, anon/, <persona>/, helpers/)
 
 supabase/
   migrations/         ← domain-ordered migrations (applied by `supabase db push` / `db reset`)

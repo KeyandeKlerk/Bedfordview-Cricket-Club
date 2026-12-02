@@ -4,32 +4,40 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Bedfordview Cricket Club (BCC) web app — a Next.js 15 + Supabase platform for managing cricket matches, live scoring, player stats, club membership, availability tracking, team selection, and notifications.
+Cricket club web app (club-generic, white-label: club name/colours/contact come from `club_settings`) — a Next.js 16 + Supabase platform for managing matches, live scoring, player stats, club membership, availability tracking, team selection, shop and notifications.
 
 ## Commands
 
 ```bash
-npm install        # Install dependencies
-npm run dev        # Start dev server at http://localhost:3000
-npm run build      # Production build
-npm run start      # Start production server
-npm run lint       # Run ESLint
-npm test           # Run all unit tests (vitest)
-npx vitest run lib/cricket/__tests__/engine.test.ts   # Run a single test file
-npm run test:e2e          # Run Playwright e2e tests (headless)
-npm run test:e2e:ui       # Run Playwright e2e tests with UI
-npm run test:e2e:report   # Show last Playwright report
+npm install               # Install dependencies
+npm run dev               # Dev server at http://localhost:3000
+npm run build             # Production build
+npm run start             # Serve the production build
+npm run lint              # ESLint (0 errors expected; CI gate)
+npx tsc --noEmit          # Typecheck (CI gate)
 ```
+
+### Test tiers
+```bash
+npx vitest run                                        # Unit (vitest project "unit"; no database). `npm test` = watch mode
+npx vitest run lib/cricket/__tests__/engine.test.ts   # One unit test file
+npm run db:reset && npm run test:integration          # Integration: tests/integration/*.test.ts, lib/db against the local stack (serial)
+npm run db:reset && npx playwright test               # E2E journeys against the REAL seeded local stack (no mocks)
+npm run test:e2e:ui / test:e2e:report                 # Playwright UI / last HTML report
+npm run db:test && npm run db:reset                   # pgTAP (resets WITHOUT seed), then restore the dev seed
+```
+- **Integration** (`vitest.integration.config.ts`) signs in as seeded personas via `tests/integration/helpers.ts` (`signInAs`, `anonDb`, `serviceDb`, `loadAdminEnv` — always the local stack from `supabase status`).
+- **E2E** (`playwright.config.ts`) serves the app on **port 3100** (`next dev` locally; `npm run start` when `CI` or `E2E_PROD=1` — run `npm run build` first) with env from `supabase status`, and reuses a healthy server already on :3100 outside CI. Only one `next dev` may run per checkout: if another is running, use `npm run build && E2E_PROD=1 npx playwright test`. `auth.setup.ts` signs every persona in through `/login` and saves `tests/e2e/.auth/<persona>.json` (gitignored); project `anon` runs `tests/e2e/anon/**`, each persona project runs `tests/e2e/<persona>/**` with that storageState (journeys open extra contexts via `authFile(persona)`; pass `ANON_STATE` for an anonymous context — `browser.newContext()` otherwise inherits the project's session). The suite is serial (`workers: 1`); mutating specs create fresh fixtures through `lib/db` (`tests/e2e/helpers/{db,cricket}.ts`), never mutate seeded rows, and restore any `club_settings` / `club_entitlements` they change. Auth emails go to the stack's Mailpit (`tests/e2e/helpers/mail.ts`). Wait on UI evidence, never fixed sleeps; the scorer's 400ms tap debounce is cleared with Playwright's clock (`tests/e2e/helpers/scorer-ui.ts`).
 
 ## Environment Setup
 
-Copy `.env.local.example` to `.env.local` and fill in:
+Copy `.env.local.example` to `.env.local` and fill in (locally: values from `npx supabase status`):
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` (server-side only)
-- `NEXT_PUBLIC_SITE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side only; read only by `lib/supabase/admin.ts`)
+- `NEXT_PUBLIC_SITE_URL` (e.g. `http://localhost:3000`; used for invite / reset links)
 
-> **Status:** the database was rebuilt from scratch in P1 (branch `p1-database-foundation`). The Next.js app has **not yet been migrated** to the new schema — it is expected to be broken against it until P2. Treat the sections below as the target data model; app code still references the retired one.
+Local auth redirects for `http://localhost:3000` and `:3100` (e2e) are allow-listed in `supabase/config.jsonc`; confirmation and reset emails land in Mailpit (URL from `npx supabase status`).
 
 ### Database workflow (Supabase CLI)
 Config is `supabase/config.jsonc` (CLI 3.4.0). Migrations are CLI-managed, never run by hand in the SQL Editor.
@@ -52,6 +60,7 @@ Migrations (`supabase/migrations/`, one per domain, in order):
 - `…000800_content_comms` — articles, notifications, enquiries, storage buckets
 - `…000900_audit` — append-only trigger-based audit log
 - `…001000_stats_views` — security-invoker stats and scorecard views
+- P2a app switch-over (`20261202…`): `000100_app_switchover` (`create_my_player`, `award_penalty_runs` + `penalty_awards`, `list_audit_events`, anon opener columns), `000200_stats_extras` (over scoring, wicket breakdown, over consistency, fielding impact views), `000300_club_contact` (`club_settings.address`, `social_links`), `000400_article_meta` (`cover_image_alt`, `meta_description`), `000500_scoring_extras` (`revise_innings`, `list_scorers`, `my_pending_handover`, scorer read of players)
 
 `supabase/seed.sql` is local/dev only (never used by provisioning). It creates confirmed users `admin@`, `coach@`, `scorer@`, `shop@`, `player@`, `guardian@` `local.test` (password `Password123!`), 14 players (2 juniors), a season, competition, ground, two opponents, one completed match scored through the real RPCs, one upcoming fixture with an open availability window, and two products.
 
@@ -67,34 +76,35 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 
 ## Architecture
 
-**Stack:** Next.js 15 App Router, React 19, TypeScript, Supabase (PostgreSQL + Auth + Realtime)
+**Stack:** Next.js 16 App Router (Turbopack), React 19, TypeScript, Supabase (PostgreSQL + Auth + Realtime + Storage)
 
-**Key lib files:**
-- `lib/supabase/client.ts` — browser Supabase client
-- `lib/supabase/server.ts` — server/service role client
-- `lib/supabase/realtime.ts` — typed Realtime channel helpers
-- `lib/cricket/types.ts` — BallEvent, MatchPlayer, InningsState, Role etc.
-- `lib/cricket/engine.ts` — computeInningsState, computeStrikeAfterBall, totalBallRuns, bowlerRuns
-- `lib/cricket/validators.ts` — validateBall (client-side; the authoritative validation is `record_ball`)
-- `lib/cricket/phases.ts` — detectPhase (scorer UI state machine)
-- `lib/cricket/commentary.ts` — ball-by-ball commentary generator
-- `lib/cricket/reportGenerator.ts` — match report text generation
-- `lib/offline/queue.ts` — Dexie IndexedDB queue (v2 schema: `balls` + `pendingAnnotations`) with memory fallback; exports `queueAnnotation`, `flushAnnotations`, `mergeAnnotationIntoBallQueue`
-- `lib/cricket/partnerships.ts` — `computePartnerships` extracted from results page, shared with analytics
-- `lib/scoring-lock.ts` — optimistic lock for multi-scorer concurrency (acquireLock, renewLock, releaseLock, initiateHandover, acceptHandover)
-- `lib/stats/formatters.ts` — shared stat formatters: overs(), fmt(), bestFigures(), formatDate()
-- `lib/stats/types.ts` — TypeScript types for stats views
-- `lib/supabase.ts` — legacy compat re-exports (Player type, isAdmin, isScorer, getCurrentPlayer)
-- `lib/supabase-server.ts` — `getCurrentPlayerServer()` — fetches user + linked player + highest-privilege role
-- `lib/queries.ts` — legacy query helpers normalising new schema to old shape
+**Supabase clients (`lib/supabase/`):**
+- `browser.ts` — `createBrowserDb()` for client components (also the anon RPCs `create_order` guest, `get_order_by_token`, `submit_enquiry`, so rate limits key on the visitor's IP)
+- `server.ts` — `createServerDb()` cookie-bound client for server components, layouts and route handlers (`server-only`)
+- `admin.ts` — `createAdminDb()` service-role client; **only** imported by `lib/db/admin/*` (ESLint `no-restricted-imports` enforces it)
 
-**Data flow:** Server components use `async/await` Supabase queries directly; client components use Supabase client in `useEffect`. Public pages use ISR (`revalidate: 60–300`). API routes exist for privileged server-side operations that require the service role key (role assignment, player creation, order management).
+**Data layer (`lib/db/`) — the only place that builds Supabase queries.** Pages/components call typed per-domain functions that take a `Db` client:
+- `club.ts` (settings, entitlements/`hasFeature`, seasons, competitions, grounds, opponents) · `people.ts` (squad via `public_players`, players admin, `player_private`, `createMyPlayer`, dependants, claims, consents, roles) · `cricket.ts` (fixtures/results, scorecards, live matches, balls, `subscribeMatch`) · `stats.ts` (stats/analytics views) · `availability.ts` (windows, responses, selection, reliability, membership status) · `commerce.ts` (products, orders + lifecycle RPCs, memberships, CSV rows) · `content.ts` (articles, notifications + `subscribeNotifications`, enquiries, image upload) · `scoring.ts` (lock, setup, `recordBall`, undo/correct, revise, end/complete, handover, `getScorerSessionId`) · `audit.ts` (`list_audit_events`) · `admin/accounts.ts` (service role: list/invite/delete accounts)
+- `errors.ts` — `DbError` with a `DbErrorCode` per P1 error code (+ `UNKNOWN`, `IN_USE`); `toDbError`, `unwrap`, `isDbError`, `userMessage(code)`. **All user-facing error copy lives here.**
+- `paging.ts` — every list paginates with `.range()` (`PAGE_SIZE` 100; per-match lists larger)
+- `session.ts` — `getSession(db)` → `{ userId, email, capabilities, playerId, dependantIds }`; `hasCapability`, `requireCapability`, `listMyRoles` (raw roles, for MFA)
+- `action-result.ts` — `ActionResult` / `actionFailure` for server actions
+- Anon reads of `club_settings`, `innings`, `ball_events` list columns explicitly (column-level grants: `select('*')` is 42501). Public names only via `public_players` / `public_match_players` / `public_player_names`.
 
-**Auth & roles:** Supabase Auth (email/password). Independent capabilities `admin`, `coach`, `scorer`, `shop` (no hierarchy; admin implies all) stored in `user_roles`; DB helpers `private.has_capability()` / `public.my_capabilities()` always use `auth.uid()`. `getCurrentPlayerServer()` and other app auth helpers still assume the old hierarchy until P2.
+**Session & capabilities in the UI:** the root layout loads the session + club settings + club status server-side and mounts `components/layout/SessionProvider.tsx` → `useSession()`, `useClub()` (name, colours, contact), `useClubStatus()` (`readOnly` when the club is `suspended`; every write control is disabled with `READ_ONLY_HINT`; `ClubStatusBanner` shows the banner). Admin sections are defined in `lib/auth/sections.ts` (`ADMIN_SECTIONS`, `navSectionsFor`, `canAccessPath`, `mfaRedirectNeeded`); each section layout calls `guardSection(key)` from `lib/auth/guard.ts` (404 when not permitted). `lib/auth/safe-next.ts` validates `?next=` redirects.
 
-**Middleware (`middleware.ts`):** Runs on all non-static routes. Calls `supabase.auth.getUser()` to refresh expired sessions and write updated cookies. Also redirects unauthenticated users away from protected prefixes (`/admin`, `/dashboard`, `/availability`, `/selection`, `/notifications`) to `/login?next=<path>`. **Critical:** must pass Supabase's original cookie options unchanged — do NOT force `httpOnly: true` or the browser Supabase client cannot read auth cookies, breaking client-side auth state.
+**Other key lib files:**
+- `lib/cricket/types.ts` — BallEvent, MatchPlayer, InningsState etc. · `engine.ts` — computeInningsState, computeStrikeAfterBall, totalBallRuns, bowlerRuns · `validators.ts` — validateBall (client-side; authoritative validation is `record_ball`) · `phases.ts` — detectPhase · `commentary.ts` — ball text from structured fields (anon never reads `commentary`) · `reportGenerator.ts` · `partnerships.ts` · `dls.ts`
+- `lib/offline/queue.ts` — offline ball queue (Dexie IndexedDB, memory fallback): `enqueueBall`, `flushQueue(db, matchId, sessionId, hooks)` (replays `record_ball`, idempotent on ball id; hooks `onRecorded` / `onConflict` / `onLockLost` / `onError`; pauses on `NOT_LOCK_HOLDER`), `pendingCount`, `listQueued`, `resequenceQueue` (only after `onConflict`), `clearQueue`. Annotations travel in the ball payload; annotating a ball that already synced uses `correctBall` (online only).
+- `lib/club-status.ts` (banner + read-only state), `lib/club-colour.ts`, `lib/csv.ts` (formula-injection guard + BOM), `lib/content/sanitize.ts`, `lib/stats/formatters.ts`, `lib/stats/types.ts`
 
-**SessionGuard (`components/layout/SessionGuard.tsx`):** Client component mounted in admin and dashboard layouts. Validates the session against the Supabase server on mount (`getUser()`) and watches for `SIGNED_OUT` events — redirects to `/login` if either fires. Catches the split-session edge case where the server cookie is valid but the browser JWT has expired.
+**Data flow:** Server components (`force-dynamic`) read through `lib/db` with `createServerDb()`; client components use `createBrowserDb()` + `lib/db` in effects. Writes are RPCs (or column-granted table writes) from the browser client under the user's session; the only API route is `GET /api/orders/export` (CSV, shop/admin). Privileged account admin runs in server actions through `lib/db/admin/accounts.ts`.
+
+**Auth & roles:** Supabase Auth (email/password, email confirmation on; `/auth/confirm` handles PKCE `code` and `token_hash` links for sign-up and recovery; `/forgot-password` → `/reset-password`). Independent capabilities `admin`, `coach`, `scorer`, `shop` (no hierarchy; admin implies all) from `my_capabilities()`. New adults create an inactive player profile from `/dashboard` (`create_my_player`) that a coach/admin activates; guardians add children on `/dashboard/family`. Admin TOTP MFA screen at `/admin/mfa` (enforced only when `club_settings.require_admin_mfa`).
+
+**Proxy (`proxy.ts`, Next 16's middleware):** Runs on all non-static routes. Refreshes the session cookie (`getUser()`), sets `x-pathname` for server layouts, and redirects anon users away from protected prefixes (`/admin`, `/dashboard`, `/availability`, `/selection`, `/notifications`, `/claim-profile`) to `/login?next=<path>`. **Critical:** pass Supabase's cookie options unchanged — do NOT force `httpOnly: true`. There is no auth bypass.
+
+**SessionGuard (`components/layout/SessionGuard.tsx`):** Client component mounted in admin and dashboard layouts. Validates the session on mount and redirects to `/login` on `SIGNED_OUT`.
 
 **Database tables (`public`, all RLS-enabled, FKs indexed, audited):**
 - Club: `club_settings` (branding, bank details, order prefix, junior display, MFA/membership flags), `club_entitlements` (plan, features, billing status — writable by `service_role` only)
@@ -108,9 +118,9 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 **Write model:** clients do not write cricket, order, claim, availability or selection state directly. They call `public` RPCs (SECURITY INVOKER wrappers over SECURITY DEFINER functions in `private`) which re-check identity/capability, billing state and entitlements. Errors are `P0001` with the code in the message (`NOT_AUTHENTICATED`, `FORBIDDEN`, `CLUB_SUSPENDED`, `FEATURE_DISABLED`, `RATE_LIMITED`, `NOT_FOUND`, `INVALID_INPUT`, `LAST_ADMIN`, `INVALID_TRANSITION`, `DEADLINE_PASSED`, `NOT_LOCK_HOLDER`, `LOCK_HELD`, `SEQUENCE_CONFLICT`, `INNINGS_NOT_IN_PROGRESS`, `INVALID_BALL`, `MATCH_STARTED`, `MATCH_COMPLETED`, `MEMBERSHIP_REQUIRED`, `CLAIM_EXISTS`). A `suspended` club is read-only except `mark_notifications_read`, consent withdrawal and auth.
 
 **Public RPCs:**
-- Roles/club: `grant_role`, `revoke_role`, `my_capabilities`
-- People: `update_my_player_private`, `add_dependant`, `give_consent`, `withdraw_consent`, `submit_claim`, `cancel_claim`, `review_claim`, `invite_dependant_claim`
-- Scoring: `acquire_scoring_lock`, `renew_scoring_lock`, `release_scoring_lock`, `request_handover`, `accept_handover`, `start_match`, `amend_match_setup`, `start_innings`, `record_ball`, `undo_last_ball`, `correct_ball`, `end_innings`, `declare_innings`, `complete_match`, `abandon_match`
+- Roles/club: `grant_role`, `revoke_role`, `my_capabilities`, `list_audit_events` (admin)
+- People: `update_my_player_private`, `add_dependant`, `give_consent`, `withdraw_consent`, `submit_claim`, `cancel_claim`, `review_claim`, `invite_dependant_claim`, `create_my_player` (adult self-profile, inactive until approved)
+- Scoring: `acquire_scoring_lock`, `renew_scoring_lock`, `release_scoring_lock`, `request_handover`, `accept_handover`, `start_match`, `amend_match_setup`, `start_innings`, `record_ball`, `undo_last_ball`, `correct_ball`, `end_innings`, `declare_innings`, `complete_match`, `abandon_match`, `award_penalty_runs`, `revise_innings`, `list_scorers`, `my_pending_handover`
 - Availability/selection: `submit_availability`, `save_selection`, `announce_selection`, `confirm_selection`, `withdraw_selection`
 - Commerce: `create_order`, `get_order_by_token` (guest lookup; returns NULL for unknown tokens), `mark_order_paid`, `fulfil_order`, `cancel_order`, `refund_order`
 - Comms: `submit_enquiry`, `mark_notifications_read`
@@ -126,7 +136,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 
 ## Identity Bridge (players ↔ auth.users)
 
-`players.user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL` links cricket identities to login accounts. Players claim their profile via `/admin/profile/claim`. Until claimed, `player_id` is null in session data. The scorer, availability, and selection pages all work without a claim — claiming just unlocks personal dashboards.
+`players.user_id` links cricket identities to login accounts. A member either creates a profile (`/dashboard` → pending until a coach/admin activates it on `/dashboard/players` or `/admin/players`) or claims an existing one on `/claim-profile` (`submit_claim`; reviewed in `/admin/users`). Guardians manage children on `/dashboard/family` (`add_dependant` → pending activation; `invite_dependant_claim` lets an older child claim their own login).
 
 ## Styling
 
@@ -137,71 +147,41 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 ## Routes
 
 ### Public
-- `/` — Homepage with hero, upcoming fixtures preview, results preview, CTA
-- `/fixtures` — Upcoming matches grouped by month
-- `/results` — Completed matches list
-- `/results/[id]` — Full match scorecard (innings, batting, bowling, FoW)
-- `/stats` — Career batting and bowling tables
-- `/stats/[id]` — Individual player career stats (5 tabs: Batting, Bowling, Fielding, Matchups, Advanced)
-- `/squad` — Player grid
-- `/live` — **Live scores page** — polls every 30s, queries `innings.status = 'in_progress'` (not `matches.status`), shows score and chasing target
-- `/matches/[id]` — Real-time public scorecard (Supabase Realtime + polling fallback)
-- `/(public)/news` — Club news articles
-- `/(public)/membership` — Membership purchase
-- `/(public)/shop` — Club shop
-- `/gallery`, `/contact` — Static content pages
-- `/junior/fixtures`, `/junior/results`, `/junior/stats` — Junior section equivalents
-- `/analytics` — Season analytics overview: run rate, phase breakdown, partnerships, match links
-- `/analytics/match/[id]` — Full match analytics: run rate chart, fall of wickets, required rate, phase breakdown, Tier 2 professional charts (wagon wheel, pitch map, shot type, quality)
-- `/login`, `/register` — Auth pages
+- `/` — Homepage (fixtures/results preview, season wins from structured `result_type`)
+- `/fixtures` (`?category=junior`), `/results`, `/results/[id]` — scorecard, FoW, match report article
+- `/matches/[id]` — real-time public scorecard (Realtime `subscribeMatch` + poll + `visibilitychange` refetch; follows the active innings)
+- `/live` — live matches by match status (`in_progress`/`innings_break`), 30s poll, chase target from the server
+- `/stats`, `/stats/[id]`, `/players/[id]`, `/records`, `/squad` (`public_players`)
+- `/analytics`, `/analytics/match/[id]` — gated by the `analytics` entitlement
+- `/news`, `/news/[slug]` — articles (cover alt + meta description)
+- `/shop` (products + memberships; `/membership` redirects here), `/shop/order/[id]`, `/membership/order/[id]` (member orders), `/order?token=` (guest order via `get_order_by_token`, shows EFT bank details)
+- `/contact` (`submit_enquiry`; honeypot), `/gallery`
+- `/junior/*` → redirect to the category-filtered public pages
+- `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/confirm`
 
-### Admin (require scorer/admin/coach/shop role — enforced in `app/admin/layout.tsx`)
-- `/admin/matches` — Match list with Score/View/Delete actions
-- `/admin/matches/new` — Create fixture
-- `/admin/matches/[id]/score` — **Scorer interface** (ScorerShell) — pre-populated from coach selections; supports club and professional scoring modes
-- `/admin/matches/[id]/select` — **Coach XI selection** — filter by competitions.category, override modal for unavailable players
-- `/admin/players` — Player management
-- `/admin/seasons` — Season management
-- `/admin/users` — User role assignment
-- `/admin/opponents` — Opposition clubs
-- `/admin/competitions` — Leagues & cups
-- `/admin/availability` — Availability windows list + create
-- `/admin/availability/[id]` — Window detail: player responses + linked matches with "Select XI →" per match
-- `/admin/news` — News article management
-- `/admin/orders` — Order management
-- `/admin/products` — Shop product management
-- `/admin/profile/claim` — Link auth account to player record
+### Admin (`app/admin/layout.tsx` + per-section `guardSection`; nav filtered by capability)
+- admin: `/admin/users` (accounts, roles, claim approvals), `/admin/settings`, `/admin/setup`, `/admin/seasons`, `/admin/grounds`, `/admin/opponents`, `/admin/news`, `/admin/audit`, `/admin/enquiries`
+- coach: `/admin/competitions`, `/admin/players`, `/admin/availability`, `/admin/availability/[id]`, `/admin/matches/new`, `/admin/matches/[id]/select`
+- scorer: `/admin/matches` (list), `/admin/matches/[id]/score` (ScorerShell)
+- shop: `/admin/orders` (lifecycle + CSV export), `/admin/products`
+- any signed-in user with a capability: `/admin` hub, `/admin/mfa`
 
-### Player-facing
-- `/availability/[windowId]` — 2-tap availability submission (available / tentative / unavailable + optional note)
-- `/selection/[matchId]` — 1-tap selection confirmation, team list, withdraw flow
-- `/notifications` — Full notification feed with mark-read and real-time updates
-
-### Dashboard
-- `/dashboard` — Member hub: live match, upcoming fixtures, recent results, admin panel, profile
+### Member
+- `/dashboard` — hub (create profile card, live match, fixtures, membership), `/dashboard/family`, `/dashboard/players` (coach/admin squad + approvals)
+- `/availability/[windowId]`, `/selection/[matchId]`, `/notifications`, `/claim-profile`
 
 ### Redirects
-- `/match/[id]/live` → `/matches/[id]`
-- `/match/[id]/score` → `/admin/matches/[id]/score`
+- `/match/[id]/live` → `/matches/[id]`; `/match/[id]/score` → `/admin/matches/[id]/score`; `/admin/profile/claim` → `/claim-profile`
 
 ### Notification Bell
-`components/NotificationBell.tsx` — fixed top-right on admin pages. Subscribes to `notifications` table via Realtime. Links to `/notifications`.
+`components/layout/NotificationBell.tsx` — keyed on the auth user id; `subscribeNotifications` Realtime + unread count.
 
 ### API Routes
-All require a Bearer token + admin role check (except `/api/auth/register`):
-- `POST /api/admin/set-role` — assign scorer/admin role; legacy — replaced by `grant_role` / `revoke_role` and the trigger-based audit log (P2)
-- `POST /api/admin/create-player` — create a new player record
-- `POST /api/auth/register` — public registration
-- `GET /api/match-report/[id]` — generate text match report
-- `GET/POST /api/orders` — order creation and listing
-- `POST /api/orders/[id]/confirm` — confirm an order
-- `GET /api/orders/export` — CSV export of orders
-- `GET/PUT/DELETE /api/products/[id]` — product management
-- `POST /api/on-selection-announced` — legacy proxy to a retired edge function (remove in P2)
+- `GET /api/orders/export?from&to` — orders CSV (shop/admin; dates validated). Everything else is RPCs from the browser or server actions.
 
 ## Edge Functions
 
-**All retired.** `supabase/functions/` is empty. Notifications are created in the database (`private.notify`, with `idempotency_key` in the format `{type}:{entity_id}:{user_id}` to prevent duplicates; selection keys also carry the announcement version) by triggers/RPCs (availability window created, selection announced or removed, match completed) and pg_cron jobs. Order-paid membership activation happens inside `mark_order_paid`; ball validation lives in `record_ball`. There is no outbox/email delivery yet (planned for P4). App routes under `app/api/*` that proxy to the retired functions are P2 work.
+**All retired.** `supabase/functions/` is empty. Notifications are created in the database (`private.notify`, with `idempotency_key` in the format `{type}:{entity_id}:{user_id}` to prevent duplicates; selection keys also carry the announcement version) by triggers/RPCs (availability window created, selection announced or removed, match completed) and pg_cron jobs. Order-paid membership activation happens inside `mark_order_paid`; ball validation lives in `record_ball`. There is no outbox/email delivery yet (planned for P4).
 
 ## Professional Scoring Mode
 
@@ -219,22 +199,16 @@ Matches have a `scoring_mode` column (`'club' | 'professional'`). Set per match 
 
 **End-of-over:** in professional mode the change-bowler prompt is deferred until after the annotation panel is dismissed (via `changeBowlerPending` flag).
 
-**Offline annotation safety:**
-- Ball still in Dexie queue → annotation merged directly into the queued ball row
-- Ball already synced, scorer offline → annotation stored in `pendingAnnotations` Dexie table, flushed after connectivity restored (called at end of `flushQueue()`)
+**Offline annotation safety:** the annotation rides in the queued ball's payload while the ball is still in the offline queue; once the ball has reached the server the annotation is applied with `correct_ball` (online only).
 
 ## Scorer Shell (`components/scorer/ScorerShell.tsx`)
 
 Phase state machine driven by `lib/cricket/phases.ts`:
 `setup_bcc_xi` → `setup_opp_xi` → `captain_keeper` → `toss` → `select_openers` → `scoring` → `innings_break` → `match_complete`
 
-**Pre-population from selections:** If coach has selected an XI via `/admin/matches/[id]/select`, the scorer page loads `selections` first and pre-checks those 11 players. Falls back to full active player list for legacy matches with no selections.
+**Pre-population from selections:** if the coach selected an XI via `/admin/matches/[id]/select`, the scorer page pre-checks those players; otherwise the active roster. XI size comes from the match (2–15); a short side is allowed.
 
-**Critical:** When "Start Scoring" is clicked for innings 1, the scorer:
-1. Creates `innings` row with `status = 'in_progress'`
-2. Updates `matches.status = 'in_progress'` (required for live page)
-
-In the new model setup and scoring go through RPCs (`start_match`, `start_innings`, `record_ball`, …) and require the `scorer` capability plus the scoring lock; direct table writes are not granted.
+**Setup and scoring go through RPCs** (`start_match` with both XIs + toss, `amend_match_setup` before the first ball, `start_innings`, `record_ball`, `end_innings`, `complete_match`, `revise_innings` for DLS/overs) under the `scorer` capability and the scoring lock. The lock lifecycle lives in `components/scorer/useScorerLock.ts`: acquire on mount, heartbeat (~30s), release on `pagehide`, revive a lapsed lock, read-only `lock-banner` when another session holds it (with "Accept handover" when one is offered via `my_pending_handover`). A refused write (`NOT_LOCK_HOLDER`) pauses the offline queue and drops to read-only (no retry loop). The `sync-chip` shows unsynced balls (retry/discard when attention is needed).
 
 **Scoring lock (server-enforced):** one session per match, held in `private.scoring_sessions` (not on `matches`). `acquire_scoring_lock(match_id, session_id)` uses `auth.uid()` and the `scorer` capability; the lock expires after 2 minutes without `renew_scoring_lock` (heartbeat ~30s); a reaper job clears stale rows. Setup and scoring RPCs raise `NOT_LOCK_HOLDER` / `LOCK_HELD`. Handover: `request_handover` then `accept_handover`. `record_ball` is idempotent on the client-generated ball `id` and takes an `expected_sequence`; a stale one raises `SEQUENCE_CONFLICT`. Undo/correction go through `undo_last_ball` / `correct_ball`; `complete_match` / `abandon_match` finish the match.
 
@@ -250,7 +224,7 @@ In the new model setup and scoring go through RPCs (`start_match`, `start_inning
 
 ## Live Page Notes
 
-Live state now comes from the `live_match_state` / `match_scoring_status` views (P2 rebuilds `/live` on them). If a match is missing from live, check that the scorer holds the `scorer` capability (`select public.my_capabilities()`), the scoring lock is held, and `matches.status = 'in_progress'`.
+Live state comes from `live_match_state` / `match_scoring_status` via `lib/db/cricket.ts` (`listLiveMatches`, `getInningsStates`). If a match is missing from `/live`, check `matches.status` (`in_progress` / `innings_break`), that the scorer holds the `scorer` capability (`select public.my_capabilities()`), and the lock.
 
 ## Key Cricket Logic
 
@@ -266,4 +240,4 @@ Live state now comes from the `live_match_state` / `match_scoring_status` views 
 - `dexie` — IndexedDB wrapper for offline queue
 - `swr` — React data fetching (available)
 - `vitest`, `@vitejs/plugin-react` — unit test framework
-- `@playwright/test` — e2e test framework
+- `@playwright/test` — e2e journeys against the local Supabase stack
