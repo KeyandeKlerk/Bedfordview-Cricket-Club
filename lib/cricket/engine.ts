@@ -235,7 +235,7 @@ export function computeStrikeAfterBall(
 }
 
 /** Dismissals that can fall at either end (server `either_end`); every other dismissal is the striker's. */
-const EITHER_END_DISMISSALS: readonly DismissalType[] = ['run_out', 'obstructing_field', 'retired_hurt', 'retired_out', 'timed_out']
+export const EITHER_END_DISMISSALS: readonly DismissalType[] = ['run_out', 'obstructing_field', 'retired_hurt', 'retired_out', 'timed_out']
 
 export type BatterSlotUpdate = { id: string; batter_id: string; non_striker_id: string }
 

@@ -25,7 +25,7 @@ type Step = 'type' | 'fielder' | 'fielder2' | 'confirm'
 /** Dismissals recorded without a ball that are easy to tap by mistake: confirmed first. */
 const CONFIRM_FIRST: DismissalType[] = ['retired_hurt', 'retired_out', 'timed_out']
 
-const ALL_DISMISSAL_TYPES: { type: DismissalType; label: string; needsFielder: boolean; noNullBowler: boolean }[] = [
+export const ALL_DISMISSAL_TYPES: { type: DismissalType; label: string; needsFielder: boolean; noNullBowler: boolean }[] = [
   { type: 'bowled',            label: 'Bowled',           needsFielder: false, noNullBowler: true  },
   { type: 'caught',            label: 'Caught',           needsFielder: true,  noNullBowler: true  },
   { type: 'lbw',               label: 'LBW',              needsFielder: false, noNullBowler: true  },

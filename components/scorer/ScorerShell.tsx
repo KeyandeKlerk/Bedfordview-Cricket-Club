@@ -33,6 +33,7 @@ import UndoButton from './UndoButton'
 import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
 import CorrectBallModal from './CorrectBallModal'
+import BallPickerSheet from './BallPickerSheet'
 import CorrectOverBowlerModal from './CorrectOverBowlerModal'
 import HandoverModal from './HandoverModal'
 import PenaltyModal from './PenaltyModal'
@@ -259,6 +260,7 @@ function ScorerShellInner({
   // Batter handedness remembered per batter for the duration of the match
   const [batterHandednessMap, setBatterHandednessMap] = useState<Record<string, 'right' | 'left'>>({})
   const [correctingBall, setCorrectingBall] = useState<BallEvent | null>(null)
+  const [showBallPicker, setShowBallPicker] = useState(false)
   // Pending selections: hold chosen player until the next ball is submitted
   const [pendingNewBatterId, setPendingNewBatterId] = useState<string | null>(null)
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
@@ -1431,6 +1433,24 @@ function ScorerShellInner({
     if (updated.extras_type === 'wide' && updated.runs_off_bat > 0) {
       setError('Bat runs cannot be scored off a wide.'); return
     }
+    if (updated.batter_id === updated.non_striker_id) {
+      setError('Striker and non-striker must be different players.'); return
+    }
+    const RETIREMENTS = ['retired_hurt', 'retired_out', 'timed_out']
+    if (updated.dismissal_type && RETIREMENTS.includes(updated.dismissal_type)
+        && (updated.extras_type !== null || updated.runs_off_bat > 0 || updated.extras_runs > 0)) {
+      setError('A retirement or timed out is recorded without runs or extras.'); return
+    }
+    const original = balls.find(b => b.id === updated.id)
+    const isLatest = balls.length > 0 && balls[balls.length - 1].id === updated.id
+    const outBefore = original?.dismissal_type ? original.dismissed_player_id : null
+    const outAfter = updated.dismissal_type ? updated.dismissed_player_id : null
+    const outEndBefore = outBefore === null ? null : outBefore === original?.non_striker_id ? 'non_striker' : 'striker'
+    const outEndAfter = outAfter === null ? null : outAfter === updated.non_striker_id ? 'non_striker' : 'striker'
+    if (!isLatest && outEndBefore !== outEndAfter) {
+      // Adding/removing a wicket mid-innings changes who comes in on every later ball (P2-19).
+      setError('A wicket can be added, removed or moved to the other end only on the latest ball.'); return
+    }
     if (onlineOnlyReason) { setError(onlineOnlyReason); return }
 
     // Build corrected list and compute which downstream balls need batter swaps
@@ -1448,6 +1468,11 @@ function ScorerShellInner({
       return c ? { ...b, batter_id: c.batter_id, non_striker_id: c.non_striker_id } : b
     }))
     setCorrectingBall(null)
+    // A pending batter/bowler was chosen for the old version of the innings: re-derive and re-prompt (as undo does).
+    setShowNewBatter(false)
+    setPendingNewBatterId(null)
+    setPendingNewBowlerId(null)
+    setShowChangeBowler(false)
 
     // Persist through correct_ball (the server re-validates the innings after each one).
     const sid = lock.sessionId()
@@ -1460,6 +1485,15 @@ function ScorerShellInner({
         noball_runs_type:  updated.extras_type === 'no_ball' ? (updated.noball_runs_type ?? 'bat') : null,
         is_boundary_four:  updated.is_boundary_four,
         is_boundary_six:   updated.is_boundary_six,
+        batter_id:         updated.batter_id,
+        non_striker_id:    updated.non_striker_id,
+        bowler_id:         updated.bowler_id,
+        dismissal_type:    updated.dismissal_type,
+        dismissed_player_id: updated.dismissed_player_id,
+        fielder_id:        updated.fielder_id,
+        fielder_substitute_name: updated.fielder_substitute_name,
+        fielder2_id:       updated.fielder2_id ?? null,
+        fielder2_substitute_name: updated.fielder2_substitute_name ?? null,
       }, sid)
       for (const c of cascades) {
         await correctBallRpc(db, c.id, { batter_id: c.batter_id, non_striker_id: c.non_striker_id }, sid)
@@ -1935,6 +1969,12 @@ function ScorerShellInner({
                       Edit last ball
                     </button>
                   )}
+                  {balls.length > 0 && (
+                    <button onClick={() => { setShowBallPicker(true); setMatchOptionsSheet(null) }}
+                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                      Correct a ball
+                    </button>
+                  )}
                   {innings?.innings_number === 2 && (
                     <button onClick={() => { void openDlsDialog(); setMatchOptionsSheet(null) }}
                       style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
@@ -2237,10 +2277,23 @@ function ScorerShellInner({
         />
       )}
 
-      {correctingBall && (
+      {showBallPicker && (
+        <BallPickerSheet
+          balls={balls}
+          playerName={playerName}
+          onPick={b => { setShowBallPicker(false); setCorrectingBall(b) }}
+          onClose={() => setShowBallPicker(false)}
+        />
+      )}
+
+      {correctingBall && innings && (
         <CorrectBallModal
           ball={correctingBall}
           playerName={playerName}
+          battingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
+          bowlers={matchPlayers.filter(p => p.side !== innings.batting_side && !p.is_substitute)}
+          fieldingPlayers={matchPlayers.filter(p => p.side !== innings.batting_side)}
+          isLatestBall={balls.length > 0 && balls[balls.length - 1].id === correctingBall.id}
           onSave={correctBall}
           disabledReason={onlineOnlyReason}
           onClose={() => setCorrectingBall(null)}

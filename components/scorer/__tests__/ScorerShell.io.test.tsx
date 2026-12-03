@@ -731,3 +731,39 @@ describe('undo stays reachable (P2-19)', () => {
     expect(undo).toBeEnabled()
   })
 })
+
+describe('full ball correction (P2-19)', () => {
+  async function openBall(balls: BallEvent[], dialogIndex: number) {
+    await renderShell(balls)
+    await waitFor(() => expect(scoring.acquireLock).toHaveBeenCalled())
+    fireEvent.click(await screen.findByRole('button', { name: /match options/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Correct a ball' }))
+    const sheet = screen.getByRole('dialog', { name: 'Choose a ball to correct' })
+    const dots = sheet.querySelectorAll('.ball-dot.tappable')
+    fireEvent.click(dots[dialogIndex])
+  }
+
+  it('an earlier ball: bowler and dismissal type corrections reach correct_ball', async () => {
+    const balls = [makeBall(1, 0, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' }), makeBall(2, 1, { batter_id: 'mp3' }), makeBall(3, 2, { batter_id: 'mp3' })]
+    await openBall(balls, 0)
+    fireEvent.change(screen.getByLabelText('Bowler'), { target: { value: 'mp13' } })
+    fireEvent.change(screen.getByLabelText('Dismissal'), { target: { value: 'caught' } })
+    fireEvent.change(screen.getByLabelText('Fielder'), { target: { value: 'mp14' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save Correction' })) })
+    await waitFor(() => expect(scoring.correctBall).toHaveBeenCalledWith(fakeDb, 'ball-1', expect.objectContaining({
+      bowler_id: 'mp13', dismissal_type: 'caught', dismissed_player_id: 'mp1', fielder_id: 'mp14',
+    }), 'session-1'))
+  })
+
+  it('the latest ball: adding a wicket is saved and prompts for the next batter', async () => {
+    await openBall(BALLS, 2)
+    // The reload after the write returns server truth: the corrected ball.
+    cricket.getAllMatchBalls.mockResolvedValue([BALLS[0], BALLS[1], { ...BALLS[2], dismissal_type: 'lbw', dismissed_player_id: 'mp1' }])
+    fireEvent.change(screen.getByLabelText('Dismissal'), { target: { value: 'lbw' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save Correction' })) })
+    await waitFor(() => expect(scoring.correctBall).toHaveBeenCalledWith(fakeDb, 'ball-3', expect.objectContaining({
+      dismissal_type: 'lbw', dismissed_player_id: 'mp1',
+    }), 'session-1'))
+    expect(await screen.findByText('Select Next Batter')).toBeInTheDocument()
+  })
+})
