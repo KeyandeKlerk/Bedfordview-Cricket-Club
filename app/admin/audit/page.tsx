@@ -3,14 +3,11 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError } from '@/lib/db/errors'
 import { listAuditEvents, type AuditEvent } from '@/lib/db/audit'
+import { AUDITED_TABLES } from '@/lib/audit/tables'
 import { dateBounds, resolveActor } from '@/lib/audit/filters'
 import { listAccountsAction } from '../users/actions'
 
 const PAGE = 50
-const TABLES = [
-  'players', 'player_private', 'player_claims', 'user_roles', 'club_settings', 'seasons', 'competitions',
-  'grounds', 'opponents', 'matches', 'articles', 'enquiries', 'orders', 'products', 'availability_windows',
-]
 
 export default function AdminAuditPage() {
   const [table, setTable] = useState('')
@@ -66,7 +63,7 @@ export default function AdminAuditPage() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16 }}>
           <select aria-label="Filter by table" value={table} onChange={e => setTable(e.target.value)} style={field}>
             <option value="">All tables</option>
-            {TABLES.map(t => <option key={t} value={t}>{t}</option>)}
+            {AUDITED_TABLES.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
           <div>
             <input aria-label="Filter by actor" list="audit-actors" placeholder="Actor (account email)" value={actorInput}

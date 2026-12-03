@@ -58,6 +58,13 @@ describe('admin sections', () => {
     expect(mfaRedirectNeeded({ roles: ['shop'], path: '/admin/orders', ...on })).toBe(true)
     expect(mfaRedirectNeeded({ roles: ['shop', 'coach'], path: '/admin/players', ...on })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['coach'], path: '/admin/players', ...on })).toBe(false)
+    // hub: shop-only is sent to MFA; shop + coach/scorer can use the hub at aal1; admin always enrols
+    expect(mfaRedirectNeeded({ roles: ['shop'], path: '/admin', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['shop', 'coach'], path: '/admin', ...on })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['shop', 'scorer'], path: '/admin', ...on })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['shop', 'coach'], path: '/admin/orders', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['admin', 'coach'], path: '/admin', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['shop'], path: '/admin', requireMfa: false, aal: 'aal1' })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/mfa', ...on })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: false, aal: 'aal1' })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: true, aal: 'aal2' })).toBe(false)

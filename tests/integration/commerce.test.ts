@@ -84,10 +84,16 @@ describe('commerce', () => {
   })
 
   it('orders_csv_rows_for_shop', async () => {
+    // Create this test's own order so it does not depend on what earlier tests left behind.
+    const anon = anonDb()
+    const kit = (await listProducts(anon)).find((p) => p.category === 'kit')!
+    const res = await createOrder(anon, [{ product_id: kit.id, size: kit.sizes![0], qty: 1 }], customer)
     const shop = await signInAs('shop')
     const rows = await ordersCsvRows(shop, { from: '2020-01-01', to: '2999-01-01' })
-    expect(rows.length).toBeGreaterThan(0)
-    expect(Object.keys(rows[0])).toEqual(expect.arrayContaining(['reference', 'status', 'total', 'items']))
+    const mine = rows.find((r) => r.reference === res.reference)
+    expect(mine).toBeTruthy()
+    expect(Object.keys(mine!)).toEqual(expect.arrayContaining(['reference', 'status', 'total', 'items']))
+    expect(mine!.total).toBe((kit.price_cents / 100).toFixed(2))
   })
 
   it('orders_csv_to_date_is_inclusive_end_of_day', async () => {

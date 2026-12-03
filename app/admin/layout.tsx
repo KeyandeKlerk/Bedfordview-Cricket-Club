@@ -39,7 +39,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div style={{ position: 'fixed', top: 14, right: 14, zIndex: 200 }}>
         <ConditionalNotificationBell userId={session.userId} />
       </div>
-      {onMfa ? children : <AdminNav sections={sections}>{children}</AdminNav>}
+      <AdminNav sections={sections}>{children}</AdminNav>
     </>
   )
 }

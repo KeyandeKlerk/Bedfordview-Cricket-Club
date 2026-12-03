@@ -1,0 +1,19 @@
+import type { Database } from '@/lib/database.types'
+
+type PublicTable = keyof Database['public']['Tables']
+
+/**
+ * Every public table is audited (migration 000900 attaches the trigger to all of them). This record is keyed on the
+ * generated table names, so adding a table without listing it here fails `tsc` once `npm run db:types` is re-run.
+ * `true` = offered in the audit page's table filter.
+ */
+const AUDITED: Record<PublicTable, true> = {
+  articles: true, availability_windows: true, ball_events: true, club_entitlements: true, club_settings: true,
+  competitions: true, consents: true, enquiries: true, grounds: true, innings: true, match_players: true,
+  matches: true, memberships: true, notification_settings: true, notifications: true, opponents: true,
+  order_items: true, orders: true, penalty_awards: true, player_availability: true, player_claim_invites: true,
+  player_claims: true, player_guardians: true, player_private: true, players: true, products: true,
+  seasons: true, selections: true, user_roles: true,
+}
+
+export const AUDITED_TABLES = Object.keys(AUDITED).sort() as PublicTable[]

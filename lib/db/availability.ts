@@ -56,7 +56,7 @@ export async function createWindow(db: Db, input: WindowInput): Promise<Availabi
 }
 
 export async function updateWindow(db: Db, id: string, patch: WindowPatch): Promise<AvailabilityWindow> {
-  return firstRow(unwrap(await db.from('availability_windows').update(patch).eq('id', id).select(WINDOW_COLUMNS)), 'NOT_FOUND') as unknown as AvailabilityWindow
+  return firstRow(unwrap(await db.from('availability_windows').update(patch).eq('id', id).select(WINDOW_COLUMNS))) as unknown as AvailabilityWindow
 }
 
 /** Admin only (RLS); matches linked to the window are unlinked by the FK (`on delete set null`). */

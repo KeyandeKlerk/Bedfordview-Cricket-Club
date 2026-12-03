@@ -75,6 +75,7 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
     ],
     content: value,
     immediatelyRender: false,
+    editable: !readOnly,
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
     editorProps: {
       handleDrop: (_view, event) => {
@@ -98,6 +99,9 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
   })
 
   useEffect(() => { editorRef.current = editor }, [editor])
+
+  // Lock the text itself (not just the toolbar) while the club is read-only.
+  useEffect(() => { if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly) }, [editor, readOnly])
 
   useEffect(() => {
     if (!editor) return
