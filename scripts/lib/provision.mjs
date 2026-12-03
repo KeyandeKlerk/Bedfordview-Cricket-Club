@@ -58,6 +58,7 @@ export function validateManifest(m) {
   if (m.primaryColour !== undefined) req(/^#[0-9a-fA-F]{6}$/.test(m.primaryColour), 'primaryColour must be #rrggbb')
   if (m.operatorContactEmail !== undefined) req(EMAIL.test(m.operatorContactEmail), 'operatorContactEmail must be an email')
   if (m.demo !== undefined) req(typeof m.demo === 'boolean', 'demo must be true/false')
+  if (m.siteUrl !== undefined) req(typeof m.siteUrl === 'string' && /^https?:\/\/[^\s/]+$/.test(m.siteUrl), 'siteUrl: http(s)://host[:port], no path')
   const ent = m.entitlements
   req(ent && typeof ent.plan === 'string' && ent.plan.length > 0, 'entitlements.plan is required')
   if (ent?.features) {
@@ -91,7 +92,8 @@ export function smtpFor(m) {
 }
 
 export const projectName = (m) => `cc-${m.slug}`
-export const siteUrl = (m) => (m.domain ? `https://${m.domain}` : `https://${projectName(m)}.vercel.app`)
+// `siteUrl` overrides (a trial run locally against a hosted project uses http://localhost:3000).
+export const siteUrl = (m) => m.siteUrl ?? (m.domain ? `https://${m.domain}` : `https://${projectName(m)}.vercel.app`)
 export const envSuffix = (m) => m.slug.toUpperCase().replace(/-/g, '_')
 
 // ── Auth config (mirrors supabase/config.jsonc so hosted auth never drifts from local) ──

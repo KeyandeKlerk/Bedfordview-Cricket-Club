@@ -68,6 +68,11 @@ describe('derived config', () => {
     const m = club(); delete m.domain
     expect(P.siteUrl(m)).toBe('https://cc-riverside.vercel.app')
   })
+  it('an explicit siteUrl overrides the domain (local trial against a hosted project)', () => {
+    expect(P.siteUrl(club({ siteUrl: 'http://localhost:3000' }))).toBe('http://localhost:3000')
+    expect(P.validateManifest(club({ siteUrl: 'http://localhost:3000' }))).toEqual([])
+    expect(P.validateManifest(club({ siteUrl: 'localhost:3000/x' })).join()).toMatch(/siteUrl/)
+  })
   it('bootstrap SQL dollar-quotes the settings so a quote in the club name cannot break out', () => {
     const sql = P.bootstrapSql(P.bootstrapSettings(club({ name: "O'Brien's $q$ CC" }), new Date('2027-01-01T00:00:00Z')), '11111111-1111-1111-1111-111111111111')
     expect(sql).toMatch(/^select private\.bootstrap_club\(\$(q[0-9a-f]{12})\$\{.*\}\$\1\$::jsonb, '11111111-1111-1111-1111-111111111111'::uuid\);$/)
