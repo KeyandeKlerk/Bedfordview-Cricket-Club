@@ -119,6 +119,7 @@ describe('cricket', () => {
       { table: 'matches', filter: 'id=eq.m1' },
       { table: 'innings', filter: 'match_id=eq.m1' },
       { table: 'ball_events', filter: 'match_id=eq.m1' },
+      { table: 'ball_events', filter: undefined }, // unfiltered DELETE: undo must reach viewers
     ])
     expect(channel.subscribe).toHaveBeenCalled()
     off()
