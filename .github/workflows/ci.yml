@@ -50,6 +50,9 @@ jobs:
       - name: TypeScript
         run: npx tsc --noEmit
 
+      - name: Production dependencies have no high/critical advisories
+        run: npm audit --omit=dev --audit-level=high
+
   # ─── Integration tests (lib/db against a local Supabase stack) ──────────────
   integration:
     name: Integration tests

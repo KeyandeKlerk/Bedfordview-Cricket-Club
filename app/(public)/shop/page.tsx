@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
+import FeatureUnavailable from '@/components/FeatureUnavailable'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -205,14 +206,7 @@ export default function ShopPage() {
   }
 
   if (shopOff) {
-    return (
-      <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh' }}>
-        <div className="container" style={{ textAlign: 'center', padding: '96px 16px' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>The shop isn&apos;t available</div>
-          <p style={{ color: 'var(--muted)', fontSize: 14 }}>Please check back later or contact the club.</p>
-        </div>
-      </div>
-    )
+    return <FeatureUnavailable feature="shop" variant="page" />
   }
 
   return (

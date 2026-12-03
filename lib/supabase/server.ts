@@ -1,5 +1,6 @@
 import 'server-only'
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import type { Database } from '@/lib/database.types'
 import type { Db } from '@/lib/db/types'
@@ -23,4 +24,12 @@ export async function createServerDb(): Promise<Db> {
       },
     },
   }) as Db
+}
+
+/** Cookie-less anon server client for values cached across requests (never depends on who is asking). */
+export function createAnonServerDb(): Db {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !key) throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  return createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) as unknown as Db
 }

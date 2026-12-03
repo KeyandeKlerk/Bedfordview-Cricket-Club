@@ -107,6 +107,8 @@ export default async function ScorerPage({ params }: { params: Promise<{ id: str
         scoring_mode: professional ? 'professional' : 'club',
         status: match.status,
         xi_size: match.xi_size,
+        last_man_stands: match.last_man_stands,
+        max_overs_per_bowler: match.max_overs_per_bowler,
         resultText: match.result_text,
       }}
       innings={active ? toInnings(active) : null}

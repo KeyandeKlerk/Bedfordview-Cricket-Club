@@ -8,6 +8,8 @@ import { hasCapability } from '@/lib/db/session'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { uploadImage } from '@/lib/db/content'
 import { deleteProduct, listProductsAdmin, upsertProduct, type Product } from '@/lib/db/commerce'
+import { getEntitlements, hasFeature } from '@/lib/db/club'
+import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 
@@ -425,6 +427,11 @@ function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, error }:
 
 export default function AdminProductsPage() {
   const { readOnly } = useClubStatus()
+  // Products can still be managed when the shop is off; staff are told why customers can't buy (P3-4).
+  const [shopOff, setShopOff] = useState(false)
+  useEffect(() => {
+    getEntitlements(createBrowserDb()).then(e => setShopOff(!hasFeature(e, 'shop'))).catch(() => {})
+  }, [])
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [editTarget, setEditTarget] = useState<Partial<Product> | null>(null)
@@ -662,6 +669,7 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="container" style={{ paddingTop: 8 }}>
+        {shopOff && <div style={{ marginBottom: 12 }}><FeatureUnavailable feature="shop" /></div>}
         {pageError && (
           <div className="error-banner">
             <span>⚠</span> {pageError}

@@ -20,7 +20,7 @@ npm run check:bundle      # After a build: fail if service-role code/keys reache
 
 ### Test tiers
 ```bash
-npx vitest run                                        # Unit (vitest project "unit"; no database). `npm test` = watch mode
+npx vitest run                                        # Unit: vitest projects "unit" (.ts, node) + "dom" (.tsx, jsdom); no database. `npm test` = watch mode
 npx vitest run lib/cricket/__tests__/engine.test.ts   # One unit test file
 npm run db:reset && npm run test:integration          # Integration: tests/integration/*.test.ts, lib/db against the local stack (serial)
 npm run db:reset && npx playwright test               # E2E journeys against the REAL seeded local stack (no mocks)
@@ -37,6 +37,10 @@ Copy `.env.local.example` to `.env.local` and fill in (locally: values from `npx
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; read only by `lib/supabase/admin.ts`)
 - `NEXT_PUBLIC_SITE_URL` (e.g. `http://localhost:3000`; used for invite / reset links)
+- `CSP_REPORT_ONLY` (optional; `1` = CSP report-only instead of enforced)
+- `NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL` (optional; operator contact in admin upgrade prompts)
+- `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_CLUB_SLUG`, `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` (optional; Sentry is off without the DSN)
+- `DEPLOYMENT_KIND=demo` (demo deployments only: demo banner; required by the nightly reset)
 
 Local auth redirects for `http://localhost:3000` and `:3100` (e2e) are allow-listed in `supabase/config.jsonc`; confirmation and reset emails land in Mailpit (URL from `npx supabase status`).
 
@@ -61,6 +65,7 @@ Migrations (`supabase/migrations/`, one per domain, in order):
 - `…000800_content_comms` — articles, notifications, enquiries, storage buckets
 - `…000900_audit` — append-only trigger-based audit log
 - `…001000_stats_views` — security-invoker stats and scorecard views
+- P3 (`20261203…`): `000100_p3_entitlements` (`private.known_features()`; a trigger refuses unknown `club_entitlements.features` names with `INVALID_INPUT`, so a typo in `bootstrap_club` fails loudly), `000200_demo` (`club_entitlements.is_demo`; owner-only `private.reset_demo()` / `assert_demo()` for the nightly demo reset)
 - P2a app switch-over (`20261202…`): `000100_app_switchover` (`create_my_player`, `award_penalty_runs` + `penalty_awards`, `list_audit_events`, anon opener columns), `000200_stats_extras` (over scoring, wicket breakdown, over consistency, fielding impact views), `000300_club_contact` (`club_settings.address`, `social_links`), `000400_article_meta` (`cover_image_alt`, `meta_description`), `000500_scoring_extras` (`revise_innings`, `list_scorers`, `my_pending_handover`, scorer read of players)
 
 `supabase/seed.sql` is local/dev only (never used by provisioning). It creates confirmed users `admin@`, `coach@`, `scorer@`, `shop@`, `player@`, `guardian@` `local.test` (password `Password123!`), 14 players (2 juniors), a season, competition, ground, two opponents, one completed match scored through the real RPCs, one upcoming fixture with an open availability window, and two products.
@@ -97,13 +102,17 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 **Other key lib files:**
 - `lib/cricket/types.ts` — BallEvent, MatchPlayer, InningsState etc. · `engine.ts` — computeInningsState, computeStrikeAfterBall, totalBallRuns, bowlerRuns · `validators.ts` — validateBall (client-side; authoritative validation is `record_ball`) · `phases.ts` — detectPhase · `commentary.ts` — ball text from structured fields (anon never reads `commentary`) · `reportGenerator.ts` · `partnerships.ts` · `dls.ts`
 - `lib/offline/queue.ts` — offline ball queue (Dexie IndexedDB, memory fallback): `enqueueBall`, `flushQueue(db, matchId, sessionId, hooks)` (replays `record_ball`, idempotent on ball id; hooks `onRecorded` / `onConflict` / `onLockLost` / `onError`; pauses on `NOT_LOCK_HOLDER`), `pendingCount`, `listQueued`, `resequenceQueue` (only after `onConflict`), `clearQueue`. Annotations travel in the ball payload; annotating a ball that already synced uses `correctBall` (online only).
+- `lib/features.ts` (`FEATURES` — mirrors `private.known_features()`, parity-tested — labels, neutral copy, `upgradeMailto`) + `components/FeatureUnavailable.tsx`: a plan feature that is off shows staff "isn't on your club's plan" (admins also get the operator mailto) and members/visitors a neutral line with no plan language. Gated: `/analytics`, `/shop`, `/admin/products`, `/dashboard/family` (add child), `/admin/matches/new` (professional mode). The database still enforces every feature (`FEATURE_DISABLED`)
+- `lib/onboarding.ts` + `lib/db/setup.ts` (`getSetupCheckData`, `getSetupAdminFacts`): the new-club checklist on `/admin/setup`, the admin hub banner and the coach dashboard card, from real state (logo, contact email, staff grants, bank details when the shop is on, season, players, fixture, availability window); steps are filtered to what the viewer can act on
+- `lib/observability/sentry.ts` + `instrumentation.ts` / `instrumentation-client.ts`: Sentry (`@sentry/nextjs`) only when `NEXT_PUBLIC_SENTRY_DSN` is set; tag `club` = `NEXT_PUBLIC_CLUB_SLUG`; no PII (cookies, auth headers, user dropped; `token`/`code`/`token_hash` query params redacted); the ingest origin is added to the CSP `connect-src`
+- `lib/club-branding.ts` — `getClubBranding()` (name, colours, logo, favicon for the root layout) cached across requests with `unstable_cache` (tag `club-branding`, 5 min); `/admin/settings` save calls the `refreshClubBranding` server action (`updateTag`). Rendering stays per request (session + CSP nonce); the root layout keeps `force-dynamic` so a swallowed `cookies()` error can never prerender a page without a session
 - `lib/club-status.ts` (banner + read-only state), `lib/club-colour.ts`, `lib/csv.ts` (formula-injection guard + BOM), `lib/content/sanitize.ts`, `lib/stats/formatters.ts`, `lib/stats/types.ts`
 
 **Data flow:** Server components (`force-dynamic`) read through `lib/db` with `createServerDb()`; client components use `createBrowserDb()` + `lib/db` in effects. Writes are RPCs (or column-granted table writes) from the browser client under the user's session; the only API route is `GET /api/orders/export` (CSV, shop/admin). Privileged account admin runs in server actions through `lib/db/admin/accounts.ts`.
 
 **Auth & roles:** Supabase Auth (email/password, email confirmation on; `/auth/confirm` handles PKCE `code` and `token_hash` links for sign-up and recovery; `/forgot-password` → `/reset-password`). Independent capabilities `admin`, `coach`, `scorer`, `shop` (no hierarchy; admin implies all) from `my_capabilities()`. New adults create an inactive player profile from `/dashboard` (`create_my_player`) that a coach/admin activates; guardians add children on `/dashboard/family`. Admin TOTP MFA screen at `/admin/mfa` (enforced only when `club_settings.require_admin_mfa`).
 
-**Proxy (`proxy.ts`, Next 16's middleware):** Runs on all non-static routes. Refreshes the session cookie (`getUser()`), sets `x-pathname` for server layouts, and redirects anon users away from protected prefixes (`/admin`, `/dashboard`, `/availability`, `/selection`, `/notifications`, `/claim-profile`) to `/login?next=<path>`. **Critical:** pass Supabase's cookie options unchanged — do NOT force `httpOnly: true`. There is no auth bypass.
+**Proxy (`proxy.ts`, Next 16's middleware):** Runs on all non-static routes. Refreshes the session cookie (`getUser()`), sets `x-pathname` for server layouts, sets a per-request nonce `Content-Security-Policy` (`lib/security/csp.ts`; Next stamps the nonce on its scripts; `CSP_REPORT_ONLY=1` sends it report-only; styles stay `'unsafe-inline'`), and redirects anon users away from protected prefixes (`/admin`, `/dashboard`, `/availability`, `/selection`, `/notifications`, `/claim-profile`) to `/login?next=<path>`. **Critical:** pass Supabase's cookie options unchanged — do NOT force `httpOnly: true`. There is no auth bypass.
 
 **SessionGuard (`components/layout/SessionGuard.tsx`):** Client component mounted in admin and dashboard layouts. Validates the session on mount and redirects to `/login` on `SIGNED_OUT`.
 
@@ -231,10 +240,14 @@ Live state comes from `live_match_state` / `match_scoring_status` via `lib/db/cr
 
 - `totalBallRuns(ball)` = runs_off_bat + extras_runs
 - `bowlerRuns(ball)` = 0 for bye/leg_bye/penalty; runs_off_bat + extras_runs for wide/no_ball
-- `isLegalDelivery(ball)` = NOT (wide OR no_ball)
-- End-of-over swap + odd runs = net cancel (original striker faces next over)
+- Per-ball rules mirror the server rule functions (`private.is_legal_delivery`, `counts_as_ball_faced`, `is_team_wicket`, `is_bowler_wicket`, `bowler_runs`, `breaks_maiden`); `lib/cricket/__tests__/rules-parity.test.ts` runs the engine against `supabase/tests/fixtures/cricket_rules.json` (the same fixture as pgTAP) — change both together
+- `isNonDelivery(ball)` (penalty, retired hurt/out, timed out) = never a ball, never faced, never rotates strike; `isLegalDelivery` = not a non-delivery, wide or no-ball
+- No-ball byes: `noball_runs_type` `'bye' | 'leg_bye'`, `extras_runs` = 1 + byes; only the 1 is the bowler's; crossing uses `physicalRuns`
+- End-of-over swap only on a legal delivery; + odd runs = net cancel (original striker faces next over)
+- Overs are derived from legal deliveries (server rule `legal_balls / 6`), not the stored `over_number` (a queued ball's is a placeholder)
+- All out = `allOutWickets({ sideSize, lastManStands })` (batting side's non-substitute players − 1, or − 0 with last man stands); with last man stands the lone batter keeps strike and the departed partner is the `non_striker_id` placeholder (`loneBatter`)
 - `nextBallIsFreeHit` = last ball was a no_ball
-- Bye breaks a maiden
+- Byes / leg-byes / penalties do not break a maiden (MCC Laws)
 
 ## Dependencies
 

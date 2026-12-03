@@ -1,10 +1,13 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { refreshClubBranding } from './actions'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
-import { getClubSettings, getEntitlements, updateClubSettings, type ClubSettings, type Entitlements } from '@/lib/db/club'
+import { getClubSettings, getEntitlements, hasFeature, updateClubSettings, type ClubSettings, type Entitlements } from '@/lib/db/club'
+import { FEATURES, FEATURE_LABELS, operatorContactEmail, upgradeMailto } from '@/lib/features'
 import { SOCIAL_KEYS, SOCIAL_LABELS, socialLinksToForm, validateSocialLinks, type SocialKey } from '@/lib/club/social-links'
 
 interface Form {
@@ -44,6 +47,7 @@ const JUNIOR_OPTIONS = [
 
 export default function ClubSettingsPage() {
   const { readOnly } = useClubStatus()
+  const router = useRouter()
   const [form, setForm]       = useState<Form | null>(null)
   const [ent, setEnt]         = useState<Entitlements | null>(null)
   const [loading, setLoading] = useState(true)
@@ -84,14 +88,16 @@ export default function ClubSettingsPage() {
         junior_display: form.junior_display,
       })
       setForm({ ...toForm(saved), bg_colour: form.bg_colour })
+      // Branding is cached across requests: drop it, then re-render so the nav and colours update now.
+      await refreshClubBranding()
+      router.refresh()
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (err) { setError(toDbError(err).message) }
     setSaving(false)
   }
 
-  const features = ent && ent.features && typeof ent.features === 'object' && !Array.isArray(ent.features)
-    ? Object.entries(ent.features as Record<string, unknown>) : []
+  const operatorEmail = operatorContactEmail()
 
   return (
     <>
@@ -365,15 +371,24 @@ export default function ClubSettingsPage() {
 
               {ent && (
                 <div className="settings-section" data-testid="entitlements">
-                  <div className="settings-section-title">Entitlements</div>
+                  <div className="settings-section-title">Plan</div>
                   <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
-                    Status: <strong style={{ color: 'var(--text)' }}>{ent.billing_status}</strong>. These are managed by the platform operator.
+                    Plan <strong style={{ color: 'var(--text)' }}>{ent.plan}</strong> · status <strong style={{ color: 'var(--text)' }}>{ent.billing_status}</strong>. Managed by your provider
+                    {operatorEmail ? <>: <a href={`mailto:${operatorEmail}`} style={{ color: 'var(--sky)' }}>{operatorEmail}</a></> : null}.
                   </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {features.map(([k, v]) => (
-                      <span key={k} className={`badge ${v === true ? 'badge-lime' : 'badge-muted'}`}>{k.replace(/_/g, ' ')}: {v === true ? 'on' : 'off'}</span>
-                    ))}
-                  </div>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
+                    {FEATURES.map(f => {
+                      const on = ent && hasFeature(ent, f)
+                      const mailto = on ? null : upgradeMailto(f, form.name || 'our club')
+                      return (
+                        <li key={f} data-feature={f} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                          <span className={`badge ${on ? 'badge-lime' : 'badge-muted'}`}>{on ? 'On' : 'Off'}</span>
+                          <span style={{ color: 'var(--text)' }}>{FEATURE_LABELS[f]}</span>
+                          {mailto && <a href={mailto} style={{ color: 'var(--sky)', marginLeft: 'auto' }}>Ask to add</a>}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
               )}
 

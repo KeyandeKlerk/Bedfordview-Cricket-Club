@@ -104,7 +104,7 @@ describe('Section 1 — Leg-bye handling', () => {
     expect(state.legalBalls).toBe(1)
   })
 
-  it('1.6 — leg-bye breaks a maiden (over of 5 dots + 1 leg-bye is not a maiden)', () => {
+  it('1.6 — a leg-bye does not break a maiden (MCC Laws; not charged to the bowler)', () => {
     const balls = Array.from({ length: 6 }, (_, i) =>
       ball({
         over_number: 0,
@@ -114,7 +114,7 @@ describe('Section 1 — Leg-bye handling', () => {
       })
     )
     const state = computeInningsState(balls, NAMES)
-    expect(state.bowlerStats['bowl1'].maidens).toBe(0)
+    expect(state.bowlerStats['bowl1'].maidens).toBe(1)
   })
 
 })
@@ -269,7 +269,7 @@ describe('Section 3 — Partnership runs consistency', () => {
 
 describe('Section 4 — Maiden detection edge cases', () => {
 
-  it('4.1 — leg-bye breaks a maiden (same as bye)', () => {
+  it('4.1 — a leg-bye at the end of the over does not break a maiden', () => {
     // Over: 5 dots + 1 leg-bye
     const balls = Array.from({ length: 6 }, (_, i) =>
       ball({
@@ -280,22 +280,20 @@ describe('Section 4 — Maiden detection edge cases', () => {
       })
     )
     const state = computeInningsState(balls, NAMES)
-    expect(state.bowlerStats['bowl1'].maidens).toBe(0)
+    expect(state.bowlerStats['bowl1'].maidens).toBe(1)
   })
 
-  it('4.2 — batting-side penalty breaks a maiden (runs awarded to batting innings)', () => {
-    // Over: 5 dots + 1 batting-side penalty
-    const balls = Array.from({ length: 6 }, (_, i) =>
-      ball({
-        over_number: 0,
-        ball_in_over: i,
-        extras_type: i === 5 ? 'penalty' : null,
-        extras_runs: i === 5 ? 5 : 0,
-        penalty_to_fielding: false,
-      })
-    )
+  it('4.2 — penalty runs are not a ball and do not break a maiden', () => {
+    // Over: 6 dots + a batting-side penalty (non-delivery) in the middle
+    const balls = [
+      ...Array.from({ length: 3 }, (_, i) => ball({ over_number: 0, ball_in_over: i })),
+      ball({ over_number: 0, ball_in_over: 3, extras_type: 'penalty', extras_runs: 5, penalty_to_fielding: false }),
+      ...Array.from({ length: 3 }, (_, i) => ball({ over_number: 0, ball_in_over: i + 3 })),
+    ]
     const state = computeInningsState(balls, NAMES)
-    expect(state.bowlerStats['bowl1'].maidens).toBe(0)
+    expect(state.legalBalls).toBe(6)
+    expect(state.totalRuns).toBe(5)
+    expect(state.bowlerStats['bowl1'].maidens).toBe(1)
   })
 
   it('4.3 — no-ball with 0 bat runs breaks a maiden', () => {

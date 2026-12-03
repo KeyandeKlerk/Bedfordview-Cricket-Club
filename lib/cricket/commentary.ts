@@ -78,6 +78,11 @@ function buildBase(
     return `Wide ball. ${bowler} strays down the leg side.`
   }
   if (ball.extras_type === 'no_ball') {
+    if (ball.noball_runs_type === 'bye' || ball.noball_runs_type === 'leg_bye') {
+      const n = Math.max(0, ball.extras_runs - 1)
+      const kind = ball.noball_runs_type === 'bye' ? 'bye' : 'leg bye'
+      return `No ball! ${n > 0 ? `Plus ${n} ${kind}${n !== 1 ? 's' : ''}.` : ''} Free hit to follow.`.replace('  ', ' ')
+    }
     const extra = ball.runs_off_bat > 0
       ? ` ${batter} hits it for ${ball.runs_off_bat}.`
       : ''

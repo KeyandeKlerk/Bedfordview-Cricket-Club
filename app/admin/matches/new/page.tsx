@@ -7,8 +7,9 @@ import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { hasCapability } from '@/lib/db/session'
 import { createFixture } from '@/lib/db/cricket'
-import { createOpponent, getClubSettings, listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib/db/club'
+import { createOpponent, getClubSettings, getEntitlements, hasFeature, listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib/db/club'
 import type { Competition, Ground, Opponent, Season } from '@/lib/db/club'
+import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 export default function NewMatchPage() {
   const router = useRouter()
@@ -28,6 +29,7 @@ export default function NewMatchPage() {
   const [ourTeamSide, setOurTeamSide]     = useState<'home' | 'away'>('home')
   const [freeHit, setFreeHit]             = useState(true)
   const [scoringMode, setScoringMode]     = useState<'club' | 'professional'>('club')
+  const [proOn, setProOn]                 = useState(true)
   const [newOpponentName, setNewOpponentName] = useState('')
   const [addingOpponent, setAddingOpponent]   = useState(false)
 
@@ -38,15 +40,17 @@ export default function NewMatchPage() {
     async function load() {
       try {
         const db = createBrowserDb()
-        const [seasonRows, opponentRows, groundRows, settings] = await Promise.all([
-          listSeasons(db), listOpponents(db), listGrounds(db), getClubSettings(db),
+        const [seasonRows, opponentRows, groundRows, settings, ent] = await Promise.all([
+          listSeasons(db), listOpponents(db), listGrounds(db), getClubSettings(db), getEntitlements(db).catch(() => null),
         ])
+        const pro = !ent || hasFeature(ent, 'professional_scoring')
+        setProOn(pro)
         setSeasons(seasonRows)
         const active = seasonRows.find(x => x.is_active)
         if (active) setSeasonId(active.id)
         setOpponents(opponentRows)
         setGrounds(groundRows)
-        if (settings.default_scoring_mode === 'professional' || settings.default_scoring_mode === 'club') {
+        if (settings.default_scoring_mode === 'club' || (settings.default_scoring_mode === 'professional' && pro)) {
           setScoringMode(settings.default_scoring_mode)
         }
       } catch (e) { setError(toDbError(e).message) }
@@ -293,12 +297,14 @@ export default function NewMatchPage() {
                     type="button"
                     className={scoringMode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
                     onClick={() => setScoringMode(mode)}
+                    disabled={mode === 'professional' && !proOn}
                     style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
                   >
                     {mode === 'club' ? 'Club' : 'Professional'}
                   </button>
                 ))}
               </div>
+              {!proOn && <div style={{ marginTop: 8 }}><FeatureUnavailable feature="professional_scoring" /></div>}
               {scoringMode === 'professional' && (
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
                   After each ball the scorer can optionally record wagon wheel, pitch map, shot type, and bowling type.

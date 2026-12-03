@@ -16,6 +16,10 @@ export interface PositionInputs {
   opener1: string | null
   opener2: string | null
   openingBowler: string | null
+  /** The innings has reached its natural end (all out, overs up, target reached): nothing more to pick. */
+  inningsOver?: boolean
+  /** Last man stands with one batter left (engine `loneBatter`): they keep strike, the partner is a placeholder. */
+  loneBatter?: { batterId: string; partnerId: string } | null
 }
 
 /**
@@ -37,7 +41,22 @@ export function deriveEffectivePositions({
   opener1,
   opener2,
   openingBowler,
+  inningsOver = false,
+  loneBatter = null,
 }: PositionInputs): EffectivePositions {
+  const effectiveBowlerId = pendingNewBowlerId ?? state.currentBowlerId ?? openingBowler
+  const needsNewBowler = !inningsOver && overJustEnded(state, ballCount) && pendingNewBowlerId === null
+
+  if (loneBatter) {
+    return {
+      effectiveStrikerId: loneBatter.batterId,
+      effectiveNonStrikerId: loneBatter.partnerId,
+      effectiveBowlerId,
+      needsNewBatter: false,
+      needsNewBowler,
+    }
+  }
+
   const effectiveStrikerId =
     state.currentStrikerId ??
     (state.currentNonStrikerId !== null ? pendingNewBatterId : null) ??
@@ -49,21 +68,10 @@ export function deriveEffectivePositions({
     opener2
 
   const needsNewBatter =
+    !inningsOver &&
     ballCount > 0 &&
     pendingNewBatterId === null &&
     (state.currentStrikerId === null || state.currentNonStrikerId === null)
-
-  // currentOverLegalBalls defaults to 6 when absent so existing tests (which don't set it)
-  // still see needsNewBowler=true at over boundaries; after a NB starts the new over it is 0.
-  const overLegal = state.currentOverLegalBalls ?? 6
-  const needsNewBowler =
-    ballCount > 0 &&
-    state.legalBalls > 0 &&
-    state.legalBalls % 6 === 0 &&
-    overLegal === 6 &&  // current over has exactly 6 legal balls = it just ended
-    pendingNewBowlerId === null
-
-  const effectiveBowlerId = pendingNewBowlerId ?? state.currentBowlerId ?? openingBowler
 
   return {
     effectiveStrikerId,
@@ -72,4 +80,12 @@ export function deriveEffectivePositions({
     needsNewBatter,
     needsNewBowler,
   }
+}
+
+/** The over just ended: a multiple of six legal balls and the current over holds exactly six of them. */
+function overJustEnded(state: PositionInputs['state'], ballCount: number): boolean {
+  // currentOverLegalBalls defaults to 6 when absent (callers that don't track it); after a wide/no-ball starts
+  // the new over it is 0.
+  const overLegal = state.currentOverLegalBalls ?? 6
+  return ballCount > 0 && state.legalBalls > 0 && state.legalBalls % 6 === 0 && overLegal === 6
 }

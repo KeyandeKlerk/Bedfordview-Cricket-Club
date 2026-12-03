@@ -1,0 +1,59 @@
+# Staged fleet rollout (P3-3). Manual only: canary clubs, then general clubs once every canary succeeded.
+# Defaults to a dry run; set apply to run migrations / deploys for real. Per-club secrets:
+#   SUPABASE_DB_URL_<SLUG> (pooler URL), plus shared VERCEL_TOKEN and VERCEL_ORG_ID, kept in the "fleet"
+#   environment (add required reviewers there so a real rollout needs approval).
+name: Fleet rollout
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: migrate, deploy or all
+        type: choice
+        options: [all, migrate, deploy]
+        default: all
+      apply:
+        description: Run for real (unchecked = dry run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fleet-rollout
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-24.04
+    environment: fleet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.4.0 }
+      - run: npm i -g vercel@latest
+      - name: Canary clubs
+        env:
+          FLEET_SECRETS: ${{ toJSON(secrets) }}
+        run: node scripts/fleet.mjs ${{ inputs.action }} --stage canary ${{ inputs.apply && '--apply' || '' }}
+
+  general:
+    needs: canary
+    runs-on: ubuntu-24.04
+    environment: fleet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.4.0 }
+      - run: npm i -g vercel@latest
+      - name: General clubs
+        env:
+          FLEET_SECRETS: ${{ toJSON(secrets) }}
+        run: node scripts/fleet.mjs ${{ inputs.action }} --stage general ${{ inputs.apply && '--apply' || '' }}

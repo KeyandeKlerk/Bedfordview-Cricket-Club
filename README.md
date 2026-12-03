@@ -4,19 +4,19 @@ A full-featured, white-label cricket club management platform built with Next.js
 
 ---
 
-## Quick Deploy
+## Deploying
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FYOUR_ORG%2FYOUR_REPO&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,NEXT_PUBLIC_SITE_URL&envDescription=Required%20Supabase%20and%20site%20configuration&project-name=bcc-cricket)
+Each club is its own Supabase project + Vercel project, provisioned from a manifest in `fleet/clubs/` and updated
+by a staged fleet rollout (canary clubs first). See [DEPLOYMENT.md](DEPLOYMENT.md).
 
-> After deploying, apply the migrations with the Supabase CLI (`supabase db push`). See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide.
->
-> **Status:** database rebuilt in P1, app switched over to it in P2a. Open work: `docs/production-readiness.md`.
+> **Status:** database rebuilt in P1, app switched over in P2, SaaS layer (P3) built and dry-run tested. Open work:
+> `docs/production-readiness.md`.
 
 ---
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22+
 - Docker + the Supabase CLI (`npx supabase`, CLI 3.4.0) for the local stack
 - Supabase account (free at supabase.com)
 - Vercel account (free at vercel.com)
@@ -76,11 +76,8 @@ supabase link --project-ref <ref> && supabase db push   # apply migrations to a 
 
 ### 6. Deploy
 
-```bash
-npx vercel
-```
-
-Add the same environment variables in the Vercel dashboard.
+See [DEPLOYMENT.md](DEPLOYMENT.md) (`npm run provision`, then the fleet rollout). Optional settings — CSP
+report-only, operator contact, Sentry, demo — are listed in `.env.local.example`.
 
 ---
 
@@ -108,6 +105,9 @@ Add the same environment variables in the Vercel dashboard.
 - Membership purchase and order management
 - Club shop with product management
 - News articles
+- Plans — features (professional scoring, analytics, shop, juniors) switch on per club; admins see what their plan
+  includes and how to add more, members never see plan language
+- New-club setup checklist (`/admin/setup`) driven by real setup state
 
 ### Public pages
 - Live scores (`/live`) — polls every 30s, follows innings breaks and chases
@@ -156,7 +156,7 @@ app/
   dashboard/          ← Member hub, family (dependants), squad approvals
   live/               ← Live scores list
   results/[id]/       ← Full match scorecard
-  junior/             ← Junior section fixtures/results/stats
+  junior/             ← redirects to the category-filtered public pages
 
 components/
   scorer/             ← ScorerShell + all scoring sub-components
@@ -171,6 +171,17 @@ lib/
   auth/               ← admin sections + guards, safe redirects, MFA helpers
   offline/queue.ts    ← IndexedDB ball queue replayed through record_ball
   stats/              ← Formatters and TypeScript types for stats views
+  security/csp.ts     ← per-request nonce Content-Security-Policy (built in proxy.ts)
+  observability/      ← Sentry options + PII scrubbing
+  features.ts         ← plan features, labels, upgrade contact
+
+scripts/
+  provision-club.mjs  ← provision one club from fleet/clubs/<slug>.json (dry run by default)
+  fleet.mjs           ← staged migrate + deploy across the fleet
+  reset-demo.mjs      ← nightly demo reset (demo deployments only)
+
+fleet/                ← club manifests (clubs/<slug>.json; example-club.json)
+docs/legal/           ← legal outlines for attorney review
 
 tests/
   integration/        ← lib/db against the local stack (vitest.integration.config.ts)
@@ -179,5 +190,6 @@ tests/
 supabase/
   migrations/         ← domain-ordered migrations (applied by `supabase db push` / `db reset`)
   tests/database/     ← pgTAP tests (`npm run db:test`)
-  seed.sql            ← local/dev seed only
+  seed.sql            ← local/dev seed (also re-applied nightly on a demo deployment)
+  demo/after-seed.sql ← demo branding overlay
 ```

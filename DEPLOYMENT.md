@@ -1,131 +1,136 @@
 # Deployment Guide
 
-This guide covers provisioning a new BCC SaaS tenant.
+Each club is its own deployment: **one Supabase project + one Vercel project**, described by a manifest in
+`fleet/clubs/<slug>.json`. There is no shared control plane; the manifests are the fleet list.
 
 ## Prerequisites
 
-- Node.js 18+
-- [Supabase CLI](https://supabase.com/docs/guides/cli) — `npm install -g supabase`
-- [Vercel CLI](https://vercel.com/docs/cli) — `npm install -g vercel`
-- Access to a Supabase organisation
+- Node.js 22+
+- [Supabase CLI](https://supabase.com/docs/guides/cli) 3.4.0 and [Vercel CLI](https://vercel.com/docs/cli)
+- A Supabase organisation and access token (`SUPABASE_ACCESS_TOKEN`), a Vercel team and token (`VERCEL_TOKEN`)
 
-## Automated Provisioning
+> **Never run `supabase db reset --linked` or `supabase db push --include-seed` against a real project.**
+> `db reset --linked` wipes the hosted database. The seed creates confirmed users `admin@local.test` …
+> `guardian@local.test` with the public password `Password123!`, and `admin@local.test` holds `admin`. The only
+> hosted project that may carry the seed is a **demo** deployment (below), whose logins are public on purpose.
 
-Run the interactive script:
+## 1. Provision a club (automated)
 
-```bash
-bash scripts/provision-tenant.sh
-```
-
-The script guides you through creating a Supabase project, running migrations, and deploying to Vercel.
-
-## Manual Provisioning
-
-### 1. Create Supabase project
-
-Go to [supabase.com](https://supabase.com) → New project. Note the project ref, URL, anon key, and service role key.
-
-### 2. Apply migrations
-
-> The app has not yet been migrated to the new database schema (P2); a deployment will not work end-to-end until then. Automated provisioning is also P3 work, so `scripts/provision-tenant.sh` is out of date.
-
-Link the CLI to the project and push the migrations (never use the SQL Editor):
+Copy `fleet/example-club.json` to `fleet/clubs/<slug>.json` and fill it in (name, short name, order prefix, first
+admin email, rollout stage `canary` | `general`, plan and features, Supabase org + region, optional custom domain,
+colours, operator contact, per-club SMTP sender).
 
 ```bash
-supabase link --project-ref <ref>
-supabase db push
+npm run provision -- fleet/clubs/<slug>.json          # dry run: prints the plan, no network calls
+PROVISION_CONFIRM=<slug> SUPABASE_ACCESS_TOKEN=… VERCEL_TOKEN=… [SENTRY_DSN=…] \
+  npm run provision -- fleet/clubs/<slug>.json --apply
 ```
 
-Locally: `npm run db:start`, then `npm run db:reset` (migrations plus the dev-only `supabase/seed.sql`).
+The steps, each idempotent (re-running resumes after a failure):
 
-> **Never run `supabase db reset --linked` or `supabase db push --include-seed`
-> against a real project.** `db reset --linked` wipes the hosted database. The seed creates confirmed users
-> `admin@local.test` … `guardian@local.test` with the public password `Password123!`, and `admin@local.test`
-> holds the `admin` capability — on a hosted project that is a known-credential admin account. Use plain
-> `supabase db push` only. If a seed was ever applied to a hosted project, delete those users immediately.
+1. Supabase project `cc-<slug>` — found, or created with a generated database password. **The password is printed
+   once and never written to disk:** store it as `SUPABASE_DB_PASSWORD_<SLUG>` (needed to re-run) and save the
+   pooler connection string as the fleet secret `SUPABASE_DB_URL_<SLUG>`.
+2. Wait for the project to be healthy; read the URL and keys (memory only).
+3. Auth settings derived from `supabase/config.jsonc` (email confirmation, password rules, MFA, token rotation),
+   site URL and redirect allow-list for the club's domain, and the club's SMTP sender if the manifest has `smtp`
+   (password from `SMTP_PASS_<SLUG>`).
+4. `supabase link` + `supabase db push` (migrations only — never the seed).
+5. First admin: found, or invited by email (they set a password from the link).
+6. `private.bootstrap_club`: club settings, the admin role, plan/features (`billing_status` `trial`).
+7. Vercel project `cc-<slug>` (Next.js, **no git link** — deploys go through the fleet rollout) and its env vars.
+8. Custom domain attached, with a DNS hint while it is not pointed at Vercel.
 
-### 2a. Apply auth settings
+Then deploy it for the first time: `npm run fleet -- deploy --club <slug> --apply` (with `VERCEL_TOKEN` and
+`VERCEL_ORG_ID`), or run the **Fleet rollout** workflow. Open `/admin/setup` as the new admin: the checklist shows
+what is left (logo, contact email, staff, bank details, season, players, fixture, availability).
 
-Hosted auth settings are not migrations: they must match `supabase/config.jsonc` (signup, email confirmation,
-password rules, MFA, redirect URLs, rate limits). Push them from the repo and review the diff before confirming:
+## 2. Roll out updates across the fleet
 
-```bash
-supabase config diff     # preview what differs on the linked project
-supabase config push     # apply the declared properties (asks once; --yes for CI)
+Pushing to `main` deploys nothing to the fleet. Migrations and app builds roll out with
+`.github/workflows/fleet-rollout.yml` (manual; dry run unless **apply** is ticked; secrets in the `fleet`
+environment — add required reviewers there):
+
+- **canary** clubs first, then **general** clubs only if every canary club succeeded;
+- per club: `supabase db push --db-url $SUPABASE_DB_URL_<SLUG>`, then `vercel link/pull/build` and
+  `vercel deploy --prebuilt --prod`;
+- the run halts on the first failure; later clubs are untouched.
+
+Locally the same runner prints its plan: `npm run fleet -- [migrate|deploy|all] [--stage canary|general|all]
+[--club <slug>]` (add `--apply` to execute).
+
+Migrations must stay backward compatible with the previous app build for the length of a rollout (expand first,
+contract in a later release), because each club is migrated before its new build is live.
+
+## 3. Demo deployment
+
+A demo is a club manifest with `"demo": true`. Provisioning additionally sets `club_entitlements.is_demo` and
+`DEPLOYMENT_KIND=demo` (the app shows a demo banner with the persona logins and turns off account invites/deletes).
+
+`.github/workflows/demo-reset.yml` runs nightly (02:00 UTC) in the `demo` environment with secret `DEMO_DB_URL`:
+`scripts/reset-demo.mjs` refuses without `DEPLOYMENT_KIND=demo`, and `private.reset_demo()` refuses unless
+`is_demo` is set. It wipes club data and auth users, then applies `supabase/seed.sql` and
+`supabase/demo/after-seed.sql` (Riverside branding). Run the first reset by hand after provisioning
+(`DEPLOYMENT_KIND=demo DEMO_DB_URL=… node scripts/reset-demo.mjs --apply`; needs `psql`). Walkthrough:
+[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## 4. Manual provisioning (fallback)
+
+1. **Project** — create it in the Supabase dashboard; note the ref, URL, anon and service-role keys.
+2. **Migrations** — `supabase link --project-ref <ref>` then `supabase db push` (never the SQL Editor).
+3. **Auth settings** — hosted auth settings are not migrations; they must match `supabase/config.jsonc`:
+   `supabase config diff`, then `supabase config push`, and set the site URL / redirect URLs for the club's domain.
+4. **First admin and club** — invite the admin (Dashboard → Authentication → Users → Invite), then as the service
+   role run `select private.bootstrap_club('<settings json>', '<admin user id>');`. `settings` is strict: every key
+   must be a `club_settings` column with the right JSON type, otherwise `INVALID_INPUT`. Plan and features go in an
+   optional `"entitlements"` key, e.g.
+   `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true,"entitlements":{"plan":"standard","features":{"shop":true,"juniors":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`.
+   Unknown feature names are refused. Later roles: an admin runs `select public.grant_role('<uuid>', 'coach');`
+   or uses **Admin → Users**.
+5. **Vercel** — create the project, set the environment variables below, `vercel deploy --prod`.
+
+## Environment variables
+
+| Variable | Where | Description |
+|----------|-------|-------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | all | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | all | Supabase anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | production | Service-role key — server only (`lib/supabase/admin.ts`); CI checks it never reaches client bundles |
+| `NEXT_PUBLIC_SITE_URL` | all | The club's public URL (invite and password-reset links) |
+| `NEXT_PUBLIC_CLUB_SLUG` | all | The manifest slug; tags Sentry events |
+| `NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL` | optional | Shown to club admins when a plan feature is off |
+| `NEXT_PUBLIC_SENTRY_DSN` | optional | Sentry error tracking (off without it); `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` defaults to 0 |
+| `CSP_REPORT_ONLY` | optional | `1` sends the Content-Security-Policy report-only (provisioning sets it for a new club's first rollout; remove once the browser console shows no reports) |
+| `DEPLOYMENT_KIND` | demo only | `demo` |
+
+Scheduled work (reminders, membership expiry, billing suspension, lock reaper, retention) runs in pg_cron inside
+each database; there are no Vercel crons or edge functions.
+
+## Changing a club's plan
+
+Plan, features and billing status live in `club_entitlements`, writable by the service role only (club admins see
+them under **Admin → Settings → Plan**). Feature names must be one of `professional_scoring`, `analytics`, `shop`,
+`juniors`:
+
+```sql
+update public.club_entitlements set plan = 'pro',
+  features = '{"professional_scoring":true,"analytics":true,"shop":true,"juniors":true}';
 ```
 
-Without the CLI, set the same values in the Dashboard → Authentication settings, using `config.jsonc` as the
-checklist. Re-run `supabase config diff` after any dashboard change so drift is visible.
-
-### 3. Configure the club
-
-`supabase/seed.sql` is never applied to a real project. Club settings and the first admin are set by the service-role-only function `private.bootstrap_club(settings jsonb, admin_user_id uuid)` (for example `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true}`). `settings` is strict: every key must be a `club_settings` column with the right JSON type (booleans as `true`/`false`, not strings), otherwise the call fails with `INVALID_INPUT` — a typo cannot silently leave MFA off. Plan, features and billing status live in `club_entitlements`, writable by `service_role` only; bootstrap can set them through an optional `"entitlements"` key, e.g. `{"entitlements":{"plan":"standard","features":{"shop":true,"juniors":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`. Without it the migration's default row stays (all features on, `trial`). `billing_status = 'past_due'` requires `grace_ends_at`.
-
-### 4. Create the first admin user
-
-In the Supabase Dashboard → Authentication → Users → Invite user, then pass that user's id to `bootstrap_club` (above), which grants the `admin` role. Later roles are granted by an admin with `select public.grant_role('<auth-user-uuid>', 'coach');` (capabilities: `admin`, `coach`, `scorer`, `shop`).
-
-### 5. Deploy to Vercel
-
-```bash
-vercel deploy --prod
-```
-
-Set these environment variables when prompted:
-
-| Variable | Description |
-|----------|-------------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-only) |
-| `NEXT_PUBLIC_SITE_URL` | Your deployed app URL |
-| `CRON_SECRET` | Shared secret for the `reset-demo` Vercel cron (demo instances only). Edge functions are retired; scheduled work runs in pg_cron. |
-
-### 6. Verify deployment
-
-1. Open the app URL — club name should appear in the header
-2. Log in with the admin account
-3. Navigate to `/admin/setup` — setup checklist should show 0/5 steps complete
-4. Follow the checklist to finish configuration
-
-## Demo Instance Reset
-
-The demo instance resets nightly via a Vercel cron at 02:00 UTC (`/api/cron/reset-demo`). The cron **wipes** all data; re-seeding requires a separate step.
-
-**Recommended setup:** Create a GitHub Actions workflow that runs after the cron fires:
-
-```yaml
-# .github/workflows/reseed-demo.yml
-name: Reseed Demo
-on:
-  schedule:
-    - cron: '15 2 * * *'  # 15 min after wipe
-jobs:
-  reseed:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-      - run: npm ci
-      - run: npx tsx scripts/seed-demo.ts
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.DEMO_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEMO_SERVICE_ROLE_KEY }}
-```
-
-## Changing a tenant's plan
-
-Plan and feature flags are in `club_entitlements` and are changed by the operator with the service role (club admins can read but not write them). Provisioning and fleet rollout automation is P3.
+`billing_status = 'past_due'` requires `grace_ends_at`; after it the `billing-suspend-after-grace` job suspends
+the club (read-only).
 
 ## Troubleshooting
 
-**Auth cookies not working / session lost on refresh**
-Check that `middleware.ts` is not overriding Supabase cookie options with `httpOnly: true`. The browser Supabase client must be able to read auth cookies.
+**Session lost on refresh** — `proxy.ts` must pass Supabase's cookie options unchanged (no forced `httpOnly`); the
+browser client reads the auth cookies.
 
-**`/live` not showing in-progress match**
-Live state comes from the `live_match_state` view (app rebuild is P2). Check that the scorer has the `scorer` capability (`select public.my_capabilities()`), holds the scoring lock, and `matches.status = 'in_progress'`.
+**Blank page or blocked requests after deploy** — check the browser console for Content-Security-Policy reports.
+Set `CSP_REPORT_ONLY=1` to stop blocking while you fix the policy in `lib/security/csp.ts`.
 
-**RLS blocking data reads**
-Inspect policies with `select * from pg_policies where tablename = '<table>';`. Anonymous readers must use the `public_*` views for anything touching players.
+**`/live` not showing an in-progress match** — check `matches.status` (`in_progress` / `innings_break`), that the
+scorer has the `scorer` capability (`select public.my_capabilities()`) and holds the scoring lock.
+
+**RLS blocking reads** — `select * from pg_policies where tablename = '<table>';`. Anonymous pages must use the
+`public_*` views for anything about players, and list columns explicitly on `club_settings`, `innings` and
+`ball_events`.

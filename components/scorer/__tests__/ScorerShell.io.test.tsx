@@ -605,3 +605,165 @@ describe('review fixes', () => {
     expect(last[2]).toBe(1)
   })
 })
+
+// ── Innings end by side size; last man stands (P2-9, P2-20) ───────────────────
+
+describe('short sides and last man stands', () => {
+  // Home bats with 3 players; mp1 and mp3 are out, mp2 is left.
+  const SHORT: MatchPlayer[] = [mp('mp1', 'home', 1), mp('mp2', 'home', 2), mp('mp3', 'home', 3),
+    ...Array.from({ length: 11 }, (_, i) => mp(`mp${i + 12}`, 'away', i + 1))]
+  const TWO_DOWN = [
+    makeBall(1, 0, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' }),
+    makeBall(2, 1, { batter_id: 'mp3', dismissal_type: 'bowled', dismissed_player_id: 'mp3' }),
+  ]
+  async function render3(lastManStands: boolean) {
+    await act(async () => {
+      render(<ScorerShell match={{ ...MATCH, xi_size: 3, last_man_stands: lastManStands }} innings={INNINGS}
+        initialBalls={TWO_DOWN} allPlayers={SHORT} availablePlayers={[]} />)
+    })
+  }
+
+  it('without last man stands, a side of 3 is all out at 2 wickets: End Innings, no batter prompt', async () => {
+    await render3(false)
+    expect(screen.getByRole('button', { name: /End Innings →/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Choose next batter/ })).not.toBeInTheDocument()
+  })
+
+  it('with last man stands, the lone batter keeps scoring and keeps strike', async () => {
+    await render3(true)
+    expect(screen.queryByRole('button', { name: /Choose next batter/ })).not.toBeInTheDocument()
+    await act(async () => { fireEvent.click(runButton(1)) })
+    await waitFor(() => expect(scoring.recordBall).toHaveBeenCalledTimes(1))
+    // The departed partner is the non-striker placeholder (server rule for last man stands).
+    expect(scoring.recordBall.mock.calls[0][1]).toMatchObject({ batter_id: 'mp2', non_striker_id: 'mp3' })
+    // A single would cross, but there is no one to cross with: mp2 faces again.
+    await act(async () => { await new Promise(r => setTimeout(r, 450)) }) // past the 400ms tap debounce
+    await act(async () => { fireEvent.click(runButton(0)) })
+    await waitFor(() => expect(scoring.recordBall).toHaveBeenCalledTimes(2))
+    expect(scoring.recordBall.mock.calls[1][1]).toMatchObject({ batter_id: 'mp2', non_striker_id: 'mp3' })
+  })
+})
+
+describe('over-end bowler prompt (P2-20)', () => {
+  it('does not ask for a bowler when the innings ends on the sixth ball of the last over', async () => {
+    const balls = Array.from({ length: 5 }, (_, i) => makeBall(i + 1, i))
+    await act(async () => {
+      render(<ScorerShell match={{ ...MATCH, overs_per_innings: 1 }} innings={INNINGS} initialBalls={balls} allPlayers={PLAYERS} availablePlayers={[]} />)
+    })
+    await act(async () => { fireEvent.click(runButton(0)) })
+    expect(screen.getByText('Innings Over?')).toBeInTheDocument()
+    expect(screen.queryByText(/Choose bowler/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Change Bowler|New Bowler|Select Bowler/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('new batter picker (P2-9)', () => {
+  it('offers a retired-hurt batter to resume and never a substitute', async () => {
+    // Side of 3: mp1 retired hurt, mp3 came in and was bowled → mp1 is the only one who can come in.
+    const SHORT: MatchPlayer[] = [mp('mp1', 'home', 1), mp('mp2', 'home', 2), mp('mp3', 'home', 3), { ...mp('mp4', 'home', 4), is_substitute: true },
+      ...Array.from({ length: 11 }, (_, i) => mp(`mp${i + 12}`, 'away', i + 1))]
+    const balls = [
+      makeBall(1, 0, { dismissal_type: 'retired_hurt', dismissed_player_id: 'mp1', is_non_delivery: true }),
+      makeBall(2, 0, { batter_id: 'mp3', dismissal_type: 'bowled', dismissed_player_id: 'mp3' }),
+    ]
+    await act(async () => {
+      render(<ScorerShell match={{ ...MATCH, xi_size: 4 }} innings={INNINGS} initialBalls={balls} allPlayers={SHORT} availablePlayers={[]} />)
+    })
+    // 1 wicket of a side of 3 (substitute excluded): not all out; the picker opens with mp1 only.
+    const title = await screen.findByText('Select Next Batter')
+    const sheet = title.parentElement!
+    expect(sheet.textContent).toContain('Player 1')
+    expect(sheet.textContent).not.toContain('Player 4')
+  })
+})
+
+describe('queued balls keep retrying (P2-7)', () => {
+  it('retries the flush every 15 s while balls are waiting', async () => {
+    queue.pendingCount.mockImplementation(async () => 2)
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    onTestFinished(() => { vi.useRealTimers() })
+    await renderShell()
+    await waitFor(() => expect(screen.getByTestId('sync-chip')).toHaveTextContent('2 unsynced'))
+    const before = queue.flushQueue.mock.calls.length
+    await act(async () => { vi.advanceTimersByTime(15_000) })
+    expect(queue.flushQueue.mock.calls.length).toBe(before + 1)
+    await act(async () => { vi.advanceTimersByTime(15_000) })
+    expect(queue.flushQueue.mock.calls.length).toBe(before + 2)
+  })
+
+  it('does not poll when nothing is queued', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    onTestFinished(() => { vi.useRealTimers() })
+    await renderShell()
+    const before = queue.flushQueue.mock.calls.length
+    await act(async () => { vi.advanceTimersByTime(45_000) })
+    expect(queue.flushQueue.mock.calls.length).toBe(before)
+  })
+})
+
+describe('bowler picker (P2-21)', () => {
+  it('greys out a bowler who has bowled the maximum overs and never offers a substitute', async () => {
+    // max 1 over each: mp12 bowled over 1, mp13 bowls over 2 → at the end of over 2 both are done.
+    const balls = Array.from({ length: 12 }, (_, i) => makeBall(i + 1, i % 6, { bowler_id: i < 6 ? 'mp12' : 'mp13' }))
+    const players = [...PLAYERS, { ...mp('mp30', 'away', 12), is_substitute: true }]
+    await act(async () => {
+      render(<ScorerShell match={{ ...MATCH, max_overs_per_bowler: 1 }} innings={INNINGS} initialBalls={balls} allPlayers={players} availablePlayers={[]} />)
+    })
+    const title = await screen.findByText('Select Bowler')
+    const sheet = title.parentElement!
+    const btn = (name: string) => [...sheet.querySelectorAll('button')].find(b => b.textContent?.includes(name))
+    expect(btn('Opp 1')).toBeDisabled()               // mp12: bowled 1 over (the maximum)
+    expect(btn('Opp 1')?.textContent).toContain('the maximum')
+    expect(btn('Opp 2')).toBeDisabled()               // mp13: previous over
+    expect(btn('Opp 3')).toBeEnabled()
+    expect(btn('Opp 12')).toBeUndefined()             // substitute
+  })
+})
+
+describe('undo stays reachable (P2-19)', () => {
+  it('the new-batter picker offers "Undo last ball" after a wicket', async () => {
+    const balls = [makeBall(1, 0), makeBall(2, 1, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })]
+    await renderShell(balls)
+    const title = await screen.findByText('Select Next Batter')
+    const sheet = title.parentElement!
+    const undo = [...sheet.querySelectorAll('button')].find(b => /undo/i.test(b.textContent ?? ''))
+    expect(undo).toBeDefined()
+    expect(undo).toBeEnabled()
+  })
+})
+
+describe('full ball correction (P2-19)', () => {
+  async function openBall(balls: BallEvent[], dialogIndex: number) {
+    await renderShell(balls)
+    await waitFor(() => expect(scoring.acquireLock).toHaveBeenCalled())
+    fireEvent.click(await screen.findByRole('button', { name: /match options/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Correct a ball' }))
+    const sheet = screen.getByRole('dialog', { name: 'Choose a ball to correct' })
+    const dots = sheet.querySelectorAll('.ball-dot.tappable')
+    fireEvent.click(dots[dialogIndex])
+  }
+
+  it('an earlier ball: bowler and dismissal type corrections reach correct_ball', async () => {
+    const balls = [makeBall(1, 0, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' }), makeBall(2, 1, { batter_id: 'mp3' }), makeBall(3, 2, { batter_id: 'mp3' })]
+    await openBall(balls, 0)
+    fireEvent.change(screen.getByLabelText('Bowler'), { target: { value: 'mp13' } })
+    fireEvent.change(screen.getByLabelText('Dismissal'), { target: { value: 'caught' } })
+    fireEvent.change(screen.getByLabelText('Fielder'), { target: { value: 'mp14' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save Correction' })) })
+    await waitFor(() => expect(scoring.correctBall).toHaveBeenCalledWith(fakeDb, 'ball-1', expect.objectContaining({
+      bowler_id: 'mp13', dismissal_type: 'caught', dismissed_player_id: 'mp1', fielder_id: 'mp14',
+    }), 'session-1'))
+  })
+
+  it('the latest ball: adding a wicket is saved and prompts for the next batter', async () => {
+    await openBall(BALLS, 2)
+    // The reload after the write returns server truth: the corrected ball.
+    cricket.getAllMatchBalls.mockResolvedValue([BALLS[0], BALLS[1], { ...BALLS[2], dismissal_type: 'lbw', dismissed_player_id: 'mp1' }])
+    fireEvent.change(screen.getByLabelText('Dismissal'), { target: { value: 'lbw' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save Correction' })) })
+    await waitFor(() => expect(scoring.correctBall).toHaveBeenCalledWith(fakeDb, 'ball-3', expect.objectContaining({
+      dismissal_type: 'lbw', dismissed_player_id: 'mp1',
+    }), 'session-1'))
+    expect(await screen.findByText('Select Next Batter')).toBeInTheDocument()
+  })
+})

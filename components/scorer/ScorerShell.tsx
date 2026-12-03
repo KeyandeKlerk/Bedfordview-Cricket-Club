@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BallAnnotation, BallEvent, BowlingType, DismissalType, ExtrasType, InningsState, MatchPlayer, ScoringMode } from '@/lib/cricket/types'
-import { computeInningsState, isNaturalEnd, totalBallRuns, recomputeBatterSequence } from '@/lib/cricket/engine'
+import { allOutWickets, computeInningsState, isNaturalEnd, loneBatter, totalBallRuns, recomputeBatterSequence, type InningsRules } from '@/lib/cricket/engine'
 import { deriveEffectivePositions } from '@/lib/cricket/positions'
 import { detectPhase as _detectPhase, type Phase } from '@/lib/cricket/phases'
 import { validateBall } from '@/lib/cricket/validators'
@@ -33,6 +33,7 @@ import UndoButton from './UndoButton'
 import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
 import CorrectBallModal from './CorrectBallModal'
+import BallPickerSheet from './BallPickerSheet'
 import CorrectOverBowlerModal from './CorrectOverBowlerModal'
 import HandoverModal from './HandoverModal'
 import PenaltyModal from './PenaltyModal'
@@ -57,6 +58,10 @@ interface MatchData {
   status?: string
   /** Players per side (start_match requires exactly this many). */
   xi_size?: number
+  /** The last batter may bat alone (all out = side size wickets instead of side size - 1). */
+  last_man_stands?: boolean
+  /** Overs one bowler may bowl in the innings (null = no limit); the server enforces it too. */
+  max_overs_per_bowler?: number | null
   resultText?: string | null
 }
 
@@ -255,6 +260,7 @@ function ScorerShellInner({
   // Batter handedness remembered per batter for the duration of the match
   const [batterHandednessMap, setBatterHandednessMap] = useState<Record<string, 'right' | 'left'>>({})
   const [correctingBall, setCorrectingBall] = useState<BallEvent | null>(null)
+  const [showBallPicker, setShowBallPicker] = useState(false)
   // Pending selections: hold chosen player until the next ball is submitted
   const [pendingNewBatterId, setPendingNewBatterId] = useState<string | null>(null)
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
@@ -307,7 +313,20 @@ function ScorerShellInner({
   const oppPlayers = matchPlayers.filter(p => p.side === oppSide)
   const professional = match.scoring_mode === 'professional'
 
-  const state: InningsState = computeInningsState(balls, playerNameMap)
+  // bonus_runs (penalty runs awarded to this side outside its deliveries) count towards the total and target (P2-23).
+  const bonusRuns = innings?.bonus_runs ?? 0
+  const state: InningsState = computeInningsState(balls, playerNameMap, { bonusRuns })
+
+  // All out follows the batting side's size (short sides, substitutes excluded) and last man stands, as on the server.
+  const battingSideSize = innings
+    ? matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute).length
+    : 0
+  const inningsRules: InningsRules = {
+    sideSize: battingSideSize > 0 ? battingSideSize : undefined,
+    lastManStands: match.last_man_stands ?? false,
+  }
+  const inningsOverFor = (s: InningsState) => innings != null && isNaturalEnd(s, oversPerInnings, innings.target, inningsRules)
+  const inningsOver = inningsOverFor(state)
 
   const refreshPending = useCallback(async () => {
     try { onQueueCount(await pendingCount(match.id)) } catch { /* queue unavailable */ }
@@ -452,6 +471,16 @@ function ScorerShellInner({
     if (lock.status === 'held') flushRef.current()
   }, [lock.status])
 
+  // While balls are waiting, keep retrying (P2-7): a flaky network may never fire 'online', and a phone
+  // returning from the background should sync straight away. A call during a running flush joins it.
+  useEffect(() => {
+    if (queueCount === 0 || lock.status !== 'held') return
+    const retry = () => { if (document.visibilityState === 'visible') flushRef.current() }
+    const timer = setInterval(retry, 15_000)
+    document.addEventListener('visibilitychange', retry)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', retry) }
+  }, [queueCount, lock.status])
+
   // Auth check
   useEffect(() => {
     const { data: { subscription } } = db.auth.onAuthStateChange((event) => {
@@ -519,7 +548,8 @@ function ScorerShellInner({
   // In professional mode, defer until annotation panel is dismissed
   const prevLegalBalls = useRef(state.legalBalls)
   useEffect(() => {
-    if (state.legalBalls > 0 && state.legalBalls % 6 === 0 && state.legalBalls !== prevLegalBalls.current) {
+    // Not on the innings' final ball (P2-20): there is no next over to bowl.
+    if (state.legalBalls > 0 && state.legalBalls % 6 === 0 && state.legalBalls !== prevLegalBalls.current && !inningsOver) {
       if (match.scoring_mode === 'professional') {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- over-boundary prompt fires on a transition tracked via prev ref; no render-derived equivalent
         setChangeBowlerPending(true)
@@ -528,14 +558,14 @@ function ScorerShellInner({
       }
     }
     prevLegalBalls.current = state.legalBalls
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the ball count; inningsOver is read at that moment
   }, [state.legalBalls, match.scoring_mode])
 
   // Wicket → prompt new batter (must be before any early returns)
   // Don't prompt if the innings is already naturally over (saves no purpose and blocks UI)
   const prevWickets = useRef(state.wickets)
   useEffect(() => {
-    const inningsOver = innings ? isNaturalEnd(state, oversPerInnings, innings.target) : false
-    if (state.wickets > prevWickets.current && state.wickets < 10 && !inningsOver) setShowNewBatter(true)
+    if (state.wickets > prevWickets.current && !inningsOver && !loneBatter(state, inningsRules)) setShowNewBatter(true)
     prevWickets.current = state.wickets
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on wickets only; other values are read at the moment a wicket falls
   }, [state.wickets])
@@ -554,6 +584,8 @@ function ScorerShellInner({
       opener1: null,
       opener2: null,
       openingBowler: null,
+      inningsOver: inningsOverFor(s),
+      loneBatter: loneBatter(s, inningsRules),
     })
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reload recovery runs once on mount from initialBalls
     if (pos.needsNewBatter) setShowNewBatter(true)
@@ -1015,8 +1047,8 @@ function ScorerShellInner({
         innings2BattingSide={bowlingSide}
         oversPerInnings={oversPerInnings}
         target={nextInnings?.target ?? null}
-        battingPlayers={matchPlayers.filter(p => p.side === bowlingSide)}
-        bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side)}
+        battingPlayers={matchPlayers.filter(p => p.side === bowlingSide && !p.is_substitute)}
+        bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
         playerName={playerName}
         disabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}
         onStartInnings2={async (op1, op2, bowler, dls) => {
@@ -1105,7 +1137,7 @@ function ScorerShellInner({
     effectiveStrikerId,
     effectiveNonStrikerId,
     effectiveBowlerId,
-    needsNewBatter,
+    needsNewBatter: wantsNewBatter,
     needsNewBowler,
   } = deriveEffectivePositions({
     state,
@@ -1115,22 +1147,50 @@ function ScorerShellInner({
     opener1,
     opener2,
     openingBowler,
+    inningsOver,
+    loneBatter: loneBatter(state, inningsRules),
   })
+
+  // Who can come in: batting-side players (not substitutes) not at the crease who have not batted yet, or who
+  // retired hurt and may resume (P2-9).
+  const newBatterCandidates = matchPlayers.filter(p => {
+    if (p.side !== innings.batting_side || p.is_substitute) return false
+    if (p.id === state.currentStrikerId || p.id === state.currentNonStrikerId) return false
+    const st = state.batterStats[p.id]
+    return !st || (st.dismissalType === 'retired_hurt' && !st.isOut)
+  })
+  // Nobody left to come in (e.g. the rest retired hurt): never trap the scorer in the picker — offer End Innings.
+  // Only once the batting side is known: an empty list on reload (players not loaded yet) is not "nobody left".
+  const noBatterAvailable = wantsNewBatter && battingSideSize > 0 && newBatterCandidates.length === 0
+  const needsNewBatter = wantsNewBatter && !noBatterAvailable
+  const showEndInnings = inningsOver || noBatterAvailable
 
   // Skip this guard when needsNewBatter is true: a wicket was just taken and
   // opener1/opener2 are null (page reload mid-innings), but we still need to
   // render so the new-batter modal can appear. Without this, the scorer sees
   // "Waiting for innings setup..." instead of the replacement-picker.
-  if ((!effectiveStrikerId || !effectiveBowlerId) && !needsNewBatter) {
+  // Likewise when the innings is over (all out leaves an empty slot, but only "End Innings" is needed).
+  if ((!effectiveStrikerId || !effectiveBowlerId) && !needsNewBatter && !showEndInnings) {
     return <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>Waiting for innings setup...</div>
   }
 
   const freeHit = state.nextBallIsFreeHit && match.free_hit_on_no_ball
+  // Everyone fielding (substitutes may take a catch or effect a run out) …
   const fieldingPlayers = matchPlayers.filter(p => p.side !== innings.batting_side)
+  // … but substitutes may not bowl.
+  const bowlingCandidates = fieldingPlayers.filter(p => !p.is_substitute)
+  // Bowlers who have bowled their allocation (P2-21; record_ball rejects a further over with bowler_over_limit).
+  const maxOvers = match.max_overs_per_bowler ?? null
+  const bowlerBlocked: Record<string, string> = {}
+  if (maxOvers != null) {
+    for (const [id, bs] of Object.entries(state.bowlerStats)) {
+      if (bs.legalBalls >= maxOvers * 6) bowlerBlocked[id] = `Bowled ${maxOvers} over${maxOvers !== 1 ? 's' : ''} (the maximum)`
+    }
+  }
+  // Bowler of the last completed over (derived overs: queued balls carry a placeholder over_number).
   const prevBowlerId = state.legalBalls >= 6
-    ? balls.filter(b => b.over_number === Math.floor(state.legalBalls / 6) - 1)[0]?.bowler_id
+    ? state.completedOvers[Math.floor(state.legalBalls / 6) - 1]?.[0]?.bowler_id
     : undefined
-  const battingSideSize = matchPlayers.filter(p => p.side === innings.batting_side).length || 11
   // Undo / correct / end / declare / complete / abandon / penalty-to-fielding are online-only and need the
   // queue empty (they act on the server's balls, not on balls still waiting to sync).
   const onlineOnlyReason: string | null = readOnlyReason
@@ -1163,7 +1223,7 @@ function ScorerShellInner({
     if (authWarning) { setError('Session expired — please refresh and log in again.'); return }
 
     // Block if the innings has already reached a natural end (target met, all out, overs up)
-    if (isNaturalEnd(state, oversPerInnings, innings.target)) {
+    if (inningsOver) {
       setError('Innings is already over — click "End Innings" to continue.')
       return
     }
@@ -1213,8 +1273,8 @@ function ScorerShellInner({
       newBall.commentary = generateCommentary(newBall, state, playerName)
 
       // Compute state after this ball to detect a natural end caused by it
-      const nextState = computeInningsState([...balls, newBall], playerNameMap)
-      const endsInnings = isNaturalEnd(nextState, oversPerInnings, innings.target)
+      const nextState = computeInningsState([...balls, newBall], playerNameMap, { bonusRuns })
+      const endsInnings = inningsOverFor(nextState)
 
       // Optimistic row (replaced by the server's row once recorded)
       setBalls(prev => [...prev, newBall])
@@ -1334,19 +1394,12 @@ function ScorerShellInner({
       })
 
       // Clear modal state triggered by the undone ball
-      if (ballToUndo?.dismissal_type) {
-        setShowNewBatter(false)
-        setPendingNewBatterId(null)
-      }
-      // If undoing a legal delivery that was the first ball of a new over, the
-      // pending bowler selection is no longer valid (we're back at the boundary
-      // and the scorer should re-pick). Also close the change-bowler modal if open.
-      const isLegal = ballToUndo && !['wide', 'no_ball'].includes(ballToUndo.extras_type ?? '')
-      const wasFirstBallOfOver = isLegal && state.legalBalls % 6 === 1
-      if (wasFirstBallOfOver) {
-        setPendingNewBowlerId(null)
-        setShowChangeBowler(false)
-      }
+      // A pending batter/bowler is only ever chosen before the next ball, so any undo makes it stale (P2-19):
+      // clear both and close the pickers; positions are re-derived from the remaining balls and re-prompted.
+      setShowNewBatter(false)
+      setPendingNewBatterId(null)
+      setPendingNewBowlerId(null)
+      setShowChangeBowler(false)
 
       const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
       if (r.ok) {
@@ -1380,12 +1433,34 @@ function ScorerShellInner({
     if (updated.extras_type === 'wide' && updated.runs_off_bat > 0) {
       setError('Bat runs cannot be scored off a wide.'); return
     }
+    if (updated.batter_id === updated.non_striker_id) {
+      setError('Striker and non-striker must be different players.'); return
+    }
+    const RETIREMENTS = ['retired_hurt', 'retired_out', 'timed_out']
+    if (updated.dismissal_type && RETIREMENTS.includes(updated.dismissal_type)
+        && (updated.extras_type !== null || updated.runs_off_bat > 0 || updated.extras_runs > 0)) {
+      setError('A retirement or timed out is recorded without runs or extras.'); return
+    }
+    const original = balls.find(b => b.id === updated.id)
+    const isLatest = balls.length > 0 && balls[balls.length - 1].id === updated.id
+    const outBefore = original?.dismissal_type ? original.dismissed_player_id : null
+    const outAfter = updated.dismissal_type ? updated.dismissed_player_id : null
+    const outEndBefore = outBefore === null ? null : outBefore === original?.non_striker_id ? 'non_striker' : 'striker'
+    const outEndAfter = outAfter === null ? null : outAfter === updated.non_striker_id ? 'non_striker' : 'striker'
+    if (!isLatest && outEndBefore !== outEndAfter) {
+      // Adding/removing a wicket mid-innings changes who comes in on every later ball (P2-19).
+      setError('A wicket can be added, removed or moved to the other end only on the latest ball.'); return
+    }
     if (onlineOnlyReason) { setError(onlineOnlyReason); return }
 
     // Build corrected list and compute which downstream balls need batter swaps
     const correctedList = balls.map(b => b.id === updated.id ? updated : b)
     const correctedIndex = correctedList.findIndex(b => b.id === updated.id)
-    const cascades = recomputeBatterSequence(correctedList, correctedIndex)
+    const { updates: cascades, conflict } = recomputeBatterSequence(correctedList, correctedIndex)
+    if (conflict) {
+      // Nothing is written: the server would reject a later dismissal that no longer fits (P2-8).
+      setError(conflict.reason); return
+    }
 
     // Optimistic update: corrected ball + any cascaded batter swaps
     setBalls(correctedList.map(b => {
@@ -1393,6 +1468,11 @@ function ScorerShellInner({
       return c ? { ...b, batter_id: c.batter_id, non_striker_id: c.non_striker_id } : b
     }))
     setCorrectingBall(null)
+    // A pending batter/bowler was chosen for the old version of the innings: re-derive and re-prompt (as undo does).
+    setShowNewBatter(false)
+    setPendingNewBatterId(null)
+    setPendingNewBowlerId(null)
+    setShowChangeBowler(false)
 
     // Persist through correct_ball (the server re-validates the innings after each one).
     const sid = lock.sessionId()
@@ -1401,8 +1481,19 @@ function ScorerShellInner({
         runs_off_bat:      updated.runs_off_bat,
         extras_type:       updated.extras_type,
         extras_runs:       updated.extras_runs,
+        // Only a no-ball may carry noball_runs_type (server constraint): clear it when the correction changes the type.
+        noball_runs_type:  updated.extras_type === 'no_ball' ? (updated.noball_runs_type ?? 'bat') : null,
         is_boundary_four:  updated.is_boundary_four,
         is_boundary_six:   updated.is_boundary_six,
+        batter_id:         updated.batter_id,
+        non_striker_id:    updated.non_striker_id,
+        bowler_id:         updated.bowler_id,
+        dismissal_type:    updated.dismissal_type,
+        dismissed_player_id: updated.dismissed_player_id,
+        fielder_id:        updated.fielder_id,
+        fielder_substitute_name: updated.fielder_substitute_name,
+        fielder2_id:       updated.fielder2_id ?? null,
+        fielder2_substitute_name: updated.fielder2_substitute_name ?? null,
       }, sid)
       for (const c of cascades) {
         await correctBallRpc(db, c.id, { batter_id: c.batter_id, non_striker_id: c.non_striker_id }, sid)
@@ -1438,6 +1529,11 @@ function ScorerShellInner({
     if (r.ok) {
       setNotice(`5 penalty runs awarded to ${fieldingSide === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')}.`)
       if (innings.innings_number === 1) void loadNextInnings(1)
+      else {
+        // The runs went to the side that batted first: the server moved this innings' chase target (P2-23).
+        const row = (await getScoringSetup(db, match.id).catch(() => null))?.innings.find(i => i.id === innings.id)
+        if (row) setInnings(prev => prev ? { ...prev, target: row.target, bonus_runs: row.bonus_runs } : prev)
+      }
     }
   }
 
@@ -1451,7 +1547,7 @@ function ScorerShellInner({
       if (innings.status === 'in_progress') {
         const why = reason ?? naturalEndReason(
           innings.target != null && state.totalRuns >= innings.target,
-          state.wickets >= battingSideSize - 1,
+          state.wickets >= allOutWickets(inningsRules),
         )
         const r = await runWrite(() => endInnings(db, innings.id, why, lock.sessionId()))
         if (!r.ok) return
@@ -1494,6 +1590,9 @@ function ScorerShellInner({
   }
 
   const lastBall = balls.length > 0 ? balls[balls.length - 1] : null
+  const undoControl = (
+    <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
+  )
 
   return (
     <>
@@ -1740,11 +1839,14 @@ function ScorerShellInner({
       <div className="scorer-secondary">
         {submitting && <div className="scorer-saving-badge">Saving…</div>}
 
-        {!needsNewBatter && !needsNewBowler && !isNaturalEnd(state, oversPerInnings, innings.target) && (
+        {!needsNewBatter && !needsNewBowler && !showEndInnings && (
           <>
             <div style={{ opacity: submitting ? 0.3 : 1, pointerEvents: submitting ? 'none' : 'auto', marginBottom: 8 }}>
               <ExtrasRow
-                onExtra={(type, extrasRuns, batRuns) => submitBall({ extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns })}
+                onExtra={(type, extrasRuns, batRuns, noballRunsType) => submitBall({
+                  extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns,
+                  ...(type === 'no_ball' ? { noball_runs_type: noballRunsType ?? 'bat' } : {}),
+                })}
                 onPenalty={() => setShowPenaltyModal(true)}
                 disabled={submitting || !canWrite}
               />
@@ -1766,9 +1868,9 @@ function ScorerShellInner({
           <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowChangeBowler(true)}>
             Over complete — Choose bowler →
           </button>
-        ) : isNaturalEnd(state, oversPerInnings, innings.target) ? (
+        ) : showEndInnings ? (
           <>
-          <button className="btn btn-primary" onClick={() => void handleEndInnings()} disabled={!!onlineOnlyReason || submitting}
+          <button className="btn btn-primary" onClick={() => void handleEndInnings(inningsOver ? undefined : 'No batter available')} disabled={!!onlineOnlyReason || submitting}
             title={onlineOnlyReason ?? undefined}
             style={{ fontSize: 17, width: '100%', justifyContent: 'center', minHeight: 64 }}>
             End Innings →
@@ -1785,10 +1887,14 @@ function ScorerShellInner({
             <RunButtons onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })} disabled={!canWrite} fill />
           </div>
         )}
+        {/* A pending choice (next batter / bowler / end innings) hides the extras row: keep undo reachable (P2-19). */}
+        {(needsNewBatter || needsNewBowler || showEndInnings) && canWrite && (
+          <div style={{ marginTop: 10 }}>{undoControl}</div>
+        )}
       </div>
 
       {/* Zone E — Match options button, always accessible */}
-      {!needsNewBatter && !needsNewBowler && !isNaturalEnd(state, oversPerInnings, innings.target) && (
+      {!needsNewBatter && !needsNewBowler && !showEndInnings && (
         <div className="scorer-actions-bar">
           <button
             onClick={() => setMatchOptionsSheet('menu')}
@@ -1861,6 +1967,12 @@ function ScorerShellInner({
                     <button onClick={() => { setCorrectingBall(lastBall); setMatchOptionsSheet(null) }}
                       style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                       Edit last ball
+                    </button>
+                  )}
+                  {balls.length > 0 && (
+                    <button onClick={() => { setShowBallPicker(true); setMatchOptionsSheet(null) }}
+                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                      Correct a ball
                     </button>
                   )}
                   {innings?.innings_number === 2 && (
@@ -2124,8 +2236,9 @@ function ScorerShellInner({
       {showNewBatter && canWrite && (
         <PlayerSelectModal
           purpose="new_batter"
-          players={matchPlayers.filter(p => p.side === innings.batting_side && !state.batterStats[p.id])}
+          players={newBatterCandidates}
           playerName={playerName}
+          footer={undoControl}
           excludeIds={[state.currentStrikerId, state.currentNonStrikerId].filter(Boolean) as string[]}
           onSelect={(id) => { setPendingNewBatterId(id); setShowNewBatter(false) }}
           onClose={() => {
@@ -2140,10 +2253,12 @@ function ScorerShellInner({
       {showChangeBowler && canWrite && (
         <PlayerSelectModal
           purpose="change_bowler"
-          players={fieldingPlayers}
+          players={bowlingCandidates}
           playerName={playerName}
           previousBowlerId={prevBowlerId}
+          blocked={bowlerBlocked}
           excludeIds={[]}
+          footer={undoControl}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowChangeBowler(false) }}
           onClose={() => setShowChangeBowler(false)}
         />
@@ -2152,19 +2267,33 @@ function ScorerShellInner({
       {showInjuryBowler && innings && (
         <PlayerSelectModal
           purpose="change_bowler"
-          players={fieldingPlayers}
+          players={bowlingCandidates}
           playerName={playerName}
           previousBowlerId={prevBowlerId}
+          blocked={bowlerBlocked}
           excludeIds={state.currentBowlerId ? [state.currentBowlerId] : []}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowInjuryBowler(false) }}
           onClose={() => setShowInjuryBowler(false)}
         />
       )}
 
-      {correctingBall && (
+      {showBallPicker && (
+        <BallPickerSheet
+          balls={balls}
+          playerName={playerName}
+          onPick={b => { setShowBallPicker(false); setCorrectingBall(b) }}
+          onClose={() => setShowBallPicker(false)}
+        />
+      )}
+
+      {correctingBall && innings && (
         <CorrectBallModal
           ball={correctingBall}
           playerName={playerName}
+          battingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
+          bowlers={matchPlayers.filter(p => p.side !== innings.batting_side && !p.is_substitute)}
+          fieldingPlayers={matchPlayers.filter(p => p.side !== innings.batting_side)}
+          isLatestBall={balls.length > 0 && balls[balls.length - 1].id === correctingBall.id}
           onSave={correctBall}
           disabledReason={onlineOnlyReason}
           onClose={() => setCorrectingBall(null)}

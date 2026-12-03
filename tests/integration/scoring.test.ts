@@ -7,7 +7,7 @@ import { listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib
 import { createFixture } from '@/lib/db/cricket'
 import { listSquad } from '@/lib/db/people'
 import {
-  acquireLock, renewLock, releaseLock, getScoringStatus, startMatch, startInnings, recordBall, undoLastBall,
+  acquireLock, renewLock, releaseLock, getScoringStatus, startMatch, startInnings, recordBall, undoLastBall, correctBall,
   endInnings, completeMatch, abandonMatch, awardPenaltyRuns, conflictCurrentMax,
   reviseInnings, listScorers, myPendingHandover, requestHandover, acceptHandover,
   type BallInput, type XiInput,
@@ -137,6 +137,26 @@ describe('scoring', () => {
     const err = await recordBall(l.db, b, 1, l.sessionId).catch((e) => e)
     expect(isDbError(err, 'INVALID_BALL')).toBe(true)
     expect(err.detail).toMatch(/^UNDONE:/)
+  })
+
+  it('correct_ball_full_patch_on_an_earlier_ball', async () => {
+    // The patch shape ScorerShell sends (P2-19): every correctable field, fielder2 cleared.
+    const l = await liveMatch()
+    const wicket = ball(l, { dismissal_type: 'bowled', dismissed_player_id: l.home[0] })
+    await recordBall(l.db, wicket, 1, l.sessionId)
+    await recordBall(l.db, ball(l, { batter_id: l.home[2], runs_off_bat: 1 }), 2, l.sessionId)
+    const full = {
+      runs_off_bat: 0, extras_type: null, extras_runs: 0, noball_runs_type: null,
+      is_boundary_four: false, is_boundary_six: false,
+      batter_id: l.home[0], non_striker_id: l.home[1], bowler_id: l.away[1],
+      dismissal_type: 'caught' as const, dismissed_player_id: l.home[0], fielder_id: l.away[3],
+      fielder_substitute_name: null, fielder2_id: null, fielder2_substitute_name: null,
+    }
+    const row = await correctBall(l.db, wicket.id, full, l.sessionId)
+    expect(row).toMatchObject({ dismissal_type: 'caught', fielder_id: l.away[3], bowler_id: l.away[1] })
+    // The server re-validates the innings: a run out of a batter who is not at the crease is refused.
+    await expect(correctBall(l.db, wicket.id, { ...full, dismissal_type: 'run_out', dismissed_player_id: l.home[5] }, l.sessionId))
+      .rejects.toSatisfy((e) => isDbError(e, 'INVALID_BALL') || isDbError(e, 'INVALID_INPUT'))
   })
 
   it('award_penalty_runs_updates_total', async () => {

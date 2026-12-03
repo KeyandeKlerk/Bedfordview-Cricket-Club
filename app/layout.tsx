@@ -4,27 +4,24 @@ import Nav from '@/components/layout/Nav'
 import SessionProvider from '@/components/layout/SessionProvider'
 import { createServerDb } from '@/lib/supabase/server'
 import { getSession } from '@/lib/db/session'
-import { getClubSettings, getEntitlements, type ClubSettingsPublic } from '@/lib/db/club'
+import { getEntitlements } from '@/lib/db/club'
+import { getClubBranding } from '@/lib/club-branding'
 import { clubStatusFrom } from '@/lib/club-status'
 import ClubStatusBanner from '@/components/layout/ClubStatusBanner'
+import DemoBanner from '@/components/layout/DemoBanner'
 import { hexToRgb } from '@/lib/club-colour'
 
+// Every page renders per request: this layout reads the session (and the proxy sets a per-request CSP nonce).
+// Kept explicit because getSession(...).catch() would otherwise swallow Next's dynamic-usage signal and let a
+// page prerender without a session. Club branding is cached across requests instead (lib/club-branding.ts, P2-18).
 export const dynamic = 'force-dynamic'
 
 const FALLBACK_NAME = 'Cricket Club'
 const HIGHLIGHT = '#38bdf8'
 const BG = '#050c1a'
 
-async function loadSettings(): Promise<ClubSettingsPublic | null> {
-  try {
-    return await getClubSettings(await createServerDb())
-  } catch {
-    return null
-  }
-}
-
 export async function generateMetadata(): Promise<Metadata> {
-  const name = (await loadSettings())?.name ?? FALLBACK_NAME
+  const name = (await getClubBranding())?.name ?? FALLBACK_NAME
   return {
     title: name,
     description: `Official home of ${name} — fixtures, results, stats and live scoring.`,
@@ -40,7 +37,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const db = await createServerDb()
   const [settings, session] = await Promise.all([
-    getClubSettings(db).catch(() => null),
+    getClubBranding(),
     getSession(db).catch(() => ({ userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] })),
   ])
   const ent = session.userId ? await getEntitlements(db).catch(() => null) : null
@@ -87,6 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SessionProvider session={session} club={club} clubStatus={clubStatus}>
           <Nav club={club} />
           <ClubStatusBanner />
+          {process.env.DEPLOYMENT_KIND === 'demo' && <DemoBanner />}
           {children}
         </SessionProvider>
       </body>

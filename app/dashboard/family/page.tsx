@@ -11,6 +11,8 @@ import {
 import { toDbError } from '@/lib/db/errors'
 import { age, isOldEnoughToClaim, validateDependentForm } from '@/lib/family'
 import { isAwaitingApproval } from '@/lib/profile-state'
+import { getEntitlements, hasFeature } from '@/lib/db/club'
+import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 type Row = { dep: Dependant; priv: PlayerPrivate | null }
 
@@ -28,6 +30,8 @@ export default function FamilyPage() {
   const [addForm, setAddForm] = useState({ firstName: '', lastName: '', dateOfBirth: '', relationship: 'parent' as 'parent' | 'guardian' | 'other' })
   const [saving, setSaving] = useState(false)
   const [inviteFor, setInviteFor] = useState<string | null>(null)
+  // null until known; existing children stay visible either way, only adding is gated (P3-4).
+  const [juniorsOn, setJuniorsOn] = useState<boolean | null>(null)
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteMessage, setInviteMessage] = useState<{ playerId: string; message: string } | null>(null)
   const [editFor, setEditFor] = useState<string | null>(null)
@@ -49,6 +53,7 @@ export default function FamilyPage() {
     if (!userId) { router.push('/login'); return }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
     load()
+    getEntitlements(createBrowserDb()).then(e => setJuniorsOn(hasFeature(e, 'juniors'))).catch(() => setJuniorsOn(true))
   }, [userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleAddDependent() {
@@ -300,8 +305,10 @@ export default function FamilyPage() {
                 <button className="btn btn-ghost" onClick={() => setShowAddForm(false)}>Cancel</button>
               </div>
             </div>
+          ) : juniorsOn === false ? (
+            <div style={{ marginTop: 12 }}><FeatureUnavailable feature="juniors" /></div>
           ) : (
-            <button className="btn btn-primary" style={{ marginTop: 12 }} disabled={readOnly} title={roTitle} onClick={() => setShowAddForm(true)}>
+            <button className="btn btn-primary" style={{ marginTop: 12 }} disabled={readOnly || juniorsOn === null} title={roTitle} onClick={() => setShowAddForm(true)}>
               + Add Child
             </button>
           )}

@@ -234,3 +234,37 @@ describe('Manual end — scorer can end innings at any time', () => {
   })
 
 })
+
+// ── All out follows the batting side's size (P2-9) ─────────────────────────────
+import { allOutWickets, isNaturalEnd as isNaturalEndRules, loneBatter } from '../engine'
+
+describe('all out by side size and last man stands', () => {
+  const st = (wickets: number) => ({ totalRuns: 50, wickets, legalBalls: 30 }) as unknown as Parameters<typeof isNaturalEndRules>[0]
+  it('defaults to 10 wickets (an XI)', () => {
+    expect(allOutWickets()).toBe(10)
+    expect(isNaturalEndRules(st(9), 20)).toBe(false)
+    expect(isNaturalEndRules(st(10), 20)).toBe(true)
+  })
+  it('a side of 7 is all out at 6 wickets', () => {
+    expect(isNaturalEndRules(st(5), 20, null, { sideSize: 7 })).toBe(false)
+    expect(isNaturalEndRules(st(6), 20, null, { sideSize: 7 })).toBe(true)
+  })
+  it('last man stands: a side of 7 is all out at 7 wickets', () => {
+    expect(allOutWickets({ sideSize: 7, lastManStands: true })).toBe(7)
+    expect(isNaturalEndRules(st(6), 20, null, { sideSize: 7, lastManStands: true })).toBe(false)
+    expect(isNaturalEndRules(st(7), 20, null, { sideSize: 7, lastManStands: true })).toBe(true)
+  })
+  it('loneBatter: only with last man stands and one wicket short of all out', () => {
+    const s = {
+      wickets: 6,
+      batterStats: {
+        a: { matchPlayerId: 'a', isOut: true }, b: { matchPlayerId: 'b', isOut: false },
+      },
+      fallOfWickets: [{ wicketNumber: 6, matchPlayerId: 'a' }],
+      currentStrikerId: 'b', currentNonStrikerId: null,
+    } as unknown as Parameters<typeof loneBatter>[0]
+    expect(loneBatter(s, { sideSize: 7, lastManStands: true })).toEqual({ batterId: 'b', partnerId: 'a' })
+    expect(loneBatter(s, { sideSize: 7, lastManStands: false })).toBeNull()
+    expect(loneBatter({ ...s, wickets: 5 } as typeof s, { sideSize: 7, lastManStands: true })).toBeNull()
+  })
+})

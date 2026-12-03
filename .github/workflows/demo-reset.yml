@@ -1,0 +1,27 @@
+# Nightly demo reset (P3-5). Runs only where the "demo" environment holds DEMO_DB_URL; the database itself
+# refuses unless club_entitlements.is_demo is set.
+name: Demo reset
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reset:
+    runs-on: ubuntu-24.04
+    environment: demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Reset demo data
+        env:
+          DEPLOYMENT_KIND: demo
+          DEMO_DB_URL: ${{ secrets.DEMO_DB_URL }}
+        run: |
+          if [ -z "$DEMO_DB_URL" ]; then echo "No DEMO_DB_URL in the demo environment; nothing to reset."; exit 0; fi
+          node scripts/reset-demo.mjs --apply

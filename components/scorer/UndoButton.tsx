@@ -46,7 +46,7 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
           fontSize: 'clamp(11px, 1.7dvh, 14px)' as any,
           color: 'var(--red)',
           borderColor: 'rgba(224,60,46,0.4)',
-          minHeight: 'clamp(34px, 5dvh, 44px)' as any,
+          minHeight: 44,
           width: '100%',
           justifyContent: 'center',
           opacity: 0.75,

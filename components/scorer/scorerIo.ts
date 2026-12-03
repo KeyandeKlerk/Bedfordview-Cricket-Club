@@ -1,10 +1,9 @@
-import type { BallEvent, DismissalType, MatchPlayer } from '@/lib/cricket/types'
+import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
+import { isNonDelivery } from '@/lib/cricket/engine'
 import type { BallInput, BallRow, ScorerMatchPlayer, XiEntry, XiInput } from '@/lib/db/scoring'
 import type { DbError } from '@/lib/db/errors'
 import type { QueuedBall } from '@/lib/offline/queue'
 
-/** Retirements / timed out are non-deliveries on the server (as are penalties). */
-const NON_DELIVERY_DISMISSALS: DismissalType[] = ['retired_hurt', 'retired_out', 'timed_out']
 
 /** A server ball_events row as the engine's BallEvent (same columns; enums typed as text by the generator). */
 export function rowToBall(row: BallRow): BallEvent {
@@ -13,7 +12,7 @@ export function rowToBall(row: BallRow): BallEvent {
 
 /** The record_ball payload for a client ball: server-owned columns (sequence/over/ball/match/created) dropped. */
 export function toBallInput(b: BallEvent): BallInput {
-  const isNonDelivery = b.extras_type === 'penalty' || (b.dismissal_type != null && NON_DELIVERY_DISMISSALS.includes(b.dismissal_type))
+  const nonDelivery = isNonDelivery(b)
   const input: BallInput = {
     id: b.id,
     innings_id: b.innings_id,
@@ -23,9 +22,10 @@ export function toBallInput(b: BallEvent): BallInput {
     runs_off_bat: b.runs_off_bat,
     extras_type: b.extras_type,
     extras_runs: b.extras_runs,
+    noball_runs_type: b.extras_type === 'no_ball' ? (b.noball_runs_type ?? 'bat') : null,
     is_boundary_four: b.is_boundary_four,
     is_boundary_six: b.is_boundary_six,
-    is_non_delivery: isNonDelivery,
+    is_non_delivery: nonDelivery,
     dismissal_type: b.dismissal_type,
     dismissed_player_id: b.dismissed_player_id,
     fielder_id: b.fielder_id,
@@ -76,6 +76,7 @@ export function toScorerPlayer(p: ScorerMatchPlayer): MatchPlayer {
     actual_batting_position: p.actual_batting_position,
     is_captain: p.is_captain,
     is_keeper: p.is_keeper,
+    is_substitute: p.is_substitute,
   }
 }
 

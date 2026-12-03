@@ -32,7 +32,7 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await expect(viewer.locator('body')).toContainText('Pat Player')
 
   await expect(page.getByRole('heading', { name: 'Innings Over?' })).toBeVisible()
-  await page.getByRole('button', { name: 'End Innings' }).click()
+  await page.getByRole('button', { name: 'End Innings', exact: true }).click()
 
   // Innings break: the server's chase target (11 + 1), then openers + bowler for innings 2.
   await expect(page.getByText('Target to win')).toBeVisible()
