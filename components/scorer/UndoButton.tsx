@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { BallEvent } from '@/lib/cricket/types'
 import { totalBallRuns, isLegalDelivery } from '@/lib/cricket/engine'
+import { describeBall } from './OverDots'
 
 interface Props {
   lastBall: BallEvent | null
@@ -10,12 +11,67 @@ interface Props {
   disabled?: boolean
   /** Undo goes through undo_last_ball (online only): why it is unavailable right now, shown under the button. */
   disabledReason?: string | null
+  /** `compact` is the small pill beside the over dots; `full` is the full-width button (new-batter picker). */
+  variant?: 'compact' | 'full'
 }
 
-export default function UndoButton({ lastBall, playerName, onUndo, disabled, disabledReason }: Props) {
+/** "the 4", "the wide", "the wicket, bowled" for the compact confirm. */
+function ballPhrase(ball: BallEvent): string {
+  const runs = totalBallRuns(ball)
+  if (!ball.extras_type && !ball.dismissal_type && runs > 0) return `the ${runs}`
+  return `the ${describeBall(ball)}`
+}
+
+export default function UndoButton({ lastBall, playerName, onUndo, disabled, disabledReason, variant = 'full' }: Props) {
   const [confirming, setConfirming] = useState(false)
+  // Reset the confirm when the last ball changes (a new ball or an undo happened meanwhile).
+  const [seenBallId, setSeenBallId] = useState(lastBall?.id)
+  if (seenBallId !== lastBall?.id) {
+    setSeenBallId(lastBall?.id)
+    setConfirming(false)
+  }
 
   if (!lastBall) return null
+
+  if (variant === 'compact') {
+    if (confirming && !disabledReason) {
+      return (
+        <div role="group" aria-label="Confirm undo" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <span style={{ fontSize: 'var(--sf-small)', color: 'var(--text)' }}>Undo {ballPhrase(lastBall)}?</span>
+          <button
+            className="btn btn-outline"
+            onClick={() => { onUndo(lastBall.id); setConfirming(false) }}
+            style={{ minHeight: 44, minWidth: 44, padding: '0 10px', fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'var(--red)', justifyContent: 'center' }}
+          >
+            Yes, undo
+          </button>
+          <button
+            className="btn btn-ghost"
+            onClick={() => setConfirming(false)}
+            style={{ minHeight: 44, minWidth: 44, padding: '0 10px', fontSize: 'var(--sf-small)', justifyContent: 'center' }}
+          >
+            Keep
+          </button>
+        </div>
+      )
+    }
+    return (
+      <button
+        className="btn btn-ghost"
+        aria-label="Undo last ball"
+        disabled={disabled || !!disabledReason}
+        title={disabledReason ?? undefined}
+        onClick={() => setConfirming(true)}
+        style={{
+          minHeight: 44, minWidth: 44, padding: '0 10px', flexShrink: 0, justifyContent: 'center',
+          fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'rgba(224,60,46,0.4)',
+          WebkitTapHighlightColor: 'transparent',
+        }}
+      >
+        ↶ Undo
+      </button>
+    )
+  }
 
   function preview(): string {
     if (!lastBall) return ''

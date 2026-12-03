@@ -366,21 +366,22 @@ describe('online-only actions', () => {
     await renderShell()
     const undo = screen.getByRole('button', { name: /undo last ball/i })
     expect(undo).toBeDisabled()
-    expect(screen.getByText('Needs a connection — reconnect and try again.')).toBeInTheDocument()
+    expect(undo).toHaveAttribute('title', 'Needs a connection — reconnect and try again.')
   })
 
   it('undo calls undo_last_ball online', async () => {
     await renderShell()
     fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /confirm undo/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /yes, undo/i })) })
     expect(scoring.undoLastBall).toHaveBeenCalledWith(fakeDb, 'innings-1', 'session-1')
   })
 
   it('undo waits for unsynced balls', async () => {
     queue.pendingCount.mockResolvedValue(2)
     await renderShell()
-    expect(screen.getByRole('button', { name: /undo last ball/i })).toBeDisabled()
-    expect(screen.getByText('Sync the 2 unsynced balls first.')).toBeInTheDocument()
+    const undo = screen.getByRole('button', { name: /undo last ball/i })
+    expect(undo).toBeDisabled()
+    expect(undo).toHaveAttribute('title', 'Sync the 2 unsynced balls first.')
   })
 })
 
@@ -619,7 +620,7 @@ describe('review fixes', () => {
     scoring.undoLastBall.mockResolvedValueOnce('ball-3')
     await renderShell()
     fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /confirm undo/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /yes, undo/i })) })
     await act(async () => { fireEvent.click(runButton(1)) })
     expect(scoring.recordBall.mock.calls.at(-1)?.[2]).toBe(3)
   })

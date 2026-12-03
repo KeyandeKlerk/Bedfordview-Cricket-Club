@@ -1941,7 +1941,12 @@ function ScorerShellInner({
             <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 4 }}>
               This over{state.currentOverBalls.length > 0 && <span style={{ color: 'rgba(147,197,253,0.25)', textTransform: 'none', letterSpacing: 0 }}>·tap</span>}
             </div>
-            <OverDots balls={state.currentOverBalls} onBallTap={setCorrectingBall} compact overNumber={(groupByOver(balls).at(-1)?.over ?? 0) + 1} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <OverDots balls={state.currentOverBalls} onBallTap={setCorrectingBall} compact overNumber={(groupByOver(balls).at(-1)?.over ?? 0) + 1} />
+              {!needsNewBatter && !needsNewBowler && !showEndInnings && (
+                <UndoButton variant="compact" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1977,9 +1982,6 @@ function ScorerShellInner({
                 onPenalty={() => setShowPenaltyModal(true)}
                 disabled={submitting || !canWrite}
               />
-            </div>
-            <div style={{ marginBottom: 4 }}>
-              <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
             </div>
           </>
         )}
