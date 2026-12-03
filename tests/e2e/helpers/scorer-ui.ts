@@ -9,8 +9,13 @@ export async function openScorer(page: Page, matchId: string): Promise<void> {
   await page.goto(`/admin/matches/${matchId}/score`)
 }
 
-/** Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. */
-export async function setUpTwoASide(page: Page, home: [string, string], away: [string, string], bowler: string): Promise<void> {
+/**
+ * Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. `atToss` runs on
+ * the toss step before Continue (e.g. to check or change the free-hit rule).
+ */
+export async function setUpTwoASide(
+  page: Page, home: [string, string], away: [string, string], bowler: string, atToss?: (page: Page) => Promise<void>,
+): Promise<void> {
   for (const name of home) {
     await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
     await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
@@ -27,6 +32,7 @@ export async function setUpTwoASide(page: Page, home: [string, string], away: [s
 
   await page.getByRole('button', { name: 'LDCC (us)' }).click() // seeded club short name
   await page.getByRole('button', { name: 'bat', exact: true }).click()
+  if (atToss) await atToss(page)
   await page.getByRole('button', { name: 'Continue →' }).click()
 
   for (const name of [...home, bowler]) {
