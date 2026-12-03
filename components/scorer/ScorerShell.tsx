@@ -413,8 +413,18 @@ function ScorerShellInner({
     try { onQueueCount(await pendingCount(match.id)) } catch { /* queue unavailable */ }
   }, [match.id, onQueueCount])
 
-  /** A stored row from the server replaces its optimistic copy (or is added: realtime, flush). */
-  const applyServerRow = useCallback((row: BallRow) => {
+  /**
+   * A stored row from the server replaces its optimistic copy (or is added: realtime, flush). `replaceOnly`
+   * (a late correct_ball reply, e.g. an annotation save) only replaces a ball still on screen: one undone
+   * meanwhile is never brought back, and the sync bookkeeping is left alone.
+   */
+  const applyServerRow = useCallback((row: BallRow, opts: { replaceOnly?: boolean } = {}) => {
+    if (opts.replaceOnly) {
+      if (row.innings_id !== inningsRef.current?.id) return
+      const ball = rowToBall(row)
+      setBalls(prev => (prev.some(b => b.id === row.id) ? prev.map(b => (b.id === row.id ? ball : b)) : prev))
+      return
+    }
     unsyncedRef.current.delete(row.id)
     if (row.innings_id !== inningsRef.current?.id) return
     serverMaxRef.current = Math.max(serverMaxRef.current, row.sequence_number)
@@ -467,7 +477,7 @@ function ScorerShellInner({
     try {
       const updated = await correctBallRpc(db, row.id, patch, lockRef.current.sessionId())
       pendingAnnotationsRef.current.delete(row.id)
-      applyServerRow(updated)
+      applyServerRow(updated, { replaceOnly: true }) // the ball may have been undone while this was in flight
     } catch (raw) {
       const e = toDbError(raw)
       if (isNetworkError(e)) return // kept; retried after the next sync

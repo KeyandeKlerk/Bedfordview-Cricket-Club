@@ -506,6 +506,35 @@ describe('professional annotations', () => {
     expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
   })
+
+  it('a late annotation save never brings back a ball undone meanwhile', async () => {
+    let resolvePersist: (v: object) => void = () => undefined
+    scoring.correctBall.mockImplementationOnce(() => new Promise(r => { resolvePersist = r }))
+    await renderShell(BALLS, PRO)
+    const header = screen.getByTestId('score-header')
+    expect(header).toHaveTextContent('0.3 ov')
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    const recorded = await scoring.recordBall.mock.results[0].value as Record<string, unknown>
+    expect(header).toHaveTextContent('1/0')
+    expect(header).toHaveTextContent('0.4 ov')
+    await annotateShot(/^drive$/i)
+    expect(scoring.correctBall).toHaveBeenCalledTimes(1) // in flight
+
+    // The scorer undoes the ball before the annotation save returns.
+    scoring.undoLastBall.mockResolvedValueOnce(recorded.id as string)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yes, undo' })) })
+    expect(scoring.undoLastBall).toHaveBeenCalledTimes(1)
+    expect(header).toHaveTextContent('0/0')
+    expect(header).toHaveTextContent('0.3 ov')
+
+    // The server's corrected copy of the (now undone) ball arrives late.
+    await act(async () => { resolvePersist({ ...recorded, innings_id: 'innings-1', shot_type: 'drive' }) })
+    expect(header).toHaveTextContent('0/0')
+    expect(header).toHaveTextContent('0.3 ov')
+    expect(screen.queryAllByRole('button', { name: /one run/ })).toHaveLength(0)
+  })
 })
 
 // ── Match options: overs / DLS revision ───────────────────────────────────────
