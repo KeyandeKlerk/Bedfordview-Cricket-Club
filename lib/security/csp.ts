@@ -11,6 +11,8 @@ export interface CspOptions {
   supabaseUrl: string | undefined
   /** next dev: React needs eval for debugging and Turbopack HMR uses a websocket. */
   dev: boolean
+  /** Sentry ingest origin when error tracking is on (P3-7). */
+  sentryOrigin?: string | null
 }
 
 export const CSP_HEADER = 'Content-Security-Policy'
@@ -26,7 +28,7 @@ export function newNonce(): string {
   return btoa(String.fromCharCode(...bytes))
 }
 
-export function buildCsp({ nonce, supabaseUrl, dev }: CspOptions): string {
+export function buildCsp({ nonce, supabaseUrl, dev, sentryOrigin }: CspOptions): string {
   const supabase: string[] = []
   if (supabaseUrl) {
     try {
@@ -41,7 +43,7 @@ export function buildCsp({ nonce, supabaseUrl, dev }: CspOptions): string {
     'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
     // Article bodies and club branding may reference images on other https hosts.
     'img-src': ["'self'", 'data:', 'blob:', 'https:', ...supabase.slice(0, 1)],
-    'connect-src': ["'self'", ...supabase, ...(dev ? ['ws:'] : [])],
+    'connect-src': ["'self'", ...supabase, ...(sentryOrigin ? [sentryOrigin] : []), ...(dev ? ['ws:'] : [])],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildCsp, cspHeaderName, newNonce } from '@/lib/security/csp'
+import { sentryDsn, sentryIngestOrigin } from '@/lib/observability/sentry'
 
 // Routes that require a valid session
 const PROTECTED_PREFIXES = [
@@ -22,6 +23,7 @@ export async function proxy(request: NextRequest) {
     nonce: newNonce(),
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
     dev: process.env.NODE_ENV === 'development',
+    sentryOrigin: sentryIngestOrigin(sentryDsn()),
   })
   request.headers.set(cspName, csp)
   let response = NextResponse.next({ request: { headers: request.headers } })

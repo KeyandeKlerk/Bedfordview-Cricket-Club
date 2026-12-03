@@ -164,16 +164,19 @@ export function bootstrapSql(settings, adminUserId) {
   return `select private.bootstrap_club(${dollarQuote(JSON.stringify(settings))}::jsonb, '${adminUserId}'::uuid);`
 }
 
-/** Vercel env vars for the club (secrets typed `sensitive`, production only). */
-export function vercelEnv(m, keys) {
+/** Vercel env vars for the club (secrets typed `sensitive`, production only). `fleet.sentryDsn` is shared. */
+export function vercelEnv(m, keys, fleet = {}) {
   const all = ['production', 'preview']
   const vars = [
     { key: 'NEXT_PUBLIC_SUPABASE_URL', value: keys.url, type: 'plain', target: all },
     { key: 'NEXT_PUBLIC_SUPABASE_ANON_KEY', value: keys.anon, type: 'plain', target: all },
     { key: 'SUPABASE_SERVICE_ROLE_KEY', value: keys.serviceRole, type: 'sensitive', target: ['production'] },
     { key: 'NEXT_PUBLIC_SITE_URL', value: siteUrl(m), type: 'plain', target: all },
+    // Tags every Sentry event with the club (P3-7); the DSN itself is shared fleet config.
+    { key: 'NEXT_PUBLIC_CLUB_SLUG', value: m.slug, type: 'plain', target: all },
   ]
   if (m.operatorContactEmail) vars.push({ key: 'NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL', value: m.operatorContactEmail, type: 'plain', target: all })
+  if (fleet.sentryDsn) vars.push({ key: 'NEXT_PUBLIC_SENTRY_DSN', value: fleet.sentryDsn, type: 'plain', target: all })
   if (m.demo) vars.push({ key: 'DEPLOYMENT_KIND', value: 'demo', type: 'plain', target: all })
   if (m.cspReportOnly ?? true) vars.push({ key: 'CSP_REPORT_ONLY', value: '1', type: 'plain', target: all })
   return vars
@@ -324,7 +327,7 @@ export function planSteps(m) {
       describe: 'Vercel env: Supabase URL/keys (service role sensitive, production only), site URL, operator contact, CSP mode',
       async apply(ctx) {
         await ctx.http('POST', `${VERCEL_API}/v10/projects/${ctx.state.vercelProjectId}/env${q('upsert=true', team(ctx))}`, {
-          ...vc(ctx), body: vercelEnv(m, ctx.state.keys),
+          ...vc(ctx), body: vercelEnv(m, ctx.state.keys, { sentryDsn: ctx.env.SENTRY_DSN }),
         })
         return 'upserted'
       },

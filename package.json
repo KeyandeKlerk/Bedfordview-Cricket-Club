@@ -23,6 +23,7 @@
     "fleet:deploy": "node scripts/fleet.mjs deploy"
   },
   "dependencies": {
+    "@sentry/nextjs": "^10.78.0",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.45.0",
     "@tiptap/core": "^3.35.1",
@@ -56,5 +57,10 @@
     "supabase": "^3.4.0",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.6"
+    }
   }
 }
