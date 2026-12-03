@@ -786,3 +786,69 @@ describe('full ball correction (P2-19)', () => {
     expect(await screen.findByText('Select Next Batter')).toBeInTheDocument()
   })
 })
+
+// ── Lock edge cases (follow-ups) ──────────────────────────────────────────────
+
+describe('lock edge cases', () => {
+  it('a replay refused as NOT_LOCK_HOLDER again right after a revive goes read-only instead of cycling', async () => {
+    // renew succeeds (revive reports "held") but the server keeps refusing the replay.
+    scoring.getScoringStatus.mockResolvedValue({ match_id: 'match-1', scorer_display_name: 'Jane S.', since: '' })
+    queue.pendingCount.mockResolvedValue(2)
+    queue.flushQueue.mockImplementation(async (_db: unknown, _m: string, _s: string, hooks: FlushHooks) => {
+      hooks.onLockLost()
+      return 'paused'
+    })
+    await renderShell()
+    expect(await screen.findByText(/You are now in read-only mode\. Now scoring: Jane S\./)).toBeInTheDocument()
+    // One initial flush + exactly one retry after the revive; no endless loop.
+    expect(queue.flushQueue).toHaveBeenCalledTimes(2)
+    await act(async () => { await new Promise(r => setTimeout(r, 50)) })
+    expect(queue.flushQueue).toHaveBeenCalledTimes(2)
+  })
+
+  it('a ball refused as NOT_LOCK_HOLDER twice (before and after a revive) is labelled lost, not held', async () => {
+    scoring.recordBall.mockRejectedValue(new DbError('NOT_LOCK_HOLDER'))
+    await renderShell()
+    await act(async () => { fireEvent.click(runButton(1)) })
+    expect(await screen.findAllByText(/Another scorer has taken over scoring for this match/)).not.toHaveLength(0)
+    expect(runButton(2)).toBeDisabled()
+    expect(queue.enqueueBall).not.toHaveBeenCalled()
+  })
+
+  it('a revive that lands after unmount releases the lock instead of leaking it', async () => {
+    setOnline(false)
+    const { unmount } = await renderShell()
+    // The revive's renew is in flight when the page unmounts: the unmount's release queues behind it, and the
+    // acquire fallback then runs AFTER that release and would re-take the lock for the 2-minute expiry.
+    let refuse!: () => void
+    scoring.renewLock.mockImplementationOnce(() => new Promise((_, reject) => {
+      refuse = () => reject(new DbError('NOT_LOCK_HOLDER'))
+    }))
+    setOnline(true)
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(scoring.renewLock).toHaveBeenCalled())
+    unmount()
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { refuse(); await new Promise(r => setTimeout(r, 30)) })
+    expect(scoring.acquireLock).toHaveBeenCalledTimes(2) // initial + the revive's fallback
+    const order = [...scoring.acquireLock.mock.invocationCallOrder, ...scoring.releaseLock.mock.invocationCallOrder]
+    // The last lock RPC is a release (nothing holds the lock after unmount).
+    expect(Math.max(...order)).toBe(Math.max(...scoring.releaseLock.mock.invocationCallOrder))
+    expect(scoring.releaseLock.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(scoring.acquireLock.mock.invocationCallOrder.at(-1)!)
+  })
+
+  it('unsynced balls can be discarded (after confirming) while read-only without the needs-attention flag', async () => {
+    scoring.acquireLock.mockRejectedValue(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
+    queue.pendingCount.mockResolvedValue(2)
+    const confirm = vi.spyOn(window, 'confirm')
+    onTestFinished(() => confirm.mockRestore())
+    await renderShell()
+    const discard = await screen.findByTestId('discard-readonly')
+    confirm.mockReturnValueOnce(false)
+    await act(async () => { fireEvent.click(discard) })
+    expect(queue.clearQueue).not.toHaveBeenCalled()
+    confirm.mockReturnValueOnce(true)
+    await act(async () => { fireEvent.click(screen.getByTestId('discard-readonly')) })
+    expect(queue.clearQueue).toHaveBeenCalledWith('match-1')
+  })
+})

@@ -409,6 +409,9 @@ function ScorerShellInner({
 
   // Lets the flush's own lock-lost hook start a fresh flush once the lock is revived.
   const reflushRef = useRef<() => void>(() => undefined)
+  // One-shot: a flush refused as NOT_LOCK_HOLDER right after a successful revive (renew failing on something other
+  // than NOT_LOCK_HOLDER makes revive report "held") goes read-only instead of cycling flush ↔ revive.
+  const revivedForFlushRef = useRef(false)
 
   /**
    * Replays this match's queued balls (lib/offline/queue): never while read-only (lock not held, club
@@ -418,10 +421,20 @@ function ScorerShellInner({
     if (!canWriteRef.current || attentionRef.current) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     void flushQueue(db, match.id, lockRef.current.sessionId(), {
-      onRecorded: (row) => { applyServerRow(row); void syncAnnotation(row) },
+      key: 'scorer-shell',
+      onRecorded: (row) => { revivedForFlushRef.current = false; applyServerRow(row); void syncAnnotation(row) },
       onConflict: () => setAttention({ message: 'The scorebook on the server changed while balls were waiting to sync.', canRetry: true }),
       // NOT_LOCK_HOLDER: revive the lock (e.g. after a long outage) and carry on; read-only only if that fails.
-      onLockLost: () => { void lockRef.current.markLost().then((held) => { if (held) reflushRef.current() }) },
+      onLockLost: () => {
+        if (revivedForFlushRef.current) {
+          revivedForFlushRef.current = false
+          lockRef.current.declareLost()
+          return
+        }
+        void lockRef.current.markLost().then((held) => {
+          if (held) { revivedForFlushRef.current = true; reflushRef.current() }
+        })
+      },
       onError: (e) => {
         if (isNetworkError(e)) return // still offline in practice: the balls stay queued
         const closed = e.code === 'INNINGS_NOT_IN_PROGRESS' || e.code === 'MATCH_COMPLETED' || e.code === 'NOT_FOUND'
@@ -431,7 +444,7 @@ function ScorerShellInner({
         })
       },
     }).then((result) => {
-      if (result === 'done') void syncPendingAnnotationsRef.current()
+      if (result === 'done') { revivedForFlushRef.current = false; void syncPendingAnnotationsRef.current() }
     }).catch(() => undefined).finally(() => void refreshPending())
   }, [db, match.id, applyServerRow, syncAnnotation, refreshPending])
   const flushRef = useRef(flush)
@@ -616,7 +629,11 @@ function ScorerShellInner({
           e = toDbError(again)
         }
       }
-      if (e.code === 'NOT_LOCK_HOLDER') setError(prefix + e.message) // markLost already went read-only
+      if (e.code === 'NOT_LOCK_HOLDER') {
+        // markLost already went read-only, or revived a lock the server still refuses: then say so honestly.
+        if (lockRef.current.status === 'held') lockRef.current.declareLost()
+        setError(prefix + e.message)
+      }
       else handleWriteError(e, prefix)
       return { ok: false, message: prefix + e.message }
     }
@@ -702,6 +719,17 @@ function ScorerShellInner({
       <div data-testid="sync-chip" style={{ background: attention ? 'rgba(224,60,46,0.12)' : 'rgba(255,200,0,0.1)', borderBottom: `1px solid ${attention ? 'var(--red)' : 'var(--gold)'}`, padding: '8px 20px', textAlign: 'center', fontSize: 13, color: attention ? 'var(--text)' : 'var(--gold)', fontWeight: 600 }}>
         <span>{queueCount} unsynced</span>
         {attention && <span style={{ color: 'var(--red)' }}> · needs attention</span>}
+        {!attention && queueCount > 0 && (lock.status === 'lost' || lock.status === 'held_by_other') && (
+          <button
+            data-testid="discard-readonly"
+            onClick={() => {
+              if (window.confirm(`Discard ${queueCount} unsynced ball${queueCount === 1 ? '' : 's'}? They will never be recorded, and another scorer holds this match.`)) void discardUnsynced()
+            }}
+            style={{ marginLeft: 10, background: 'none', border: '1px solid var(--red)', borderRadius: 6, color: 'var(--red)', fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}
+          >
+            Discard unsynced balls
+          </button>
+        )}
         {!attention && online && canWrite && (
           <button onClick={() => flush()} style={{ marginLeft: 10, background: 'none', border: '1px solid var(--gold)', borderRadius: 6, color: 'var(--gold)', fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>
             Sync now
@@ -1315,7 +1343,9 @@ function ScorerShellInner({
                 void reloadBalls().catch(() => undefined)
                 setError(`${e.message} Please enter the ball again.`)
               } else {
-                setError(e.message) // NOT_LOCK_HOLDER here: markLost already went read-only
+                // NOT_LOCK_HOLDER here: markLost already went read-only, or revived a lock the server still refuses.
+                if (e.code === 'NOT_LOCK_HOLDER' && lockRef.current.status === 'held') lockRef.current.declareLost()
+                setError(e.message)
               }
               return
             }
@@ -2269,7 +2299,7 @@ function ScorerShellInner({
         />
       )}
 
-      {showChangeBowler && canWrite && (
+      {showChangeBowler && canWrite && !showEndInnings && !endInningsBallId && (
         <PlayerSelectModal
           purpose="change_bowler"
           players={bowlingCandidates}
@@ -2379,7 +2409,7 @@ function ScorerShellInner({
             <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
               {innings.target != null && state.totalRuns >= innings.target
                 ? `Target of ${innings.target} reached — ${state.totalRuns}/${state.wickets}`
-                : state.wickets >= 10
+                : state.wickets >= allOutWickets(inningsRules)
                 ? `All out for ${state.totalRuns}`
                 : `Overs complete — ${state.totalRuns}/${state.wickets}`}
             </p>
