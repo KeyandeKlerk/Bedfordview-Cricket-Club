@@ -1,0 +1,117 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { useParams } from 'next/navigation'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { listSeasons } from '@/lib/db/club'
+import { listPlayersAdmin } from '@/lib/db/people'
+import { getSelection, getWindow, getWindowResponses, listUnlinkedUpcomingMatches, listWindowMatches, setMatchesWindow } from '@/lib/db/availability'
+import { isOpen } from './format'
+import { buildPlayerRows, countStatuses } from './rows'
+import type { AvailabilityWindow, AvailabilityResponse, ActivePlayer, Match } from './types'
+
+export function useAvailabilityDetail() {
+  const { readOnly } = useClubStatus()
+  const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
+  const params = useParams()
+  const windowId = params.id as string
+
+  const [window_, setWindow] = useState<AvailabilityWindow | null>(null)
+  const [responses, setResponses] = useState<AvailabilityResponse[]>([])
+  const [allPlayers, setAllPlayers] = useState<ActivePlayer[]>([])
+  const [matches, setMatches] = useState<Match[]>([])
+  const [selections, setSelections] = useState<Record<string, boolean>>({})
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Link panel state
+  const [showLinkPanel, setShowLinkPanel] = useState(false)
+  const [unlinkableMatches, setUnlinkableMatches] = useState<Match[]>([])
+  const [linkPanelLoading, setLinkPanelLoading] = useState(false)
+  const [linkPanelError, setLinkPanelError] = useState<string | null>(null)
+  const [linkingId, setLinkingId] = useState<string | null>(null)
+  const [unlinkingId, setUnlinkingId] = useState<string | null>(null)
+  const [showAllUnlinked, setShowAllUnlinked] = useState(false)
+
+  useEffect(() => {
+    if (!windowId) return
+    async function load() {
+      try {
+        const db = createBrowserDb()
+        const win = await getWindow(db, windowId)
+        if (!win) { setError('Availability window not found.'); setLoading(false); return }
+        const players: ActivePlayer[] = []
+        for (let page = 0; page < 20; page++) {
+          const rows = await listPlayersAdmin(db, { status: 'active', page })
+          players.push(...rows.filter(r => r.user_id))
+          if (rows.length < PAGE_SIZE) break
+        }
+        const [responseRows, matchRows, seasons] = await Promise.all([
+          getWindowResponses(db, windowId), listWindowMatches(db, windowId), listSeasons(db),
+        ])
+        setWindow({ ...win, season: seasons.find(x => x.id === win.season_id) ?? null })
+        setResponses(responseRows as AvailabilityResponse[])
+        setAllPlayers(players)
+        setMatches(matchRows)
+        const picks = await Promise.all(matchRows.map(async m => [m.id, (await getSelection(db, m.id)).length > 0] as const))
+        setSelections(Object.fromEntries(picks.filter(([, has]) => has)))
+      } catch (e) { setError(toDbError(e).message) }
+      setLoading(false)
+    }
+    load()
+  }, [windowId])
+
+  async function openLinkPanel() {
+    setShowLinkPanel(true)
+    setLinkPanelError(null)
+    setLinkPanelLoading(true)
+    try {
+      setUnlinkableMatches(await listUnlinkedUpcomingMatches(createBrowserDb()))
+    } catch (e) { setLinkPanelError(toDbError(e).message) }
+    setLinkPanelLoading(false)
+  }
+
+  async function handleLink(matchId: string) {
+    setLinkingId(matchId)
+    try {
+      await setMatchesWindow(createBrowserDb(), [matchId], windowId)
+      const linked = unlinkableMatches.find(m => m.id === matchId)
+      if (linked) {
+        setMatches(prev => [...prev, linked].sort((a, b) => a.match_date.localeCompare(b.match_date)))
+        setUnlinkableMatches(prev => prev.filter(m => m.id !== matchId))
+      }
+    } catch (e) { setLinkPanelError(toDbError(e).message) }
+    setLinkingId(null)
+  }
+
+  async function handleUnlink(matchId: string) {
+    setUnlinkingId(matchId)
+    try {
+      await setMatchesWindow(createBrowserDb(), [matchId], null)
+      const removed = matches.find(m => m.id === matchId)
+      setMatches(prev => prev.filter(m => m.id !== matchId))
+      if (removed && showLinkPanel) {
+        setUnlinkableMatches(prev => [...prev, removed].sort((a, b) => a.match_date.localeCompare(b.match_date)))
+      }
+      setSelections(prev => { const n = { ...prev }; delete n[matchId]; return n })
+    } catch (e) { setError(toDbError(e).message) }
+    setUnlinkingId(null)
+  }
+
+  // Build merged player rows: all active players + their response if any
+  const { playerRows, sortedRows } = buildPlayerRows(allPlayers, responses)
+
+  // Summary counts
+  const counts = countStatuses(playerRows)
+
+  const open = window_ ? isOpen(window_.deadline) : false
+
+  return {
+    readOnly, ro, windowId, window_, setWindow, responses, setResponses, allPlayers, setAllPlayers, matches, setMatches, selections, setSelections, loading, setLoading, error, setError, showLinkPanel, setShowLinkPanel, unlinkableMatches, setUnlinkableMatches, linkPanelLoading, setLinkPanelLoading, linkPanelError, setLinkPanelError, linkingId, setLinkingId, unlinkingId, setUnlinkingId, showAllUnlinked, setShowAllUnlinked, openLinkPanel, handleLink, handleUnlink, sortedRows, counts, open
+  }
+}
+
+export type DetailState = ReturnType<typeof useAvailabilityDetail>
