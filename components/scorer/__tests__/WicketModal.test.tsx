@@ -156,9 +156,10 @@ describe('Dismissals that confirm immediately (no fielder step)', () => {
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'obstructing_field' }))
   })
 
-  it('Retired Hurt: calls onConfirm immediately', () => {
+  it('Retired Hurt: records after the confirm step', () => {
     const { onConfirm } = renderModal()
     fireEvent.click(screen.getByRole('button', { name: 'Retired Hurt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'retired_hurt' }))
   })
 
@@ -331,5 +332,19 @@ describe('Overlay interaction', () => {
     const panel = document.querySelector('.wicket-panel')!
     fireEvent.click(panel)
     expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('retirements ask for confirmation (P2-19)', () => {
+  it('Retired Hurt shows a confirm step; Back records nothing, Confirm records it', () => {
+    const { onConfirm } = renderModal()
+    fireEvent.click(screen.getByRole('button', { name: 'Retired Hurt' }))
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(screen.getByText(/may resume their innings/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(onConfirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Retired Out' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'retired_out' }))
   })
 })

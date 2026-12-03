@@ -719,3 +719,15 @@ describe('bowler picker (P2-21)', () => {
     expect(btn('Opp 12')).toBeUndefined()             // substitute
   })
 })
+
+describe('undo stays reachable (P2-19)', () => {
+  it('the new-batter picker offers "Undo last ball" after a wicket', async () => {
+    const balls = [makeBall(1, 0), makeBall(2, 1, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })]
+    await renderShell(balls)
+    const title = await screen.findByText('Select Next Batter')
+    const sheet = title.parentElement!
+    const undo = [...sheet.querySelectorAll('button')].find(b => /undo/i.test(b.textContent ?? ''))
+    expect(undo).toBeDefined()
+    expect(undo).toBeEnabled()
+  })
+})

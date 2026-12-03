@@ -24,22 +24,7 @@ function formatDate(d: string) {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 import { computePartnerships, type Partnership } from '@/lib/cricket/partnerships'
-
-// Returns set of match_player_ids who took a hat-trick in this innings
-function detectHatTricks(balls: BallEvent[]): Set<string> {
-  const bowlerWicketBalls = balls.filter(b =>
-    b.dismissal_type &&
-    !['run_out', 'retired_hurt', 'retired_out', 'timed_out', 'handled_ball', 'obstructing_field'].includes(b.dismissal_type)
-  )
-  const ht = new Set<string>()
-  for (let i = 0; i + 2 < bowlerWicketBalls.length; i++) {
-    const [a, b, c] = [bowlerWicketBalls[i], bowlerWicketBalls[i + 1], bowlerWicketBalls[i + 2]]
-    if (a.bowler_id === b.bowler_id && b.bowler_id === c.bowler_id) {
-      ht.add(a.bowler_id)
-    }
-  }
-  return ht
-}
+import { detectHatTricks } from '@/lib/cricket/milestones'
 
 async function getResultData(matchId: string, ourName: string) {
   const db = await createServerDb()

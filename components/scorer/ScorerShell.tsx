@@ -1392,19 +1392,12 @@ function ScorerShellInner({
       })
 
       // Clear modal state triggered by the undone ball
-      if (ballToUndo?.dismissal_type) {
-        setShowNewBatter(false)
-        setPendingNewBatterId(null)
-      }
-      // If undoing a legal delivery that was the first ball of a new over, the
-      // pending bowler selection is no longer valid (we're back at the boundary
-      // and the scorer should re-pick). Also close the change-bowler modal if open.
-      const isLegal = ballToUndo && !['wide', 'no_ball'].includes(ballToUndo.extras_type ?? '')
-      const wasFirstBallOfOver = isLegal && state.legalBalls % 6 === 1
-      if (wasFirstBallOfOver) {
-        setPendingNewBowlerId(null)
-        setShowChangeBowler(false)
-      }
+      // A pending batter/bowler is only ever chosen before the next ball, so any undo makes it stale (P2-19):
+      // clear both and close the pickers; positions are re-derived from the remaining balls and re-prompted.
+      setShowNewBatter(false)
+      setPendingNewBatterId(null)
+      setPendingNewBowlerId(null)
+      setShowChangeBowler(false)
 
       const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
       if (r.ok) {
@@ -1563,6 +1556,9 @@ function ScorerShellInner({
   }
 
   const lastBall = balls.length > 0 ? balls[balls.length - 1] : null
+  const undoControl = (
+    <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
+  )
 
   return (
     <>
@@ -1856,6 +1852,10 @@ function ScorerShellInner({
             </button>
             <RunButtons onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })} disabled={!canWrite} fill />
           </div>
+        )}
+        {/* A pending choice (next batter / bowler / end innings) hides the extras row: keep undo reachable (P2-19). */}
+        {(needsNewBatter || needsNewBowler || showEndInnings) && canWrite && (
+          <div style={{ marginTop: 10 }}>{undoControl}</div>
         )}
       </div>
 
@@ -2198,6 +2198,7 @@ function ScorerShellInner({
           purpose="new_batter"
           players={newBatterCandidates}
           playerName={playerName}
+          footer={undoControl}
           excludeIds={[state.currentStrikerId, state.currentNonStrikerId].filter(Boolean) as string[]}
           onSelect={(id) => { setPendingNewBatterId(id); setShowNewBatter(false) }}
           onClose={() => {
@@ -2217,6 +2218,7 @@ function ScorerShellInner({
           previousBowlerId={prevBowlerId}
           blocked={bowlerBlocked}
           excludeIds={[]}
+          footer={undoControl}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowChangeBowler(false) }}
           onClose={() => setShowChangeBowler(false)}
         />

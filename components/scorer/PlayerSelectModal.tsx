@@ -1,4 +1,5 @@
 'use client'
+import type { ReactNode } from 'react'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
 interface Props {
@@ -9,6 +10,8 @@ interface Props {
   /** Players shown but not selectable, with the reason (e.g. bowled their maximum overs). */
   blocked?: Record<string, string>
   excludeIds?: string[]       // already out / on field
+  /** Extra actions under the list (the scorer's "Undo last ball", so a mistaken wicket/over can be undone here). */
+  footer?: ReactNode
   onSelect: (matchPlayerId: string) => void
   onClose: () => void
 }
@@ -26,6 +29,7 @@ export default function PlayerSelectModal({
   previousBowlerId,
   blocked = {},
   excludeIds = [],
+  footer,
   onSelect,
   onClose,
 }: Props) {
@@ -93,6 +97,8 @@ export default function PlayerSelectModal({
             )
           })}
         </div>
+
+        {footer && <div style={{ marginTop: 8 }}>{footer}</div>}
 
         <button className="btn btn-ghost" onClick={onClose} style={{ width: '100%', justifyContent: 'center', marginTop: 8, marginBottom: 12, minHeight: 50 }}>
           Cancel

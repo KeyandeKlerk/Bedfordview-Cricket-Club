@@ -20,7 +20,10 @@ interface Props {
   onClose: () => void
 }
 
-type Step = 'type' | 'fielder' | 'fielder2'
+type Step = 'type' | 'fielder' | 'fielder2' | 'confirm'
+
+/** Dismissals recorded without a ball that are easy to tap by mistake: confirmed first. */
+const CONFIRM_FIRST: DismissalType[] = ['retired_hurt', 'retired_out', 'timed_out']
 
 const ALL_DISMISSAL_TYPES: { type: DismissalType; label: string; needsFielder: boolean; noNullBowler: boolean }[] = [
   { type: 'bowled',            label: 'Bowled',           needsFielder: false, noNullBowler: true  },
@@ -75,6 +78,9 @@ export default function WicketModal({
       // Pre-select keeper for stumped
       if (type === 'stumped' && keeperId) setFielderId(keeperId)
       setStep('fielder')
+    } else if (CONFIRM_FIRST.includes(type)) {
+      // Retirements / timed out end an innings slot without a ball: ask before recording (P2-19).
+      setStep('confirm')
     } else {
       // Confirm immediately
       onConfirm({
@@ -115,6 +121,19 @@ export default function WicketModal({
       fielderSubstituteName: substituteMode ? substituteName.trim() || null : null,
       fielder2Id: substitute2Mode ? null : fielder2Id,
       fielder2SubstituteName: substitute2Mode ? substitute2Name.trim() || null : null,
+    })
+    onClose()
+  }
+
+  function confirmNoFielder() {
+    if (!selectedType) return
+    onConfirm({
+      dismissalType: selectedType,
+      dismissedPlayerId: dismissedId,
+      fielderId: null,
+      fielderSubstituteName: null,
+      fielder2Id: null,
+      fielder2SubstituteName: null,
     })
     onClose()
   }
@@ -221,6 +240,28 @@ export default function WicketModal({
             >
               Cancel
             </button>
+          </>
+        )}
+
+        {step === 'confirm' && selectedType && (
+          <>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', color: 'var(--red)', margin: '0 0 10px' }}>
+              {ALL_DISMISSAL_TYPES.find(d => d.type === selectedType)?.label}?
+            </h3>
+            <p style={{ fontSize: 14, color: 'var(--muted)', margin: '0 0 18px', lineHeight: 1.5 }}>
+              Record <strong style={{ color: 'var(--text)' }}>{playerName(dismissedId)}</strong> as {ALL_DISMISSAL_TYPES.find(d => d.type === selectedType)?.label.toLowerCase()}.
+              {selectedType === 'retired_hurt' ? ' Not a wicket; they may resume their innings later.' : ' This counts as a wicket.'} No ball is bowled.
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => { setStep('type'); setSelectedType(null) }}
+                style={{ flex: 1, minHeight: 48, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14 }}>
+                Back
+              </button>
+              <button onClick={confirmNoFielder}
+                style={{ flex: 2, minHeight: 48, borderRadius: 8, background: 'rgba(224,60,46,0.15)', border: '1px solid var(--red)', color: 'var(--red)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}>
+                Confirm
+              </button>
+            </div>
           </>
         )}
 
