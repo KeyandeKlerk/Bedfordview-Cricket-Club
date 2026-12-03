@@ -1,0 +1,19 @@
+{
+  "slug": "riverside",
+  "name": "Riverside Cricket Club",
+  "shortName": "RCC",
+  "orderRefPrefix": "RCC",
+  "adminEmail": "chair@riverside.example",
+  "rollout": "general",
+  "domain": "riversidecricket.example",
+  "primaryColour": "#1d4ed8",
+  "entitlements": {
+    "plan": "standard",
+    "features": { "shop": true, "juniors": true, "analytics": false, "professional_scoring": false },
+    "trialDays": 30
+  },
+  "supabase": { "organizationId": "your-supabase-org-id", "region": "eu-west-2" },
+  "vercel": { "teamId": "team_yourteamid" },
+  "operatorContactEmail": "support@operator.example",
+  "cspReportOnly": true
+}

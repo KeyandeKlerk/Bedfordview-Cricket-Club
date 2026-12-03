@@ -17,7 +17,10 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase db reset --no-seed && supabase test db",
     "db:lint": "supabase db lint --level warning --fail-on warning",
-    "db:types": "supabase gen types typescript --local > lib/database.types.ts"
+    "db:types": "supabase gen types typescript --local > lib/database.types.ts",
+    "provision": "node scripts/provision-club.mjs",
+    "fleet": "node scripts/fleet.mjs",
+    "fleet:deploy": "node scripts/fleet.mjs deploy"
   },
   "dependencies": {
     "@supabase/ssr": "^0.9.0",
