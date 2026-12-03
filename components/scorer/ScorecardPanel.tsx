@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import DialogFrame from '@/components/ui/DialogFrame'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { getAllMatchBalls, getScorecard } from '@/lib/db/cricket'
@@ -20,6 +20,9 @@ interface Props {
   /** Team name for an earlier innings' heading ("Innings 1 · Opposition"). */
   sideName?: (side: TeamSide) => string
 }
+
+/** A downward drag on the dialog's header of at least this many pixels closes it. */
+export const SWIPE_CLOSE_PX = 80
 
 type EarlierInnings = { id: string; number: number; side: TeamSide; card: LocalInningsCard }
 
@@ -99,7 +102,8 @@ function InningsCard({ label, card }: { label: string; card: LocalInningsCard })
 /**
  * Both innings without leaving the scorer. The current innings is the scorer's own state; earlier innings are one
  * read (only when online, cached for the session). It never touches the scoring lock or calls an RPC.
- * `dialog`: full-height modal (upright); `tab`: inline in the left column (two-column layout).
+ * `dialog`: full-height modal (phones, upright or sideways), closed by ✕, Escape or a swipe down on its header;
+ * `tab`: inline in the left column (tablet sideways).
  */
 export default function ScorecardPanel({ matchId, currentInningsId, current, currentLabel, online, variant, onClose, sideName }: Props) {
   const key = `${matchId}:${currentInningsId ?? ''}`
@@ -107,6 +111,7 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
   const [, setLoadedKey] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const earlier = earlierCache.get(key) ?? null
+  const dragFrom = useRef<number | null>(null)
 
   useEffect(() => {
     if (!online || earlierCache.has(key)) return
@@ -150,6 +155,7 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
       ))}
       <InningsCard label={currentLabel} card={current} />
       {!earlier && !online && <p className="scp-note">Full scorecard needs a connection</p>}
+      {!earlier && online && failed !== key && <p className="scp-note" role="status">Loading earlier innings…</p>}
       {!earlier && online && failed === key && <p className="scp-note">Couldn&apos;t load the earlier innings. Showing this innings only.</p>}
     </div>
   )
@@ -167,7 +173,22 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
         }}
       >
         <div onClick={e => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px 4px 16px', borderBottom: '1px solid var(--border)', flex: 'none' }}>
+          <div
+            data-testid="scorecard-header"
+            onPointerDown={e => {
+              // Captured so the release still lands here when the finger has moved below the header.
+              if ((e.target as HTMLElement).closest('button')) return
+              dragFrom.current = e.clientY
+              e.currentTarget.setPointerCapture?.(e.pointerId)
+            }}
+            onPointerUp={e => {
+              const from = dragFrom.current
+              dragFrom.current = null
+              if (from != null && e.clientY - from >= SWIPE_CLOSE_PX) onClose?.()
+            }}
+            onPointerCancel={() => { dragFrom.current = null }}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px 4px 16px', borderBottom: '1px solid var(--border)', flex: 'none', touchAction: 'none' }}
+          >
             <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: '#f0f8ff' }}>Scorecard</h2>
             <button
               type="button" onClick={onClose} aria-label="Close scorecard"

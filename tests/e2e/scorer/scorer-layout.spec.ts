@@ -6,8 +6,8 @@ import { ball, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
  * scorer_layout: the scoring screen fits every supported size with no page scroll. Every run key, Wicket, the
  * extras, 5+ and ⚙ Match options sit inside the viewport, upright (one column, pad at the bottom) and sideways
  * (two columns). Banners never push the pad off-screen, a long name never widens the page, and rotating with a
- * pop-up open keeps it open (the layout switch is CSS-only). The scorecard opens as a dialog upright and as a tab
- * beside the pad sideways, without any lock or write call.
+ * pop-up open keeps it open (the layout switch is CSS-only). The scorecard opens as a full-height dialog on a phone
+ * (upright or sideways) and as a tab beside the pad on a tablet sideways, without any lock or write call.
  */
 
 const SIZES = [
@@ -172,7 +172,29 @@ test('upright, the Scorecard opens as a dialog and closing it leaves the pad liv
   await ball(page, '1', '5/0', '0.2')
 })
 
-test('sideways, the Scorecard tab shows the card beside a live pad', async ({ page }) => {
+test('a phone sideways opens the Scorecard as a dialog too (no tabs) and the pad stays live', async ({ page }) => {
+  const match = await createMatch({ xiSize: 2, overs: 2 })
+  await openScorer(page, match.id)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
+  await ball(page, '4', '4/0', '0.1')
+  await expect(page.getByRole('tablist')).toBeHidden()
+
+  const dialog = page.getByRole('dialog', { name: 'Scorecard' })
+  const rpcs = await rpcsDuring(page, async () => {
+    await page.getByRole('button', { name: 'Scorecard', exact: true }).click()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('columnheader', { name: 'Batter' }).first()).toBeVisible()
+    await shot(page, 'scorecard-844x390')
+    await dialog.getByRole('button', { name: 'Close scorecard' }).click()
+    await expect(dialog).toHaveCount(0)
+  })
+  expect(rpcs, 'no lock or write calls while the scorecard is open').toEqual([])
+  await expect(page.getByTestId('match-panel')).toBeVisible()
+  await ball(page, '1', '5/0', '0.2')
+})
+
+test('a tablet sideways: the Scorecard tab shows the card beside a live pad', async ({ page }) => {
   const match = await createMatch({ xiSize: 2, overs: 2 })
   await openScorer(page, match.id)
   await page.setViewportSize({ width: 1024, height: 768 })

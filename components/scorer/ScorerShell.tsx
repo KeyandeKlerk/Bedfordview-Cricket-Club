@@ -37,7 +37,7 @@ import PlayerSelectModal from './PlayerSelectModal'
 import { groupByOver } from './BallPickerSheet'
 import UndoButton from './UndoButton'
 import MatchPanel from './MatchPanel'
-import ScoringLayout, { TWO_COLUMN_QUERY, type LeftTab } from './ScoringLayout'
+import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
 import ScorecardPanel from './ScorecardPanel'
 import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
@@ -303,7 +303,7 @@ function ScorerShellInner({
   const [showNewBatter, setShowNewBatter]           = useState(false)
   const [showChangeBowler, setShowChangeBowler]     = useState(false)
   const [changeBowlerPending, setChangeBowlerPending] = useState(false)
-  // The top bar's Scorecard button: a dialog upright, the left column's Scorecard tab in two-column.
+  // The top bar's Scorecard button: the left column's Scorecard tab on a tablet sideways, else a full-height dialog.
   const [showScorecard, setShowScorecard] = useState(false)
   const [leftTab, setLeftTab] = useState<LeftTab>('match')
   const [matchOptionsSheet, setMatchOptionsSheet]   = useState<null | 'menu' | 'end_innings'>(null)
@@ -1754,7 +1754,7 @@ function ScorerShellInner({
   const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
   // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
   const openScorecard = () => {
-    if (typeof window !== 'undefined' && window.matchMedia?.(TWO_COLUMN_QUERY).matches) setLeftTab('scorecard')
+    if (typeof window !== 'undefined' && window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches) setLeftTab('scorecard')
     else setShowScorecard(true)
   }
   const scorecardPanel = (variant: 'dialog' | 'tab') => (
@@ -1915,7 +1915,8 @@ function ScorerShellInner({
             ) : undefined}
           />
         </>}
-        scorecardTab={leftTab === 'scorecard' ? scorecardPanel('tab') : <></>}
+        scorecardTabs
+        scorecardTab={leftTab === 'scorecard' ? scorecardPanel('tab') : null}
         tab={leftTab}
         onTab={setLeftTab}
       />

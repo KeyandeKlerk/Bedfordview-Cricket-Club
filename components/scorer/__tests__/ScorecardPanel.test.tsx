@@ -107,3 +107,26 @@ describe('ScorecardPanel', () => {
     expect(screen.getByRole('region', { name: 'Innings 2 · Home' })).toBeInTheDocument()
   })
 })
+
+describe('ScorecardPanel swipe and loading', () => {
+  it('a swipe down on the dialog header closes it; a short drag does not', () => {
+    const onClose = vi.fn()
+    render(<ScorecardPanel {...props()} online={false} variant="dialog" onClose={onClose} />)
+    const header = screen.getByTestId('scorecard-header')
+    fireEvent.pointerDown(header, { clientY: 10, pointerId: 1 })
+    fireEvent.pointerUp(header, { clientY: 50, pointerId: 1 })
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.pointerDown(header, { clientY: 10, pointerId: 1 })
+    fireEvent.pointerUp(header, { clientY: 100, pointerId: 1 })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a loading line while the online read is in flight', async () => {
+    let resolve!: (v: unknown) => void
+    cricket.getScorecard.mockReturnValueOnce(new Promise(r => { resolve = r }))
+    render(<ScorecardPanel {...props()} online variant="tab" />)
+    expect(screen.getByText('Loading earlier innings…')).toBeInTheDocument()
+    resolve({ innings: [], batting: [], bowling: [], players: [] })
+    await waitFor(() => expect(screen.queryByText('Loading earlier innings…')).not.toBeInTheDocument())
+  })
+})

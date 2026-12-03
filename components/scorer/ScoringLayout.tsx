@@ -8,9 +8,12 @@ interface Props {
   match: ReactNode
   pad: ReactNode
   /**
-   * Two-column only: the Scorecard tab's content, behind Match | Scorecard tabs above the match panel. Upright the
-   * tabs and this panel are hidden (the scorecard opens as a dialog there) and the match panel always shows.
+   * Render Match | Scorecard tabs above the match panel. CSS shows them on a tablet sideways only
+   * (TABLET_SIDEWAYS_QUERY); elsewhere they and the scorecard panel are hidden (the scorecard opens as a dialog
+   * there) and the match panel always shows.
    */
+  scorecardTabs?: boolean
+  /** The Scorecard tab's content (needed only while that tab is selected). */
   scorecardTab?: ReactNode
   tab?: LeftTab
   onTab?: (tab: LeftTab) => void
@@ -18,19 +21,21 @@ interface Props {
 
 export type LeftTab = 'match' | 'scorecard'
 
-/** The two-column query, for code that must decide at click time (keep in step with the CSS below). */
+/** Two columns: width ≥ 640px and ≥ 1.2 × height. The CSS below is built from these constants. */
 export const TWO_COLUMN_QUERY = '(min-width: 640px) and (min-aspect-ratio: 6/5)'
+/** A tablet sideways: two columns on a large screen. Only here does the scorecard live in a tab (spec goal 3). */
+export const TABLET_SIDEWAYS_QUERY = `${TWO_COLUMN_QUERY} and (min-width: 900px) and (min-height: 600px)`
 
 /**
  * The scoring screen's frame, decided by CSS only (rotating never unmounts anything, so open pop-ups survive).
  * - Upright: one column of banners, top bar, match, pad. The pad is pinned to the bottom (thumb zone) at a size
  *   set by the viewport alone (46dvh, clamped), so banners or errors never move its keys. The match row absorbs
  *   all variation and scrolls inside itself when it must; banners cap at 35dvh and scroll too.
- * - Sideways (width ≥ 640px and ≥ 1.2 × height): banners, top bar, Match | Scorecard tabs and the chosen panel on
- *   the left (scrolls if needed); the pad fills the right column and never scrolls.
+ * - Sideways (width ≥ 640px and ≥ 1.2 × height): banners, top bar and match on the left (scrolls if needed); the
+ *   pad fills the right column and never scrolls. On a tablet (≥ 900×600) Match | Scorecard tabs switch the left.
  */
-export default function ScoringLayout({ banners, top, match, pad, scorecardTab, tab = 'match', onTab }: Props) {
-  const tabs = scorecardTab != null
+export default function ScoringLayout({ banners, top, match, pad, scorecardTabs = false, scorecardTab, tab = 'match', onTab }: Props) {
+  const tabs = scorecardTabs
   const showScorecard = tabs && tab === 'scorecard'
   return (
     <>
@@ -53,7 +58,7 @@ export default function ScoringLayout({ banners, top, match, pad, scorecardTab, 
           display: flex; flex-direction: column;
           padding: 8px 16px max(8px, env(safe-area-inset-bottom));
         }
-        @media (min-width: 640px) and (min-aspect-ratio: 6/5) {
+        @media ${TWO_COLUMN_QUERY} {
           .scoring-layout {
             max-width: none; display: grid;
             grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -66,6 +71,9 @@ export default function ScoringLayout({ banners, top, match, pad, scorecardTab, 
           }
           .scoring-layout .sl-banners { max-height: none; overflow: visible; flex-shrink: 0; }
           .scoring-layout .sl-match { flex: none; overflow: visible; }
+          .scoring-layout .sl-pad { grid-area: pad; min-height: 0; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+        }
+        @media ${TABLET_SIDEWAYS_QUERY} {
           .scoring-layout .sl-tabs {
             display: flex; flex: none; gap: 4px; padding: 6px 16px 0; border-bottom: 1px solid var(--border);
           }
@@ -77,9 +85,8 @@ export default function ScoringLayout({ banners, top, match, pad, scorecardTab, 
           .scoring-layout .sl-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--blue-mid); }
           .scoring-layout.sl-show-scorecard .sl-match { display: none; }
           .scoring-layout.sl-show-scorecard .sl-scorecard { display: block; flex: none; }
-          .scoring-layout .sl-pad { grid-area: pad; min-height: 0; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
         }
-        @media (min-width: 640px) and (min-aspect-ratio: 6/5) and (max-height: 500px) {
+        @media ${TWO_COLUMN_QUERY} and (max-height: 500px) {
           .scoring-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
           .scoring-layout .sl-pad { padding: 8px 12px max(8px, env(safe-area-inset-bottom)); }
         }
