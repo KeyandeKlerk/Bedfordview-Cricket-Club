@@ -3,7 +3,7 @@ import nextCoreWebVitals from 'eslint-config-next/core-web-vitals'
 const eslintConfig = [
   ...nextCoreWebVitals,
   {
-    ignores: ['.next/**', 'node_modules/**', 'supabase/functions/**', 'tests/lint/**'],
+    ignores: ['.next/**', 'node_modules/**', 'supabase/functions/**', 'tests/lint/**', 'playwright-report/**', 'test-results/**'],
   },
   {
     files: ['**/*.{ts,tsx,js,jsx,mjs}'],

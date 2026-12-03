@@ -65,6 +65,12 @@ export async function getPlayerPrivate(db: Db, playerId: string): Promise<Player
   return unwrap(await db.from('player_private').select('*').eq('player_id', playerId).maybeSingle())
 }
 
+/** Private details for several players in one query (RLS returns only the rows the caller may read). */
+export async function listPlayerPrivate(db: Db, playerIds: string[]): Promise<PlayerPrivate[]> {
+  if (playerIds.length === 0) return []
+  return unwrap(await db.from('player_private').select('*').in('player_id', playerIds))
+}
+
 export async function updatePlayerPrivate(db: Db, playerId: string, patch: PlayerPrivatePatch): Promise<void> {
   unwrap(await db.rpc('update_my_player_private', { player_id: playerId, patch: patch as Json }))
 }

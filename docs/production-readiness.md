@@ -129,6 +129,19 @@ Found during P1 and deferred. P2/P3/P4 items to schedule:
 - *Stats views:* `fielder2` not credited in fielding stats; opposition bowlers with the same name merge in matchups; partnerships per pair not per wicket; phase boundaries hard-coded for T20; `public_player_names` lists archived players without stats.
 - *Tooling:* `npm run db:test` resets without the seed (tests assume an empty club); run `npm run db:reset` afterwards to restore dev data. CI checks the seed applies in a separate step.
 
+### Launch cleanup (P4, `20261204000400_cleanup`)
+
+Resolved from the follow-ups below and the P1 deferred minors:
+- Substitutes cannot bat or bowl (trigger on `ball_events`, `INVALID_BALL` `substitute_batting` / `substitute_bowling`); they may still field.
+- Fielding stats credit a run out's second fielder (`fielder2_id`), once per player.
+- Rate-limit keys cap the client-supplied IP part at 64 characters.
+- **Accepted, not fixed:** `create_order` / `submit_enquiry` validation failures do not consume rate-limit budget, because the raise rolls the counter back and Postgres has no autonomous transactions. These calls write nothing, and the Supabase API gateway limits still apply.
+- Contact honeypot renamed `hp_ref` (a `website` field is autofilled by browsers and password managers).
+- The notification bell recounts on a Realtime UPDATE (read in another tab or device), on the `/notifications` page's read event and when the tab becomes visible.
+- `/live` skips its 30s poll while the tab is hidden (it refetches on return).
+- The public `/matches/[id]` header names both sides (`<club> v <opposition>`).
+- `/dashboard/family` loads dependants' private details in one query (`listPlayerPrivate`).
+
 ### P2a follow-ups
 
 Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-app-schema-switchover.md`; ledger `.superpowers/sdd/2026-12-02-app-schema-switchover/progress.md`) and deferred.

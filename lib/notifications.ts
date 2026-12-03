@@ -45,3 +45,6 @@ const ICONS: [prefix: string, icon: string][] = [
 export function notificationIcon(type: string): string {
   return ICONS.find(([p]) => type.startsWith(p))?.[1] ?? '🔔'
 }
+
+/** Window event the notifications page fires after marking rows read, so the bell recounts at once. */
+export const NOTIFICATIONS_READ_EVENT = 'notifications:read'

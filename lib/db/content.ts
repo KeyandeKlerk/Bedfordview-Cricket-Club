@@ -127,11 +127,18 @@ let channelSeq = 0
  */
 export function subscribeNotifications(
   db: Db, userId: string, onInsert: (n: Notification) => void, onStatus?: (status: string) => void,
+  onUpdate?: (n: Notification) => void,
 ): () => void {
-  const channel = db
+  let channel = db
     .channel(`notifications:${userId}:${++channelSeq}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
       (p) => onInsert(p.new as Notification))
+  // Read receipts (mark_notifications_read in another tab or device).
+  if (onUpdate) {
+    channel = channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+      (p) => onUpdate(p.new as Notification))
+  }
+  channel = channel
     .on('system', {}, (p: { extension?: string; status?: string }) => {
       if (p?.extension === 'postgres_changes' && p?.status === 'ok') onStatus?.('READY')
     })

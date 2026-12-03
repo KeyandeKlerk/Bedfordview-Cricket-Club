@@ -10,11 +10,13 @@ import type { BallEvent } from '@/lib/cricket/types'
 import { computeInningsState } from '@/lib/cricket/engine'
 import { publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
+import { useClub } from '@/components/layout/SessionProvider'
 
 const POLL_MS = 15_000
 
 export default function PublicMatchPage() {
   const { id: matchId } = useParams<{ id: string }>()
+  const club = useClub()
 
   const [match, setMatch]       = useState<MatchWithRefs | null>(null)
   const [card, setCard]         = useState<Scorecard | null>(null)
@@ -222,6 +224,8 @@ export default function PublicMatchPage() {
         .sc-table tbody tr:last-child td { border-bottom: none; }
         .sc-table tbody tr:hover { background: rgba(37,99,235,0.04); }
 
+        .score-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: #e2eeff; margin: 0 0 8px; }
+
         .big-num { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: #60a5fa; }
 
         /* Hide less critical columns on small screens */
@@ -239,6 +243,9 @@ export default function PublicMatchPage() {
           <div className="container">
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
               <div>
+                <h1 className="score-title" data-testid="match-title">
+                  {club.name} v {match.opponent?.canonical_name ?? 'Opposition'}
+                </h1>
                 <div className="score-status">
                   {match.status === 'in_progress' ? (
                     <><span className="live-dot" />Live</>

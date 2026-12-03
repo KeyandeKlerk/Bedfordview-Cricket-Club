@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { getEmailNotifications, listNotifications, markNotificationsRead, setEmailNotifications, subscribeNotifications, type Notification } from '@/lib/db/content'
-import { notificationIcon, notificationLink } from '@/lib/notifications'
+import { NOTIFICATIONS_READ_EVENT, notificationIcon, notificationLink } from '@/lib/notifications'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { toDbError } from '@/lib/db/errors'
 import { useSession } from '@/components/layout/SessionProvider'
@@ -74,6 +74,7 @@ export default function NotificationsPage() {
       const now = new Date().toISOString()
       const set = new Set(ids)
       setNotifications(ns => ns.map(n => set.has(n.id) && !n.read_at ? { ...n, read_at: now } : n))
+      window.dispatchEvent(new Event(NOTIFICATIONS_READ_EVENT))
     } catch (e) {
       setError(toDbError(e).message)
     }

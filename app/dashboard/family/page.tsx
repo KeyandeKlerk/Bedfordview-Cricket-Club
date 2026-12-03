@@ -5,7 +5,7 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
-  addDependant, getPlayerPrivate, giveConsent, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
+  addDependant, listPlayerPrivate, giveConsent, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
   type Dependant, type PlayerPrivate,
 } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
@@ -43,8 +43,8 @@ export default function FamilyPage() {
     try {
       const db = createBrowserDb()
       const deps = await listMyDependants(db)
-      const privs = await Promise.all(deps.map(d => getPlayerPrivate(db, d.id).catch(() => null)))
-      setRows(deps.map((dep, i) => ({ dep, priv: privs[i] })))
+      const privs = await listPlayerPrivate(db, deps.map(d => d.id))
+      setRows(deps.map(dep => ({ dep, priv: privs.find(p => p.player_id === dep.id) ?? null })))
     } catch (e) {
       setError(toDbError(e).message)
     }
