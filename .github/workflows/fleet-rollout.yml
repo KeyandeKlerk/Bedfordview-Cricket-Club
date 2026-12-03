@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with: { version: 3.4.0 }
       - run: npm i -g vercel@latest
       - name: Canary clubs
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with: { version: 3.4.0 }
       - run: npm i -g vercel@latest
       - name: General clubs
