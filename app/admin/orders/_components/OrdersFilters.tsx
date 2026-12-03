@@ -45,7 +45,7 @@ export function OrdersFilters({ o }: { o: OrdersState }) {
           <input
             className="search-input"
             type="search"
-            placeholder="Search name, ref, email..."
+            aria-label="Search orders by name, reference or email" placeholder="Search name, ref, email..."
             value={searchInput}
             onChange={e => handleSearchChange(e.target.value)}
           />

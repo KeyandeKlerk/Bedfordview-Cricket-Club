@@ -195,7 +195,7 @@ export default function ClaimProfilePage() {
 
               <input
                 className="input"
-                placeholder="Search by name…"
+                aria-label="Search profiles by name" placeholder="Search by name…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 style={{ marginBottom: 16, width: '100%' }}

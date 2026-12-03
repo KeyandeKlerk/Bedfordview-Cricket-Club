@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listFixtures, type MatchWithRefs } from '@/lib/db/cricket'
 import { useClub } from '@/components/layout/SessionProvider'
+import LiveNowStrip from '@/components/LiveNowStrip'
 
 type Category = 'all' | 'senior' | 'junior'
 
@@ -174,6 +175,7 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
         </div>
 
         <div className="container fixtures-body">
+          <LiveNowStrip />
           <div className="cat-filter">
             {(['all', 'senior', 'junior'] as Category[]).map(c => (
               <button

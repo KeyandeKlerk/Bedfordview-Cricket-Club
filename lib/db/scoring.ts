@@ -59,6 +59,27 @@ export async function releaseLock(db: Db, matchId: string, sessionId: string): P
   unwrap(await db.rpc('release_scoring_lock', { match_id: matchId, session_id: sessionId }))
 }
 
+/**
+ * Release from `pagehide`. A supabase-js call awaits the auth session before it sends, so the browser cancels it as
+ * the page unloads and the lock stays held for its 2-minute expiry. This is a `keepalive` request, which the browser
+ * still delivers after the page is gone; it needs the caller's access token up front. Fire and forget.
+ */
+export function releaseLockOnUnload(matchId: string, sessionId: string, accessToken: string): void {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !key) return
+  try {
+    void fetch(`${url}/rest/v1/rpc/release_scoring_lock`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { apikey: key, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ match_id: matchId, session_id: sessionId }),
+    }).catch(() => undefined)
+  } catch {
+    // fetch threw synchronously (no fetch / keepalive quota): the server's lock expiry is the fallback
+  }
+}
+
 export async function requestHandover(db: Db, matchId: string, toUserId: string): Promise<void> {
   unwrap(await db.rpc('request_handover', { match_id: matchId, to_user_id: toUserId }))
 }

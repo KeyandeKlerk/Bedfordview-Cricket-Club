@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
+import { clearOfflineScorerData } from '@/components/scorer/useOfflineShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches } from '@/lib/db/cricket'
 import { useSession } from '@/components/layout/SessionProvider'
@@ -61,6 +62,7 @@ export default function Nav({ club }: NavProps) {
   }, [menuOpen])
 
   async function handleSignOut() {
+    await clearOfflineScorerData()
     await createBrowserDb().auth.signOut()
     window.location.href = '/'
   }

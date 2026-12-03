@@ -1,15 +1,16 @@
 'use client'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, useId } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import AuthShell from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError, userMessage } from '@/lib/db/errors'
-import { isStaleFactor, mfaStep, type MfaStep } from '@/lib/auth/mfa'
+import { enrolFriendlyName, mfaStep, staleTotpFactors, type MfaStep } from '@/lib/auth/mfa'
 import { safeNext } from '@/lib/auth/safe-next'
 
 type Enrolment = { factorId: string; qr: string; secret: string }
 
 function MfaForm() {
+  const uid = useId()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [step, setStep] = useState<MfaStep | 'loading'>('loading')
@@ -50,8 +51,8 @@ function MfaForm() {
         } else {
           // A factor's QR/secret is only returned at enrol time, so an unverified factor can't be re-shown;
           // only abandoned (stale) ones are removed, never one that may still be mid-scan.
-          for (const f of totp.filter((x) => isStaleFactor(x))) await db.auth.mfa.unenroll({ factorId: f.id })
-          const { data, error: enrolErr } = await db.auth.mfa.enroll({ factorType: 'totp' })
+          for (const f of staleTotpFactors(factors?.all ?? [])) await db.auth.mfa.unenroll({ factorId: f.id })
+          const { data, error: enrolErr } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: enrolFriendlyName() })
           if (enrolErr) throw enrolErr
           setEnrolment({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret })
           setFactorId(data.id)
@@ -101,8 +102,8 @@ function MfaForm() {
             </div>
           )}
           <div className="auth-field">
-            <label className="auth-label">Authentication Code</label>
-            <input
+            <label className="auth-label" htmlFor={`${uid}-1`}>Authentication Code</label>
+            <input id={`${uid}-1`}
               className="auth-input"
               inputMode="numeric"
               autoComplete="one-time-code"

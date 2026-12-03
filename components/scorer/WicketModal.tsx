@@ -1,7 +1,8 @@
 'use client'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
-import { useState } from 'react'
-import type { DismissalType, MatchPlayer } from '@/lib/cricket/types'
+import { useState, type CSSProperties } from 'react'
+import type { BallEvent, DismissalType, MatchPlayer } from '@/lib/cricket/types'
+import { allowedDismissals, wicketBallFields, type WicketDelivery, type WicketRunsType } from '@/lib/cricket/wicketBall'
 
 interface Props {
   strikerId: string
@@ -17,6 +18,8 @@ interface Props {
     fielderSubstituteName: string | null
     fielder2Id: string | null
     fielder2SubstituteName: string | null
+    /** The delivery's extras and the runs completed before a run out (see wicketBallFields). */
+    ballFields: ReturnType<typeof wicketBallFields>
   }) => void
   onClose: () => void
 }
@@ -40,6 +43,15 @@ export const ALL_DISMISSAL_TYPES: { type: DismissalType; label: string; needsFie
   { type: 'retired_out',       label: 'Retired Out',      needsFielder: false, noNullBowler: false },
 ]
 
+function chipStyle(active: boolean): CSSProperties {
+  return {
+    flex: 1, padding: '10px 8px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600,
+    background: active ? 'rgba(224,60,46,0.12)' : 'var(--surface)',
+    border: active ? '2px solid var(--red)' : '1px solid var(--border)',
+    color: active ? 'var(--red)' : 'var(--muted)',
+  }
+}
+
 export default function WicketModal({
   strikerId,
   nonStrikerId,
@@ -54,6 +66,9 @@ export default function WicketModal({
   const [step, setStep] = useState<Step>('type')
   const [selectedType, setSelectedType] = useState<DismissalType | null>(null)
   const [isNonStrikerOut, setIsNonStrikerOut] = useState(false)
+  const [delivery, setDelivery] = useState<WicketDelivery>('legal')
+  const [runs, setRuns] = useState(0)
+  const [runsType, setRunsType] = useState<WicketRunsType>('bat')
   const [fielderId, setFielderId] = useState<string | null>(null)
   const [substituteMode, setSubstituteMode] = useState(false)
   const [substituteName, setSubstituteName] = useState('')
@@ -64,11 +79,22 @@ export default function WicketModal({
   const dismissedId = isNonStrikerOut ? nonStrikerId : strikerId
 
   const dismissedBalls = getBallsFaced(dismissedId)
-  const availableTypes = isFreeHit
-    ? ALL_DISMISSAL_TYPES.filter(d => d.type === 'run_out')
+  const allowed = allowedDismissals(delivery, isFreeHit)
+  const availableTypes = delivery !== 'legal' || isFreeHit
+    ? ALL_DISMISSAL_TYPES.filter(d => allowed.includes(d.type))
     : dismissedBalls > 0
       ? ALL_DISMISSAL_TYPES.filter(d => d.type !== 'timed_out')
       : ALL_DISMISSAL_TYPES
+
+  /** Every confirm path goes through here so the delivery and runs always travel with the dismissal. */
+  function confirm(args: Omit<Parameters<Props['onConfirm']>[0], 'ballFields' | 'dismissedPlayerId'>) {
+    onConfirm({
+      ...args,
+      dismissedPlayerId: dismissedId,
+      ballFields: wicketBallFields({ delivery, dismissal: args.dismissalType, runs, runsType }),
+    })
+    onClose()
+  }
 
   const keeperId = fieldingPlayers.find(p => p.is_keeper)?.id ?? null
 
@@ -84,16 +110,7 @@ export default function WicketModal({
       // Retirements / timed out end an innings slot without a ball: ask before recording (P2-19).
       setStep('confirm')
     } else {
-      // Confirm immediately
-      onConfirm({
-        dismissalType: type,
-        dismissedPlayerId: dismissedId,
-        fielderId: null,
-        fielderSubstituteName: null,
-        fielder2Id: null,
-        fielder2SubstituteName: null,
-      })
-      onClose()
+      confirm({ dismissalType: type, fielderId: null, fielderSubstituteName: null, fielder2Id: null, fielder2SubstituteName: null })
     }
   }
 
@@ -103,41 +120,29 @@ export default function WicketModal({
       setStep('fielder2')
       return
     }
-    onConfirm({
+    confirm({
       dismissalType: selectedType,
-      dismissedPlayerId: dismissedId,
       fielderId: substituteMode ? null : fielderId,
       fielderSubstituteName: substituteMode ? substituteName.trim() || null : null,
       fielder2Id: null,
       fielder2SubstituteName: null,
     })
-    onClose()
   }
 
   function handleConfirmFielder2() {
     if (!selectedType) return
-    onConfirm({
+    confirm({
       dismissalType: selectedType,
-      dismissedPlayerId: dismissedId,
       fielderId: substituteMode ? null : fielderId,
       fielderSubstituteName: substituteMode ? substituteName.trim() || null : null,
       fielder2Id: substitute2Mode ? null : fielder2Id,
       fielder2SubstituteName: substitute2Mode ? substitute2Name.trim() || null : null,
     })
-    onClose()
   }
 
   function confirmNoFielder() {
     if (!selectedType) return
-    onConfirm({
-      dismissalType: selectedType,
-      dismissedPlayerId: dismissedId,
-      fielderId: null,
-      fielderSubstituteName: null,
-      fielder2Id: null,
-      fielder2SubstituteName: null,
-    })
-    onClose()
+    confirm({ dismissalType: selectedType, fielderId: null, fielderSubstituteName: null, fielder2Id: null, fielder2SubstituteName: null })
   }
 
   return (
@@ -219,6 +224,59 @@ export default function WicketModal({
               </div>
             </div>
 
+            {/* What was bowled, and runs completed before a run out */}
+            <div style={{ marginBottom: 18 }}>
+              <div id="wicket-delivery-label" style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Delivery</div>
+              <div role="group" aria-labelledby="wicket-delivery-label" style={{ display: 'flex', gap: 8 }}>
+                {([['legal', 'Legal ball'], ['wide', 'Wide'], ['no_ball', 'No ball']] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={delivery === value}
+                    onClick={() => setDelivery(value)}
+                    style={chipStyle(delivery === value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div id="wicket-runs-label" style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '14px 0 8px' }}>
+                Runs completed (run out only)
+              </div>
+              <div role="group" aria-labelledby="wicket-runs-label" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {[0, 1, 2, 3, 4].map(n => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={runs === n}
+                    aria-label={`${n} run${n === 1 ? '' : 's'} completed`}
+                    onClick={() => setRuns(n)}
+                    style={{ ...chipStyle(runs === n), flex: '0 0 auto', minWidth: 48 }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              {runs > 0 && delivery !== 'wide' && (
+                <div role="group" aria-label="Runs were" style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  {([['bat', 'Off the bat'], ['bye', 'Byes'], ['leg_bye', 'Leg byes']] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={runsType === value}
+                      onClick={() => setRunsType(value)}
+                      style={chipStyle(runsType === value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {delivery === 'wide' && runs > 0 && (
+                <p style={{ fontSize: 12, color: 'var(--muted)', margin: '8px 0 0' }}>Runs off a wide are all extras (wides).</p>
+              )}
+            </div>
+
             <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Dismissal type</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               {availableTypes.map(({ type, label }) => (
@@ -292,7 +350,7 @@ export default function WicketModal({
             {substituteMode ? (
               <input
                 type="text"
-                placeholder="Substitute fielder name"
+                aria-label="Substitute fielder name" placeholder="Substitute fielder name"
                 value={substituteName}
                 onChange={e => setSubstituteName(e.target.value)}
                 autoFocus
@@ -377,7 +435,7 @@ export default function WicketModal({
             {substitute2Mode ? (
               <input
                 type="text"
-                placeholder="Substitute fielder name"
+                aria-label="Second substitute fielder name" placeholder="Substitute fielder name"
                 value={substitute2Name}
                 onChange={e => setSubstitute2Name(e.target.value)}
                 autoFocus

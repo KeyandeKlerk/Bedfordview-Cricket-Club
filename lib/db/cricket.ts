@@ -238,6 +238,10 @@ export function subscribeMatch(
     .on('postgres_changes', watch('matches', `id=eq.${matchId}`), handle('matches'))
     .on('postgres_changes', watch('innings', `match_id=eq.${matchId}`), handle('innings'))
     .on('postgres_changes', watch('ball_events', `match_id=eq.${matchId}`), handle('ball_events'))
+    // Realtime cannot filter DELETE events (the old record carries only the primary key), so an undo
+    // (undo_last_ball deletes the row) never matches the filter above. Listen to every ball delete instead: they
+    // only happen on undo, and handlers treat an unknown id as a no-op (or just refetch).
+    .on('postgres_changes', { event: 'DELETE' as const, schema: 'public', table: 'ball_events' }, handle('ball_events'))
     .subscribe(onStatus ? (status) => onStatus(status) : undefined)
   return () => { void db.removeChannel(channel) }
 }

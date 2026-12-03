@@ -1,3 +1,4 @@
+import DialogFrame from '@/components/ui/DialogFrame'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 
 import type { PlayersState } from '../_lib/usePlayersAdmin'
@@ -7,7 +8,7 @@ export function DeactivateModal({ pa }: { pa: PlayersState }) {
   if (!deactivateTarget) return null
   return (
       <div className="ap-conf-overlay" onClick={e => { if (e.target === e.currentTarget) setDeactivateTarget(null) }}>
-        <div className="ap-conf-modal warn">
+        <DialogFrame className="ap-conf-modal warn" label="Deactivate player" onClose={() => setDeactivateTarget(null)}>
           <div className="ap-conf-title">Deactivate player?</div>
           <div className="ap-conf-body">
             <strong style={{ color: 'var(--text)' }}>{deactivateTarget.first_name} {deactivateTarget.last_name}</strong>{' '}
@@ -19,7 +20,7 @@ export function DeactivateModal({ pa }: { pa: PlayersState }) {
               {deactivating ? 'Deactivating…' : 'Deactivate'}
             </button>
           </div>
-        </div>
+        </DialogFrame>
       </div>
   )
 }

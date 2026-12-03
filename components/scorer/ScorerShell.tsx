@@ -18,6 +18,8 @@ import {
   type BallPatch, type BallRow, type ScorerInnings,
 } from '@/lib/db/scoring'
 import { clearQueue, enqueueBall, flushQueue, listQueued, pendingCount, resequenceQueue } from '@/lib/offline/queue'
+import { loadSnapshot, saveSnapshot, servedFromOfflineShell, type ScorerSnapshot } from '@/lib/offline/snapshot'
+import { useOfflineShell } from './useOfflineShell'
 import { useClub, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { useScorerLock } from './useScorerLock'
@@ -31,6 +33,7 @@ import ExtrasRow from './ExtrasRow'
 import WicketModal from './WicketModal'
 import PlayerSelectModal from './PlayerSelectModal'
 import OverDots from './OverDots'
+import { groupByOver } from './BallPickerSheet'
 import UndoButton from './UndoButton'
 import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
@@ -105,8 +108,48 @@ interface Props {
   currentUserId?: string | null
 }
 
+/** The server state a page keeps on the device (lib/offline/snapshot) to reopen offline from. */
+type ShellState = {
+  matchStatus: string
+  tossWonBy: 'home' | 'away' | null
+  tossDecision: 'bat' | 'field' | null
+  innings: InningsData | null
+  nextInnings: InningsData | null
+  matchPlayers: MatchPlayer[]
+  playerNames: Record<string, string>
+  balls: BallEvent[]
+}
+
+/** Props with the snapshot's state laid over them. */
+function withSnapshot(props: Props, snap: ScorerSnapshot<ShellState> | null): Props {
+  if (!snap) return props
+  const s = snap.state
+  return {
+    ...props,
+    match: { ...props.match, status: s.matchStatus, initialTossWonBy: s.tossWonBy, initialTossDecision: s.tossDecision },
+    innings: s.innings,
+    nextInnings: s.nextInnings,
+    initialBalls: s.balls,
+    allPlayers: s.matchPlayers,
+    playerNames: s.playerNames,
+  }
+}
+
 const SETUP_PHASES: Phase[] = ['setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
 const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
+const SUPERSEDED_HINT =
+  'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
+
+const SUPERSEDED_KEY = (matchId: string) => `bcc-scorer-superseded:${matchId}`
+function markSuperseded(matchId: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(SUPERSEDED_KEY(matchId), '1')
+    else localStorage.removeItem(SUPERSEDED_KEY(matchId))
+  } catch { /* storage unavailable */ }
+}
+function wasSuperseded(matchId: string): boolean {
+  try { return localStorage.getItem(SUPERSEDED_KEY(matchId)) === '1' } catch { return false }
+}
 
 const bySeq = (a: BallEvent, b: BallEvent) => a.sequence_number - b.sequence_number
 const maxSeq = (balls: BallEvent[]) => balls.reduce((m, b) => Math.max(m, b.sequence_number), 0)
@@ -170,10 +213,29 @@ function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
 
 export default function ScorerShell(props: Props) {
   const [queueCount, setQueueCount] = useState(0)
+  // The offline shell's cached copy starts from the device's snapshot of the latest synced state (its props are
+  // whatever the page held when it was cached); a server render starts from its props.
+  // Decided after mount (the server render cannot tell), so both renders start from the same placeholder.
+  const [start, setStart] = useState<Props | null>(null)
+  useOfflineShell()
+  useEffect(() => {
+    if (!servedFromOfflineShell()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time choice of starting state after hydration
+      setStart(props)
+      return
+    }
+    let cancelled = false
+    loadSnapshot<ShellState>(props.match.id)
+      .then((snap) => withSnapshot(props, snap), () => props)
+      .then((p) => { if (!cancelled) setStart(p) })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount: the inner shell owns state from here
+  }, [])
 
+  if (!start) return <p role="status" style={{ padding: 24, color: 'var(--muted)' }}>Loading scorer…</p>
   return (
     <ScorerErrorBoundary queueCount={queueCount}>
-      <ScorerShellInner {...props} queueCount={queueCount} onQueueCount={setQueueCount} />
+      <ScorerShellInner {...start} queueCount={queueCount} onQueueCount={setQueueCount} />
     </ScorerErrorBoundary>
   )
 }
@@ -425,7 +487,11 @@ function ScorerShellInner({
     void flushQueue(db, match.id, lockRef.current.sessionId(), {
       key: 'scorer-shell',
       onRecorded: (row) => { revivedForFlushRef.current = false; applyServerRow(row); void syncAnnotation(row) },
-      onConflict: () => setAttention({ message: 'The scorebook on the server changed while balls were waiting to sync.', canRetry: true }),
+      // After another session scored this match while these balls waited, appending them would put deliveries out of
+      // order (and likely twice): discard only.
+      onConflict: () => setAttention(wasSuperseded(match.id)
+        ? { message: SUPERSEDED_HINT, canRetry: false }
+        : { message: 'The scorebook on the server changed while balls were waiting to sync.', canRetry: true }),
       // NOT_LOCK_HOLDER: revive the lock (e.g. after a long outage) and carry on; read-only only if that fails.
       onLockLost: () => {
         if (revivedForFlushRef.current) {
@@ -446,7 +512,11 @@ function ScorerShellInner({
         })
       },
     }).then((result) => {
-      if (result === 'done') { revivedForFlushRef.current = false; void syncPendingAnnotationsRef.current() }
+      if (result === 'done') {
+        revivedForFlushRef.current = false
+        markSuperseded(match.id, false) // the queue drained in order
+        void syncPendingAnnotationsRef.current()
+      }
     }).catch(() => undefined).finally(() => void refreshPending())
   }, [db, match.id, applyServerRow, syncAnnotation, refreshPending])
   const flushRef = useRef(flush)
@@ -562,6 +632,22 @@ function ScorerShellInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Balls waiting while another session holds the lock: remember it (survives reloads and a handover back) so a
+  // later SEQUENCE_CONFLICT offers discard only. Cleared when the queue drains or is discarded.
+  useEffect(() => {
+    if (queueCount > 0 && (lock.status === 'lost' || lock.status === 'held_by_other')) markSuperseded(match.id, true)
+  }, [queueCount, lock.status, match.id])
+
+  // Keep the server state on the device (lib/offline/snapshot) so this page can be reopened offline from the offline
+  // shell's cached copy. Unsynced balls stay out: the offline queue holds them.
+  useEffect(() => {
+    const state: ShellState = {
+      matchStatus, tossWonBy, tossDecision, innings, nextInnings, matchPlayers,
+      playerNames: serverNames, balls: balls.filter(b => !unsyncedRef.current.has(b.id)),
+    }
+    void saveSnapshot<ShellState>({ matchId: match.id, savedAt: Date.now(), state }).catch(() => undefined)
+  }, [match.id, matchStatus, tossWonBy, tossDecision, innings, nextInnings, matchPlayers, serverNames, balls])
+
   // Over boundary → prompt new bowler (must be before any early returns)
   // In professional mode, defer until annotation panel is dismissed
   const prevLegalBalls = useRef(state.legalBalls)
@@ -608,6 +694,11 @@ function ScorerShellInner({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reload recovery runs once on mount from initialBalls
     if (pos.needsNewBatter) setShowNewBatter(true)
     if (pos.needsNewBowler) setShowChangeBowler(true)
+    // The innings had already reached its natural end (target met, all out, overs up): offer the same
+    // "Innings Over? / Match Over?" choice as when the last ball is scored live, not just a bare button.
+    if (initialBalls.length > 0 && innings?.status === 'in_progress' && inningsOverFor(s)) {
+      setEndInningsBallId(initialBalls[initialBalls.length - 1].id)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // mount-only — captures initialBalls from the first render's closure
 
@@ -667,6 +758,7 @@ function ScorerShellInner({
     for (const id of dropped) pendingAnnotationsRef.current.delete(id)
     setBalls(prev => prev.filter(b => !dropped.has(b.id)))
     unsyncedRef.current = new Set()
+    markSuperseded(match.id, false)
     setAttention(null)
     await refreshPending()
   }
@@ -692,7 +784,9 @@ function ScorerShellInner({
     ) : (lock.status === 'held_by_other' || lock.status === 'lost' || lock.status === 'error') ? (
       <div data-testid="lock-banner" style={{ background: 'rgba(224,60,46,0.12)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
         <div style={{ fontWeight: 700, marginBottom: 6 }}>
-          {lock.status === 'held_by_other'
+          {lock.self
+            ? 'You are scoring this match in another tab or on another device. You are viewing it read-only here.'
+            : lock.status === 'held_by_other'
             ? `${lock.holder ?? 'Another scorer'} is scoring this match. You are viewing it read-only.`
             : lock.status === 'lost'
             ? `${userMessage('NOT_LOCK_HOLDER')}${lock.holder ? ` Now scoring: ${lock.holder}.` : ''}`
@@ -708,7 +802,12 @@ function ScorerShellInner({
             Try again
           </button>
         </div>
-        {lock.status !== 'error' && !handoverOffered && (
+        {lock.status !== 'error' && !handoverOffered && lock.self && (
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
+            Carry on there, or close it and Try again. A tab that closed without signing off frees the match within 2 minutes.
+          </div>
+        )}
+        {lock.status !== 'error' && !handoverOffered && !lock.self && (
           <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
             To take over, ask {lock.holder ?? 'the current scorer'} to hand scoring over to you (Match options → Hand over scoring). An Accept button appears here when they do.
           </div>
@@ -759,9 +858,16 @@ function ScorerShellInner({
       </div>
     ) : null
 
+    // Reopened with no connection: scoring carries on here and syncs (and re-confirms the lock) on reconnect.
+    const offlineNote = !club.readOnly && lock.status === 'held' && lock.unconfirmed ? (
+      <div data-testid="offline-note" role="status" style={{ background: 'rgba(56,189,248,0.1)', borderBottom: '1px solid var(--sky, #38bdf8)', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
+        Offline — keep scoring. Balls are saved on this device and sync when the connection returns.
+      </div>
+    ) : null
+
     // Above the scorer's modals (z-index 1000), so the lock and sync actions stay reachable while one is open.
-    return (lockBanner || chip)
-      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{chip}{confirmDialog}</div>
+    return (lockBanner || offlineNote || chip)
+      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{offlineNote}{chip}{confirmDialog}</div>
       : null
   }
 
@@ -1533,6 +1639,8 @@ function ScorerShellInner({
         fielder_substitute_name: updated.fielder_substitute_name,
         fielder2_id:       updated.fielder2_id ?? null,
         fielder2_substitute_name: updated.fielder2_substitute_name ?? null,
+        // The stored text was written for the original ball; rewrite it so it matches the correction.
+        commentary:        generateCommentary(updated, null, playerName),
       }, sid)
       for (const c of cascades) {
         await correctBallRpc(db, c.id, { batter_id: c.batter_id, non_striker_id: c.non_striker_id }, sid)
@@ -1853,7 +1961,7 @@ function ScorerShellInner({
             <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 4 }}>
               This over{state.currentOverBalls.length > 0 && <span style={{ color: 'rgba(147,197,253,0.25)', textTransform: 'none', letterSpacing: 0 }}>·tap</span>}
             </div>
-            <OverDots balls={state.currentOverBalls} onBallTap={setCorrectingBall} compact />
+            <OverDots balls={state.currentOverBalls} onBallTap={setCorrectingBall} compact overNumber={(groupByOver(balls).at(-1)?.over ?? 0) + 1} />
           </div>
         </div>
       </div>
@@ -2049,7 +2157,7 @@ function ScorerShellInner({
                 {endEarlyReason === 'Other' && (
                   <input
                     type="text"
-                    placeholder="Describe reason…"
+                    aria-label="Reason for ending early" placeholder="Describe reason…"
                     value={endEarlyOtherText}
                     onChange={e => setEndEarlyOtherText(e.target.value)}
                     autoFocus
@@ -2275,6 +2383,7 @@ function ScorerShellInner({
           getBallsFaced={(id) => state.batterStats[id]?.balls ?? 0}
           onConfirm={async (args) => {
             await submitBall({
+              ...args.ballFields,
               dismissal_type: args.dismissalType,
               dismissed_player_id: args.dismissedPlayerId,
               fielder_id: args.fielderId,
@@ -2305,7 +2414,8 @@ function ScorerShellInner({
         />
       )}
 
-      {showChangeBowler && canWrite && !showEndInnings && !endInningsBallId && (
+      {/* One prompt at a time: when a wicket ends the over, the new batter is chosen first, then the bowler. */}
+      {showChangeBowler && canWrite && !showEndInnings && !endInningsBallId && !showNewBatter && !needsNewBatter && (
         <PlayerSelectModal
           purpose="change_bowler"
           players={bowlingCandidates}
@@ -2407,8 +2517,12 @@ function ScorerShellInner({
 
       {endInningsBallId && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 32, textAlign: 'center' }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>🏏</div>
+          <DialogFrame
+            label={innings.innings_number >= 2 ? 'Match over' : 'Innings over'}
+            onClose={() => setEndInningsBallId(null)}
+            style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 32, textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 40, marginBottom: 12 }} aria-hidden="true">🏏</div>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22, color: 'var(--text)', marginBottom: 8 }}>
               {innings.innings_number >= 2 ? 'Match Over?' : 'Innings Over?'}
             </h2>
@@ -2454,7 +2568,7 @@ function ScorerShellInner({
                 Not yet
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
 

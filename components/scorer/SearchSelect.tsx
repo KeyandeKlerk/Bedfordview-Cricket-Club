@@ -44,7 +44,7 @@ export default function SearchSelect({ players, playerName, exclude, selected, o
             <input
               autoFocus
               style={{ width: '100%', padding: '8px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontSize: 14, outline: 'none' }}
-              placeholder="Search..."
+              aria-label="Search players" placeholder="Search..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />

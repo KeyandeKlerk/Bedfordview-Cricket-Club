@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateCommentary, publicBallText } from '../commentary'
+import { ballLabels, generateCommentary, publicBallText } from '../commentary'
 import type { BallPublic } from '@/lib/db/cricket'
 import type { BallEvent, InningsState } from '../types'
 
@@ -463,22 +463,13 @@ describe('Section 5 — Player name resolution', () => {
     expect(c).not.toContain('bowl1')
   })
 
-  it('5.4 — run-out: commentary uses batter (striker) name even when non-striker is dismissed', () => {
-    // On a non-striker run-out, dismissed_player_id = 'bat2' but batter_id = 'bat1' (striker)
-    // The commentary function uses batter (playerName(batter_id)) for the dismissed text
+  it('5.4 — run-out of the non-striker names the non-striker, not the striker', () => {
     const c = generateCommentary(
-      ball({
-        batter_id: 'bat1',
-        dismissed_player_id: 'bat2',
-        dismissal_type: 'run_out',
-        fielder_id: 'field1',
-      }),
+      ball({ batter_id: 'bat1', non_striker_id: 'bat2', dismissed_player_id: 'bat2', dismissal_type: 'run_out', fielder_id: 'field1' }),
       emptyState, playerName,
     )
-    // batter_id is 'bat1' → 'Smith' — the commentary displays the striker's name
-    expect(c).toContain('Smith')
-    expect(c).toContain('Taylor')  // fielder
-    expect(c).toContain('RUN OUT')
+    expect(c).toContain(`RUN OUT! ${playerName('bat2')} is run out by ${playerName('field1')}!`)
+    expect(c).not.toContain(playerName('bat1'))
   })
 
 })
@@ -498,5 +489,20 @@ describe('publicBallText (anon-safe, structured fields only)', () => {
   })
   it('renders a catch from the fielder id', () => {
     expect(publicBallText({ ...base, dismissal_type: 'caught', fielder_id: 'f1' }, name)).toContain('caught by Brown')
+  })
+})
+
+describe('ballLabels (over.ball from legal deliveries)', () => {
+  const mk = (id: string, extras_type: string | null = null, extra: Record<string, unknown> = {}) =>
+    ({ id, extras_type, dismissal_type: null, is_non_delivery: false, ...extra }) as unknown as BallPublic
+  it('extras carry the next legal ball number; an over never shows a 7th, 8th or 9th ball', () => {
+    const balls = [mk('a', 'wide'), mk('b', 'no_ball'), mk('c'), mk('d', 'bye'), mk('e', 'leg_bye'), mk('f', 'no_ball'),
+      mk('g'), mk('h'), mk('i'), mk('j')]
+    const l = ballLabels(balls)
+    expect(balls.map((b) => l.get(b.id))).toEqual(['0.1', '0.1', '0.1', '0.2', '0.3', '0.4', '0.4', '0.5', '0.6', '1.1'])
+  })
+  it('a penalty is not a ball', () => {
+    const l = ballLabels([mk('a'), mk('p', 'penalty', { is_non_delivery: true }), mk('b')])
+    expect([...l.values()]).toEqual(['0.1', '0.2', '0.2'])
   })
 })

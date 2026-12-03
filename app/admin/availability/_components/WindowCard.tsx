@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
@@ -19,6 +19,7 @@ export function WindowCard({
   onUpdate: (updated: AvailabilityWindow) => void
   onDelete: (id: string) => void
 }) {
+  const uid = useId()
   const { readOnly } = useClubStatus()
   const isAdmin = hasCapability(useSession(), 'admin')
   const roProps = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
@@ -112,8 +113,8 @@ export function WindowCard({
           <form onSubmit={handleSave} noValidate>
             <div className="av-form-grid" style={{ marginBottom: 14 }}>
               <div className="field av-form-title-field">
-                <label>Title</label>
-                <input
+                <label htmlFor={`${uid}-1`}>Title</label>
+                <input id={`${uid}-1`}
                   className="input"
                   type="text"
                   value={editForm.title}
@@ -126,8 +127,8 @@ export function WindowCard({
                 <div className="input" style={{ opacity: 0.7 }}>{w.season?.name ?? '—'}</div>
               </div>
               <div className="field">
-                <label>Window Start</label>
-                <input
+                <label htmlFor={`${uid}-2`}>Window Start</label>
+                <input id={`${uid}-2`}
                   className="input"
                   type="date"
                   value={editForm.starts_on}
@@ -136,8 +137,8 @@ export function WindowCard({
                 />
               </div>
               <div className="field">
-                <label>Window End</label>
-                <input
+                <label htmlFor={`${uid}-3`}>Window End</label>
+                <input id={`${uid}-3`}
                   className="input"
                   type="date"
                   value={editForm.ends_on}
@@ -146,8 +147,8 @@ export function WindowCard({
                 />
               </div>
               <div className="field">
-                <label>Response Deadline</label>
-                <input
+                <label htmlFor={`${uid}-4`}>Response Deadline</label>
+                <input id={`${uid}-4`}
                   className="input"
                   type="datetime-local"
                   value={editForm.deadline}

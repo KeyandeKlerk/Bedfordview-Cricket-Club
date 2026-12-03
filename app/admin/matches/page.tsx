@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import DialogFrame from '@/components/ui/DialogFrame'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
@@ -509,7 +510,7 @@ export default function AdminMatchesPage() {
       {/* ── DELETE MODAL ── */}
       {deleteTarget && (
         <div className="am-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDeleteTarget(null) }}>
-          <div className="am-modal">
+          <DialogFrame className="am-modal" label="Delete match" onClose={() => setDeleteTarget(null)}>
             <span className="am-modal-icon">🗑</span>
             <div className="am-modal-title">Delete match?</div>
             <div className="am-modal-body">
@@ -535,7 +536,7 @@ export default function AdminMatchesPage() {
                 {deleting ? 'Deleting...' : 'Yes, delete'}
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
     </div>

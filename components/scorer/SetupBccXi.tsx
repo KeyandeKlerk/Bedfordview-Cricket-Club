@@ -110,7 +110,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
       <input
         className="input"
         style={{ marginBottom: 12 }}
-        placeholder="Search players..."
+        aria-label="Search players" placeholder="Search players..."
         value={search}
         onChange={e => setSearch(e.target.value)}
         autoFocus

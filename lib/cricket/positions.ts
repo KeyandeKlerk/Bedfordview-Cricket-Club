@@ -31,7 +31,7 @@ export interface PositionInputs {
  * Slot assignment after a wicket:
  *   - striker null + non-striker present  → pendingNewBatterId fills striker slot
  *   - non-striker null + striker present  → pendingNewBatterId fills non-striker slot
- *   - both null (before any balls)        → opener1/opener2 used as fallback
+ *   - before any balls                     → opener1/opener2 fill empty slots (never afterwards)
  */
 export function deriveEffectivePositions({
   state,
@@ -57,15 +57,18 @@ export function deriveEffectivePositions({
     }
   }
 
+  // The openers only fill the slots before the first ball. Afterwards an empty slot means a dismissed batter awaiting a
+  // replacement, and falling back to an opener would show a batter who is already out (e.g. after a reload).
+  const preBall = ballCount === 0
   const effectiveStrikerId =
     state.currentStrikerId ??
     (state.currentNonStrikerId !== null ? pendingNewBatterId : null) ??
-    opener1
+    (preBall ? opener1 : null)
 
   const effectiveNonStrikerId =
     state.currentNonStrikerId ??
     (state.currentStrikerId !== null ? pendingNewBatterId : null) ??
-    opener2
+    (preBall ? opener2 : null)
 
   const needsNewBatter =
     !inningsOver &&

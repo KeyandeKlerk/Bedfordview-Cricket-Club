@@ -503,7 +503,7 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
                 <input
                   type="text"
                   className="stats-search"
-                  placeholder="Search player…"
+                  aria-label="Search players" placeholder="Search player…"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                 />

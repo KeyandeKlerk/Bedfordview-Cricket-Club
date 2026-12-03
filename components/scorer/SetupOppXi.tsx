@@ -68,7 +68,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames
             <input
               className="input"
               style={{ flex: 1, padding: '11px 12px' }}
-              placeholder={`Player ${i + 1}`}
+              aria-label={`Opponent player ${i + 1}`} placeholder={`Player ${i + 1}`}
               value={name}
               onChange={e => updateName(i, e.target.value)}
             />

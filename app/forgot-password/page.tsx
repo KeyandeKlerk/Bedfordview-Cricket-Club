@@ -1,11 +1,12 @@
 'use client'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import Link from 'next/link'
 import AuthShell from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError, userMessage } from '@/lib/db/errors'
 
 export default function ForgotPasswordPage() {
+  const uid = useId()
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -42,8 +43,8 @@ export default function ForgotPasswordPage() {
         <>
           {error && <div className="error-box">{error}</div>}
           <div className="auth-field">
-            <label className="auth-label">Email Address</label>
-            <input
+            <label className="auth-label" htmlFor={`${uid}-1`}>Email Address</label>
+            <input id={`${uid}-1`}
               className="auth-input"
               type="email"
               value={email}

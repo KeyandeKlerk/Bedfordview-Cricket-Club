@@ -10,20 +10,13 @@ import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
 import type { BallEvent } from '@/lib/cricket/types'
 import ShareButton from '@/components/ShareButton'
 
-/** "Andrew Griesel" → "A Griesel" */
-function shortName(full: string): string {
-  const parts = full.trim().split(/\s+/)
-  if (parts.length === 1) return full
-  return `${parts[0][0]} ${parts.slice(1).join(' ')}`
-}
-
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-import { computePartnerships, type Partnership } from '@/lib/cricket/partnerships'
+import { computePartnerships, partnershipName, type Partnership } from '@/lib/cricket/partnerships'
 import { detectHatTricks } from '@/lib/cricket/milestones'
 
 async function getResultData(matchId: string, ourName: string) {
@@ -36,6 +29,11 @@ async function getResultData(matchId: string, ourName: string) {
 
   // match_players.id → public display name (opposition names / registered names via public_match_players)
   const playerNameMap = new Map<string, string>(card.players.map(p => [p.id as string, (p.display_name ?? 'Unknown') as string]))
+
+  // Registered club players (player_id set) may be shown as "A Griesel"; opposition names are shown as typed.
+  const clubPlayerNames = new Set<string>(
+    card.players.filter(p => p.player_id != null).map(p => (p.display_name ?? '') as string),
+  )
 
   const inningsWithState = []
   for (const inn of card.innings) {
@@ -60,7 +58,7 @@ async function getResultData(matchId: string, ourName: string) {
     resultText = deriveResultText(s1.totalRuns, s2.totalRuns, s2.wickets, inn2Side === match.our_team_side, ourName)
   }
 
-  return { match: { ...match, result_text: resultText }, inningsWithState, playerNameMap, article }
+  return { match: { ...match, result_text: resultText }, inningsWithState, playerNameMap, clubPlayerNames, article }
 }
 
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
@@ -73,7 +71,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   const clubShortName = settings.status === 'fulfilled' ? settings.value.short_name : 'CC'
   const canEdit = session.status === 'fulfilled' && session.value.capabilities.includes('admin')
 
-  const { match, inningsWithState, playerNameMap, article } = result.value
+  const { match, inningsWithState, playerNameMap, clubPlayerNames, article } = result.value
 
   return (
     <>
@@ -529,7 +527,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                           <div key={p.wicket} className={`ps-chip${p.wicket === 0 ? ' ps-chip-unbroken' : ''}`}>
                             <span className="ps-chip-runs">{p.runs}</span>
                             <span className="ps-chip-balls">({p.balls}b)</span>
-                            <span className="ps-chip-names">{shortName(p.batter1)} &amp; {shortName(p.batter2)}</span>
+                            <span className="ps-chip-names">{partnershipName(p.batter1, clubPlayerNames.has(p.batter1))} &amp; {partnershipName(p.batter2, clubPlayerNames.has(p.batter2))}</span>
                           </div>
                         ))}
                       </div>

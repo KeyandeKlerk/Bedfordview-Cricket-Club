@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -20,6 +20,7 @@ const EMPTY_FORM = { first_name: '', last_name: '', batting_style: '', bowling_s
 const fullName = (p: Player) => `${p.first_name} ${p.last_name}`
 
 export default function PlayersPage() {
+  const uid = useId()
   const router = useRouter()
   const session = useSession()
   const { readOnly } = useClubStatus()
@@ -343,23 +344,23 @@ export default function PlayersPage() {
 
               <div className="add-form-grid">
                 <div className="field">
-                  <label>First Name *</label>
-                  <input className="input" value={form.first_name} onChange={e => set('first_name', e.target.value)} placeholder="e.g. James" />
+                  <label htmlFor={`${uid}-1`}>First Name *</label>
+                  <input id={`${uid}-1`} className="input" value={form.first_name} onChange={e => set('first_name', e.target.value)} placeholder="e.g. James" />
                 </div>
                 <div className="field">
-                  <label>Last Name *</label>
-                  <input className="input" value={form.last_name} onChange={e => set('last_name', e.target.value)} placeholder="e.g. Smith" />
+                  <label htmlFor={`${uid}-2`}>Last Name *</label>
+                  <input id={`${uid}-2`} className="input" value={form.last_name} onChange={e => set('last_name', e.target.value)} placeholder="e.g. Smith" />
                 </div>
                 <div className="field">
-                  <label>Batting Style</label>
-                  <select className="select" value={form.batting_style} onChange={e => set('batting_style', e.target.value)}>
+                  <label htmlFor={`${uid}-3`}>Batting Style</label>
+                  <select id={`${uid}-3`} className="select" value={form.batting_style} onChange={e => set('batting_style', e.target.value)}>
                     <option value="">Select…</option>
                     {BATTING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div className="field">
-                  <label>Bowling Style</label>
-                  <select className="select" value={form.bowling_style} onChange={e => set('bowling_style', e.target.value)}>
+                  <label htmlFor={`${uid}-4`}>Bowling Style</label>
+                  <select id={`${uid}-4`} className="select" value={form.bowling_style} onChange={e => set('bowling_style', e.target.value)}>
                     <option value="">Select…</option>
                     {BOWLING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
@@ -385,7 +386,7 @@ export default function PlayersPage() {
               style={{ paddingLeft: 40 }}
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search players…"
+              aria-label="Search players" placeholder="Search players…"
             />
             {search && (
               <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16, padding: 0, lineHeight: 1 }}>✕</button>

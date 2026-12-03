@@ -24,21 +24,24 @@ export function MatchPicker({
           const selected = selectedIds.has(match.id)
           const category = match.competition?.category
           return (
-            <div
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={selected}
               key={match.id}
               className={`av-match-row${selected ? ' selected' : ''}`}
               onClick={() => onToggle(match.id)}
             >
-              <div className="av-match-check">
+              <span className="av-match-check">
                 {selected && (
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12"/>
                   </svg>
                 )}
-              </div>
-              <div className="av-match-row-info">
-                <div className="av-match-row-vs">vs {match.opponent?.canonical_name ?? 'Unknown'}</div>
-                <div className="av-match-row-meta">
+              </span>
+              <span className="av-match-row-info">
+                <span className="av-match-row-vs">vs {match.opponent?.canonical_name ?? 'Unknown'}</span>
+                <span className="av-match-row-meta">
                   <span>{formatMatchDate(match.match_date)}</span>
                   {category && (
                     <span className={`badge ${category === 'senior' ? 'badge-blue' : 'badge-gold'}`} style={{ fontSize: 10 }}>
@@ -48,9 +51,9 @@ export function MatchPicker({
                   {match.competition?.name && (
                     <span className="badge badge-muted" style={{ fontSize: 10 }}>{match.competition.name}</span>
                   )}
-                </div>
-              </div>
-            </div>
+                </span>
+              </span>
+            </button>
           )
         })
       )}

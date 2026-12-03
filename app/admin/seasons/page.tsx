@@ -79,9 +79,9 @@ export default function SeasonsPage() {
           <form onSubmit={handleCreate} style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 4, padding: 24, marginBottom: 32 }}>
             <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, textTransform: 'uppercase', marginBottom: 16 }}>New Season</h3>
             <div className="season-form-grid">
-              <input className="form-input" placeholder="Name (e.g. 2025/26)" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
-              <input className="form-input" type="date" placeholder="Start" value={form.start_date} onChange={e => setForm(p => ({ ...p, start_date: e.target.value }))} required />
-              <input className="form-input" type="date" placeholder="End" value={form.end_date} onChange={e => setForm(p => ({ ...p, end_date: e.target.value }))} required />
+              <input className="form-input" aria-label="Season name" placeholder="Name (e.g. 2025/26)" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
+              <input className="form-input" type="date" aria-label="Season start date" placeholder="Start" value={form.start_date} onChange={e => setForm(p => ({ ...p, start_date: e.target.value }))} required />
+              <input className="form-input" type="date" aria-label="Season end date" placeholder="End" value={form.end_date} onChange={e => setForm(p => ({ ...p, end_date: e.target.value }))} required />
             </div>
             {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
             <button type="submit" className="btn btn-primary" disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>{saving ? 'Creating...' : 'Create Season'}</button>

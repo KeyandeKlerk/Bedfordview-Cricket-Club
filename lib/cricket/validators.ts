@@ -33,37 +33,36 @@ export function validateBall(
     return { valid: false, error: 'Bat runs cannot be scored off a wide.' }
   }
 
-  // Wide: only run-out and stumped are valid dismissals
+  // Wide: run out, stumped, hit wicket, obstructing or handled ball (private.validate_ball wide_dismissal)
   if (
     ball.extras_type === 'wide' &&
     ball.dismissal_type &&
-    ball.dismissal_type !== 'run_out' &&
-    ball.dismissal_type !== 'stumped'
+    !['run_out', 'stumped', 'hit_wicket', 'obstructing_field', 'handled_ball'].includes(ball.dismissal_type)
   ) {
     return {
       valid: false,
-      error: `${ball.dismissal_type} is not valid on a wide — only run-out or stumped are possible.`,
+      error: `${ball.dismissal_type} is not valid on a wide — only run out, stumped, hit wicket or obstructing the field.`,
     }
   }
 
-  // No-ball: only run-out is valid (cannot be stumped off a no-ball)
+  // No-ball: only run-out, obstructing the field and handled ball are valid (server no_ball_outs)
   if (
     ball.extras_type === 'no_ball' &&
     ball.dismissal_type &&
-    ball.dismissal_type !== 'run_out'
+    !['run_out', 'obstructing_field', 'handled_ball'].includes(ball.dismissal_type)
   ) {
     return {
       valid: false,
-      error: `${ball.dismissal_type} is not valid on a no-ball — only run-out is possible.`,
+      error: `${ball.dismissal_type} is not valid on a no-ball — only run-out, obstructing the field or handled ball are possible.`,
     }
   }
 
-  // Free hit: only run-out dismissal is valid
+  // Free hit: as off a no-ball — run out, obstructing the field or handled ball (server free_hit_dismissal)
   if (state.nextBallIsFreeHit && matchConfig.free_hit_on_no_ball) {
-    if (ball.dismissal_type && ball.dismissal_type !== 'run_out') {
+    if (ball.dismissal_type && !['run_out', 'obstructing_field', 'handled_ball'].includes(ball.dismissal_type)) {
       return {
         valid: false,
-        error: `${ball.dismissal_type} is not valid on a free hit — only run-out is allowed.`,
+        error: `${ball.dismissal_type} is not valid on a free hit — only run out or obstructing the field.`,
       }
     }
   }

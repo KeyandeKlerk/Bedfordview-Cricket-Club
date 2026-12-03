@@ -161,12 +161,18 @@ describe('Branch 4 — wide with invalid dismissal', () => {
     invalid(r)
   })
 
-  it('invalid: hit_wicket on a wide', () => {
+  it('valid: hit_wicket on a wide (Law 35)', () => {
     const r = validateBall(
       makeBall({ ...wideBase, dismissal_type: 'hit_wicket', dismissed_player_id: 'mp1' }),
       makeState(), CONFIG,
     )
-    invalid(r)
+    expect(r.valid).toBe(true)
+  })
+
+  it('invalid: bowled / lbw / caught on a wide', () => {
+    for (const d of ['bowled', 'lbw', 'caught'] as const) {
+      invalid(validateBall(makeBall({ ...wideBase, dismissal_type: d, dismissed_player_id: 'mp1' }), makeState(), CONFIG))
+    }
   })
 
   it('valid: run_out on a wide', () => {
@@ -238,6 +244,23 @@ describe('Branch 5 — no-ball with invalid dismissal', () => {
   it('valid: run_out on no-ball', () => {
     valid(validateBall(
       makeBall({ ...noBallBase, dismissal_type: 'run_out', dismissed_player_id: 'mp1', fielder_id: 'f1' }),
+      makeState(), CONFIG,
+    ))
+  })
+
+  it('valid: obstructing the field / handled ball on no-ball (server no_ball_outs)', () => {
+    for (const dismissal_type of ['obstructing_field', 'handled_ball'] as const) {
+      valid(validateBall(makeBall({ ...noBallBase, dismissal_type, dismissed_player_id: 'mp1' }), makeState(), CONFIG))
+    }
+  })
+
+  it('valid: run_out on no-ball with bat runs or byes completed', () => {
+    valid(validateBall(
+      makeBall({ ...noBallBase, runs_off_bat: 1, noball_runs_type: 'bat', dismissal_type: 'run_out', dismissed_player_id: 'mp1', fielder_id: 'f1' }),
+      makeState(), CONFIG,
+    ))
+    valid(validateBall(
+      makeBall({ ...noBallBase, extras_runs: 3, noball_runs_type: 'bye', dismissal_type: 'run_out', dismissed_player_id: 'mp1', fielder_id: 'f1' }),
       makeState(), CONFIG,
     ))
   })
