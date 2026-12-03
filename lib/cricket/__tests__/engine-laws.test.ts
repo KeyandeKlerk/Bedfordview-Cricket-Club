@@ -113,7 +113,58 @@ describe('recomputeBatterSequence uses the same rules', () => {
     const balls = [...Array.from({ length: 5 }, () => b()), b({ runs_off_bat: 1 }), b({ extras_type: 'wide', extras_runs: 1 })]
     // ball 6 corrected from 1 run to 0: A keeps strike through the over end swap → B faces the wide.
     balls[5] = { ...balls[5], runs_off_bat: 0 }
-    const ups = recomputeBatterSequence(balls, 5)
-    expect(ups).toEqual([{ id: balls[6].id, batter_id: 'B', non_striker_id: 'A' }])
+    const { updates, conflict } = recomputeBatterSequence(balls, 5)
+    expect(updates).toEqual([{ id: balls[6].id, batter_id: 'B', non_striker_id: 'A' }])
+    expect(conflict).toBeNull()
+  })
+})
+
+describe('correction cascade carries replacements (P2-8)', () => {
+  it('the incoming batter takes the dismissed batter\'s slot; the dismissed batter never comes back', () => {
+    // Stored: b1 A hits 1 · b2 B faces, A run out at the bowler's end → C comes in · b3 B faces, C non-striker.
+    const balls = [
+      b({ runs_off_bat: 1 }),
+      b({ batter_id: 'B', non_striker_id: 'A', dismissal_type: 'run_out', dismissed_player_id: 'A', fielder_id: 'F' }),
+      b({ batter_id: 'B', non_striker_id: 'C' }),
+    ]
+    // Correct b1 to a dot: A keeps strike for b2. A is the one run out (either end is fine), C replaces A.
+    balls[0] = { ...balls[0], runs_off_bat: 0 }
+    const { updates, conflict } = recomputeBatterSequence(balls, 0)
+    expect(conflict).toBeNull()
+    expect(updates).toEqual([
+      { id: balls[1].id, batter_id: 'A', non_striker_id: 'B' },
+      { id: balls[2].id, batter_id: 'C', non_striker_id: 'B' },
+    ])
+    // A is out after b2: never in a later slot.
+    expect(updates.slice(1).some(u => u.batter_id === 'A' || u.non_striker_id === 'A')).toBe(false)
+  })
+
+  it('stops with a conflict when a striker-only dismissal would fall on the non-striker', () => {
+    // b1 A hits 1 · b2 B bowled · b3 C (new) faces. Correcting b1 to a dot puts A on strike for b2, but B is
+    // recorded as bowled — the scorer must correct b2 as well.
+    const balls = [
+      b({ runs_off_bat: 1 }),
+      b({ batter_id: 'B', non_striker_id: 'A', dismissal_type: 'bowled', dismissed_player_id: 'B' }),
+      b({ batter_id: 'C', non_striker_id: 'A' }),
+    ]
+    balls[0] = { ...balls[0], runs_off_bat: 0 }
+    const { updates, conflict } = recomputeBatterSequence(balls, 0)
+    expect(updates).toEqual([])
+    expect(conflict).toEqual({ ballId: balls[1].id, reason: expect.stringMatching(/bowled/) })
+  })
+
+  it('last man stands: the lone batter keeps strike, the partner stays the placeholder', () => {
+    const balls = [
+      b({ runs_off_bat: 1 }),
+      b({ batter_id: 'B', non_striker_id: 'A', dismissal_type: 'run_out', dismissed_player_id: 'A', fielder_id: 'F' }),
+      b({ batter_id: 'B', non_striker_id: 'A', runs_off_bat: 1 }),  // lone batter B, A is the placeholder
+      b({ batter_id: 'B', non_striker_id: 'A' }),
+    ]
+    balls[0] = { ...balls[0], runs_off_bat: 0 }
+    const { updates, conflict } = recomputeBatterSequence(balls, 0)
+    expect(conflict).toBeNull()
+    expect(updates[0]).toEqual({ id: balls[1].id, batter_id: 'A', non_striker_id: 'B' })
+    // After A is out with no one to come in, B bats alone with A as the placeholder: no further changes.
+    expect(updates).toHaveLength(1)
   })
 })

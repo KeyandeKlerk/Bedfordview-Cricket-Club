@@ -465,6 +465,16 @@ function ScorerShellInner({
     if (lock.status === 'held') flushRef.current()
   }, [lock.status])
 
+  // While balls are waiting, keep retrying (P2-7): a flaky network may never fire 'online', and a phone
+  // returning from the background should sync straight away. A call during a running flush joins it.
+  useEffect(() => {
+    if (queueCount === 0 || lock.status !== 'held') return
+    const retry = () => { if (document.visibilityState === 'visible') flushRef.current() }
+    const timer = setInterval(retry, 15_000)
+    document.addEventListener('visibilitychange', retry)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', retry) }
+  }, [queueCount, lock.status])
+
   // Auth check
   useEffect(() => {
     const { data: { subscription } } = db.auth.onAuthStateChange((event) => {
@@ -1418,7 +1428,11 @@ function ScorerShellInner({
     // Build corrected list and compute which downstream balls need batter swaps
     const correctedList = balls.map(b => b.id === updated.id ? updated : b)
     const correctedIndex = correctedList.findIndex(b => b.id === updated.id)
-    const cascades = recomputeBatterSequence(correctedList, correctedIndex)
+    const { updates: cascades, conflict } = recomputeBatterSequence(correctedList, correctedIndex)
+    if (conflict) {
+      // Nothing is written: the server would reject a later dismissal that no longer fits (P2-8).
+      setError(conflict.reason); return
+    }
 
     // Optimistic update: corrected ball + any cascaded batter swaps
     setBalls(correctedList.map(b => {
@@ -1434,6 +1448,8 @@ function ScorerShellInner({
         runs_off_bat:      updated.runs_off_bat,
         extras_type:       updated.extras_type,
         extras_runs:       updated.extras_runs,
+        // Only a no-ball may carry noball_runs_type (server constraint): clear it when the correction changes the type.
+        noball_runs_type:  updated.extras_type === 'no_ball' ? (updated.noball_runs_type ?? 'bat') : null,
         is_boundary_four:  updated.is_boundary_four,
         is_boundary_six:   updated.is_boundary_six,
       }, sid)

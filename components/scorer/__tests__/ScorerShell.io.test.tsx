@@ -676,3 +676,27 @@ describe('new batter picker (P2-9)', () => {
     expect(sheet.textContent).not.toContain('Player 4')
   })
 })
+
+describe('queued balls keep retrying (P2-7)', () => {
+  it('retries the flush every 15 s while balls are waiting', async () => {
+    queue.pendingCount.mockImplementation(async () => 2)
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    onTestFinished(() => vi.useRealTimers())
+    await renderShell()
+    await waitFor(() => expect(screen.getByTestId('sync-chip')).toHaveTextContent('2 unsynced'))
+    const before = queue.flushQueue.mock.calls.length
+    await act(async () => { vi.advanceTimersByTime(15_000) })
+    expect(queue.flushQueue.mock.calls.length).toBe(before + 1)
+    await act(async () => { vi.advanceTimersByTime(15_000) })
+    expect(queue.flushQueue.mock.calls.length).toBe(before + 2)
+  })
+
+  it('does not poll when nothing is queued', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    onTestFinished(() => vi.useRealTimers())
+    await renderShell()
+    const before = queue.flushQueue.mock.calls.length
+    await act(async () => { vi.advanceTimersByTime(45_000) })
+    expect(queue.flushQueue.mock.calls.length).toBe(before)
+  })
+})

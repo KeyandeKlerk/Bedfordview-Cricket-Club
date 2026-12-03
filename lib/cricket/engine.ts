@@ -234,47 +234,77 @@ export function computeStrikeAfterBall(
   return { striker, nonStriker }
 }
 
+/** Dismissals that can fall at either end (server `either_end`); every other dismissal is the striker's. */
+const EITHER_END_DISMISSALS: readonly DismissalType[] = ['run_out', 'obstructing_field', 'retired_hurt', 'retired_out', 'timed_out']
+
+export type BatterSlotUpdate = { id: string; batter_id: string; non_striker_id: string }
+
 /**
- * After correcting a ball's runs/extras, recomputes who should be batter /
- * non-striker on every subsequent ball and returns the rows that need updating.
+ * After correcting a ball, recomputes who was batter / non-striker on every later ball (P2-8).
+ *
+ * - Strike follows the same rules as live scoring (`computeStrikeAfterBall`).
+ * - After a dismissal the incoming batter (read from the next stored ball) takes the dismissed batter's slot,
+ *   so a dismissed batter never comes back. With nobody to come in (last man stands) the lone batter keeps
+ *   strike and the departed partner stays as the non-striker placeholder.
+ * - If the new positions make a later dismissal impossible (a striker-only dismissal such as bowled would now
+ *   fall on the non-striker, or the dismissed player is no longer at the crease), nothing is returned and
+ *   `conflict` names that ball: the scorer must correct it too (all-or-nothing, the server would reject it).
  *
  * Pass `balls` with the corrected ball already carrying its new values.
- * Returns an empty array when nothing downstream needs to change.
  */
 export function recomputeBatterSequence(
   balls: BallEvent[],
   correctedIndex: number,
-): Array<{ id: string; batter_id: string; non_striker_id: string }> {
-  if (correctedIndex >= balls.length - 1) return []
+): { updates: BatterSlotUpdate[]; conflict: { ballId: string; reason: string } | null } {
+  const updates: BatterSlotUpdate[] = []
+  if (correctedIndex < 0 || correctedIndex >= balls.length) return { updates, conflict: null }
 
-  // Legal-ball count up to and including the corrected ball
   let legalCount = 0
-  for (let i = 0; i <= correctedIndex; i++) {
-    if (isLegalDelivery(balls[i])) legalCount++
-  }
+  for (let i = 0; i < correctedIndex; i++) if (isLegalDelivery(balls[i])) legalCount++
 
-  // Strike state immediately after the corrected ball
-  const cb = balls[correctedIndex]
-  let { striker, nonStriker } = computeStrikeAfterBall(
-    cb, legalCount, cb.batter_id, cb.non_striker_id,
-  )
+  let striker = balls[correctedIndex].batter_id
+  let nonStriker = balls[correctedIndex].non_striker_id
 
-  const updates: Array<{ id: string; batter_id: string; non_striker_id: string }> = []
-
-  for (let i = correctedIndex + 1; i < balls.length; i++) {
+  for (let i = correctedIndex; i < balls.length; i++) {
     const ball = balls[i]
+    if (i > correctedIndex) {
+      // Positions agree with what is stored: everything after is unchanged too.
+      if (ball.batter_id === striker && ball.non_striker_id === nonStriker) break
+      updates.push({ id: ball.id, batter_id: striker, non_striker_id: nonStriker })
+    }
 
-    // Both batter slots are already correct — everything after is fine too
-    if (ball.batter_id === striker && ball.non_striker_id === nonStriker) break
+    const out = ball.dismissed_player_id
+    if (out && ball.dismissal_type) {
+      const valid = out === striker || (EITHER_END_DISMISSALS.includes(ball.dismissal_type) && out === nonStriker)
+      if (!valid) {
+        const who = out === nonStriker ? 'the non-striker' : 'a batter no longer at the crease'
+        return {
+          updates: [],
+          conflict: { ballId: ball.id, reason: `This correction changes who was on strike: the ${ball.dismissal_type.replace(/_/g, ' ')} on a later ball would now be of ${who}. Correct that ball too.` },
+        }
+      }
+    }
 
-    updates.push({ id: ball.id, batter_id: striker, non_striker_id: nonStriker })
-
-    // Advance using the corrected positions (not the stale stored ones)
     if (isLegalDelivery(ball)) legalCount++
     ;({ striker, nonStriker } = computeStrikeAfterBall(ball, legalCount, striker, nonStriker))
+
+    if (out && ball.dismissal_type) {
+      const survivor = striker === out ? nonStriker : striker
+      const next = balls[i + 1]
+      if (!next) break
+      const incoming = [next.batter_id, next.non_striker_id].find(id => id !== survivor && id !== out)
+      if (incoming) {
+        if (striker === out) striker = incoming
+        else nonStriker = incoming
+      } else {
+        // Nobody came in: last man stands — the lone batter faces, the partner is the placeholder.
+        striker = survivor
+        nonStriker = out
+      }
+    }
   }
 
-  return updates
+  return { updates, conflict: null }
 }
 
 // ── FULL INNINGS STATE ────────────────────────────────────────────────────────
