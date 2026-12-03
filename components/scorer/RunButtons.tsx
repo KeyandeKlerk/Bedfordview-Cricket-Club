@@ -5,6 +5,8 @@ interface Props {
   onRun: (runs: number, isBoundaryFour: boolean, isBoundarySix: boolean) => void
   disabled?: boolean
   fill?: boolean
+  /** Rendered in row 2 after 4 and 6, spanning two columns. */
+  wicket?: React.ReactNode
 }
 
 /** Taps within this window of the last accepted tap are ignored (double-tap guard). */
@@ -15,7 +17,6 @@ type Ack = 'tapped' | 'cooling' | null
 function RunBtn({ r, disabled, onClick, fill, ack }: { r: number; disabled?: boolean; onClick: () => void; fill?: boolean; ack: Ack }) {
   const isFour = r === 4
   const isSix  = r === 6
-  const isFive = r === 5
 
   return (
     <button
@@ -36,18 +37,16 @@ function RunBtn({ r, disabled, onClick, fill, ack }: { r: number; disabled?: boo
           : isSix
           ? 'rgba(255,200,0,0.15)'
           : 'var(--surface)',
-        color: isFive
-          ? 'var(--muted)'
-          : isFour
+        color: isFour
           ? 'var(--lime)'
           : isSix
           ? 'var(--gold)'
           : 'var(--text)',
         fontFamily: 'var(--font-display)',
-        fontSize: isFive ? 20 : r === 0 ? 28 : 34,
+        fontSize: r === 0 ? 28 : 34,
         fontWeight: 900,
         cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : ack === 'cooling' ? 0.45 : isFive ? 0.55 : 1,
+        opacity: disabled ? 0.5 : ack === 'cooling' ? 0.45 : 1,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -61,7 +60,7 @@ function RunBtn({ r, disabled, onClick, fill, ack }: { r: number; disabled?: boo
   )
 }
 
-export default function RunButtons({ onRun, disabled, fill }: Props) {
+export default function RunButtons({ onRun, disabled, fill, wicket }: Props) {
   const lastClickTime = useRef(0)
   // Visible debounce: the accepted button is highlighted and the rest dim until taps are accepted again,
   // so a tap swallowed by the guard is not silent.
@@ -89,11 +88,12 @@ export default function RunButtons({ onRun, disabled, fill }: Props) {
           <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} ack={ackFor(r)} />
         ))}
       </div>
-      {/* Bottom row: 4 and 6 take 2/5 each, 5 takes 1/5 (visually de-prioritised) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 2fr', gap: 8, ...(fill ? { flex: 1, minHeight: 48 } : {}) }}>
-        {[4, 5, 6].map(r => (
+      {/* Row 2: 4 and 6 (one column each), then the wicket slot across two. 5+ lives in the pad's bottom row. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 48 } : {}) }}>
+        {[4, 6].map(r => (
           <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} ack={ackFor(r)} />
         ))}
+        {wicket && <div style={{ gridColumn: 'span 2', display: 'flex', minWidth: 0 }}>{wicket}</div>}
       </div>
     </div>
   )
