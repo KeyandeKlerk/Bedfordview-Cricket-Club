@@ -666,6 +666,11 @@ export default async function DashboardPage() {
                   <div className="db-tile-label">Family</div>
                   <div className="db-tile-sub">Manage dependents</div>
                 </Link>
+                <Link href="/dashboard/privacy" className="db-tile">
+                  <div className="db-tile-icon">🔒</div>
+                  <div className="db-tile-label">Privacy</div>
+                  <div className="db-tile-sub">Consents, your data</div>
+                </Link>
               </div>
             </div>
 

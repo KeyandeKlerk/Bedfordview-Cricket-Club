@@ -66,7 +66,7 @@ Migrations (`supabase/migrations/`, one per domain, in order):
 - `…000900_audit` — append-only trigger-based audit log
 - `…001000_stats_views` — security-invoker stats and scorecard views
 - P3 (`20261203…`): `000100_p3_entitlements` (`private.known_features()`; a trigger refuses unknown `club_entitlements.features` names with `INVALID_INPUT`, so a typo in `bootstrap_club` fails loudly), `000200_demo` (`club_entitlements.is_demo`; owner-only `private.reset_demo()` / `assert_demo()` for the nightly demo reset)
-- P4 (`20261204…`): `000100_email_outbox` (transactional email: `private.outbox` + `email-dispatch` cron via pg_net to Resend, or Mailpit locally; `private.configure_email` (postgres only, key in Vault); `notification_settings` + `set_email_notifications`; admin `email_delivery_status` / `list_email_failures` / `retry_email`; `create_order` now also queues the order confirmation), `000200_membership_lifecycle` (`membership-renewal-reminders` cron, expiry notice, `list_outstanding_fees`)
+- P4 (`20261204…`): `000100_email_outbox` (transactional email: `private.outbox` + `email-dispatch` cron via pg_net to Resend, or Mailpit locally; `private.configure_email` (postgres only, key in Vault); `notification_settings` + `set_email_notifications`; admin `email_delivery_status` / `list_email_failures` / `retry_email`; `create_order` now also queues the order confirmation), `000200_membership_lifecycle` (`membership-renewal-reminders` cron, expiry notice, `list_outstanding_fees`), `000300_popia` (`export_my_data`, `prepare_my_erasure`, service-role `erase_audit_subject`; consents trigger lets a giver's account be deleted)
 - P2a app switch-over (`20261202…`): `000100_app_switchover` (`create_my_player`, `award_penalty_runs` + `penalty_awards`, `list_audit_events`, anon opener columns), `000200_stats_extras` (over scoring, wicket breakdown, over consistency, fielding impact views), `000300_club_contact` (`club_settings.address`, `social_links`), `000400_article_meta` (`cover_image_alt`, `meta_description`), `000500_scoring_extras` (`revise_innings`, `list_scorers`, `my_pending_handover`, scorer read of players)
 
 `supabase/seed.sql` is local/dev only (never used by provisioning). It creates confirmed users `admin@`, `coach@`, `scorer@`, `shop@`, `player@`, `guardian@` `local.test` (password `Password123!`), 14 players (2 juniors), a season, competition, ground, two opponents, one completed match scored through the real RPCs, one upcoming fixture with an open availability window, and two products.
@@ -130,7 +130,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 
 **Public RPCs:**
 - Roles/club: `grant_role`, `revoke_role`, `my_capabilities`, `list_audit_events` (admin)
-- People: `update_my_player_private`, `add_dependant`, `give_consent`, `withdraw_consent`, `submit_claim`, `cancel_claim`, `review_claim`, `invite_dependant_claim`, `create_my_player` (adult self-profile, inactive until approved)
+- People: `export_my_data`, `prepare_my_erasure` (POPIA; erasure finishes in `lib/db/admin/accounts.ts` `eraseOwnAccount`), `update_my_player_private`, `add_dependant`, `give_consent`, `withdraw_consent`, `submit_claim`, `cancel_claim`, `review_claim`, `invite_dependant_claim`, `create_my_player` (adult self-profile, inactive until approved)
 - Scoring: `acquire_scoring_lock`, `renew_scoring_lock`, `release_scoring_lock`, `request_handover`, `accept_handover`, `start_match`, `amend_match_setup`, `start_innings`, `record_ball`, `undo_last_ball`, `correct_ball`, `end_innings`, `declare_innings`, `complete_match`, `abandon_match`, `award_penalty_runs`, `revise_innings`, `list_scorers`, `my_pending_handover`
 - Availability/selection: `submit_availability`, `save_selection`, `announce_selection`, `confirm_selection`, `withdraw_selection`
 - Commerce: `list_outstanding_fees` (shop/admin), `create_order`, `get_order_by_token` (guest lookup; returns NULL for unknown tokens), `mark_order_paid`, `fulfil_order`, `cancel_order`, `refund_order`
@@ -165,6 +165,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - `/stats`, `/stats/[id]`, `/players/[id]`, `/records`, `/squad` (`public_players`)
 - `/analytics`, `/analytics/match/[id]` — gated by the `analytics` entitlement
 - `/news`, `/news/[slug]` — articles (cover alt + meta description)
+- `/privacy` — the club's POPIA privacy notice (templated from club settings; `PRIVACY_NOTICE_VERSION` in `lib/privacy.ts`)
 - `/shop` (products + memberships; `/membership` redirects here), `/shop/order/[id]`, `/membership/order/[id]` (member orders), `/order?token=` (guest order via `get_order_by_token`, shows EFT bank details)
 - `/contact` (`submit_enquiry`; honeypot), `/gallery`
 - `/junior/*` → redirect to the category-filtered public pages
@@ -178,7 +179,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - any signed-in user with a capability: `/admin` hub, `/admin/mfa`
 
 ### Member
-- `/dashboard` — hub (create profile card, live match, fixtures, membership), `/dashboard/family`, `/dashboard/players` (coach/admin squad + approvals)
+- `/dashboard` — hub (create profile card, live match, fixtures, membership), `/dashboard/family`, `/dashboard/players` (coach/admin squad + approvals), `/dashboard/privacy` (consents, own details, data export, delete account)
 - `/availability/[windowId]`, `/selection/[matchId]`, `/notifications`, `/claim-profile`
 
 ### Redirects

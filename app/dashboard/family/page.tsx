@@ -5,10 +5,11 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
-  addDependant, getPlayerPrivate, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
+  addDependant, getPlayerPrivate, giveConsent, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
   type Dependant, type PlayerPrivate,
 } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
+import { CONSENT_COPY, PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { age, isOldEnoughToClaim, validateDependentForm } from '@/lib/family'
 import { isAwaitingApproval } from '@/lib/profile-state'
 import { getEntitlements, hasFeature } from '@/lib/db/club'
@@ -27,6 +28,7 @@ export default function FamilyPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showAddForm, setShowAddForm] = useState(false)
+  const [guardianConsent, setGuardianConsent] = useState(false)
   const [addForm, setAddForm] = useState({ firstName: '', lastName: '', dateOfBirth: '', relationship: 'parent' as 'parent' | 'guardian' | 'other' })
   const [saving, setSaving] = useState(false)
   const [inviteFor, setInviteFor] = useState<string | null>(null)
@@ -60,12 +62,18 @@ export default function FamilyPage() {
     setError(null)
     const msg = validateDependentForm(addForm)
     if (msg) { setError(msg); return }
+    if (!guardianConsent) { setError('Please give parent or guardian consent to add a child.'); return }
     setSaving(true)
     try {
-      await addDependant(createBrowserDb(), {
+      const db = createBrowserDb()
+      const childId = await addDependant(db, {
         first_name: addForm.firstName.trim(), last_name: addForm.lastName.trim(),
         date_of_birth: addForm.dateOfBirth, relationship: addForm.relationship,
       })
+      // POPIA evidence: guardian consent and the privacy notice, recorded against the child.
+      await giveConsent(db, childId, 'guardian_consent', PRIVACY_NOTICE_VERSION)
+      await giveConsent(db, childId, 'privacy_notice', PRIVACY_NOTICE_VERSION)
+      setGuardianConsent(false)
       setAddForm({ firstName: '', lastName: '', dateOfBirth: '', relationship: 'parent' })
       setShowAddForm(false)
       await load()
@@ -298,6 +306,13 @@ export default function FamilyPage() {
                   <option value="other">Other</option>
                 </select>
               </div>
+              <label className="fam-field" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+                <input type="checkbox" checked={guardianConsent} onChange={e => setGuardianConsent(e.target.checked)}
+                  style={{ width: 18, height: 18, marginTop: 2, accentColor: '#3b82f6' }} />
+                <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+                  {CONSENT_COPY.guardian_consent.help} I have read the <a href="/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
+                </span>
+              </label>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="btn btn-primary" disabled={saving || readOnly} title={roTitle} onClick={handleAddDependent}>
                   {saving ? 'Adding…' : 'Add Child'}

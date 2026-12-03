@@ -609,7 +609,7 @@ export default async function HomePage() {
             {clubName}
           </div>
           <ul className="footer-links">
-            {['Fixtures', 'Results', 'Stats', 'Gallery', 'Contact'].map(l => (
+            {['Fixtures', 'Results', 'Stats', 'Gallery', 'Contact', 'Privacy'].map(l => (
               <li key={l}><Link href={`/${l.toLowerCase()}`}>{l}</Link></li>
             ))}
           </ul>

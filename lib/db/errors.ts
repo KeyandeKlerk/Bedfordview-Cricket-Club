@@ -8,6 +8,9 @@ export const DB_ERROR_CODES = [
 
 export type DbErrorCode = (typeof DB_ERROR_CODES)[number]
 
+/** Account deletion: the re-entered password did not match. */
+export const WRONG_PASSWORD = 'That password is not correct.'
+
 const MESSAGES: Record<DbErrorCode, string> = {
   NOT_AUTHENTICATED: 'Please sign in to continue.',
   FORBIDDEN: "You don't have permission to do that.",

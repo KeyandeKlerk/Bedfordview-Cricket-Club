@@ -1168,6 +1168,12 @@ isOneToOne: false
 "end_innings":
 { Args: { "innings_id": string,"reason": string,"session_id": string }; Returns: undefined
                            },
+"erase_audit_subject":
+{ Args: { "player_id": string,"subject_email": string,"user_id": string }; Returns: number
+                           },
+"export_my_data":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "fulfil_order":
 { Args: { "order_id": string }; Returns: undefined
                            },
@@ -1232,6 +1238,9 @@ isOneToOne: false
                            },
 "my_pending_handover":
 { Args: { "match_id": string }; Returns: boolean
+                           },
+"prepare_my_erasure":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "record_ball":
 { Args: { "ball": Json,"expected_sequence": number,"session_id": string }; Returns: {

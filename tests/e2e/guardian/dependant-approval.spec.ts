@@ -17,6 +17,7 @@ test('guardian adds a child → pending → coach approves → active', async ({
   await form.locator('input').nth(1).fill(last)
   await form.locator('input[type="date"]').fill(childDob)
   await form.locator('select').selectOption('parent')
+  await form.getByRole('checkbox').check()
   await form.getByRole('button', { name: 'Add Child' }).click()
 
   const card = page.locator('.fam-card', { hasText: `Sky ${last}` })

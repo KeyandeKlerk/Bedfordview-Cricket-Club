@@ -1,5 +1,6 @@
 import type { Database } from '@/lib/database.types'
 import type { Json } from '@/lib/database.types'
+import type { ConsentKind } from '@/lib/privacy'
 import { DbError, toDbError, unwrap } from './errors'
 import { firstRow, pageRange, type PageOpts } from './paging'
 import type { Capability, Db } from './types'
@@ -137,7 +138,14 @@ export async function inviteDependantClaim(db: Db, playerId: string, email: stri
 
 // ── consent ─────────────────────────────────────────────────────────────────
 
-export type ConsentKind = 'privacy_notice' | 'guardian_consent' | 'photo' | 'marketing'
+export type { ConsentKind }
+export type Consent = Tables['consents']['Row']
+
+/** Consents about these players (RLS: own, dependants', or ones the caller gave). */
+export async function listConsents(db: Db, playerIds: string[]): Promise<Consent[]> {
+  if (playerIds.length === 0) return []
+  return unwrap(await db.from('consents').select('*').in('subject_player_id', playerIds).order('given_at', { ascending: false }).range(0, 999))
+}
 
 export async function giveConsent(db: Db, playerId: string, kind: ConsentKind, version: string): Promise<void> {
   unwrap(await db.rpc('give_consent', { player_id: playerId, kind, version }))
@@ -145,6 +153,18 @@ export async function giveConsent(db: Db, playerId: string, kind: ConsentKind, v
 
 export async function withdrawConsent(db: Db, id: string): Promise<void> {
   unwrap(await db.rpc('withdraw_consent', { consent_id: id }))
+}
+
+// ── POPIA: access and erasure ───────────────────────────────────────────────
+
+/** Everything the club holds about the caller and their dependants (rate limited). */
+export async function exportMyData(db: Db): Promise<Record<string, unknown>> {
+  return unwrap(await db.rpc('export_my_data')) as Record<string, unknown>
+}
+
+/** Erasure step 1 (as the member): clears/archives the own profile, withdraws consents given. */
+export async function prepareMyErasure(db: Db): Promise<{ user_id: string; player_id: string | null; email: string | null }> {
+  return unwrap(await db.rpc('prepare_my_erasure')) as { user_id: string; player_id: string | null; email: string | null }
 }
 
 // ── roles ───────────────────────────────────────────────────────────────────
