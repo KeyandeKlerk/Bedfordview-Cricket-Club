@@ -5,11 +5,16 @@ import { usePathname } from 'next/navigation'
 export type NavItem = { key: string; label: string; href: string }
 
 const SCORER_ROUTE = /\/admin\/matches\/[^/]+\/score/
+const MFA_ROUTE = /^\/admin\/mfa(\/|$)/
 
-/** Capability-filtered admin section bar (the server decides what is passed in). */
+/**
+ * Capability-filtered admin section bar (the server decides what is passed in). The layout renders once and
+ * persists across soft navigations, so everything path-dependent (active tab, hidden on scorer/MFA screens)
+ * is decided here from usePathname(), never from the request-time x-pathname header.
+ */
 export default function AdminNav({ sections, children }: { sections: NavItem[]; children: React.ReactNode }) {
   const pathname = usePathname()
-  if (SCORER_ROUTE.test(pathname)) return <>{children}</>
+  if (SCORER_ROUTE.test(pathname) || MFA_ROUTE.test(pathname)) return <>{children}</>
   return (
     <>
       <nav aria-label="Admin sections" style={{

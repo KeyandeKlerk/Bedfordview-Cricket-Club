@@ -41,8 +41,8 @@ function topN<T extends { runs?: number; wickets?: number }>(
   return [...arr].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0)).slice(0, n)
 }
 
-function plural(n: number, word: string) {
-  return `${n} ${word}${n !== 1 ? 's' : ''}`
+function plural(n: number, word: string, pluralWord = `${word}s`) {
+  return `${n} ${n !== 1 ? pluralWord : word}`
 }
 
 function formatScore(runs: number, wickets: number, overs: string) {
@@ -143,31 +143,39 @@ function buildBattingParagraph(inn: InningsSummary, teamLabel: string): string {
   }
 
   if (inn.hundreds > 0) {
-    para += `. ${plural(inn.hundreds, 'century')} were recorded in the innings`
+    para += `. ${plural(inn.hundreds, 'century', 'centuries')} ${inn.hundreds === 1 ? 'was' : 'were'} recorded in the innings`
   } else if (inn.fifties > 0) {
-    para += `. ${plural(inn.fifties, 'half-century')} were scored`
+    para += `. ${plural(inn.fifties, 'half-century', 'half-centuries')} ${inn.fifties === 1 ? 'was' : 'were'} scored`
   }
 
   return para + '.'
 }
 
-function buildBowlingParagraph(bowlingInn: InningsSummary, bowlingTeamLabel: string, battingTeamLabel: string): string {
-  const score = formatScore(bowlingInn.total, bowlingInn.wickets, bowlingInn.overs)
-  let para = `${battingTeamLabel} replied with ${score}`
+/**
+ * The chase paragraph. `replyInn` is the second innings: `replyTeamLabel` is who batted in it, and its bowlers
+ * (`replyInn.topBowlers`) belong to the OTHER side, `bowlersTeamLabel`, who had batted first.
+ */
+function buildReplyParagraph(replyInn: InningsSummary, replyTeamLabel: string, bowlersTeamLabel: string): string {
+  const score = formatScore(replyInn.total, replyInn.wickets, replyInn.overs)
+  let para = `${replyTeamLabel} replied with ${score}`
 
-  const wicketTakers = bowlingInn.topBowlers.filter(b => b.wickets > 0)
+  const wicketTakers = replyInn.topBowlers.filter(b => b.wickets > 0)
   if (wicketTakers.length > 0) {
     const [top, ...rest] = wicketTakers
-    para += `. ${bowlingTeamLabel} were well served with the ball by ${bowlerLine(top)}`
+    para += `. ${bowlersTeamLabel} were well served with the ball by ${bowlerLine(top)}`
     if (rest.length > 0) {
-      const others = rest.filter(b => b.wickets > 0).map(b => bowlerLine(b))
-      if (others.length) {
-        para += `, with support from ${others.join(' and ')}`
-      }
+      para += `, with support from ${rest.map(b => bowlerLine(b)).join(' and ')}`
     }
   }
 
   return para + '.'
+}
+
+/** Batting highlights for an innings whose total was already given elsewhere (no score repeated). */
+function buildBattingHighlights(inn: InningsSummary, teamLabel: string): string | null {
+  const notable = inn.topBatters.filter(b => b.runs >= 15)
+  if (notable.length === 0) return null
+  return `With the bat for ${teamLabel}, ${notable.map(batterLine).join('; ')}.`
 }
 
 // ── Main generator ─────────────────────────────────────────────────────────────
@@ -215,21 +223,18 @@ export function generateMatchReport(summary: MatchSummary): string {
   // ── Paragraph 2: first batting innings ──
   if (innings[0]) {
     const firstBattingTeam = innings[0].battingSide === ourTeamSide ? bccLabel : oppLabel
-    const firstBowlingTeam = firstBattingTeam === bccLabel ? oppLabel : bccLabel
+    const secondBattingTeam = firstBattingTeam === bccLabel ? oppLabel : bccLabel
     parts.push(buildBattingParagraph(innings[0], firstBattingTeam))
 
-    // Sub-paragraph: bowling in that innings (from the other innings' bowlers)
-    const firstBowlersInn = innings[1] ?? null
-    if (firstBowlersInn) {
-      const bowlingPara = buildBowlingParagraph(firstBowlersInn, firstBowlingTeam, firstBattingTeam === bccLabel ? oppLabel : bccLabel)
-      parts.push(bowlingPara)
-    }
+    // The reply: second-innings score, and the second innings' bowlers (who belong to the side that batted first).
+    if (innings[1]) parts.push(buildReplyParagraph(innings[1], secondBattingTeam, firstBattingTeam))
   }
 
-  // ── Paragraph 3: second innings (if different from above) ──
-  if (innings[1] && innings.length > 1) {
+  // ── Paragraph 3: second-innings batting highlights (its total is already in the reply paragraph) ──
+  if (innings[1]) {
     const secondBattingTeam = innings[1].battingSide === ourTeamSide ? bccLabel : oppLabel
-    parts.push(buildBattingParagraph(innings[1], secondBattingTeam))
+    const highlights = buildBattingHighlights(innings[1], secondBattingTeam)
+    if (highlights) parts.push(highlights)
   }
 
   // ── Paragraph 4: closing ──
