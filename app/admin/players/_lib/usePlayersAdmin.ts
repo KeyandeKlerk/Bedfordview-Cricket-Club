@@ -5,7 +5,7 @@ import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
-import { archivePlayer, createPlayer, listPlayersAdmin, setPlayerActive, updatePlayer, type Player } from '@/lib/db/people'
+import { archivePlayer, countPendingPlayers, createPlayer, listPlayersAdmin, setPlayerActive, updatePlayer, type Player } from '@/lib/db/people'
 import type { Tab } from './players'
 
 export function usePlayersAdmin() {
@@ -44,7 +44,7 @@ export function usePlayersAdmin() {
   }, [])
 
   const loadPendingCount = useCallback(async () => {
-    try { setPendingCount((await listPlayersAdmin(createBrowserDb(), { status: 'pending' })).length) } catch { /* badge only */ }
+    try { setPendingCount(await countPendingPlayers(createBrowserDb())) } catch { /* badge only */ }
   }, [])
 
   /* eslint-disable react-hooks/set-state-in-effect -- initial loads; state is set after awaited fetches */

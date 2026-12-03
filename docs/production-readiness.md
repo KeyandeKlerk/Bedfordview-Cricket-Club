@@ -129,6 +129,94 @@ Found during P1 and deferred. P2/P3/P4 items to schedule:
 - *Stats views:* `fielder2` not credited in fielding stats; opposition bowlers with the same name merge in matchups; partnerships per pair not per wicket; phase boundaries hard-coded for T20; `public_player_names` lists archived players without stats.
 - *Tooling:* `npm run db:test` resets without the seed (tests assume an empty club); run `npm run db:reset` afterwards to restore dev data. CI checks the seed applies in a separate step.
 
+### Deferred minors sweep (P4, `20261204000500`..`000700` + app commits on `p4-launch`)
+
+Every item in **Deferred minors** and **P2a follow-ups** below is now fixed, was already resolved, or is accepted with a reason. The lists below are kept for history.
+
+**Accepted (not changed, with reason)**
+- Authenticated users can read adult `players.user_id`: session, guardian and claim flows filter on it, and it is an opaque uuid.
+- `public_players` omits hidden juniors while scorecards show "Junior player": a scorecard row must exist, and the squad is a roster.
+- Setup RPCs check the lock holder per user, not per device: a second device already gets `LOCK_HELD`.
+- Guardians of juniors who claimed their own login are still notified: guardians stay informed about a minor's selection and transport.
+- Enquiry `handled_by` history: the audit log keeps every old and new value.
+- Heartbeat-only and `updated_at`-only changes are not audited: deliberate noise reduction.
+- Scoring-lock `pagehide` release has no keepalive: supabase-js `rpc` has no keepalive option, and the 2-minute TTL plus same-session re-acquire cover it.
+- Annotation re-enqueue race: harmless, because `record_ball` is idempotent on the ball id and `correct_ball` applies the annotation.
+- Scorer roster `user_id` visibility: a P2a decision. The selectable roster for new matches is already limited to active players.
+- Server Supabase client `setAll` headers: the installed `@supabase/ssr` API passes none.
+- `create_order` / `submit_enquiry` validation failures don't use rate-limit budget: there are no autonomous transactions (see Launch cleanup).
+- Match report "all out" assumes 10 wickets: the report has no side size, and "n/9" is still accurate for a short side.
+- `/admin/players` "deactivated vs never activated": shown neutrally as **Inactive**. Telling them apart needs an `activated_at` column.
+- Tooling notes (`db:test` resets without seed; one `next dev` per checkout): these are how the tools work.
+
+**Fixed (highlights; tests in pgTAP 230/240, integration `club`/`availability`, unit suites)**
+- *Club/capabilities:*
+  - `feature_enabled` fails closed.
+  - Negative capability tests added, plus behavioural last-admin tests.
+- *People/claims:*
+  - Staff can edit and archive juniors while the juniors feature is off.
+  - `give_consent` dedupes.
+  - Claims on archived players are refused.
+  - The permission check now runs before `CLAIM_EXISTS`.
+  - An empty phone or email is stored as null.
+- *Cricket/scoring:*
+  - Anon can no longer read `matches.created_by`; the app selects an explicit `MATCH_COLUMNS` list.
+  - Ball player refs must belong to the ball's match.
+  - Extras consistency CHECKs.
+  - Duplicate XI ids give `INVALID_INPUT`.
+  - The 4th innings can't be batted by the 3rd innings' side.
+  - A sequence collision is `SEQUENCE_CONFLICT`.
+  - `release_scoring_lock` works while the club is suspended.
+  - New tests: LMS margin, follow-on, no-ball as first ball, free-hit variants.
+- *Availability:* `player_reliability` includes players with no responses.
+- *Commerce:*
+  - No NULL sizes.
+  - `order_items.membership_tier`.
+  - `orders.updated_at` granted.
+  - Lifecycle RPCs require the `shop` feature.
+  - Guardians read only unclaimed dependants' orders.
+  - Renewal-after-expiry and shop MFA tests.
+- *Content:* article `author_id` is forced to the caller, and the cover must be in `news-images`.
+- *Audit:*
+  - Direct REST writes are attributed `rest:<role>`.
+  - Behavioural meta-tests for `begin_rpc` names and cron `app.source`.
+- *Stats:*
+  - Matchups are keyed by opponent.
+  - Partnerships are counted per wicket.
+  - Phase boundaries scale with the innings overs (`private.over_phase`).
+  - Archived players without history are hidden.
+  - Over consistency counts complete single-bowler overs only.
+  - `list_scorers` labels scorers who have no profile.
+- *Scorer/offline:*
+  - One-shot revive, so flush and revive no longer cycle.
+  - The lock is released if a revive lands after unmount.
+  - A lost lock is labelled honestly.
+  - Duplicate-tab guard (`components/scorer/tabGuard.ts`).
+  - Unsynced balls can be discarded while read-only.
+  - Flush hooks are deduped.
+  - Queue cap and warning tests.
+  - Short-side end-of-innings text.
+- *Data layer:*
+  - `PGRST116` with multiple rows is `UNKNOWN`.
+  - Typed `unwrap`, `unwrapMaybe` and `unwrapCount`.
+  - `getSession` makes one auth call.
+  - SSR-safe browser client.
+  - Per-view typed stats filters.
+  - `allPages` paging and count queries replace the silent 100 caps.
+  - `23505` never echoes values.
+  - Consistent `FORBIDDEN` on 0-row updates.
+  - `listMyOrders(playerIds)`.
+- *UX:*
+  - The admin nav is always mounted and highlights client-side.
+  - The hub only forces MFA for admin and shop-only users.
+  - The audit table list is centralised (`lib/audit/tables.ts`).
+  - Invite errors show their detail.
+  - The article editor is locked while read-only.
+  - The availability error renders separately.
+  - Upload extensions come from the MIME type.
+  - Report generator labels fixed.
+  - CSV integration test no longer depends on order.
+
 ### Launch cleanup (P4, `20261204000400_cleanup`)
 
 Resolved from the follow-ups below and the P1 deferred minors:
@@ -210,7 +298,7 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 | P2-32 | Low | | End-early reason collected but never saved; end/declare/abandon ignore errors. | `ScorerShell.tsx` | Persist; surface errors. | Done | Reason is passed to `end_innings`; end/declare/abandon go through `runWrite`, which surfaces errors. |
 | P2-33 | Low | | Accessibility: low-contrast muted/placeholder text; `outline: none` focus; modals without focus trap; `alert/confirm` dialogs. | `globals.css:211`, admin pages | WCAG 2.2 AA pass; shared accessible Dialog. | Done | Global `:focus-visible` ring and a stronger input focus ring; `--dim` and placeholder text raised to ≥ 4.5:1 on navy. `components/ui/useDialogA11y` (focus in, Tab trap, Escape, focus return) is applied to every scorer modal, the article preview, product and selection-override modals and the scorer's declare/abandon/overs/revise dialogs (`DialogFrame`). `useConfirm` replaces `window.confirm`, and editor image errors render inline. Unit `components/ui/__tests__/dialog.test.tsx`, e2e `admin/confirm-dialog.spec.ts`. |
 | P2-34 | Low | | Navigation: Squad, Gallery, Contact, Junior unlinked; gallery is placeholder tiles. | `components/layout` , `app/gallery` | Nav from config; real gallery (P4) or hide. | Done (gallery → P4) | Squad and Contact added to the main nav (desktop breakpoint raised to 1240px so the signed-in nav fits); junior pages redirect to the category-filtered public pages. Gallery is still a placeholder and stays unlinked until the P4 gallery. `885b10d` |
-| P2-35 | Low | | Very large page files (900–1100 lines) — admin players/availability/orders/products, shop. | `app/admin/**`, `app/(public)/shop` | Split into components as touched. | Open | |
+| P2-35 | Low | | Very large page files (900–1100 lines) — admin players/availability/orders/products, shop. | `app/admin/**`, `app/(public)/shop` | Split into components as touched. | Done | Ten pages (shop, admin orders/availability/availability[id]/products/players/select, stats/[id], analytics, dashboard) are split into a thin `page.tsx` plus `_components/` and `_lib/` (with unit tests). The largest page went from 2307 lines to 68. `ScorerShell.tsx` is still large; split it as it's touched. |
 | P2-36 | Low | | Maiden rule: engine says byes break a maiden; MCC Laws say they don't. | `engine.ts:436` | Align engine + views with Laws; test. | Done | Engine follows `private.breaks_maiden` (byes/leg-byes/penalties do not spoil a maiden); views already did. |
 | P2-37 | Low | | DLS is a simplified formula, always sets `is_dls`. | scorer | Label "approximate" or integrate proper resource table; separate "revise target" from DLS. | Done | The DLS target is labelled "approx." (Standard Edition curve) with a note to use the umpires' official target. The revise dialog takes an optional official or agreed target, which saves `is_dls = false`, so only a computed target is flagged DLS. DLS badges carry a tooltip. |
 | P2-38 | Medium | | E2E tests mock Supabase entirely → RLS, API auth, checkout never exercised. | `tests/e2e` | Add integration tier against local Supabase (`supabase start`) for critical flows. | Done | CI also runs `npm run check:bundle` (no service-role code/key in client bundles) after the build. Mocked suite deleted; 16 Playwright journeys run against the real seeded local stack (personas via `/login`, fixtures via `lib/db`, Mailpit for auth email), plus the `lib/db` integration tier; CI runs both on `supabase start` + `db reset`. `2dbd8d1` |
