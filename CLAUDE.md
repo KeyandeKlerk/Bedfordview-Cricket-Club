@@ -37,6 +37,7 @@ Copy `.env.local.example` to `.env.local` and fill in (locally: values from `npx
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; read only by `lib/supabase/admin.ts`)
 - `NEXT_PUBLIC_SITE_URL` (e.g. `http://localhost:3000`; used for invite / reset links)
+- `CSP_REPORT_ONLY` (optional; `1` = CSP report-only instead of enforced)
 
 Local auth redirects for `http://localhost:3000` and `:3100` (e2e) are allow-listed in `supabase/config.jsonc`; confirmation and reset emails land in Mailpit (URL from `npx supabase status`).
 
@@ -97,13 +98,14 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 **Other key lib files:**
 - `lib/cricket/types.ts` — BallEvent, MatchPlayer, InningsState etc. · `engine.ts` — computeInningsState, computeStrikeAfterBall, totalBallRuns, bowlerRuns · `validators.ts` — validateBall (client-side; authoritative validation is `record_ball`) · `phases.ts` — detectPhase · `commentary.ts` — ball text from structured fields (anon never reads `commentary`) · `reportGenerator.ts` · `partnerships.ts` · `dls.ts`
 - `lib/offline/queue.ts` — offline ball queue (Dexie IndexedDB, memory fallback): `enqueueBall`, `flushQueue(db, matchId, sessionId, hooks)` (replays `record_ball`, idempotent on ball id; hooks `onRecorded` / `onConflict` / `onLockLost` / `onError`; pauses on `NOT_LOCK_HOLDER`), `pendingCount`, `listQueued`, `resequenceQueue` (only after `onConflict`), `clearQueue`. Annotations travel in the ball payload; annotating a ball that already synced uses `correctBall` (online only).
+- `lib/club-branding.ts` — `getClubBranding()` (name, colours, logo, favicon for the root layout) cached across requests with `unstable_cache` (tag `club-branding`, 5 min); `/admin/settings` save calls the `refreshClubBranding` server action (`updateTag`). Rendering stays per request (session + CSP nonce); the root layout keeps `force-dynamic` so a swallowed `cookies()` error can never prerender a page without a session
 - `lib/club-status.ts` (banner + read-only state), `lib/club-colour.ts`, `lib/csv.ts` (formula-injection guard + BOM), `lib/content/sanitize.ts`, `lib/stats/formatters.ts`, `lib/stats/types.ts`
 
 **Data flow:** Server components (`force-dynamic`) read through `lib/db` with `createServerDb()`; client components use `createBrowserDb()` + `lib/db` in effects. Writes are RPCs (or column-granted table writes) from the browser client under the user's session; the only API route is `GET /api/orders/export` (CSV, shop/admin). Privileged account admin runs in server actions through `lib/db/admin/accounts.ts`.
 
 **Auth & roles:** Supabase Auth (email/password, email confirmation on; `/auth/confirm` handles PKCE `code` and `token_hash` links for sign-up and recovery; `/forgot-password` → `/reset-password`). Independent capabilities `admin`, `coach`, `scorer`, `shop` (no hierarchy; admin implies all) from `my_capabilities()`. New adults create an inactive player profile from `/dashboard` (`create_my_player`) that a coach/admin activates; guardians add children on `/dashboard/family`. Admin TOTP MFA screen at `/admin/mfa` (enforced only when `club_settings.require_admin_mfa`).
 
-**Proxy (`proxy.ts`, Next 16's middleware):** Runs on all non-static routes. Refreshes the session cookie (`getUser()`), sets `x-pathname` for server layouts, and redirects anon users away from protected prefixes (`/admin`, `/dashboard`, `/availability`, `/selection`, `/notifications`, `/claim-profile`) to `/login?next=<path>`. **Critical:** pass Supabase's cookie options unchanged — do NOT force `httpOnly: true`. There is no auth bypass.
+**Proxy (`proxy.ts`, Next 16's middleware):** Runs on all non-static routes. Refreshes the session cookie (`getUser()`), sets `x-pathname` for server layouts, sets a per-request nonce `Content-Security-Policy` (`lib/security/csp.ts`; Next stamps the nonce on its scripts; `CSP_REPORT_ONLY=1` sends it report-only; styles stay `'unsafe-inline'`), and redirects anon users away from protected prefixes (`/admin`, `/dashboard`, `/availability`, `/selection`, `/notifications`, `/claim-profile`) to `/login?next=<path>`. **Critical:** pass Supabase's cookie options unchanged — do NOT force `httpOnly: true`. There is no auth bypass.
 
 **SessionGuard (`components/layout/SessionGuard.tsx`):** Client component mounted in admin and dashboard layouts. Validates the session on mount and redirects to `/login` on `SIGNED_OUT`.
 

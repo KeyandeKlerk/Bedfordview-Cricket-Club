@@ -1,5 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { refreshClubBranding } from './actions'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
@@ -44,6 +46,7 @@ const JUNIOR_OPTIONS = [
 
 export default function ClubSettingsPage() {
   const { readOnly } = useClubStatus()
+  const router = useRouter()
   const [form, setForm]       = useState<Form | null>(null)
   const [ent, setEnt]         = useState<Entitlements | null>(null)
   const [loading, setLoading] = useState(true)
@@ -84,6 +87,9 @@ export default function ClubSettingsPage() {
         junior_display: form.junior_display,
       })
       setForm({ ...toForm(saved), bg_colour: form.bg_colour })
+      // Branding is cached across requests: drop it, then re-render so the nav and colours update now.
+      await refreshClubBranding()
+      router.refresh()
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (err) { setError(toDbError(err).message) }

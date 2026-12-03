@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { buildCsp, cspHeaderName, newNonce } from '@/lib/security/csp'
 
 // Routes that require a valid session
 const PROTECTED_PREFIXES = [
@@ -15,6 +16,14 @@ const PROTECTED_PREFIXES = [
 export async function proxy(request: NextRequest) {
   // Server layouts read the requested path (they cannot see it otherwise) to build /admin/mfa?next=…
   request.headers.set('x-pathname', request.nextUrl.pathname + request.nextUrl.search)
+  // Per-request CSP nonce (P2-14): Next.js reads it from the request header and applies it to its scripts.
+  const cspName = cspHeaderName()
+  const csp = buildCsp({
+    nonce: newNonce(),
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    dev: process.env.NODE_ENV === 'development',
+  })
+  request.headers.set(cspName, csp)
   let response = NextResponse.next({ request: { headers: request.headers } })
 
   const supabase = createServerClient(
@@ -52,6 +61,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
+  response.headers.set(cspName, csp)
   return response
 }
 
