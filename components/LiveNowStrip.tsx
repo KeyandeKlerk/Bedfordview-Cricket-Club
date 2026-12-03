@@ -37,12 +37,16 @@ export default function LiveNowStrip() {
         .live-now-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #f87171; display: inline-flex; align-items: center; gap: 6px; }
         .live-now-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
         .live-now-teams { flex: 1; font-weight: 600; min-width: 0; }
+        .live-now-comp { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
         .live-now-cta { font-size: 13px; color: var(--muted); white-space: nowrap; }
       `}</style>
       {live.map((m) => (
         <Link key={m.id} href={`/matches/${m.id}`} className="live-now-card">
           <span className="live-now-badge"><span className="live-now-dot" aria-hidden="true" />{m.status === 'innings_break' ? 'INNINGS BREAK' : 'LIVE'}</span>
-          <span className="live-now-teams">{club.name} v {m.opponent?.canonical_name ?? 'Opposition'}</span>
+          <span className="live-now-teams">
+            {club.name} v {m.opponent?.canonical_name ?? 'Opposition'}
+            {m.competition?.name && <span className="live-now-comp">{m.competition.name}</span>}
+          </span>
           <span className="live-now-cta">Follow live →</span>
         </Link>
       ))}

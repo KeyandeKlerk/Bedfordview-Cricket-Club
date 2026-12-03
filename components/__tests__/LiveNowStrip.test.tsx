@@ -10,11 +10,18 @@ import LiveNowStrip from '../LiveNowStrip'
 
 describe('LiveNowStrip', () => {
   it('links each in-progress match to its live scorecard', async () => {
-    listLiveMatches.mockResolvedValue([{ match: { id: 'm1', status: 'in_progress', opponent: { canonical_name: 'Northcliff Cricket Club' } }, innings: [], inningsRows: [] }])
+    listLiveMatches.mockResolvedValue([{ match: { id: 'm1', status: 'in_progress', opponent: { canonical_name: 'Northcliff Cricket Club' }, competition: { name: 'Saturday League Div 1' } }, innings: [], inningsRows: [] }])
     render(<LiveNowStrip />)
     const link = await screen.findByRole('link', { name: /Trial Cricket Club v Northcliff Cricket Club/ })
     expect(link).toHaveAttribute('href', '/matches/m1')
     expect(link).toHaveTextContent('LIVE')
+    expect(link).toHaveTextContent('Saturday League Div 1')
+  })
+  it('shows one strip per live match', async () => {
+    const m = (id: string, opp: string) => ({ match: { id, status: 'in_progress', opponent: { canonical_name: opp }, competition: { name: 'Div 1' } }, innings: [], inningsRows: [] })
+    listLiveMatches.mockResolvedValue([m('a', 'Northcliff'), m('b', 'Wanderers')])
+    render(<LiveNowStrip />)
+    expect(await screen.findAllByRole('link')).toHaveLength(2)
   })
   it('renders nothing when no match is live', async () => {
     listLiveMatches.mockResolvedValue([])
