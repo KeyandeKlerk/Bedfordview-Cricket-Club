@@ -10,12 +10,13 @@ const LEGAL_DISMISSALS: readonly DismissalType[] = [
   'bowled', 'caught', 'lbw', 'run_out', 'stumped', 'hit_wicket', 'handled_ball', 'obstructing_field',
 ]
 // Mirrors private.validate_ball (wide_dismissal / no_ball_dismissal) and the ball_events check constraints.
-const WIDE_DISMISSALS: readonly DismissalType[] = ['run_out', 'stumped']
+const WIDE_DISMISSALS: readonly DismissalType[] = ['run_out', 'stumped', 'hit_wicket', 'obstructing_field', 'handled_ball']
 const NO_BALL_DISMISSALS: readonly DismissalType[] = ['run_out', 'obstructing_field', 'handled_ball']
 
 /** Dismissals that are possible off this delivery (before the per-batter timed_out rule). */
 export function allowedDismissals(delivery: WicketDelivery, freeHit: boolean): DismissalType[] {
-  if (freeHit) return ['run_out']
+  // A free hit allows what a no-ball allows (private.validate_ball free_hit_dismissal uses no_ball_outs).
+  if (freeHit) return delivery === 'wide' ? WIDE_DISMISSALS.filter((d) => NO_BALL_DISMISSALS.includes(d)) : [...NO_BALL_DISMISSALS]
   const base = delivery === 'wide' ? WIDE_DISMISSALS : delivery === 'no_ball' ? NO_BALL_DISMISSALS : LEGAL_DISMISSALS
   return [...base]
 }

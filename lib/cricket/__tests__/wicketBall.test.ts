@@ -25,16 +25,17 @@ describe('allowedDismissals (mirrors private.validate_ball)', () => {
     const t = allowedDismissals('legal', false)
     expect(t).toEqual(expect.arrayContaining(['bowled', 'caught', 'lbw', 'run_out', 'stumped', 'hit_wicket']))
   })
-  it('wide: stumped or run out only', () => {
-    expect(allowedDismissals('wide', false)).toEqual(['run_out', 'stumped'])
+  it('wide: run out, stumped, hit wicket, obstructing, handled ball (Laws; private.validate_ball)', () => {
+    expect(allowedDismissals('wide', false).sort()).toEqual(['handled_ball', 'hit_wicket', 'obstructing_field', 'run_out', 'stumped'])
   })
   it('no-ball: run out, obstructing the field, handled the ball', () => {
     expect(allowedDismissals('no_ball', false).sort()).toEqual(['handled_ball', 'obstructing_field', 'run_out'])
   })
-  it('free hit narrows to run out', () => {
-    expect(allowedDismissals('legal', true)).toEqual(['run_out'])
-    expect(allowedDismissals('wide', true)).toEqual(['run_out'])
-    expect(allowedDismissals('no_ball', true)).toEqual(['run_out'])
+  it('a free hit allows what a no-ball allows', () => {
+    const noBall = ['handled_ball', 'obstructing_field', 'run_out']
+    expect(allowedDismissals('legal', true).sort()).toEqual(noBall)
+    expect(allowedDismissals('wide', true).sort()).toEqual(noBall)
+    expect(allowedDismissals('no_ball', true).sort()).toEqual(noBall)
   })
 })
 

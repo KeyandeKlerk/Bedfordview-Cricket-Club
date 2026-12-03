@@ -161,12 +161,18 @@ describe('Branch 4 — wide with invalid dismissal', () => {
     invalid(r)
   })
 
-  it('invalid: hit_wicket on a wide', () => {
+  it('valid: hit_wicket on a wide (Law 35)', () => {
     const r = validateBall(
       makeBall({ ...wideBase, dismissal_type: 'hit_wicket', dismissed_player_id: 'mp1' }),
       makeState(), CONFIG,
     )
-    invalid(r)
+    expect(r.valid).toBe(true)
+  })
+
+  it('invalid: bowled / lbw / caught on a wide', () => {
+    for (const d of ['bowled', 'lbw', 'caught'] as const) {
+      invalid(validateBall(makeBall({ ...wideBase, dismissal_type: d, dismissed_player_id: 'mp1' }), makeState(), CONFIG))
+    }
   })
 
   it('valid: run_out on a wide', () => {

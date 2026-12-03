@@ -86,9 +86,10 @@ describe('Step 1 — type selection', () => {
     expect(screen.getByRole('button', { name: 'Timed Out' })).toBeInTheDocument()
   })
 
-  it('on free hit: only Run Out button is shown', () => {
+  it('on free hit: only the no-ball dismissals are shown (run out, obstructing, handled ball)', () => {
     renderModal({ isFreeHit: true })
     expect(screen.getByRole('button', { name: 'Run Out' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Obstructing' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Bowled' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Caught' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'LBW' })).not.toBeInTheDocument()
@@ -399,12 +400,13 @@ describe('wicket off a wide / no-ball, and runs completed on a run out', () => {
     }))
   })
 
-  it('wide offers only Stumped and Run Out', () => {
+  it('wide offers stumped, run out, hit wicket and obstructing — never bowled, caught or lbw', () => {
     renderModal()
     pick('Wide')
-    expect(screen.getByRole('button', { name: 'Stumped' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Run Out' })).toBeInTheDocument()
-    for (const n of ['Bowled', 'Caught', 'LBW', 'Hit Wicket', 'Timed Out', 'Retired Hurt']) {
+    for (const n of ['Stumped', 'Run Out', 'Hit Wicket', 'Obstructing']) {
+      expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
+    }
+    for (const n of ['Bowled', 'Caught', 'LBW', 'Timed Out', 'Retired Hurt']) {
       expect(screen.queryByRole('button', { name: n })).not.toBeInTheDocument()
     }
   })
@@ -451,7 +453,7 @@ describe('wicket off a wide / no-ball, and runs completed on a run out', () => {
     }))
   })
 
-  it('on a free hit only Run Out stays, whatever the delivery', () => {
+  it('on a free hit, stumped is never offered, whatever the delivery', () => {
     renderModal({ isFreeHit: true })
     pick('Wide')
     expect(screen.getByRole('button', { name: 'Run Out' })).toBeInTheDocument()
