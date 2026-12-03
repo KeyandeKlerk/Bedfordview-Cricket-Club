@@ -242,6 +242,23 @@ describe('Branch 5 — no-ball with invalid dismissal', () => {
     ))
   })
 
+  it('valid: obstructing the field / handled ball on no-ball (server no_ball_outs)', () => {
+    for (const dismissal_type of ['obstructing_field', 'handled_ball'] as const) {
+      valid(validateBall(makeBall({ ...noBallBase, dismissal_type, dismissed_player_id: 'mp1' }), makeState(), CONFIG))
+    }
+  })
+
+  it('valid: run_out on no-ball with bat runs or byes completed', () => {
+    valid(validateBall(
+      makeBall({ ...noBallBase, runs_off_bat: 1, noball_runs_type: 'bat', dismissal_type: 'run_out', dismissed_player_id: 'mp1', fielder_id: 'f1' }),
+      makeState(), CONFIG,
+    ))
+    valid(validateBall(
+      makeBall({ ...noBallBase, extras_runs: 3, noball_runs_type: 'bye', dismissal_type: 'run_out', dismissed_player_id: 'mp1', fielder_id: 'f1' }),
+      makeState(), CONFIG,
+    ))
+  })
+
   it('valid: no dismissal on no-ball', () => {
     valid(validateBall(makeBall(noBallBase), makeState(), CONFIG))
   })

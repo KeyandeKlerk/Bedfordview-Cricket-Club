@@ -2284,6 +2284,7 @@ function ScorerShellInner({
           getBallsFaced={(id) => state.batterStats[id]?.balls ?? 0}
           onConfirm={async (args) => {
             await submitBall({
+              ...args.ballFields,
               dismissal_type: args.dismissalType,
               dismissed_player_id: args.dismissedPlayerId,
               fielder_id: args.fielderId,

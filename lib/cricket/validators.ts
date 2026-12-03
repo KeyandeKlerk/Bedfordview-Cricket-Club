@@ -46,15 +46,15 @@ export function validateBall(
     }
   }
 
-  // No-ball: only run-out is valid (cannot be stumped off a no-ball)
+  // No-ball: only run-out, obstructing the field and handled ball are valid (server no_ball_outs)
   if (
     ball.extras_type === 'no_ball' &&
     ball.dismissal_type &&
-    ball.dismissal_type !== 'run_out'
+    !['run_out', 'obstructing_field', 'handled_ball'].includes(ball.dismissal_type)
   ) {
     return {
       valid: false,
-      error: `${ball.dismissal_type} is not valid on a no-ball — only run-out is possible.`,
+      error: `${ball.dismissal_type} is not valid on a no-ball — only run-out, obstructing the field or handled ball are possible.`,
     }
   }
 

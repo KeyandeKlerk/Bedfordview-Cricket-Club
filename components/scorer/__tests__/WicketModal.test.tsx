@@ -128,6 +128,7 @@ describe('Dismissals that confirm immediately (no fielder step)', () => {
       fielderSubstituteName: null,
       fielder2Id: null,
       fielder2SubstituteName: null,
+      ballFields: { runs_off_bat: 0, extras_type: null, extras_runs: 0 },
     })
     expect(onClose).toHaveBeenCalledOnce()
   })
@@ -244,6 +245,7 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
       fielderSubstituteName: null,
       fielder2Id: null,
       fielder2SubstituteName: null,
+      ballFields: { runs_off_bat: 0, extras_type: null, extras_runs: 0 },
     })
   })
 
@@ -304,6 +306,7 @@ describe('Substitute fielder mode', () => {
       fielderSubstituteName: 'John Sub',
       fielder2Id: null,
       fielder2SubstituteName: null,
+      ballFields: { runs_off_bat: 0, extras_type: null, extras_runs: 0 },
     })
   })
 
@@ -346,5 +349,112 @@ describe('retirements ask for confirmation (P2-19)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retired Out' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'retired_out' }))
+  })
+})
+
+
+// ── Delivery and runs completed (wicket with runs / an extra) ─────────────────
+
+describe('wicket off a wide / no-ball, and runs completed on a run out', () => {
+  const pick = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  const typeButtons = () => screen.getAllByRole('button').map(b => b.textContent)
+
+  function runOut(opts: { delivery?: string; runs?: number; kind?: string } = {}) {
+    const r = renderModal()
+    if (opts.delivery) pick(opts.delivery)
+    if (opts.runs != null) pick(`${opts.runs} run${opts.runs === 1 ? '' : 's'} completed`)
+    if (opts.kind) pick(opts.kind)
+    pick('Run Out')
+    pick(/Keeper Brown/)
+    pick('Next →')
+    pick(/Skip/)
+    return r
+  }
+
+  it('defaults to a legal ball with no runs', () => {
+    const { onConfirm } = runOut()
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      dismissalType: 'run_out', ballFields: { runs_off_bat: 0, extras_type: null, extras_runs: 0 },
+    }))
+  })
+
+  it('run out after 1 run off the bat', () => {
+    const { onConfirm } = runOut({ runs: 1 })
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      ballFields: { runs_off_bat: 1, extras_type: null, extras_runs: 0 },
+    }))
+  })
+
+  it('run out after 2 byes', () => {
+    const { onConfirm } = runOut({ runs: 2, kind: 'Byes' })
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      ballFields: { runs_off_bat: 0, extras_type: 'bye', extras_runs: 2 },
+    }))
+  })
+
+  it('run out off a wide with 1 run: wide + 1 extra, none off the bat', () => {
+    const { onConfirm } = runOut({ delivery: 'Wide', runs: 1 })
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      ballFields: { runs_off_bat: 0, extras_type: 'wide', extras_runs: 2 },
+    }))
+  })
+
+  it('wide offers only Stumped and Run Out', () => {
+    renderModal()
+    pick('Wide')
+    expect(screen.getByRole('button', { name: 'Stumped' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run Out' })).toBeInTheDocument()
+    for (const n of ['Bowled', 'Caught', 'LBW', 'Hit Wicket', 'Timed Out', 'Retired Hurt']) {
+      expect(screen.queryByRole('button', { name: n })).not.toBeInTheDocument()
+    }
+  })
+
+  it('stumped off a wide records the wide (1 extra)', () => {
+    const { onConfirm } = renderModal()
+    pick('Wide')
+    pick('Stumped')
+    pick('Confirm Wicket') // keeper pre-selected
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      dismissalType: 'stumped', fielderId: 'f1', ballFields: { runs_off_bat: 0, extras_type: 'wide', extras_runs: 1 },
+    }))
+  })
+
+  it('no-ball offers run out, obstructing and handled ball only', () => {
+    renderModal()
+    pick('No ball')
+    expect(typeButtons()).toEqual(expect.arrayContaining(['Run Out', 'Obstructing', 'Handled Ball']))
+    for (const n of ['Bowled', 'Caught', 'LBW', 'Stumped', 'Hit Wicket']) {
+      expect(screen.queryByRole('button', { name: n })).not.toBeInTheDocument()
+    }
+  })
+
+  it('run out off a no-ball with 1 off the bat keeps the penalty separate', () => {
+    const { onConfirm } = runOut({ delivery: 'No ball', runs: 1 })
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      ballFields: { runs_off_bat: 1, extras_type: 'no_ball', extras_runs: 1, noball_runs_type: 'bat' },
+    }))
+  })
+
+  it('run out off a no-ball with 2 leg byes', () => {
+    const { onConfirm } = runOut({ delivery: 'No ball', runs: 2, kind: 'Leg byes' })
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      ballFields: { runs_off_bat: 0, extras_type: 'no_ball', extras_runs: 3, noball_runs_type: 'leg_bye' },
+    }))
+  })
+
+  it('runs are not applied to other dismissals', () => {
+    const { onConfirm } = renderModal()
+    pick('2 runs completed')
+    pick('Bowled')
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+      ballFields: { runs_off_bat: 0, extras_type: null, extras_runs: 0 },
+    }))
+  })
+
+  it('on a free hit only Run Out stays, whatever the delivery', () => {
+    renderModal({ isFreeHit: true })
+    pick('Wide')
+    expect(screen.getByRole('button', { name: 'Run Out' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stumped' })).not.toBeInTheDocument()
   })
 })
