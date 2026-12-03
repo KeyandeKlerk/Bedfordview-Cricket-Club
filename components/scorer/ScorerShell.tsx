@@ -1772,7 +1772,7 @@ function ScorerShellInner({
         box-shadow: 0 0 0 1px rgba(224,60,46,0.3), 0 4px 16px rgba(224,60,46,0.12);
       }
       /* Upright the button is under half the screen width: size the label to fit it (it wraps on a free hit). */
-      @media (max-width: 639.98px), (max-aspect-ratio: 6/5) {
+      @media not all and (min-width: 640px) and (min-aspect-ratio: 6/5) {
         .scorer-wicket-btn { font-size: clamp(12px, min(2.3dvh, 4vw), 20px); letter-spacing: 0.04em; gap: 6px; padding: 0 6px; }
       }
       .scorer-wicket-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }

@@ -51,18 +51,30 @@ async function shot(page: Page, name: string) {
 }
 
 test('the pad fits with no page scroll at every supported size', async ({ page }) => {
-  const match = await createMatch({ xiSize: 2, overs: 2 })
+  const match = await createMatch({ xiSize: 2, overs: 3 })
   await openScorer(page, match.id)
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
+  // A full first over, a change of bowler and one ball of over 2, so the tablet's previous over shows.
   await ball(page, '4', '4/0', '0.1')
-  await ball(page, '1', '5/0', '0.2')
-  await expect(page.getByTestId('bowler-name')).toHaveText(LONG_NAME)
+  for (const overs of ['0.2', '0.3', '0.4', '0.5', '1.0']) await ball(page, '0', '4/0', overs)
+  const choose = page.getByRole('dialog', { name: 'Select Bowler' })
+  if (!(await choose.isVisible())) await page.getByRole('button', { name: /Choose bowler/ }).click()
+  await choose.getByRole('button', { name: /Opp Two/ }).click()
+  await ball(page, '1', '5/0', '1.1')
+  await expect(page.getByTestId('batter-name').first()).toBeVisible()
 
+  const panel = page.getByTestId('match-panel')
   for (const size of SIZES) {
     await page.setViewportSize(size)
     await expect(page.getByTestId('scoring-pad')).toBeVisible()
     await expectPadInside(page)
     await expectNoPageScroll(page)
+    // Full detail (previous over, bowlers so far) only on a large sideways screen; CSS hides it elsewhere.
+    const full = size.width >= 900 && size.height > 500
+    for (const text of ['Over 1', 'Bowlers']) {
+      if (full) await expect(panel.getByText(text, { exact: true }), `${text} at ${size.width}×${size.height}`).toBeVisible()
+      else await expect(panel.getByText(text, { exact: true }), `${text} at ${size.width}×${size.height}`).toBeHidden()
+    }
     await shot(page, `scorer-${size.width}x${size.height}`)
   }
 
@@ -75,22 +87,36 @@ test('the pad fits with no page scroll at every supported size', async ({ page }
   await page.getByRole('button', { name: 'Keep' }).click()
 })
 
-test('free hit and offline banners at 320×568 leave the pad on screen', async ({ page, context }) => {
+test('free hit and offline banners never move the pad', async ({ page, context }) => {
   const match = await createMatch({ xiSize: 2, overs: 2 })
   await openScorer(page, match.id)
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
-  await page.setViewportSize(SIZES[0])
+  const upright = [SIZES[0], SIZES[1]]
+  const padBoxes = async () => ({
+    pad: await page.getByTestId('scoring-pad').boundingBox(),
+    zero: await page.getByRole('button', { name: '0', exact: true }).boundingBox(),
+  })
+
+  const before: Record<string, Awaited<ReturnType<typeof padBoxes>>> = {}
+  for (const size of upright) {
+    await page.setViewportSize(size)
+    before[size.width] = await padBoxes()
+  }
 
   await tap(page, 'No Ball')
   await page.getByRole('dialog', { name: 'Extra runs' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByTestId('score-header')).toContainText('1/0')
   await expect(page.getByText('⚡ FREE HIT')).toBeVisible()
-
   await context.setOffline(true)
   await expect(page.getByText('OFFLINE — balls are being saved locally')).toBeVisible()
-  await expectPadInside(page)
-  await expectNoPageScroll(page)
-  await shot(page, 'scorer-320x568-banners')
+
+  for (const size of upright) {
+    await page.setViewportSize(size)
+    expect(await padBoxes(), `pad at ${size.width}×${size.height}`).toEqual(before[size.width])
+    await expectPadInside(page)
+    await expectNoPageScroll(page)
+    await shot(page, `scorer-${size.width}x${size.height}-banners`)
+  }
   await context.setOffline(false)
 })
 
