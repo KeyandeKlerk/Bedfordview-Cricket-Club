@@ -3,7 +3,7 @@ import DialogFrame from '@/components/ui/DialogFrame'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BallAnnotation, BallEvent, BowlingType, DismissalType, ExtrasType, InningsState, MatchPlayer, ScoringMode } from '@/lib/cricket/types'
-import { allOutWickets, computeInningsState, isNaturalEnd, loneBatter, totalBallRuns, recomputeBatterSequence, type InningsRules } from '@/lib/cricket/engine'
+import { allOutWickets, computeInningsState, isNaturalEnd, loneBatter, recomputeBatterSequence, type InningsRules } from '@/lib/cricket/engine'
 import { deriveEffectivePositions } from '@/lib/cricket/positions'
 import { detectPhase as _detectPhase, type Phase } from '@/lib/cricket/phases'
 import { validateBall } from '@/lib/cricket/validators'
@@ -33,9 +33,10 @@ import ScorerErrorBoundary from './ScorerErrorBoundary'
 import ScoringPad from './ScoringPad'
 import WicketModal from './WicketModal'
 import PlayerSelectModal from './PlayerSelectModal'
-import OverDots from './OverDots'
 import { groupByOver } from './BallPickerSheet'
 import UndoButton from './UndoButton'
+import MatchPanel from './MatchPanel'
+import ScoringLayout from './ScoringLayout'
 import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
 import CorrectBallModal from './CorrectBallModal'
@@ -1744,12 +1745,13 @@ function ScorerShellInner({
     <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
   )
 
+  const overs = groupByOver(balls)
+  const completedOvers = overs.slice(0, -1).map(o => o.balls)
+
   return (
     <>
     <style>{`
       .scorer-shell {
-        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-        display: flex; flex-direction: column; overflow: hidden;
         /* Responsive scale tokens — all scorer sizes derive from these */
         --sf-score:     clamp(26px, 4.5dvh, 44px);
         --sf-score-wkt: clamp(18px, 3.2dvh, 32px);
@@ -1760,26 +1762,18 @@ function ScorerShellInner({
         --sf-row-pad:   clamp(5px,  0.85dvh,  9px);
         --sf-strip-val: clamp(12px, 1.9dvh,  17px);
       }
-      .scorer-info { flex-shrink: 0; max-width: 640px; margin: 0 auto; width: 100%; }
-      .scorer-mid { flex-shrink: 0; overflow: hidden; }
-      .scorer-primary { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 16px; padding-bottom: max(8px, env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; }
-      .scorer-batter-grid {
-        display: grid;
-        grid-template-columns: 1fr 38px 34px 28px 28px;
-        gap: 0 6px;
-        padding: var(--sf-row-pad) 16px;
-        border-bottom: 1px solid var(--border);
-      }
-      .scorer-batter-col { text-align: center; align-self: center; }
       .scorer-wicket-btn {
         width: 100%; padding: 0; border-radius: 10px;
         background: rgba(224,60,46,0.18); border: 1px solid var(--red);
         color: var(--red); font-family: var(--font-display); font-weight: 900;
         font-size: clamp(15px, 2.3dvh, 20px); cursor: pointer; letter-spacing: 0.08em; text-transform: uppercase;
         display: flex; align-items: center; justify-content: center; gap: 8px;
-        min-height: clamp(46px, 7dvh, 66px); touch-action: manipulation;
+        min-height: 44px; touch-action: manipulation; overflow: hidden; line-height: 1.1; text-align: center;
         box-shadow: 0 0 0 1px rgba(224,60,46,0.3), 0 4px 16px rgba(224,60,46,0.12);
-        margin-bottom: clamp(6px, 1dvh, 12px);
+      }
+      /* Upright the button is under half the screen width: size the label to fit it (it wraps on a free hit). */
+      @media (max-width: 639.98px), (max-aspect-ratio: 6/5) {
+        .scorer-wicket-btn { font-size: clamp(12px, min(2.3dvh, 4vw), 20px); letter-spacing: 0.04em; gap: 6px; padding: 0 6px; }
       }
       .scorer-wicket-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
       .scorer-block-btn {
@@ -1787,224 +1781,119 @@ function ScorerShellInner({
         font-size: 17px; margin-bottom: 8px;
       }
       .scorer-saving-badge {
-        text-align: center; padding: 4px 0 6px;
+        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none;
+        padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid rgba(59,130,246,0.3);
         font-size: 12px; color: var(--blue-mid); font-weight: 600; letter-spacing: 0.02em;
-      }
-      @media (max-width: 400px) {
-        .scorer-batter-grid { grid-template-columns: 1fr 34px 30px 26px 26px; gap: 0 4px; padding: 5px 10px; }
-      }
-      @media (max-height: 680px) {
-        .scorer-primary   { padding-top: 6px; }
-        .scorer-wicket-btn { min-height: 44px !important; }
       }
     `}</style>
     <div className="scorer-shell">
-      {/* Status banners */}
-      {statusBanners()}
-      {!online && (
-        <div style={{ background: 'rgba(224,60,46,0.15)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--red)', fontWeight: 600, letterSpacing: '0.03em' }}>
-          OFFLINE — balls are being saved locally
-        </div>
-      )}
-      {authWarning && (
-        <div style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
-          Session expired — please refresh and log in again
-        </div>
-      )}
-      {freeHit && (
-        <div style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.25), rgba(251,191,36,0.2))', borderBottom: '2px solid #f59e0b', padding: '6px 20px', textAlign: 'center', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 15, color: '#fbbf24', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-          ⚡ FREE HIT
-        </div>
-      )}
-
-
-      <div className="scorer-info">
-        <ScorerTopBar
-          runs={state.totalRuns}
-          wickets={state.wickets}
-          oversDisplay={state.oversDisplay}
-          runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
-          chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
-          backHref="/admin/matches"
-          onScorecard={() => setShowScorecard(true)}
-          onOptions={() => setMatchOptionsSheet('menu')}
-          optionsDisabled={!canWrite}
-          inningsNumber={innings.innings_number}
-          isDls={!!innings.is_dls}
-          lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
-        />
-
-        {/* Batters */}
-        <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 0, borderLeft: 'none', borderRight: 'none', overflow: 'hidden' }}>
-          <div className="scorer-batter-grid" style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border)' }}>
-            {['Batter', 'R', 'B', '4s', '6s'].map((h, i) => (
-              <span key={h} style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', textAlign: i > 0 ? 'center' : 'left' }}>{h}</span>
-            ))}
-          </div>
-          {Array.from(new Set([effectiveStrikerId, effectiveNonStrikerId].filter(Boolean))).map(id => {
-            const b = state.batterStats[id!]
-            const isStriker = id === effectiveStrikerId
-            const mp = matchPlayers.find(p => p.id === id)
-            return (
-              <div key={id} className="scorer-batter-grid" style={{
-                background: isStriker ? 'rgba(59,130,246,0.06)' : 'transparent',
-              }}>
-                <span style={{ fontWeight: 700, fontSize: 'var(--sf-body)', color: isStriker ? 'var(--lime)' : 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', minWidth: 0 }}>
-                  {isStriker && <span style={{ color: 'var(--lime)', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 'var(--sf-body)', flexShrink: 0 }}>*</span>}
-                  <span data-testid="batter-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{playerName(id!)}</span>
-                  {mp?.is_captain && <span style={{ fontSize: 'var(--sf-label)', color: 'var(--gold)', fontWeight: 700, flexShrink: 0 }}>(C)</span>}
-                  {mp?.is_keeper && <span style={{ fontSize: 'var(--sf-small)', color: 'var(--muted)', flexShrink: 0 }}>†</span>}
-                </span>
-                <span className="scorer-batter-col" style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'var(--sf-stat)', color: isStriker ? 'var(--lime)' : 'var(--text)' }}>
-                  {b?.runs ?? 0}
-                </span>
-                <span className="scorer-batter-col" style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.balls ?? 0}</span>
-                <span className="scorer-batter-col" style={{ color: 'var(--lime)', fontSize: 'var(--sf-body)', fontWeight: 700 }}>{b?.fours ?? 0}</span>
-                <span className="scorer-batter-col" style={{ color: 'var(--gold)', fontSize: 'var(--sf-body)', fontWeight: 700 }}>{b?.sixes ?? 0}</span>
-              </div>
-            )
-          })}
-        </div>
-
-        {/* Partnership & over info strip */}
-        {state.currentPartnership && (
-          <div style={{
-            display: 'flex', justifyContent: 'space-around', alignItems: 'center',
-            padding: 'var(--sf-row-pad) 16px', borderTop: '1px solid var(--border)',
-            background: 'rgba(255,255,255,0.015)',
-          }}>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Partnership</div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-strip-val)', fontWeight: 800, color: 'var(--text)' }}>
-                {state.currentPartnership.runs}
-                <span style={{ fontSize: 'var(--sf-small)', color: 'var(--muted)', fontWeight: 600 }}> ({state.currentPartnership.balls})</span>
-              </div>
+      <ScoringLayout
+        banners={<>
+          {statusBanners()}
+          {!online && (
+            <div style={{ background: 'rgba(224,60,46,0.15)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--red)', fontWeight: 600, letterSpacing: '0.03em' }}>
+              OFFLINE — balls are being saved locally
             </div>
-            <div style={{ width: 1, height: 24, background: 'var(--border)' }} />
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>This over</div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-strip-val)', fontWeight: 800, color: 'var(--text)' }}>
-                {state.currentOverBalls.reduce((s, b) => s + totalBallRuns(b), 0)}
-              </div>
+          )}
+          {authWarning && (
+            <div style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
+              Session expired — please refresh and log in again
             </div>
-            <div style={{ width: 1, height: 24, background: 'var(--border)' }} />
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Balls left</div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-strip-val)', fontWeight: 800, color: 'var(--text)' }}>
-                {6 - (state.currentOverLegalBalls ?? 0)}
-              </div>
+          )}
+          {freeHit && (
+            <div style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.25), rgba(251,191,36,0.2))', borderBottom: '2px solid #f59e0b', padding: '6px 20px', textAlign: 'center', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 15, color: '#fbbf24', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
+              ⚡ FREE HIT
             </div>
-          </div>
-        )}
-
-        {/* Bowler + This over — two-line layout to prevent name clipping */}
-        <div style={{ borderTop: '1px solid var(--border)' }}>
-          {/* Line 1: bowler name + stats */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--sf-row-pad) 16px calc(var(--sf-row-pad) / 2)', gap: 8 }}>
-            {effectiveBowlerId ? (() => {
-              const bs = state.bowlerStats[effectiveBowlerId]
-              const bowlerMp = matchPlayers.find(p => p.id === effectiveBowlerId)
-              return (
-                <>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 1 }}>Bowling</div>
-                    <div style={{ fontWeight: 700, fontSize: 'var(--sf-body)', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>
-                      <span data-testid="bowler-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{playerName(effectiveBowlerId)}</span>
-                      {bowlerMp?.is_captain && <span style={{ fontSize: 'var(--sf-label)', color: 'var(--gold)', fontWeight: 700, flexShrink: 0 }}>(C)</span>}
-                      {bowlerMp?.is_keeper && <span style={{ fontSize: 'var(--sf-small)', color: 'var(--muted)', flexShrink: 0 }}>†</span>}
-                    </div>
-                  </div>
-                  {bs && (
-                    <div style={{ textAlign: 'right', flexShrink: 0, fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--sf-body)', letterSpacing: '0.01em' }}>
-                      <span style={{ color: 'var(--text)' }}>{bs.overs}</span>
-                      <span style={{ color: 'var(--dim)' }}>–</span>
-                      <span style={{ color: bs.maidens > 0 ? 'var(--sky)' : 'var(--muted)' }}>{bs.maidens}</span>
-                      <span style={{ color: 'var(--dim)' }}>–</span>
-                      <span style={{ color: 'var(--text)' }}>{bs.runs}</span>
-                      <span style={{ color: 'var(--dim)' }}>–</span>
-                      <span style={{ color: bs.wickets > 0 ? 'var(--lime)' : 'var(--text)' }}>{bs.wickets}</span>
-                    </div>
-                  )}
-                </>
-              )
-            })() : (
-              <div style={{ color: 'var(--dim)', fontSize: 'var(--sf-small)' }}>Awaiting bowler</div>
+          )}
+          {error && (
+            <div style={{ margin: '4px 16px', background: 'rgba(224,60,46,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+              <span style={{ flex: 1, lineHeight: 1.5 }}>{error}</span>
+              <button onClick={() => setError(null)} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0, opacity: 0.7 }} aria-label="Dismiss error">×</button>
+            </div>
+          )}
+          {notice && (
+            <div style={{ margin: '4px 16px', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+              <span style={{ flex: 1, lineHeight: 1.5 }}>{notice}</span>
+              <button onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0 }} aria-label="Dismiss notice">×</button>
+            </div>
+          )}
+        </>}
+        top={
+          <ScorerTopBar
+            runs={state.totalRuns}
+            wickets={state.wickets}
+            oversDisplay={state.oversDisplay}
+            runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
+            chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
+            backHref="/admin/matches"
+            onScorecard={() => setShowScorecard(true)}
+            onOptions={() => setMatchOptionsSheet('menu')}
+            optionsDisabled={!canWrite}
+            inningsNumber={innings.innings_number}
+            isDls={!!innings.is_dls}
+            lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
+          />
+        }
+        match={
+          <MatchPanel
+            state={state}
+            playerName={playerName}
+            completedOvers={completedOvers}
+            onBallTap={setCorrectingBall}
+            detail="full"
+            strikerId={effectiveStrikerId}
+            nonStrikerId={effectiveNonStrikerId}
+            bowlerId={effectiveBowlerId}
+            matchPlayers={matchPlayers}
+            undo={!needsNewBatter && !needsNewBowler && !showEndInnings && (
+              <UndoButton variant="compact" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
             )}
-          </div>
-          {/* Line 2: this over dots */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 12px var(--sf-row-pad)' }}>
-            <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 4 }}>
-              This over{state.currentOverBalls.length > 0 && <span style={{ color: 'rgba(147,197,253,0.25)', textTransform: 'none', letterSpacing: 0 }}>·tap</span>}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <OverDots balls={state.currentOverBalls} onBallTap={setCorrectingBall} compact overNumber={(groupByOver(balls).at(-1)?.over ?? 0) + 1} />
-              {!needsNewBatter && !needsNewBowler && !showEndInnings && (
-                <UndoButton variant="compact" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Mid zone: errors */}
-      <div className="scorer-mid">
-        {error && (
-          <div style={{ margin: '0 16px 4px', background: 'rgba(224,60,46,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-            <span style={{ flex: 1, lineHeight: 1.5 }}>{error}</span>
-            <button onClick={() => setError(null)} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0, opacity: 0.7 }} aria-label="Dismiss error">×</button>
-          </div>
-        )}
-        {notice && (
-          <div style={{ margin: '0 16px 4px', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-            <span style={{ flex: 1, lineHeight: 1.5 }}>{notice}</span>
-            <button onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0 }} aria-label="Dismiss notice">×</button>
-          </div>
-        )}
-      </div>
-
-      {/* Pad: extras, runs + wicket, bottom row (5+, penalty, match options) */}
-      <div className="scorer-primary">
-        {submitting && <div className="scorer-saving-badge">Saving…</div>}
-        <ScoringPad
-          onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })}
-          onWicket={() => setShowWicketModal(true)}
-          onExtra={(type, extrasRuns, batRuns, noballRunsType) => submitBall({
-            extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns,
-            ...(type === 'no_ball' ? { noball_runs_type: noballRunsType ?? 'bat' } : {}),
-          })}
-          onPenalty={() => setShowPenaltyModal(true)}
-          onOptions={() => setMatchOptionsSheet('menu')}
-          disabled={submitting || !canWrite}
-          wicketDisabled={submitting || !canWrite}
-          wicketLabel={freeHit ? 'WICKET (RO only)' : 'WICKET'}
-          saving={submitting}
-          prompt={needsNewBatter ? (
-            <>
-              <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowNewBatter(true)}>
-                Wicket — Choose next batter →
-              </button>
-              {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
-            </>
-          ) : needsNewBowler ? (
-            <>
-              <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowChangeBowler(true)}>
-                Over complete — Choose bowler →
-              </button>
-              {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
-            </>
-          ) : showEndInnings ? (
-            <>
-              <button className="btn btn-primary" onClick={() => void handleEndInnings(inningsOver ? undefined : 'No batter available')} disabled={!!onlineOnlyReason || submitting}
-                title={onlineOnlyReason ?? undefined}
-                style={{ fontSize: 17, width: '100%', justifyContent: 'center', minHeight: 64 }}>
-                End Innings →
-              </button>
-              {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 6 }}>{onlineOnlyReason}</div>}
-              {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
-            </>
-          ) : undefined}
-        />
-      </div>
+          />
+        }
+        pad={<>
+          {submitting && <div className="scorer-saving-badge" role="status">Saving…</div>}
+          <ScoringPad
+            onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })}
+            onWicket={() => setShowWicketModal(true)}
+            onExtra={(type, extrasRuns, batRuns, noballRunsType) => submitBall({
+              extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns,
+              ...(type === 'no_ball' ? { noball_runs_type: noballRunsType ?? 'bat' } : {}),
+            })}
+            onPenalty={() => setShowPenaltyModal(true)}
+            onOptions={() => setMatchOptionsSheet('menu')}
+            optionsDisabled={!canWrite}
+            disabled={submitting || !canWrite}
+            wicketDisabled={submitting || !canWrite}
+            wicketLabel={freeHit ? 'WICKET (RO only)' : 'WICKET'}
+            saving={submitting}
+            prompt={needsNewBatter ? (
+              <>
+                <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowNewBatter(true)}>
+                  Wicket — Choose next batter →
+                </button>
+                {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
+              </>
+            ) : needsNewBowler ? (
+              <>
+                <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowChangeBowler(true)}>
+                  Over complete — Choose bowler →
+                </button>
+                {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
+              </>
+            ) : showEndInnings ? (
+              <>
+                <button className="btn btn-primary" onClick={() => void handleEndInnings(inningsOver ? undefined : 'No batter available')} disabled={!!onlineOnlyReason || submitting}
+                  title={onlineOnlyReason ?? undefined}
+                  style={{ fontSize: 17, width: '100%', justifyContent: 'center', minHeight: 64 }}>
+                  End Innings →
+                </button>
+                {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 6 }}>{onlineOnlyReason}</div>}
+                {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
+              </>
+            ) : undefined}
+          />
+        </>}
+      />
 
       {/* Match options bottom sheet */}
       {matchOptionsSheet !== null && (

@@ -39,4 +39,15 @@ describe('ScoringPad', () => {
     expect(screen.getByRole('button', { name: '⚙ Match options' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Penalty' })).toBeTruthy()
   })
+  it('with a prompt and recording off, 5+ and Penalty are disabled but Match options stays enabled', () => {
+    setup({ prompt: <button>Choose bowler</button>, disabled: true, wicketDisabled: true })
+    expect(screen.getByRole('button', { name: '5+' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Penalty' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '⚙ Match options' })).toBeEnabled()
+  })
+  it('Match options is disabled only by optionsDisabled (no write access)', () => {
+    setup({ optionsDisabled: true })
+    expect(screen.getByRole('button', { name: '⚙ Match options' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '5+' })).toBeEnabled()
+  })
 })

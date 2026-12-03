@@ -83,13 +83,13 @@ export default function RunButtons({ onRun, disabled, fill, wicket }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>
       {/* Top row: 0–3 (most common, equal width) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 48 } : {}) }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 44 } : {}) }}>
         {[0, 1, 2, 3].map(r => (
           <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} ack={ackFor(r)} />
         ))}
       </div>
       {/* Row 2: 4 and 6 (one column each), then the wicket slot across two. 5+ lives in the pad's bottom row. */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 48 } : {}) }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 44 } : {}) }}>
         {[4, 6].map(r => (
           <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} ack={ackFor(r)} />
         ))}
