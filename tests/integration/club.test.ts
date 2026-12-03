@@ -4,8 +4,8 @@ import { isDbError } from '@/lib/db/errors'
 import {
   getClubSettings, updateClubSettings, getEntitlements, hasFeature,
   listSeasons, createSeason, updateSeason,
-  listCompetitions, listGrounds, createGround, updateGround, deleteGround,
-  listOpponents, createOpponent, updateOpponent,
+  listCompetitions, createCompetition, updateCompetition, deleteCompetition, listGrounds, createGround, updateGround, deleteGround,
+  listOpponents, createOpponent, updateOpponent, deleteOpponent,
 } from '@/lib/db/club'
 
 describe('club', () => {
@@ -74,5 +74,34 @@ describe('club', () => {
   it('coach_cannot_create_ground', async () => {
     await expect(createGround(await signInAs('coach'), { name: 'nope' }))
       .rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
+  })
+
+  it('competition_crud_and_season_filter', async () => {
+    const admin = await signInAs('admin')
+    const coach = await signInAs('coach')
+    const tag = Date.now()
+    const s1 = await createSeason(admin, { name: `Filter A ${tag}`, start_date: '2098-01-01', end_date: '2098-12-31', is_active: false })
+    const s2 = await createSeason(admin, { name: `Filter B ${tag}`, start_date: '2097-01-01', end_date: '2097-12-31', is_active: false })
+    const c = await createCompetition(coach, { name: `Comp ${tag}`, season_id: s1.id })
+    expect((await listCompetitions(admin, { seasonId: s1.id })).map((x) => x.id)).toEqual([c.id])
+    expect(await listCompetitions(admin, { seasonId: s2.id })).toEqual([])
+    expect((await updateCompetition(coach, c.id, { name: `Comp2 ${tag}` })).name).toBe(`Comp2 ${tag}`)
+    await deleteCompetition(coach, c.id)
+    expect(await listCompetitions(admin, { seasonId: s1.id })).toEqual([])
+  })
+
+  it('deleting_referenced_reference_data_is_in_use', async () => {
+    const admin = await signInAs('admin')
+    const seeded = (await listCompetitions(admin))[0]
+    await expect(deleteCompetition(admin, seeded.id)).rejects.toSatisfy((e) => isDbError(e, 'IN_USE'))
+  })
+
+  it('opponent_delete_and_repeat_delete_refused', async () => {
+    const admin = await signInAs('admin')
+    const o = await createOpponent(admin, { canonical_name: `Del Opp ${Date.now()}` })
+    await deleteOpponent(admin, o.id)
+    expect((await listOpponents(admin)).find((x) => x.id === o.id)).toBeUndefined()
+    await expect(deleteOpponent(admin, o.id)).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
+    await expect(deleteGround(await signInAs('coach'), o.id)).rejects.toBeTruthy()
   })
 })
