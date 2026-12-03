@@ -44,3 +44,18 @@ export function computePartnerships(balls: BallEvent[], playerNameMap: Map<strin
 
   return ps
 }
+
+/**
+ * Compact name for a partnership chip: "Andrew Griesel" → "A Griesel". Only registered club players are
+ * abbreviated; opposition names are free text (they may be "Player 1", "Smith", a nickname) and are shown as
+ * given, as are names already shortened ("Jack S", "J Smith").
+ */
+export function partnershipName(full: string, isClubPlayer: boolean): string {
+  if (!isClubPlayer) return full
+  const parts = full.trim().split(/\s+/)
+  if (parts.length < 2) return full
+  const [first, ...rest] = parts
+  if (first.length <= 1 || first.endsWith('.')) return full
+  if (rest.some(p => p.length <= 1 || p.endsWith('.'))) return full
+  return `${first[0]} ${rest.join(' ')}`
+}

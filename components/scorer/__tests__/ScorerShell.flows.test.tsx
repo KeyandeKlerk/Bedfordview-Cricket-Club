@@ -49,7 +49,7 @@ function makeBall(seq: number, inningsId: string, overrides: Partial<BallEvent> 
   }
 }
 
-async function renderShell(balls: BallEvent[], innings: typeof INNINGS_1 = INNINGS_1) {
+async function renderShell(balls: BallEvent[], innings: React.ComponentProps<typeof ScorerShell>['innings'] = INNINGS_1) {
   await act(async () => {
     render(<ScorerShell match={MATCH} innings={innings} initialBalls={balls} allPlayers={PLAYERS} availablePlayers={[]} />)
   })
