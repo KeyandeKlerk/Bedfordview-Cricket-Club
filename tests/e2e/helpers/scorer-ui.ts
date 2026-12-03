@@ -11,7 +11,8 @@ export async function openScorer(page: Page, matchId: string): Promise<void> {
 
 /**
  * Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. `atStep` runs
- * once on each step's screen (filled in, before moving on), for specs that check every setup screen.
+ * once on each step's screen (filled in, before moving on): specs that check every setup screen, or change the
+ * free-hit rule on the toss step (`step === 'toss'`).
  */
 export async function setUpTwoASide(
   page: Page, home: [string, string], away: [string, string], bowler: string,
