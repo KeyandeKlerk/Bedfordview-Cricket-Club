@@ -8,6 +8,7 @@ import { getEntitlements } from '@/lib/db/club'
 import { getClubBranding } from '@/lib/club-branding'
 import { clubStatusFrom } from '@/lib/club-status'
 import ClubStatusBanner from '@/components/layout/ClubStatusBanner'
+import DemoBanner from '@/components/layout/DemoBanner'
 import { hexToRgb } from '@/lib/club-colour'
 
 // Every page renders per request: this layout reads the session (and the proxy sets a per-request CSP nonce).
@@ -83,6 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SessionProvider session={session} club={club} clubStatus={clubStatus}>
           <Nav club={club} />
           <ClubStatusBanner />
+          {process.env.DEPLOYMENT_KIND === 'demo' && <DemoBanner />}
           {children}
         </SessionProvider>
       </body>

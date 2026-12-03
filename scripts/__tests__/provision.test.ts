@@ -128,6 +128,16 @@ describe('apply (fake APIs)', () => {
     await expect(P.apply(club(), { http: vi.fn(), run: vi.fn(), env: {}, log: () => {} })).rejects.toThrow(/SUPABASE_ACCESS_TOKEN/)
   })
 
+  it('a demo club is flagged in the database and gets DEPLOYMENT_KIND=demo', async () => {
+    const { http, calls } = fakeApis()
+    const m = club({ demo: true })
+    const { results } = await P.apply(m, { http, run: async () => {}, env: ENV, sleep: async () => {}, log: () => {} })
+    expect(results.map((r: { id: string }) => r.id)).toContain('supabase.demo')
+    expect(calls.some((c) => (c.body as { query?: string })?.query === 'update public.club_entitlements set is_demo = true;')).toBe(true)
+    expect(P.vercelEnv(m, { url: '', anon: '', serviceRole: '' }).find((v: { key: string }) => v.key === 'DEPLOYMENT_KIND')?.value).toBe('demo')
+    expect(P.validateManifest(club({ demo: 'yes' }))).toContain('demo must be true/false')
+  })
+
   it('a dry run makes no calls', () => {
     const log = vi.fn()
     const steps = P.dryRun(club(), log)

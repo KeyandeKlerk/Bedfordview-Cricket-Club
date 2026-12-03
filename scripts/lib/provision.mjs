@@ -30,6 +30,7 @@ export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'jun
  * @property {{ organizationId: string, region: string }} supabase
  * @property {{ teamId?: string }} [vercel]
  * @property {string} [operatorContactEmail]
+ * @property {boolean} [demo] a demo deployment: is_demo flag + DEPLOYMENT_KIND=demo (nightly reset, P3-5)
  * @property {boolean} [cspReportOnly] send the CSP report-only (default true for a new club's first rollout)
  * @property {{ host: string, port: number, user: string, senderName: string, adminEmail: string }} [smtp]
  *   per-club email sender; the password comes from env SMTP_PASS_<SLUG> (never in the manifest)
@@ -53,6 +54,7 @@ export function validateManifest(m) {
   if (m.domain !== undefined) req(typeof m.domain === 'string' && DOMAIN.test(m.domain), 'domain must be a lowercase hostname')
   if (m.primaryColour !== undefined) req(/^#[0-9a-fA-F]{6}$/.test(m.primaryColour), 'primaryColour must be #rrggbb')
   if (m.operatorContactEmail !== undefined) req(EMAIL.test(m.operatorContactEmail), 'operatorContactEmail must be an email')
+  if (m.demo !== undefined) req(typeof m.demo === 'boolean', 'demo must be true/false')
   const ent = m.entitlements
   req(ent && typeof ent.plan === 'string' && ent.plan.length > 0, 'entitlements.plan is required')
   if (ent?.features) {
@@ -172,6 +174,7 @@ export function vercelEnv(m, keys) {
     { key: 'NEXT_PUBLIC_SITE_URL', value: siteUrl(m), type: 'plain', target: all },
   ]
   if (m.operatorContactEmail) vars.push({ key: 'NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL', value: m.operatorContactEmail, type: 'plain', target: all })
+  if (m.demo) vars.push({ key: 'DEPLOYMENT_KIND', value: 'demo', type: 'plain', target: all })
   if (m.cspReportOnly ?? true) vars.push({ key: 'CSP_REPORT_ONLY', value: '1', type: 'plain', target: all })
   return vars
 }
@@ -295,6 +298,16 @@ export function planSteps(m) {
         return 'applied'
       },
     },
+    ...(m.demo ? [{
+      id: 'supabase.demo',
+      describe: 'Flag the deployment as a demo (club_entitlements.is_demo): the nightly reset may wipe and re-seed it',
+      async apply(ctx) {
+        await ctx.http('POST', `${SUPABASE_API}/v1/projects/${ctx.state.ref}/database/query`, {
+          ...sb(ctx), body: { query: 'update public.club_entitlements set is_demo = true;' },
+        })
+        return 'flagged'
+      },
+    }] : []),
     {
       id: 'vercel.project',
       describe: `Vercel project "${name}" (Next.js, no git link: the fleet workflow deploys it)`,

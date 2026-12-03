@@ -127,14 +127,14 @@ isOneToOne: false
                   ]
                 },"club_entitlements": {
                   Row: {
-                    "billing_status": string,"features": NonNullable<Json>,"grace_ends_at": string | null,"id": boolean,"plan": string,"trial_ends_at": string | null,"updated_at": string
+                    "billing_status": string,"features": NonNullable<Json>,"grace_ends_at": string | null,"id": boolean,"is_demo": boolean,"plan": string,"trial_ends_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "billing_status"?: string,"features"?: NonNullable<Json>,"grace_ends_at"?: string | null,"id"?: boolean,"plan"?: string,"trial_ends_at"?: string | null,"updated_at"?: string
+                    "billing_status"?: string,"features"?: NonNullable<Json>,"grace_ends_at"?: string | null,"id"?: boolean,"is_demo"?: boolean,"plan"?: string,"trial_ends_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "billing_status"?: string,"features"?: NonNullable<Json>,"grace_ends_at"?: string | null,"id"?: boolean,"plan"?: string,"trial_ends_at"?: string | null,"updated_at"?: string
+                    "billing_status"?: string,"features"?: NonNullable<Json>,"grace_ends_at"?: string | null,"id"?: boolean,"is_demo"?: boolean,"plan"?: string,"trial_ends_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
