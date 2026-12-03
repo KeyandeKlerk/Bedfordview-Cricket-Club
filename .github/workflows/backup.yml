@@ -39,7 +39,7 @@ jobs:
             exit 0
           fi
           node scripts/backup.mjs --apply --out backups
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: club-backups-${{ github.run_id }}
