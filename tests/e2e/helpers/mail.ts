@@ -58,3 +58,24 @@ export async function latestMailText(to: string, subject: RegExp, timeout = 90_0
     .not.toBe('')
   return text
 }
+
+/** Waits for the newest mail to `to` whose subject matches and returns the first link to the app's `path`. */
+export async function latestAppLink(to: string, subject: RegExp, path: string): Promise<string> {
+  let link = ''
+  await expect
+    .poll(
+      async () => {
+        const { messages } = await api<{ messages: Summary[] }>(`/search?query=${encodeURIComponent(`to:"${to}"`)}`)
+        const hit = messages.find((m) => subject.test(m.Subject))
+        if (!hit) return ''
+        const msg = await api<{ HTML: string; Text: string }>(`/message/${hit.ID}`)
+        const re = new RegExp(`https?://[^\\s"'<>]+${path.replace(/[/?]/g, (c) => `\\${c}`)}[^\\s"'<>]*`)
+        const m = `${msg.HTML}\n${msg.Text}`.match(re)
+        link = m ? m[0].replace(/&amp;/g, '&') : ''
+        return link
+      },
+      { message: `email to ${to} (${subject}) linking to ${path}`, timeout: 30_000, intervals: [500, 1000, 2000] },
+    )
+    .not.toBe('')
+  return link
+}

@@ -29,6 +29,12 @@ describe('validateManifest', () => {
 })
 
 describe('derived config', () => {
+  it('auth config carries the invite template, which links to /auth/confirm with a token_hash', () => {
+    const cfg = P.authConfigFor(club()) as Record<string, unknown>
+    expect(cfg.mailer_subjects_invite).toBe('You have been invited')
+    expect(cfg.mailer_templates_invite_content).toContain('/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite')
+    expect(cfg.mailer_templates_invite_content).not.toContain('ConfirmationURL')
+  })
   it('auth config mirrors supabase/config.jsonc with the club site URL', () => {
     const cfg = P.authConfigFor(club())
     expect(cfg).toMatchObject({

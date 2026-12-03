@@ -146,6 +146,11 @@ export function authConfigFor(m, { configPath = path.join(ROOT, 'supabase/config
     mfa_totp_enroll_enabled: auth.mfa.totp.enroll_enabled,
     mfa_totp_verify_enabled: auth.mfa.totp.verify_enabled,
   }
+  // Email templates from config.jsonc (auth.email.template.<kind>): subject + HTML from content_path.
+  for (const [kind, t] of Object.entries(auth.email.template ?? {})) {
+    if (t.subject) cfg[`mailer_subjects_${kind}`] = t.subject
+    if (t.content_path) cfg[`mailer_templates_${kind}_content`] = readFileSync(path.join(path.dirname(configPath), '..', t.content_path), 'utf8')
+  }
   const smtp = smtpFor(m)
   if (smtp) {
     const pass = env[smtp.passEnv]
