@@ -1,0 +1,90 @@
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { getInitials } from '../_lib/players'
+import { PlayerSkeleton } from './PlayerSkeleton'
+import type { PlayersState } from '../_lib/usePlayersAdmin'
+
+export function PlayersList({ pa }: { pa: PlayersState }) {
+  const { readOnly, ro, tab, setTab, pendingCount, loading, hasMore, page, setPage, listError, actioning, setDeactivateTarget, search, setSearch, load, openNew, openEdit, activate, reject, visiblePlayers } = pa
+  return (
+      <div className="container" style={{ paddingTop: 24 }}>
+
+        <div className="ap-stats" role="tablist">
+          <button role="tab" aria-selected={tab === 'active'} className={`ap-toggle${tab === 'active' ? ' active' : ''}`} onClick={() => setTab('active')}>Active</button>
+          <button role="tab" aria-selected={tab === 'pending'} className={`ap-toggle${tab === 'pending' ? ' active' : ''}`} onClick={() => setTab('pending')}>
+            Pending approval{pendingCount > 0 ? ` (${pendingCount})` : ''}
+          </button>
+        </div>
+
+        <div className="ap-controls">
+          <div className="ap-search-wrap">
+            <span className="ap-search-icon">⌕</span>
+            <input
+              className="ap-search"
+              type="search"
+              placeholder="Search by name…"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {listError && <div role="alert" style={{ fontSize: 12, color: '#fca5a5', marginBottom: 12 }}>{listError}</div>}
+
+        {loading ? (
+          <>{[...Array(5)].map((_, i) => <PlayerSkeleton key={i} />)}</>
+        ) : visiblePlayers.length === 0 ? (
+          <div className="ap-empty">
+            {tab === 'pending' ? <>No players awaiting approval.</>
+              : search
+              ? <>No players match &ldquo;{search}&rdquo;.</>
+              : <><button onClick={openNew} {...ro} style={{ color: 'var(--blue-mid)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Add the first player →</button></>
+            }
+          </div>
+        ) : (
+          visiblePlayers.map(p => {
+            return (
+              <div key={p.id} data-testid="player-row" className={`ap-player-row${p.is_active ? '' : ' inactive'}`}>
+                <div className="ap-avatar">{getInitials(p)}</div>
+
+                <div className="ap-player-info">
+                  <div className="ap-player-name">
+                    {p.first_name} {p.last_name}
+                    {p.is_junior && <span className="ap-player-nick"> (junior)</span>}
+                  </div>
+                  <div className="ap-player-meta">
+                    {p.batting_style && <span>{p.batting_style}</span>}
+                    {p.batting_style && p.bowling_style && <span className="ap-player-meta-sep" />}
+                    {p.bowling_style && <span>{p.bowling_style}</span>}
+                    {!p.batting_style && !p.bowling_style && <span style={{ opacity: 0.45 }}>No style set</span>}
+                  </div>
+
+                </div>
+
+                <div className="ap-player-actions">
+                  {tab === 'pending' ? (
+                    <>
+                      <button className="btn btn-primary" style={{ fontSize: 12, padding: '5px 14px', minHeight: 30 }}
+                        disabled={readOnly || !!actioning} title={readOnly ? READ_ONLY_HINT : undefined} onClick={() => activate(p)}>
+                        {actioning === `activate:${p.id}` ? '…' : 'Activate'}
+                      </button>
+                      <button className="ap-row-btn danger" disabled={readOnly || !!actioning} title={readOnly ? READ_ONLY_HINT : undefined} onClick={() => reject(p)}>
+                        {actioning === `reject:${p.id}` ? '…' : 'Reject'}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="ap-row-btn" onClick={() => openEdit(p)} {...ro}>Edit</button>
+                      <button className="ap-row-btn danger" onClick={() => setDeactivateTarget(p)} {...ro}>Deactivate</button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )
+          })
+        )}
+        {hasMore && !loading && (
+          <button className="btn btn-ghost" style={{ marginTop: 16 }} onClick={() => { setPage(page + 1); load(tab, page + 1) }}>Load more</button>
+        )}
+      </div>
+  )
+}
