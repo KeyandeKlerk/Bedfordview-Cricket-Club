@@ -423,14 +423,14 @@ isOneToOne: false
                   ]
                 },"order_items": {
                   Row: {
-                    "id": string,"order_id": string,"product_id": string,"qty": number,"size": string | null,"unit_price_cents": number
+                    "id": string,"membership_tier": string | null,"order_id": string,"product_id": string,"qty": number,"size": string | null,"unit_price_cents": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"order_id": string,"product_id": string,"qty": number,"size"?: string | null,"unit_price_cents": number
+                    "id"?: string,"membership_tier"?: string | null,"order_id": string,"product_id": string,"qty": number,"size"?: string | null,"unit_price_cents": number
                   }
                   Update: {
-                    "id"?: string,"order_id"?: string,"product_id"?: string,"qty"?: number,"size"?: string | null,"unit_price_cents"?: number
+                    "id"?: string,"membership_tier"?: string | null,"order_id"?: string,"product_id"?: string,"qty"?: number,"size"?: string | null,"unit_price_cents"?: number
                   }
                   Relationships: [
                     {
@@ -742,7 +742,7 @@ isOneToOne: false
                   ]
                 },"batter_bowler_matchups": {
                   Row: {
-                    "balls": number | null,"batter_name": string | null,"batter_player_id": string | null,"boundaries": number | null,"bowler_name": string | null,"bowler_player_id": string | null,"dismissals": number | null,"runs": number | null,"strike_rate": number | null
+                    "balls": number | null,"batter_name": string | null,"batter_player_id": string | null,"boundaries": number | null,"bowler_name": string | null,"bowler_player_id": string | null,"dismissals": number | null,"opponent_id": string | null,"runs": number | null,"strike_rate": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -948,7 +948,7 @@ isOneToOne: false
                   ]
                 },"partnership_stats": {
                   Row: {
-                    "innings_id": string,"partnership_balls": number | null,"partnership_runs": number | null,"player1_id": string | null,"player1_name": string | null,"player2_id": string | null,"player2_name": string | null,"strike_rate": number | null
+                    "innings_id": string,"partnership_balls": number | null,"partnership_runs": number | null,"player1_id": string | null,"player1_name": string | null,"player2_id": string | null,"player2_name": string | null,"strike_rate": number | null,"wicket_number": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -992,17 +992,11 @@ isOneToOne: false
                   ]
                 },"player_reliability": {
                   Row: {
-                    "availability_rate": number | null,"available_count": number | null,"commitment_rate": number | null,"player_id": string,"player_name": string | null,"season_id": string,"tentative_count": number | null,"times_did_not_play": number | null,"times_selected": number | null,"times_withdrawn": number | null,"total_windows": number | null,"unavailable_count": number | null
+                    "availability_rate": number | null,"available_count": number | null,"commitment_rate": number | null,"player_id": string,"player_name": string | null,"season_id": string | null,"tentative_count": number | null,"times_did_not_play": number | null,"times_selected": number | null,"times_withdrawn": number | null,"total_windows": number | null,"unavailable_count": number | null
                   }
                   ComputedFields: never
                   Relationships: [
-                    {
-      foreignKeyName: "availability_windows_season_id_fkey"
-      columns: ["season_id"]
-isOneToOne: false
-      referencedRelation: "seasons"
-      referencedColumns: ["id"]
-    }
+                    
                   ]
                 },"public_match_players": {
                   Row: {
