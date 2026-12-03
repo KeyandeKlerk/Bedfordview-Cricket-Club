@@ -9,30 +9,41 @@ export async function openScorer(page: Page, matchId: string): Promise<void> {
   await page.goto(`/admin/matches/${matchId}/score`)
 }
 
-/** Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. */
-export async function setUpTwoASide(page: Page, home: [string, string], away: [string, string], bowler: string): Promise<void> {
+/**
+ * Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. `atStep` runs
+ * once on each step's screen (filled in, before moving on), for specs that check every setup screen.
+ */
+export async function setUpTwoASide(
+  page: Page, home: [string, string], away: [string, string], bowler: string,
+  atStep: (step: string) => Promise<void> = async () => {},
+): Promise<void> {
   for (const name of home) {
     await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
     await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
   }
+  await atStep('home XI')
   await page.getByRole('button', { name: 'Confirm Squad (2/2) →' }).click()
   await page.getByPlaceholder('Player 1').fill(away[0])
   await page.getByPlaceholder('Player 2').fill(away[1])
+  await atStep('opposition XI')
   await page.getByRole('button', { name: 'Confirm (2/2) →' }).click()
 
   const selects = page.locator('select')
   await expect(selects).toHaveCount(4) // captain + keeper per side
   for (let i = 0; i < 4; i++) await selects.nth(i).selectOption({ index: (i % 2) + 1 })
+  await atStep('captain and keeper')
   await page.getByRole('button', { name: 'Continue →' }).click()
 
   await page.getByRole('button', { name: 'LDCC (us)' }).click() // seeded club short name
   await page.getByRole('button', { name: 'bat', exact: true }).click()
+  await atStep('toss')
   await page.getByRole('button', { name: 'Continue →' }).click()
 
   for (const name of [...home, bowler]) {
     await page.getByText('Select player...').first().click()
     await page.getByText(name, { exact: true }).last().click()
   }
+  await atStep('openers')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
 }

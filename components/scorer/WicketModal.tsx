@@ -328,7 +328,7 @@ export default function WicketModal({
 
             <button
               onClick={onClose}
-              style={{ width: '100%', marginTop: 16, padding: '11px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14 }}
+              style={{ width: '100%', marginTop: 16, padding: '11px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14 }}
             >
               Cancel
             </button>

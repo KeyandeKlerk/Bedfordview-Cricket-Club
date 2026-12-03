@@ -6,6 +6,7 @@ import PitchMapPicker from './PitchMapPicker'
 import ShotTypePicker from './ShotTypePicker'
 import BowlingTypePicker from './BowlingTypePicker'
 import QualityPicker from './QualityPicker'
+import DialogFrame from '@/components/ui/DialogFrame'
 
 const BOWLING_TYPE_LABELS: Record<BowlingType, string> = {
   right_arm_fast: 'Right arm fast',
@@ -77,8 +78,8 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
         onClick={() => onSkip(handedness)}
       />
 
-      {/* Bottom sheet */}
-      <div style={{
+      {/* Bottom sheet (Escape = Skip) */}
+      <DialogFrame label="Annotate ball" onClose={() => onSkip(handedness)} style={{
         position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 1101,
         background: 'var(--panel)', borderTop: '1px solid var(--border)',
         borderRadius: '16px 16px 0 0',
@@ -89,7 +90,7 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
         {/* Header */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 20px', borderBottom: '1px solid var(--border)',
+          padding: '6px 20px', borderBottom: '1px solid var(--border)',
           position: 'sticky', top: 0, background: 'var(--panel)', zIndex: 1,
         }}>
           <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, letterSpacing: '0.04em' }}>
@@ -104,7 +105,7 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
                   type="button"
                   onClick={() => setHandedness(h)}
                   style={{
-                    padding: '4px 10px', fontSize: 12, cursor: 'pointer', border: 'none',
+                    padding: '4px 10px', minWidth: 44, minHeight: 44, fontSize: 12, cursor: 'pointer', border: 'none',
                     background: handedness === h ? 'var(--highlight)' : 'transparent',
                     color: handedness === h ? '#000' : 'var(--muted)',
                     fontWeight: handedness === h ? 600 : 400,
@@ -119,7 +120,7 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
               onClick={() => onSkip(handedness)}
               style={{
                 background: 'none', border: 'none', color: 'var(--muted)',
-                fontSize: 14, cursor: 'pointer', padding: '4px 8px',
+                fontSize: 14, cursor: 'pointer', padding: '4px 8px', minHeight: 44, whiteSpace: 'nowrap',
               }}
             >
               Skip →
@@ -127,8 +128,8 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
           </div>
         </div>
 
-        {/* Content — flex column, no scroll needed on normal phones */}
-        <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
+        {/* Content — scrolls inside the sheet on short screens so the header and footer stay on screen */}
+        <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14, flex: 1, minHeight: 0, overflowY: 'auto' }}>
           {/* Row: Wagon wheel + Pitch map — both pinned to 160px height */}
           <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
             <div>
@@ -171,7 +172,7 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
                 onClick={() => setChangingBowlingType(true)}
                 style={{
                   background: 'none', border: '1px solid var(--border)', borderRadius: 6,
-                  color: 'var(--muted)', fontSize: 12, cursor: 'pointer', padding: '5px 12px',
+                  color: 'var(--muted)', fontSize: 12, cursor: 'pointer', padding: '5px 12px', minHeight: 44,
                   flexShrink: 0,
                 }}
               >
@@ -180,7 +181,8 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          {/* Side by side when there is room for 44px options, stacked on the narrowest phones */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
             <QualityPicker
               label="Execution"
               options={['excellent', 'good', 'poor']}
@@ -216,7 +218,7 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
             {saving ? 'Saving…' : 'Save Annotation'}
           </button>
         </div>
-      </div>
+      </DialogFrame>
     </>
   )
 }

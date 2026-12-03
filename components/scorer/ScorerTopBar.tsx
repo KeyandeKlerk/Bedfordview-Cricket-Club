@@ -30,7 +30,7 @@ export default function ScorerTopBar({
 }: Props) {
   return (
     <div data-testid="score-header" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 'var(--sf-row-pad) 16px' }}>
-      <Link href={backHref} aria-label="Back to matches" style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-stat)', lineHeight: 1, flexShrink: 0, minHeight: 44, minWidth: 28, display: 'inline-flex', alignItems: 'center' }}>←</Link>
+      <Link href={backHref} aria-label="Back to matches" style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-stat)', lineHeight: 1, flexShrink: 0, minHeight: 44, minWidth: 44, marginLeft: -10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>←</Link>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-score)', fontWeight: 900, lineHeight: 1, flexShrink: 0 }}>

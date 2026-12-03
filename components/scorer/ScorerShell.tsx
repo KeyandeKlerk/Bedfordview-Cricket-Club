@@ -195,18 +195,18 @@ function annotationPatch(a: BallAnnotation): BallPatch {
 function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '12px 20px', borderBottom: '1px solid var(--border)',
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+      padding: '0 20px', borderBottom: '1px solid var(--border)',
       background: 'rgba(5,12,26,0.95)',
     }}>
       <Link href="/admin/matches" style={{
         color: 'var(--muted)', fontSize: 13, textDecoration: 'none',
-        display: 'flex', alignItems: 'center', gap: 6,
+        display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, whiteSpace: 'nowrap', flexShrink: 0,
       }}>
         ← Matches
       </Link>
       <div style={{
-        fontSize: 10, color: 'var(--dim)', letterSpacing: '0.14em',
+        fontSize: 10, color: 'var(--dim)', letterSpacing: '0.14em', textAlign: 'right', minWidth: 0,
         fontFamily: 'var(--font-display)', fontWeight: 700,
       }}>
         STEP {step} / 5 — {title.toUpperCase()}
@@ -801,11 +801,11 @@ function ScorerShellInner({
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
           {lock.status !== 'error' && handoverOffered && (
-            <button className="btn btn-primary" style={{ fontSize: 13, minHeight: 36 }} onClick={() => void acceptHandoverClick()}>
+            <button className="btn btn-primary" style={{ fontSize: 13, minHeight: 44 }} onClick={() => void acceptHandoverClick()}>
               Accept handover
             </button>
           )}
-          <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36 }} onClick={() => void retryLock()}>
+          <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 44 }} onClick={() => void retryLock()}>
             Try again
           </button>
         </div>
@@ -837,13 +837,13 @@ function ScorerShellInner({
               })
               if (ok) void discardUnsynced()
             }}
-            style={{ marginLeft: 10, background: 'none', border: '1px solid var(--red)', borderRadius: 6, color: 'var(--red)', fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}
+            style={{ marginLeft: 10, background: 'none', border: '1px solid var(--red)', borderRadius: 6, color: 'var(--red)', fontSize: 12, padding: '2px 8px', minHeight: 44, cursor: 'pointer' }}
           >
             Discard unsynced balls
           </button>
         )}
         {!attention && online && canWrite && (
-          <button onClick={() => flush()} style={{ marginLeft: 10, background: 'none', border: '1px solid var(--gold)', borderRadius: 6, color: 'var(--gold)', fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}>
+          <button onClick={() => flush()} style={{ marginLeft: 10, background: 'none', border: '1px solid var(--gold)', borderRadius: 6, color: 'var(--gold)', fontSize: 12, padding: '2px 8px', minHeight: 44, cursor: 'pointer' }}>
             Sync now
           </button>
         )}
@@ -852,11 +852,11 @@ function ScorerShellInner({
             <div style={{ marginBottom: 6 }}>{attention.message}</div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
               {attention.canRetry && (
-                <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36 }} disabled={!canWrite || !online} onClick={() => void refreshAndRetry()}>
+                <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 44 }} disabled={!canWrite || !online} onClick={() => void refreshAndRetry()}>
                   Refresh &amp; retry
                 </button>
               )}
-              <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 36, color: 'var(--red)' }} onClick={() => void discardUnsynced()}>
+              <button className="btn btn-ghost" style={{ fontSize: 13, minHeight: 44, color: 'var(--red)' }} onClick={() => void discardUnsynced()}>
                 Discard unsynced balls
               </button>
             </div>
@@ -1252,7 +1252,7 @@ function ScorerShellInner({
     return (
       <div style={{ textAlign: 'center', padding: '48px 24px' }}>
         {statusBanners()}
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 48, fontWeight: 900, color: 'var(--lime)', marginBottom: 16 }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px, 10vw, 48px)', fontWeight: 900, color: 'var(--lime)', marginBottom: 16 }}>
           {abandoned ? 'Match Abandoned' : 'Match Complete'}
         </div>
         {matchResultText && (
@@ -1941,12 +1941,12 @@ function ScorerShellInner({
               <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                   <div style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Match Options</div>
-                  <button onClick={() => setMatchOptionsSheet(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', padding: '2px 6px', lineHeight: 1 }}>×</button>
+                  <button aria-label="Close match options" onClick={() => setMatchOptionsSheet(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', minWidth: 44, minHeight: 44, flexShrink: 0, lineHeight: 1 }}>×</button>
                 </div>
 
                 <button
                   onClick={() => { setEndEarlyReason(''); setEndEarlyOtherText(''); setMatchOptionsSheet('end_innings') }}
-                  style={{ width: '100%', padding: '11px 12px', marginBottom: 10, borderRadius: 9, background: 'rgba(251,146,60,0.1)', border: '1px solid rgba(251,146,60,0.45)', color: '#fb923c', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
+                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgba(251,146,60,0.1)', border: '1px solid rgba(251,146,60,0.45)', color: '#fb923c', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
                 >
                   End innings early →
                 </button>
@@ -2012,7 +2012,7 @@ function ScorerShellInner({
                 <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Reason</div>
                 {(['Rain / bad light', 'Opposition conceded', 'Overs reduced (D/L)', 'Other'] as const).map(r => (
                   <button key={r} onClick={() => setEndEarlyReason(r)}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 10px', marginBottom: 5, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 500, background: endEarlyReason === r ? 'rgba(251,146,60,0.15)' : 'var(--surface)', border: endEarlyReason === r ? '1px solid rgba(251,146,60,0.55)' : '1px solid var(--border)', color: endEarlyReason === r ? '#fb923c' : 'var(--text)' }}>
+                    style={{ display: 'block', width: '100%', minHeight: 44, textAlign: 'left', padding: '9px 10px', marginBottom: 5, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 500, background: endEarlyReason === r ? 'rgba(251,146,60,0.15)' : 'var(--surface)', border: endEarlyReason === r ? '1px solid rgba(251,146,60,0.55)' : '1px solid var(--border)', color: endEarlyReason === r ? '#fb923c' : 'var(--text)' }}>
                     {r}
                   </button>
                 ))}
@@ -2046,7 +2046,7 @@ function ScorerShellInner({
       {/* DLS revision dialog */}
       {showReviseDlsDialog && innings && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <DialogFrame label="Revise target" onClose={() => setShowReviseDlsDialog(false)} style={{ maxWidth: 360, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
+          <DialogFrame label="Revise target" onClose={() => setShowReviseDlsDialog(false)} style={{ maxWidth: 360, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>Revise target — rain</div>
             <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>
               Team 1 scored <strong style={{ color: 'var(--text)' }}>{team1Score}</strong> from <strong style={{ color: 'var(--text)' }}>{team1OversAllocated}</strong> overs.
@@ -2082,7 +2082,7 @@ function ScorerShellInner({
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setShowReviseDlsDialog(false)}
-                style={{ flex: 1, padding: '10px', minHeight: 40, borderRadius: 7, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                style={{ flex: 1, padding: '10px', minHeight: 44, borderRadius: 7, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                 Cancel
               </button>
               <button disabled={!!onlineOnlyReason} title={onlineOnlyReason ?? undefined} onClick={async () => {
@@ -2096,7 +2096,7 @@ function ScorerShellInner({
                 setManualTarget('')
                 setShowReviseDlsDialog(false)
               }}
-                style={{ flex: 2, padding: '10px', minHeight: 40, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.45)', color: 'var(--sky)' }}>
+                style={{ flex: 2, padding: '10px', minHeight: 44, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.45)', color: 'var(--sky)' }}>
                 Apply new target
               </button>
             </div>
@@ -2107,7 +2107,7 @@ function ScorerShellInner({
       {/* Declare confirmation modal */}
       {showDeclareConfirm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <DialogFrame label="Declare innings" onClose={() => setShowDeclareConfirm(false)} style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28, textAlign: 'center' }}>
+          <DialogFrame label="Declare innings" onClose={() => setShowDeclareConfirm(false)} style={{ maxWidth: 400, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28, textAlign: 'center' }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--text)', marginBottom: 8 }}>Declare Innings?</h2>
             <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
               Current score: {state.totalRuns}/{state.wickets} ({state.oversDisplay} overs).<br />
@@ -2116,7 +2116,7 @@ function ScorerShellInner({
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 onClick={() => setShowDeclareConfirm(false)}
-                style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+                style={{ flex: 1, padding: '12px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
               >
                 Cancel
               </button>
@@ -2124,7 +2124,7 @@ function ScorerShellInner({
                 onClick={() => void handleDeclare()}
                 disabled={!!onlineOnlyReason}
                 title={onlineOnlyReason ?? undefined}
-                style={{ flex: 2, padding: '12px', borderRadius: 8, background: 'rgba(59,130,246,0.15)', border: '1px solid #3b82f6', color: '#3b82f6', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: 'rgba(59,130,246,0.15)', border: '1px solid #3b82f6', color: '#3b82f6', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
               >
                 Declare
               </button>
@@ -2136,7 +2136,7 @@ function ScorerShellInner({
       {/* Abandon match modal */}
       {showAbandonFlow && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <DialogFrame label="Abandon match" onClose={() => setShowAbandonFlow(false)} style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid rgba(224,60,46,0.4)', borderRadius: 16, padding: 28 }}>
+          <DialogFrame label="Abandon match" onClose={() => setShowAbandonFlow(false)} style={{ maxWidth: 400, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid rgba(224,60,46,0.4)', borderRadius: 16, padding: 28 }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--red)', marginBottom: 16 }}>Abandon Match?</h2>
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Reason</div>
@@ -2146,7 +2146,7 @@ function ScorerShellInner({
                     key={reason}
                     onClick={() => setAbandonReason(reason)}
                     style={{
-                      padding: '10px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 14, textAlign: 'left',
+                      padding: '10px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 14, textAlign: 'left',
                       background: abandonReason === reason ? 'rgba(224,60,46,0.12)' : 'var(--surface)',
                       border: abandonReason === reason ? '1px solid var(--red)' : '1px solid var(--border)',
                       color: abandonReason === reason ? 'var(--red)' : 'var(--text)',
@@ -2160,14 +2160,14 @@ function ScorerShellInner({
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 onClick={() => { setShowAbandonFlow(false); setAbandonReason('') }}
-                style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+                style={{ flex: 1, padding: '12px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
               >
                 Cancel
               </button>
               <button
                 onClick={() => void handleAbandon()}
                 disabled={!abandonReason || !online}
-                style={{ flex: 2, padding: '12px', borderRadius: 8, background: abandonReason ? 'rgba(224,60,46,0.15)' : 'transparent', border: '1px solid var(--red)', color: 'var(--red)', cursor: abandonReason ? 'pointer' : 'not-allowed', fontSize: 14, fontWeight: 700, opacity: abandonReason ? 1 : 0.4 }}
+                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: abandonReason ? 'rgba(224,60,46,0.15)' : 'transparent', border: '1px solid var(--red)', color: 'var(--red)', cursor: abandonReason ? 'pointer' : 'not-allowed', fontSize: 14, fontWeight: 700, opacity: abandonReason ? 1 : 0.4 }}
               >
                 Confirm Abandon
               </button>
@@ -2178,7 +2178,7 @@ function ScorerShellInner({
 
       {showEditFormat && innings && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <DialogFrame label="Edit match overs" onClose={() => setShowEditFormat(false)} style={{ maxWidth: 380, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28 }}>
+          <DialogFrame label="Edit match overs" onClose={() => setShowEditFormat(false)} style={{ maxWidth: 380, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28 }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--text)', marginBottom: 8 }}>Edit match overs</h2>
             <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.6, marginBottom: 20 }}>
               Currently set to <strong style={{ color: 'var(--text)' }}>{oversPerInnings} overs</strong>.
@@ -2197,7 +2197,7 @@ function ScorerShellInner({
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 onClick={() => setShowEditFormat(false)}
-                style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+                style={{ flex: 1, padding: '12px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
               >
                 Cancel
               </button>
@@ -2213,7 +2213,7 @@ function ScorerShellInner({
                   setInnings(prev => prev ? { ...prev, total_overs_override: v } : prev)
                   setShowEditFormat(false)
                 }}
-                style={{ flex: 2, padding: '12px', borderRadius: 8, background: 'rgba(56,189,248,0.15)', border: '1px solid var(--sky)', color: 'var(--sky)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: 'rgba(56,189,248,0.15)', border: '1px solid var(--sky)', color: 'var(--sky)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
               >
                 Update overs
               </button>
@@ -2382,7 +2382,7 @@ function ScorerShellInner({
           <DialogFrame
             label={innings.innings_number >= 2 ? 'Match over' : 'Innings over'}
             onClose={() => setEndInningsBallId(null)}
-            style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 32, textAlign: 'center' }}
+            style={{ maxWidth: 400, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 32, textAlign: 'center' }}
           >
             <div style={{ fontSize: 40, marginBottom: 12 }} aria-hidden="true">🏏</div>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22, color: 'var(--text)', marginBottom: 8 }}>
@@ -2411,7 +2411,7 @@ function ScorerShellInner({
               {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{onlineOnlyReason}</div>}
               <button
                 className="btn"
-                style={{ width: '100%', justifyContent: 'center', fontSize: 14, padding: '11px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)' }}
+                style={{ width: '100%', justifyContent: 'center', fontSize: 14, padding: '11px', minHeight: 44, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)' }}
                 disabled={!!onlineOnlyReason}
                 onClick={async () => {
                   const ballId = endInningsBallId
@@ -2424,7 +2424,7 @@ function ScorerShellInner({
               {/* Never trap the scorer (e.g. offline or balls to sync): close it; "End Innings →" stays on the pad. */}
               <button
                 className="btn"
-                style={{ width: '100%', justifyContent: 'center', fontSize: 14, padding: '11px', background: 'transparent', border: 'none', color: 'var(--muted)' }}
+                style={{ width: '100%', justifyContent: 'center', fontSize: 14, padding: '11px', minHeight: 44, background: 'transparent', border: 'none', color: 'var(--muted)' }}
                 onClick={() => setEndInningsBallId(null)}
               >
                 Not yet
