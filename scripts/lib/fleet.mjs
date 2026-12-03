@@ -55,7 +55,7 @@ export function planFleet(clubs, { actions, secrets = {}, requireSecrets = false
       return v ?? `<${k}>`
     }
     if (actions.includes('migrate')) {
-      out.push({ club: c.slug, stage: c.rollout, label: 'migrate', cmd: 'supabase', args: ['db', 'push', '--db-url', need(`SUPABASE_DB_URL_${sfx}`)], env: {} })
+      out.push({ club: c.slug, stage: c.rollout, label: 'migrate', cmd: 'supabase', args: ['db', 'push', '--yes', '--db-url', need(`SUPABASE_DB_URL_${sfx}`)], env: {} })
     }
     if (actions.includes('deploy')) {
       const token = need('VERCEL_TOKEN')

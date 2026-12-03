@@ -295,7 +295,8 @@ export function planSteps(m) {
       async apply(ctx) {
         const env = { SUPABASE_ACCESS_TOKEN: ctx.env.SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD: ctx.state.dbPassword }
         await ctx.run('supabase', ['link', '--project-ref', ctx.state.ref], { env })
-        await ctx.run('supabase', ['db', 'push', '--linked'], { env })
+        // --yes: the CLI refuses hosted changes from a non-interactive run without it; PROVISION_CONFIRM is the consent.
+        await ctx.run('supabase', ['db', 'push', '--remote', '--yes'], { env })
         return 'pushed'
       },
     },

@@ -126,7 +126,7 @@ describe('apply (fake APIs)', () => {
       'vercel.project:created', 'vercel.env:upserted', 'vercel.domain:exists',
     ])
     expect(state).toEqual({ ref: 'ref123', vercelProjectId: 'prj_1', adminUserId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' })
-    expect(run).toHaveBeenCalledWith('supabase', ['db', 'push', '--linked'], expect.objectContaining({ env: expect.objectContaining({ SUPABASE_DB_PASSWORD: expect.any(String) }) }))
+    expect(run).toHaveBeenCalledWith('supabase', ['db', 'push', '--remote', '--yes'], expect.objectContaining({ env: expect.objectContaining({ SUPABASE_DB_PASSWORD: expect.any(String) }) }))
     const boot = calls.find((c) => c.url.endsWith('/database/query'))!.body as { query: string }
     expect(boot.query).toContain("'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid")
     expect(logs.join('\n')).not.toMatch(/service-key|anon-key/)
