@@ -172,6 +172,15 @@ describe('apply (fake APIs)', () => {
     expect(logs.join('\n')).not.toContain('re_secret_123')
   })
 
+  it('--until stops after the named step (an empty project for a restore)', async () => {
+    const { http } = fakeApis()
+    const run = vi.fn(async () => {})
+    const { results } = await P.apply(club(), { http, run, env: ENV, sleep: async () => {}, log: () => {}, until: 'supabase.auth' })
+    expect(results.map((r: { id: string }) => r.id)).toEqual(['supabase.project', 'supabase.healthy', 'supabase.keys', 'supabase.auth'])
+    expect(run).not.toHaveBeenCalled()
+    await expect(P.apply(club(), { http, run, env: ENV, sleep: async () => {}, log: () => {}, until: 'nope' })).rejects.toThrow(/unknown step/)
+  })
+
   it('a dry run makes no calls', () => {
     const log = vi.fn()
     const steps = P.dryRun(club(), log)

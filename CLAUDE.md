@@ -16,6 +16,7 @@ npm run start             # Serve the production build
 npm run lint              # ESLint (0 errors expected; CI gate)
 npx tsc --noEmit          # Typecheck (CI gate)
 npm run check:bundle      # After a build: fail if service-role code/keys reached .next/static (CI gate)
+node scripts/backup.mjs   # Nightly per-club encrypted backups (dry run; --apply in CI); restore: scripts/restore-club.mjs + docs/RESTORE_RUNBOOK.md
 ```
 
 ### Test tiers

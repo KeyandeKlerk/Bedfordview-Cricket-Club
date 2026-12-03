@@ -21,3 +21,6 @@ tests/e2e/.auth/
 
 # Superpowers scratch state
 .superpowers/
+
+# Local backup output (scripts/backup.mjs); encrypted archives belong in operator storage, not git
+/backups/

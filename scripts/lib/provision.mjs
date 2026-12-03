@@ -401,12 +401,16 @@ export async function apply(m, deps) {
   for (const need of ['SUPABASE_ACCESS_TOKEN', 'VERCEL_TOKEN']) {
     if (!ctx.env[need]) throw new Error(`env ${need} is required for --apply`)
   }
+  const steps = planSteps(m)
+  if (deps.until && !steps.some((s) => s.id === deps.until)) throw new Error(`--until: unknown step ${deps.until}`)
   const results = []
-  for (const step of planSteps(m)) {
+  for (const step of steps) {
     ctx.log(`→ ${step.id}`)
     const outcome = await step.apply(ctx)
     results.push({ id: step.id, outcome })
     ctx.log(`  ${outcome}`)
+    // A restore (docs/RESTORE_RUNBOOK.md) stops after supabase.auth: the backup brings the schema and data.
+    if (step.id === deps.until) break
   }
   return { results, state: { ref: ctx.state.ref, vercelProjectId: ctx.state.vercelProjectId, adminUserId: ctx.state.adminUserId } }
 }

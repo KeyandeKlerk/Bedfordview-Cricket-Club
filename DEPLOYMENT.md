@@ -76,7 +76,13 @@ A demo is a club manifest with `"demo": true`. Provisioning additionally sets `c
 (`DEPLOYMENT_KIND=demo DEMO_DB_URL=… node scripts/reset-demo.mjs --apply`; needs `psql`). Walkthrough:
 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
-## 4. Manual provisioning (fallback)
+## 4. Backups and restore
+
+Nightly encrypted logical backups of every club run in `.github/workflows/backup.yml` (secrets in the `fleet`
+environment: `SUPABASE_DB_URL_<SLUG>` and the operator's age public key `BACKUP_AGE_RECIPIENT`); also turn on PITR
+per club project. Restores: [docs/RESTORE_RUNBOOK.md](docs/RESTORE_RUNBOOK.md).
+
+## 5. Manual provisioning (fallback)
 
 1. **Project** — create it in the Supabase dashboard; note the ref, URL, anon and service-role keys.
 2. **Migrations** — `supabase link --project-ref <ref>` then `supabase db push` (never the SQL Editor).
