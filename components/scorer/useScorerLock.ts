@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isDbError, toDbError } from '@/lib/db/errors'
 import { watchDuplicateTab } from './tabGuard'
 import {
-  acceptHandover as acceptHandoverRpc, acquireLock, getScorerSessionId, getScoringStatus, releaseLock, renewLock,
+  acceptHandover as acceptHandoverRpc, acquireLock, getScorerSessionId, getScoringStatus, releaseLock, releaseLockOnUnload, renewLock,
 } from '@/lib/db/scoring'
 import type { Db } from '@/lib/db/types'
 
@@ -14,7 +14,11 @@ export type LockStatus =
   | 'held_by_other'  // LOCK_HELD on mount
   | 'lost'           // NOT_LOCK_HOLDER on a write or renew
   | 'error'
-export type LockState = { status: LockStatus; holder: string | null; message?: string }
+/** `self`: the holder is this user's own other tab or device (LOCK_HELD with SELF_HELD), not another scorer. */
+export type LockState = { status: LockStatus; holder: string | null; message?: string; self?: boolean }
+
+/** acquire_scoring_lock's LOCK_HELD detail when the caller's own other session holds the lock. */
+export const SELF_HELD = 'Scoring is in progress in your other tab or device.'
 
 export const RENEW_MS = 30_000
 
@@ -61,6 +65,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
 
   const lockHeldBy = useCallback((detail: string | undefined, status: 'held_by_other' | 'lost') => {
     heldRef.current = false
+    if (detail === SELF_HELD) { setState({ status, holder: null, self: true }); return }
     const named = detail?.match(/ by (.+)\.$/)?.[1] ?? null
     setState({ status, holder: named })
     if (!named) void holderName().then((holder) => setState((s) => (s.status === status ? { ...s, holder } : s)))
@@ -202,14 +207,20 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
       })
     }, RENEW_MS)
 
-    // Best effort: the browser may cancel this request while the page unloads. The fallback is the server's 2-minute
-    // lock expiry (and the reaper), and a re-opened tab keeps its sessionStorage session id, so its acquire takes
-    // the same session's lock back immediately.
-    const release = () => {
+    // The access token for the unload release, kept current (INITIAL_SESSION fires on subscribe, then refreshes).
+    let accessToken: string | null = null
+    const { data: authSub } = db.auth.onAuthStateChange((_event, session) => { accessToken = session?.access_token ?? null })
+
+    // On pagehide the release goes out as a keepalive request the browser still sends while the page unloads (a
+    // supabase-js call would be cancelled, leaving the lock held for 2 minutes). The fallback is the server's
+    // 2-minute lock expiry (and the reaper), and a re-opened tab keeps its sessionStorage session id, so its acquire
+    // takes the same session's lock back immediately.
+    const release = (e?: Event) => {
       if (!heldRef.current) return
       heldRef.current = false
       const sid = sessionId()
-      void serial(() => releaseLock(db, matchId, sid)).catch(() => undefined)
+      if (e?.type === 'pagehide' && accessToken) releaseLockOnUnload(matchId, sid, accessToken)
+      else void serial(() => releaseLock(db, matchId, sid)).catch(() => undefined)
     }
     const onPageShow = (e: PageTransitionEvent) => {
       if (e.persisted && !cancelled) void acquire(() => cancelled)
@@ -228,6 +239,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
       cancelled = true
       mounted.set(matchId, (mounted.get(matchId) ?? 1) - 1)
       clearInterval(timer)
+      authSub.subscription.unsubscribe()
       stopGuard()
       window.removeEventListener('pagehide', release)
       window.removeEventListener('pageshow', onPageShow)

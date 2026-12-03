@@ -692,7 +692,9 @@ function ScorerShellInner({
     ) : (lock.status === 'held_by_other' || lock.status === 'lost' || lock.status === 'error') ? (
       <div data-testid="lock-banner" style={{ background: 'rgba(224,60,46,0.12)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
         <div style={{ fontWeight: 700, marginBottom: 6 }}>
-          {lock.status === 'held_by_other'
+          {lock.self
+            ? 'You are scoring this match in another tab or on another device. You are viewing it read-only here.'
+            : lock.status === 'held_by_other'
             ? `${lock.holder ?? 'Another scorer'} is scoring this match. You are viewing it read-only.`
             : lock.status === 'lost'
             ? `${userMessage('NOT_LOCK_HOLDER')}${lock.holder ? ` Now scoring: ${lock.holder}.` : ''}`
@@ -708,7 +710,12 @@ function ScorerShellInner({
             Try again
           </button>
         </div>
-        {lock.status !== 'error' && !handoverOffered && (
+        {lock.status !== 'error' && !handoverOffered && lock.self && (
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
+            Carry on there, or close it and Try again. A tab that closed without signing off frees the match within 2 minutes.
+          </div>
+        )}
+        {lock.status !== 'error' && !handoverOffered && !lock.self && (
           <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
             To take over, ask {lock.holder ?? 'the current scorer'} to hand scoring over to you (Match options → Hand over scoring). An Accept button appears here when they do.
           </div>

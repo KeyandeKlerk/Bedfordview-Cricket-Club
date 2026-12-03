@@ -1,5 +1,5 @@
 begin;
-select plan(42);
+select plan(45);
 
 select tests.make_persona('scorer');
 select tests.make_persona('other_scorer');
@@ -14,6 +14,17 @@ insert into t values ('m', tests.seed_upcoming_match(11)),
   ('s2', '00000000-0000-0000-0000-000000000052');
 create function pg_temp.v(key text) returns uuid language sql stable as $$ select v from t where k = key $$;
 grant execute on function pg_temp.v(text) to anon, authenticated;
+-- The DETAIL of the error a statement raises (null when it succeeds).
+create function pg_temp.err_detail(q text) returns text language plpgsql as $$
+declare d text;
+begin
+  execute q;
+  return null;
+exception when others then
+  get stacked diagnostics d = pg_exception_detail;
+  return d;
+end $$;
+grant execute on function pg_temp.err_detail(text) to anon, authenticated;
 
 -- ── Execution surface ──
 select ok(not has_function_privilege('anon', 'public.acquire_scoring_lock(uuid, uuid)', 'execute'), 'anon_has_no_execute_on_acquire');
@@ -42,6 +53,9 @@ select throws_ok($$delete from private.scoring_sessions$$, '42501', null, 'lock_
 select is(public.acquire_scoring_lock(pg_temp.v('m'), pg_temp.v('s1')) ->> 'held', 'true', 'scorer_acquires_lock');
 select is(public.acquire_scoring_lock(pg_temp.v('m'), pg_temp.v('s1')) ->> 'held', 'true', 'same_session_reacquire_renews');
 select tests.expect_error(format($$select public.acquire_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s2')), 'LOCK_HELD');
+-- The same user in another session is told it is their own other tab/device, not "ask Scorer to hand over".
+select is(pg_temp.err_detail(format($$select public.acquire_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s2'))),
+  'Scoring is in progress in your other tab or device.', 'same_user_other_session_is_named_as_self');
 select lives_ok(format($$select public.renew_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s1')), 'holder_renews');
 select tests.expect_error(format($$select public.acquire_scoring_lock(%L, gen_random_uuid())$$, '00000000-0000-0000-0000-00000000dead'), 'NOT_FOUND');
 select tests.clear_authentication();
@@ -50,6 +64,14 @@ select tests.authenticate_as_persona('other_scorer');
 select tests.expect_error(format($$select public.acquire_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s2')), 'LOCK_HELD');
 select throws_ok(format($$select public.acquire_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s2')),
   'P0001', 'LOCK_HELD', 'second_scorer_gets_lock_held');
+-- Another scorer without a player profile is told which one holds it (staff label, as list_scorers), not 'Scorer'.
+select is(pg_temp.err_detail(format($$select public.acquire_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s2'))),
+  'Scoring is in progress by Scorer (scorer).', 'other_scorer_sees_distinguishable_holder');
+select tests.clear_authentication();
+-- ...while the public status view stays anonymous.
+select is((select scorer_display_name from public.match_scoring_status where match_id = pg_temp.v('m')), 'Scorer',
+  'public_status_keeps_anonymous_name');
+select tests.authenticate_as_persona('other_scorer');
 -- A different user replaying the holder's session_id must not get the lock.
 select tests.expect_error(format($$select public.acquire_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s1')), 'LOCK_HELD');
 select tests.expect_error(format($$select public.renew_scoring_lock(%L, %L)$$, pg_temp.v('m'), pg_temp.v('s1')), 'NOT_LOCK_HOLDER');

@@ -116,6 +116,21 @@ describe('scoring lock', () => {
     expect(scoring.releaseLock).toHaveBeenCalledTimes(1)
   })
 
+  it('pagehide releases with a keepalive request when the access token is known', async () => {
+    fakeDb.auth.onAuthStateChange.mockImplementationOnce(((cb: (event: string, session: { access_token: string } | null) => void) => {
+      cb('INITIAL_SESSION', { access_token: 'token-1' })
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    }) as never)
+    const { unmount } = await renderShell()
+    await act(async () => { window.dispatchEvent(new Event('pagehide')) })
+    expect(scoring.releaseLockOnUnload).toHaveBeenCalledWith('match-1', 'session-1', 'token-1')
+    expect(scoring.releaseLock).not.toHaveBeenCalled()
+    unmount()
+    await act(async () => { await Promise.resolve() })
+    expect(scoring.releaseLockOnUnload).toHaveBeenCalledTimes(1)
+    expect(scoring.releaseLock).not.toHaveBeenCalled()
+  })
+
   it('releases on unmount and renews every 30 s while held', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     // waitFor polls with setInterval (faked here), so settle promises by hand.
@@ -148,6 +163,16 @@ describe('scoring lock', () => {
     expect(scoring.myPendingHandover).toHaveBeenCalledWith(fakeDb, 'match-1')
     expect(screen.queryByRole('button', { name: 'Accept handover' })).not.toBeInTheDocument()
     expect(screen.getByText(/ask Jane S\. to hand scoring over to you/)).toBeInTheDocument()
+  })
+
+  it('names the scorer\'s own other tab or device instead of asking them to hand over to themselves', async () => {
+    scoring.acquireLock.mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress in your other tab or device.'))
+    await renderShell()
+
+    expect(await screen.findByText(/You are scoring this match in another tab or on another device/)).toBeInTheDocument()
+    expect(screen.getByText(/close it and Try again/)).toBeInTheDocument()
+    expect(screen.queryByText(/to hand scoring over to you/)).not.toBeInTheDocument()
+    expect(runButton(1)).toBeDisabled()
   })
 
   it('offers "Accept handover" only when the holder has offered it, and takes the lock', async () => {

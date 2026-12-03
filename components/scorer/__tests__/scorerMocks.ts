@@ -18,6 +18,7 @@ export const scoring = {
   acquireLock: vi.fn(async () => ({ held: true as const, expires_at: '' })),
   renewLock: vi.fn(async () => ({ held: true as const, expires_at: '' })),
   releaseLock: vi.fn(async () => undefined),
+  releaseLockOnUnload: vi.fn(),
   requestHandover: vi.fn(async () => undefined),
   acceptHandover: vi.fn(async () => ({ held: true as const, expires_at: '' })),
   getScoringStatus: vi.fn(async () => null as null | { match_id: string; scorer_display_name: string; since: string }),
