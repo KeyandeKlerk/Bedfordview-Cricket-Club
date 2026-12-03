@@ -57,7 +57,7 @@ and `age`).
 
    Check the printed counts (players, matches, ball events, orders, auth users, audit rows) against what you expect.
 4. **Newer code?** `supabase migration list --db-url "$RESTORE_DB_URL"` shows every migration as applied. If the app
-   is newer than the backup, `supabase db push --db-url "$RESTORE_DB_URL"`.
+   is newer than the backup, `supabase db push --yes --remote="$RESTORE_DB_URL"`.
 5. **Email.** Vault secrets are not in the dump, so transactional email is off until you run, as the database owner:
    `select private.configure_email('resend', 'Club <noreply@club-domain>', '<resend key>', 'https://club-domain');`
 6. **Storage files.** Logos, product and article images live in Storage, not in the database dump. Copy them from

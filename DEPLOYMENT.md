@@ -57,7 +57,7 @@ Pushing to `main` deploys nothing to the fleet. `main` is protected: changes lan
 environment — add required reviewers there):
 
 - **canary** clubs first, then **general** clubs only if every canary club succeeded;
-- per club: `supabase db push --yes --db-url $SUPABASE_DB_URL_<SLUG>` (CLI 3.x refuses hosted changes from a non-interactive run without `--yes`; the workflow's apply box is the consent), then `vercel link/pull/build` and
+- per club: `supabase db push --yes --remote=$SUPABASE_DB_URL_<SLUG>` (CLI 3.x refuses hosted changes from a non-interactive run without `--yes`; the workflow's apply box is the consent), then `vercel link/pull/build` and
   `vercel deploy --prebuilt --prod`;
 - the run halts on the first failure; later clubs are untouched.
 

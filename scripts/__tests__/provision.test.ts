@@ -245,13 +245,14 @@ describe('fleet', () => {
     expect(steps[1].args).toContain('cc-alpha')
     expect(() => F.planFleet([c], { actions: ['migrate'], secrets, requireSecrets: true })).toThrow(/SUPABASE_DB_URL_CHARLIE/)
     const printed = steps.map((s: unknown) => F.describeCommand(s, secrets)).join('\n')
-    expect(printed).not.toMatch(/postgresql:|vercel-token-1/)
+    expect(printed).not.toMatch(/postgresql:|u:p@h|vercel-token-1/)
+    expect(steps[0].args).toEqual(['db', 'push', '--yes', '--remote=postgresql://u:p@h/db'])
   })
 
   it('halts at the first failure; later clubs are untouched', async () => {
     const secrets = { SUPABASE_DB_URL_BRAVO: 'postgresql://b', SUPABASE_DB_URL_ALPHA: 'postgresql://a' }
     const steps = F.planFleet([b, a], { actions: ['migrate'], secrets })
-    const run = vi.fn(async (_cmd: string, args: string[]) => { if (args.includes('postgresql://b')) throw new Error('boom') })
+    const run = vi.fn(async (_cmd: string, args: string[]) => { if (args.includes('--remote=postgresql://b')) throw new Error('boom') })
     const res = await F.runFleet(steps, { run, log: () => {}, secrets })
     expect(res.ok).toBe(false)
     expect(res.failed.club).toBe('bravo')
