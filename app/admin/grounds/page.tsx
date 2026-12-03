@@ -90,13 +90,13 @@ export default function AdminGroundsPage() {
             <div style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
               <input
                 style={inputStyle}
-                placeholder="Ground name (e.g. Main Oval) *"
+                aria-label="Ground name" placeholder="Ground name (e.g. Main Oval) *"
                 value={form.name}
                 onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
               />
               <input
                 style={inputStyle}
-                placeholder="Location / address (optional)"
+                aria-label="Ground location or address" placeholder="Location / address (optional)"
                 value={form.location}
                 onChange={e => setForm(p => ({ ...p, location: e.target.value }))}
               />

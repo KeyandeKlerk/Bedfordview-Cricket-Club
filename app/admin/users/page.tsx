@@ -206,7 +206,7 @@ export default function AdminUsersPage() {
 
         <input
           className="um-search"
-          placeholder="Search by email…"
+          aria-label="Search accounts by email" placeholder="Search by email…"
           value={search}
           onChange={e => setSearch(e.target.value)}
         />

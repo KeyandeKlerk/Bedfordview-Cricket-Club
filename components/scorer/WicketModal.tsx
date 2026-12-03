@@ -292,7 +292,7 @@ export default function WicketModal({
             {substituteMode ? (
               <input
                 type="text"
-                placeholder="Substitute fielder name"
+                aria-label="Substitute fielder name" placeholder="Substitute fielder name"
                 value={substituteName}
                 onChange={e => setSubstituteName(e.target.value)}
                 autoFocus
@@ -377,7 +377,7 @@ export default function WicketModal({
             {substitute2Mode ? (
               <input
                 type="text"
-                placeholder="Substitute fielder name"
+                aria-label="Second substitute fielder name" placeholder="Substitute fielder name"
                 value={substitute2Name}
                 onChange={e => setSubstitute2Name(e.target.value)}
                 autoFocus

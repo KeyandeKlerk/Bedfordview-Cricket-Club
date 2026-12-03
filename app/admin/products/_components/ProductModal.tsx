@@ -1,5 +1,5 @@
 import DialogFrame from '@/components/ui/DialogFrame'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -18,6 +18,7 @@ interface ProductModalProps {
 }
 
 export function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly }: ProductModalProps) {
+  const uid = useId()
   const [form, setForm] = useState<Partial<Product>>(() => ({
     name: '', description: '', image_path: '', category: 'kit', membership_tier: null,
     price_cents: 0, sizes: [], is_active: true, ...product,
@@ -105,8 +106,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
         <form onSubmit={handleSubmit}>
           {isNew && (
             <div style={{ marginBottom: 16 }}>
-              <label>Category</label>
-              <select
+              <label htmlFor={`${uid}-1`}>Category</label>
+              <select id={`${uid}-1`}
                 className="select"
                 value={form.category}
                 onChange={e => setForm(prev => ({ ...prev, category: e.target.value, membership_tier: e.target.value === 'membership' ? (prev.membership_tier ?? '') : null }))}
@@ -118,8 +119,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
           )}
 
           <div style={{ marginBottom: 16 }}>
-            <label>Product Name</label>
-            <input
+            <label htmlFor={`${uid}-2`}>Product Name</label>
+            <input id={`${uid}-2`}
               className="input"
               required
               value={form.name || ''}
@@ -129,8 +130,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
           </div>
 
           <div style={{ marginBottom: 16 }}>
-            <label>Description</label>
-            <textarea
+            <label htmlFor={`${uid}-3`}>Description</label>
+            <textarea id={`${uid}-3`}
               className="input"
               rows={2}
               value={form.description || ''}
@@ -142,8 +143,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
 
           <div style={{ marginBottom: 16 }}>
             <div>
-              <label>Price (Rands)</label>
-              <input
+              <label htmlFor={`${uid}-4`}>Price (Rands)</label>
+              <input id={`${uid}-4`}
                 className="input"
                 type="number"
                 step="0.01"
@@ -157,8 +158,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
           </div>
 
           <div style={{ marginBottom: 16 }}>
-            <label>Image</label>
-            <input
+            <label htmlFor={`${uid}-5`}>Image</label>
+            <input id={`${uid}-5`}
               className="input"
               value={form.image_path || ''}
               onChange={e => setForm(prev => ({ ...prev, image_path: e.target.value }))}
@@ -179,12 +180,13 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
 
           {form.category === 'kit' && (
             <div style={{ marginBottom: 16 }}>
-              <label>Available Sizes</label>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <label id={`${uid}-sizes`}>Available Sizes</label>
+              <div role="group" aria-labelledby={`${uid}-sizes`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 {ALL_SIZES.map(s => (
                   <button
                     key={s}
                     type="button"
+                    aria-pressed={!!form.sizes?.includes(s)}
                     onClick={() => toggleSize(s)}
                     style={{
                       padding: '10px 16px',
@@ -209,8 +211,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
 
           {form.category === 'membership' && (
             <div style={{ marginBottom: 16 }}>
-              <label>Membership Tier</label>
-              <input
+              <label htmlFor={`${uid}-6`}>Membership Tier</label>
+              <input id={`${uid}-6`}
                 className="input"
                 required
                 value={form.membership_tier ?? ''}

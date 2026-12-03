@@ -1,13 +1,16 @@
+import DialogFrame from '@/components/ui/DialogFrame'
+import { useId } from 'react'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { Player } from '@/lib/db/people'
 import { BATTING_STYLES, BOWLING_STYLES } from '../_lib/players'
 import type { PlayersState } from '../_lib/usePlayersAdmin'
 
 export function EditPlayerModal({ pa }: { pa: PlayersState }) {
+  const uid = useId()
   const { readOnly, editPlayer, form, setForm, saving, formError, closeModal, handleSave, isNew } = pa
   return (
       <div className="ap-modal-overlay" onClick={e => { if (e.target === e.currentTarget) closeModal() }}>
-        <div className="ap-modal">
+        <DialogFrame className="ap-modal" label={isNew ? 'New player' : 'Edit player'} onClose={closeModal}>
           <div className="ap-modal-handle" />
           <div className="ap-modal-head">
             <div className="ap-modal-title">{isNew ? 'New Player' : `Edit ${(editPlayer as Player).first_name}`}</div>
@@ -16,12 +19,12 @@ export function EditPlayerModal({ pa }: { pa: PlayersState }) {
           <div className="ap-modal-body">
             <div className="ap-form-row">
               <div className="ap-field">
-                <label className="ap-label">First Name *</label>
-                <input className="ap-input" placeholder="e.g. James" value={form.first_name ?? ''} onChange={e => setForm(p => ({ ...p, first_name: e.target.value }))} autoFocus={isNew} />
+                <label className="ap-label" htmlFor={`${uid}-1`}>First Name *</label>
+                <input id={`${uid}-1`} className="ap-input" placeholder="e.g. James" value={form.first_name ?? ''} onChange={e => setForm(p => ({ ...p, first_name: e.target.value }))} autoFocus={isNew} />
               </div>
               <div className="ap-field">
-                <label className="ap-label">Last Name *</label>
-                <input className="ap-input" placeholder="e.g. Anderson" value={form.last_name ?? ''} onChange={e => setForm(p => ({ ...p, last_name: e.target.value }))} />
+                <label className="ap-label" htmlFor={`${uid}-2`}>Last Name *</label>
+                <input id={`${uid}-2`} className="ap-input" placeholder="e.g. Anderson" value={form.last_name ?? ''} onChange={e => setForm(p => ({ ...p, last_name: e.target.value }))} />
               </div>
             </div>
             <div className="ap-field">
@@ -31,15 +34,15 @@ export function EditPlayerModal({ pa }: { pa: PlayersState }) {
             </div>
             <div className="ap-form-row">
               <div className="ap-field">
-                <label className="ap-label">Batting Style</label>
-                <select className="ap-select" value={form.batting_style ?? ''} onChange={e => setForm(p => ({ ...p, batting_style: e.target.value }))}>
+                <label className="ap-label" htmlFor={`${uid}-3`}>Batting Style</label>
+                <select id={`${uid}-3`} className="ap-select" value={form.batting_style ?? ''} onChange={e => setForm(p => ({ ...p, batting_style: e.target.value }))}>
                   <option value="">Not set</option>
                   {BATTING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
               <div className="ap-field">
-                <label className="ap-label">Bowling Style</label>
-                <select className="ap-select" value={form.bowling_style ?? ''} onChange={e => setForm(p => ({ ...p, bowling_style: e.target.value }))}>
+                <label className="ap-label" htmlFor={`${uid}-4`}>Bowling Style</label>
+                <select id={`${uid}-4`} className="ap-select" value={form.bowling_style ?? ''} onChange={e => setForm(p => ({ ...p, bowling_style: e.target.value }))}>
                   <option value="">Not set</option>
                   {BOWLING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
@@ -53,7 +56,7 @@ export function EditPlayerModal({ pa }: { pa: PlayersState }) {
               </button>
             </div>
           </div>
-        </div>
+        </DialogFrame>
       </div>
   )
 }

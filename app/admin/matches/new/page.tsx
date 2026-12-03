@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
@@ -12,6 +12,7 @@ import type { Competition, Ground, Opponent, Season } from '@/lib/db/club'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 export default function NewMatchPage() {
+  const uid = useId()
   const router = useRouter()
   const session = useSession()
   const { readOnly } = useClubStatus()
@@ -152,13 +153,13 @@ export default function NewMatchPage() {
           <form onSubmit={handleSubmit}>
             {/* Season — read-only if active */}
             <div className="form-section">
-              <label className="form-label">Season</label>
+              <label className="form-label" htmlFor={activeSeason ? undefined : `${uid}-season`}>Season</label>
               {activeSeason ? (
                 <div style={{ padding: '10px 14px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 14 }}>
                   {activeSeason.name}
                 </div>
               ) : (
-                <select className="form-select" value={seasonId} onChange={e => setSeasonId(e.target.value)}>
+                <select id={`${uid}-season`} className="form-select" value={seasonId} onChange={e => setSeasonId(e.target.value)}>
                   <option value="">Select season...</option>
                   {seasons.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
@@ -168,8 +169,8 @@ export default function NewMatchPage() {
 
             {/* Competition */}
             <div className="form-section">
-              <label className="form-label">Competition *</label>
-              <select
+              <label className="form-label" htmlFor={`${uid}-1`}>Competition *</label>
+              <select id={`${uid}-1`}
                 className="form-select"
                 value={competitionId}
                 onChange={e => handleCompetitionChange(e.target.value)}
@@ -191,13 +192,14 @@ export default function NewMatchPage() {
 
             {/* Senior / Junior */}
             <div className="form-section">
-              <label className="form-label">Team *</label>
-              <div style={{ display: 'flex', gap: 10 }}>
+              <label className="form-label" id={`${uid}-team`}>Team *</label>
+              <div role="group" aria-labelledby={`${uid}-team`} style={{ display: 'flex', gap: 10 }}>
                 {(['senior', 'junior'] as const).map(cat => (
                   <button
                     key={cat}
                     type="button"
                     className={teamCategory === cat ? 'btn btn-primary' : 'btn btn-ghost'}
+                    aria-pressed={teamCategory === cat}
                     onClick={() => handleCategoryChange(cat)}
                     style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
                   >
@@ -209,10 +211,11 @@ export default function NewMatchPage() {
 
             {/* Opponent */}
             <div className="form-section">
-              <label className="form-label">Opponent *</label>
+              <label className="form-label" htmlFor={`${uid}-opp`}>Opponent *</label>
               {addingOpponent ? (
                 <div style={{ display: 'flex', gap: 8 }}>
                   <input
+                    id={`${uid}-opp`}
                     className="form-input"
                     placeholder="Opponent name"
                     value={newOpponentName}
@@ -223,7 +226,7 @@ export default function NewMatchPage() {
                 </div>
               ) : (
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <select className="form-select" value={opponentId} onChange={e => setOpponentId(e.target.value)} required>
+                  <select id={`${uid}-opp`} className="form-select" value={opponentId} onChange={e => setOpponentId(e.target.value)} required>
                     <option value="">Select opponent...</option>
                     {opponents.map(o => <option key={o.id} value={o.id}>{o.canonical_name}</option>)}
                   </select>
@@ -238,8 +241,8 @@ export default function NewMatchPage() {
 
             {/* Ground */}
             <div className="form-section">
-              <label className="form-label">Ground</label>
-              <select className="form-select" value={groundId} onChange={e => setGroundId(e.target.value)}>
+              <label className="form-label" htmlFor={`${uid}-2`}>Ground</label>
+              <select id={`${uid}-2`} className="form-select" value={groundId} onChange={e => setGroundId(e.target.value)}>
                 <option value="">Select ground (optional)</option>
                 {grounds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
@@ -247,8 +250,8 @@ export default function NewMatchPage() {
 
             {/* Date/Time */}
             <div className="form-section">
-              <label className="form-label">Match Date & Time *</label>
-              <input
+              <label className="form-label" htmlFor={`${uid}-3`}>Match Date & Time *</label>
+              <input id={`${uid}-3`}
                 className="form-input"
                 type="datetime-local"
                 value={matchDate}
@@ -259,13 +262,14 @@ export default function NewMatchPage() {
 
             {/* Home/Away */}
             <div className="form-section">
-              <label className="form-label">We are playing</label>
-              <div style={{ display: 'flex', gap: 10 }}>
+              <label className="form-label" id={`${uid}-side`}>We are playing</label>
+              <div role="group" aria-labelledby={`${uid}-side`} style={{ display: 'flex', gap: 10 }}>
                 {(['home', 'away'] as const).map(side => (
                   <button
                     key={side}
                     type="button"
                     className={ourTeamSide === side ? 'btn btn-primary' : 'btn btn-ghost'}
+                    aria-pressed={ourTeamSide === side}
                     onClick={() => setOurTeamSide(side)}
                     style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
                   >
@@ -289,13 +293,14 @@ export default function NewMatchPage() {
 
             {/* Scoring Mode */}
             <div className="form-section">
-              <label className="form-label">Scoring Mode</label>
-              <div style={{ display: 'flex', gap: 10 }}>
+              <label className="form-label" id={`${uid}-mode`}>Scoring Mode</label>
+              <div role="group" aria-labelledby={`${uid}-mode`} style={{ display: 'flex', gap: 10 }}>
                 {(['club', 'professional'] as const).map(mode => (
                   <button
                     key={mode}
                     type="button"
                     className={scoringMode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
+                    aria-pressed={scoringMode === mode}
                     onClick={() => setScoringMode(mode)}
                     disabled={mode === 'professional' && !proOn}
                     style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}

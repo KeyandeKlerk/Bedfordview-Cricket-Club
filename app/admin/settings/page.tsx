@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { refreshClubBranding } from './actions'
 import EmailDelivery from '@/components/admin/EmailDelivery'
@@ -48,6 +48,7 @@ const JUNIOR_OPTIONS = [
 ]
 
 export default function ClubSettingsPage() {
+  const uid = useId()
   const { readOnly } = useClubStatus()
   const router = useRouter()
   const [form, setForm]       = useState<Form | null>(null)
@@ -296,10 +297,10 @@ export default function ClubSettingsPage() {
               <div className="settings-section">
                 <div className="settings-section-title">Scoring Defaults</div>
                 <div>
-                  <label className="field-label">Default Scoring Mode for New Matches</label>
-                  <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
+                  <label className="field-label" id="s-scoring-mode">Default Scoring Mode for New Matches</label>
+                  <div role="group" aria-labelledby="s-scoring-mode" style={{ display: 'flex', gap: 10, marginTop: 6 }}>
                     {(['club', 'professional'] as const).map(mode => (
-                      <button key={mode} type="button" className={form.default_scoring_mode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
+                      <button key={mode} type="button" aria-pressed={form.default_scoring_mode === mode} className={form.default_scoring_mode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
                         onClick={() => set('default_scoring_mode', mode)} style={{ flex: 1, justifyContent: 'center' }}>
                         {mode === 'club' ? 'Club' : 'Professional'}
                       </button>
@@ -339,10 +340,10 @@ export default function ClubSettingsPage() {
               <div className="settings-section">
                 <div className="settings-section-title">Bank Details (shown on EFT orders)</div>
                 <div className="settings-grid">
-                  <div><label className="field-label">Bank</label><input className="settings-input" value={form.bank_name} onChange={e => set('bank_name', e.target.value)} /></div>
-                  <div><label className="field-label">Account Name</label><input className="settings-input" value={form.bank_account_name} onChange={e => set('bank_account_name', e.target.value)} /></div>
-                  <div><label className="field-label">Account Number</label><input className="settings-input" value={form.bank_account_number} onChange={e => set('bank_account_number', e.target.value)} /></div>
-                  <div><label className="field-label">Branch Code</label><input className="settings-input" value={form.bank_branch_code} onChange={e => set('bank_branch_code', e.target.value)} /></div>
+                  <div><label className="field-label" htmlFor={`${uid}-1`}>Bank</label><input id={`${uid}-1`} className="settings-input" value={form.bank_name} onChange={e => set('bank_name', e.target.value)} /></div>
+                  <div><label className="field-label" htmlFor={`${uid}-2`}>Account Name</label><input id={`${uid}-2`} className="settings-input" value={form.bank_account_name} onChange={e => set('bank_account_name', e.target.value)} /></div>
+                  <div><label className="field-label" htmlFor={`${uid}-3`}>Account Number</label><input id={`${uid}-3`} className="settings-input" value={form.bank_account_number} onChange={e => set('bank_account_number', e.target.value)} /></div>
+                  <div><label className="field-label" htmlFor={`${uid}-4`}>Branch Code</label><input id={`${uid}-4`} className="settings-input" value={form.bank_branch_code} onChange={e => set('bank_branch_code', e.target.value)} /></div>
                 </div>
               </div>
 
@@ -415,6 +416,7 @@ function ColorField({
   onChange: (v: string) => void
 }) {
   const [hex, setHex] = useState(value)
+  const hexId = useId()
 
   // keep local hex in sync when parent changes (e.g. initial load)
   // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
@@ -428,7 +430,7 @@ function ColorField({
 
   return (
     <div>
-      <label className="field-label">{label}</label>
+      <label className="field-label" htmlFor={hexId}>{label}</label>
       <div className="color-row">
         <div className="color-swatch-wrap">
           <div
@@ -437,12 +439,14 @@ function ColorField({
           />
           <input
             type="color"
+            aria-label={`${label} picker`}
             value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#888888'}
             onChange={e => { setHex(e.target.value); onChange(e.target.value) }}
             style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer', border: 'none', padding: 0 }}
           />
         </div>
         <input
+          id={hexId}
           className="color-hex"
           value={hex}
           onChange={e => setHex(e.target.value)}

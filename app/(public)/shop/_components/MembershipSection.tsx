@@ -1,8 +1,10 @@
+import { useId } from 'react'
 import Link from 'next/link'
 import { daysLeft } from '@/lib/membership'
 import type { ShopState } from '../_lib/useShop'
 
 export function MembershipSection({ shop }: { shop: ShopState }) {
+  const uid = useId()
   const { userId, club, readOnly, roTitle, formatPrice, loading, activeMembershipForm, setActiveMembershipForm, memForm, setMemForm, memSubmitting, memSubmitError, setMemSubmitError, buyers, orderingForPlayerId, setOrderingForPlayerId, membership, renewable, membershipProducts, handleMembershipJoin } = shop
   return (
     <>
@@ -66,8 +68,8 @@ export function MembershipSection({ shop }: { shop: ShopState }) {
                       <div style={{ fontFamily: 'var(--font-display)', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 12 }}>Your Details</div>
                       {buyers.length > 0 ? (
                         <div style={{ marginBottom: 10 }}>
-                          <label>Who is this for?</label>
-                          <select className="input" value={orderingForPlayerId ?? ''} onChange={e => setOrderingForPlayerId(e.target.value || null)}>
+                          <label htmlFor={`${uid}-1`}>Who is this for?</label>
+                          <select id={`${uid}-1`} className="input" value={orderingForPlayerId ?? ''} onChange={e => setOrderingForPlayerId(e.target.value || null)}>
                             {buyers.map(d => (
                               <option key={d.id} value={d.id}>{d.name}</option>
                             ))}
@@ -79,12 +81,12 @@ export function MembershipSection({ shop }: { shop: ShopState }) {
                         </div>
                       )}
                       <div style={{ marginBottom: 10 }}>
-                        <label>Full Name</label>
-                        <input className="input" required value={memForm.customerName} onChange={e => setMemForm(p => ({ ...p, customerName: e.target.value }))} placeholder="Your full name" />
+                        <label htmlFor={`${uid}-2`}>Full Name</label>
+                        <input id={`${uid}-2`} className="input" required value={memForm.customerName} onChange={e => setMemForm(p => ({ ...p, customerName: e.target.value }))} placeholder="Your full name" />
                       </div>
                       <div style={{ marginBottom: 12 }}>
-                        <label>Email Address</label>
-                        <input className="input" type="email" required value={memForm.customerEmail} onChange={e => setMemForm(p => ({ ...p, customerEmail: e.target.value }))} placeholder="your@email.com" />
+                        <label htmlFor={`${uid}-3`}>Email Address</label>
+                        <input id={`${uid}-3`} className="input" type="email" required value={memForm.customerEmail} onChange={e => setMemForm(p => ({ ...p, customerEmail: e.target.value }))} placeholder="your@email.com" />
                       </div>
                       {memSubmitError && <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.28)', color: '#fca5a5', padding: '9px 12px', borderRadius: 7, fontSize: 13, marginBottom: 10 }}>{memSubmitError}</div>}
                       <div style={{ display: 'flex', gap: 8 }}>

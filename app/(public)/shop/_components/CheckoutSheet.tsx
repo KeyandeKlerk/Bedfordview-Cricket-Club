@@ -1,14 +1,17 @@
+import DialogFrame from '@/components/ui/DialogFrame'
+import { useId } from 'react'
 
 import type { ShopState } from '../_lib/useShop'
 
 export function CheckoutSheet({ shop }: { shop: ShopState }) {
+  const uid = useId()
   const { userId, readOnly, roTitle, formatPrice, cart, setCheckoutOpen, submitting, submitError, buyers, orderingForPlayerId, setOrderingForPlayerId, form, setForm, cartTotal, handleCheckout } = shop
   return (
     <div
       className="checkout-overlay"
       onClick={e => { if (e.target === e.currentTarget) setCheckoutOpen(false) }}
     >
-      <div className="checkout-sheet">
+      <DialogFrame className="checkout-sheet" label="Complete your order" onClose={() => setCheckoutOpen(false)}>
         <div className="checkout-title">Complete Your Order</div>
 
         {/* Order summary */}
@@ -29,8 +32,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
         <form onSubmit={handleCheckout}>
           {userId && buyers.length > 0 && (
             <div style={{ marginBottom: 14 }}>
-              <label>Who is this order for?</label>
-              <select className="input" value={orderingForPlayerId ?? ''} onChange={e => setOrderingForPlayerId(e.target.value || null)}>
+              <label htmlFor={`${uid}-1`}>Who is this order for?</label>
+              <select id={`${uid}-1`} className="input" value={orderingForPlayerId ?? ''} onChange={e => setOrderingForPlayerId(e.target.value || null)}>
                 {buyers.map(d => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
@@ -39,8 +42,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
           )}
           <div className="form-section-label">Contact Details</div>
           <div style={{ marginBottom: 14 }}>
-            <label>Full Name</label>
-            <input
+            <label htmlFor={`${uid}-2`}>Full Name</label>
+            <input id={`${uid}-2`}
               className="input"
               required
               value={form.customerName}
@@ -50,8 +53,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
           </div>
           <div className="form-row" style={{ marginBottom: 14 }}>
             <div>
-              <label>Email Address</label>
-              <input
+              <label htmlFor={`${uid}-3`}>Email Address</label>
+              <input id={`${uid}-3`}
                 className="input"
                 type="email"
                 required
@@ -61,8 +64,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
               />
             </div>
             <div>
-              <label>Phone Number</label>
-              <input
+              <label htmlFor={`${uid}-4`}>Phone Number</label>
+              <input id={`${uid}-4`}
                 className="input"
                 type="tel"
                 value={form.phone}
@@ -74,8 +77,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
 
           <div className="form-section-label">Delivery Address</div>
           <div style={{ marginBottom: 14 }}>
-            <label>Street Address</label>
-            <input
+            <label htmlFor={`${uid}-5`}>Street Address</label>
+            <input id={`${uid}-5`}
               className="input"
               required
               value={form.street}
@@ -85,8 +88,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
           </div>
           <div className="form-row" style={{ marginBottom: 14 }}>
             <div>
-              <label>City / Suburb</label>
-              <input
+              <label htmlFor={`${uid}-6`}>City / Suburb</label>
+              <input id={`${uid}-6`}
                 className="input"
                 required
                 value={form.city}
@@ -95,8 +98,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
               />
             </div>
             <div>
-              <label>Province</label>
-              <select
+              <label htmlFor={`${uid}-7`}>Province</label>
+              <select id={`${uid}-7`}
                 className="select"
                 required
                 value={form.province}
@@ -116,8 +119,8 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
             </div>
           </div>
           <div style={{ marginBottom: 20 }}>
-            <label>Postal Code</label>
-            <input
+            <label htmlFor={`${uid}-8`}>Postal Code</label>
+            <input id={`${uid}-8`}
               className="input"
               required
               value={form.postalCode}
@@ -157,7 +160,7 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
             </button>
           </div>
         </form>
-      </div>
+      </DialogFrame>
     </div>
   )
 }

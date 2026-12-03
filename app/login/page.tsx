@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useState } from 'react'
+import { Suspense, useState, useId } from 'react'
 import Link from 'next/link'
 import { AuthLogo } from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -8,6 +8,7 @@ import { toDbError, userMessage } from '@/lib/db/errors'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 function LoginForm() {
+  const uid = useId()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
@@ -196,8 +197,8 @@ function LoginForm() {
             {error && <div className="error-box">{error}</div>}
 
             <div className="auth-field">
-              <label className="auth-label">Email Address</label>
-              <input
+              <label className="auth-label" htmlFor={`${uid}-1`}>Email Address</label>
+              <input id={`${uid}-1`}
                 className="auth-input"
                 type="email"
                 value={email}
@@ -207,8 +208,8 @@ function LoginForm() {
               />
             </div>
             <div className="auth-field">
-              <label className="auth-label">Password</label>
-              <input
+              <label className="auth-label" htmlFor={`${uid}-2`}>Password</label>
+              <input id={`${uid}-2`}
                 className="auth-input"
                 type="password"
                 value={password}

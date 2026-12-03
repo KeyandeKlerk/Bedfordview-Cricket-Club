@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
@@ -20,6 +20,7 @@ type Row = { dep: Dependant; priv: PlayerPrivate | null }
 const EMPTY_EDIT = { phone: '', email: '', emergency_contact_name: '', emergency_contact_phone: '', medical_notes: '', date_of_birth: '' }
 
 export default function FamilyPage() {
+  const uid = useId()
   const router = useRouter()
   const { userId } = useSession()
   const { readOnly } = useClubStatus()
@@ -244,8 +245,8 @@ export default function FamilyPage() {
                   {inviteFor === p.id && (
                     <div className="fam-add-form">
                       <div className="fam-field">
-                        <label className="fam-label">Their email address</label>
-                        <input className="input" style={{ width: '100%' }} type="email" value={inviteEmail}
+                        <label className="fam-label" htmlFor={`${uid}-1`}>Their email address</label>
+                        <input id={`${uid}-1`} className="input" style={{ width: '100%' }} type="email" value={inviteEmail}
                           onChange={e => setInviteEmail(e.target.value)} />
                       </div>
                       <button className="btn btn-primary" disabled={readOnly || !inviteEmail.trim()} title={roTitle} onClick={() => handleInviteClaim(p.id)}>Send invite</button>
@@ -260,8 +261,8 @@ export default function FamilyPage() {
                         ['medical_notes', 'Medical notes', 'text'],
                       ] as const).map(([k, label, type]) => (
                         <div className="fam-field" key={k}>
-                          <label className="fam-label">{label}</label>
-                          <input className="input" style={{ width: '100%' }} type={type} value={editForm[k]}
+                          <label className="fam-label" htmlFor={`${uid}-edit-${k}`}>{label}</label>
+                          <input id={`${uid}-edit-${k}`} className="input" style={{ width: '100%' }} type={type} value={editForm[k]}
                             onChange={e => setEditForm(f => ({ ...f, [k]: e.target.value }))} />
                         </div>
                       ))}
@@ -283,23 +284,23 @@ export default function FamilyPage() {
           {showAddForm ? (
             <div className="fam-add-form">
               <div className="fam-field">
-                <label className="fam-label">First Name *</label>
-                <input className="input" style={{ width: '100%' }} value={addForm.firstName}
+                <label className="fam-label" htmlFor={`${uid}-3`}>First Name *</label>
+                <input id={`${uid}-3`} className="input" style={{ width: '100%' }} value={addForm.firstName}
                   onChange={e => setAddForm(f => ({ ...f, firstName: e.target.value }))} />
               </div>
               <div className="fam-field">
-                <label className="fam-label">Last Name *</label>
-                <input className="input" style={{ width: '100%' }} value={addForm.lastName}
+                <label className="fam-label" htmlFor={`${uid}-4`}>Last Name *</label>
+                <input id={`${uid}-4`} className="input" style={{ width: '100%' }} value={addForm.lastName}
                   onChange={e => setAddForm(f => ({ ...f, lastName: e.target.value }))} />
               </div>
               <div className="fam-field">
-                <label className="fam-label">Date of Birth *</label>
-                <input className="input" style={{ width: '100%' }} type="date" value={addForm.dateOfBirth}
+                <label className="fam-label" htmlFor={`${uid}-5`}>Date of Birth *</label>
+                <input id={`${uid}-5`} className="input" style={{ width: '100%' }} type="date" value={addForm.dateOfBirth}
                   onChange={e => setAddForm(f => ({ ...f, dateOfBirth: e.target.value }))} />
               </div>
               <div className="fam-field">
-                <label className="fam-label">Your relationship</label>
-                <select className="select" style={{ width: '100%' }} value={addForm.relationship}
+                <label className="fam-label" htmlFor={`${uid}-6`}>Your relationship</label>
+                <select id={`${uid}-6`} className="select" style={{ width: '100%' }} value={addForm.relationship}
                   onChange={e => setAddForm(f => ({ ...f, relationship: e.target.value as 'parent' | 'guardian' | 'other' }))}>
                   <option value="parent">Parent</option>
                   <option value="guardian">Guardian</option>

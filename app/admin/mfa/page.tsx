@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, useId } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import AuthShell from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -10,6 +10,7 @@ import { safeNext } from '@/lib/auth/safe-next'
 type Enrolment = { factorId: string; qr: string; secret: string }
 
 function MfaForm() {
+  const uid = useId()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [step, setStep] = useState<MfaStep | 'loading'>('loading')
@@ -101,8 +102,8 @@ function MfaForm() {
             </div>
           )}
           <div className="auth-field">
-            <label className="auth-label">Authentication Code</label>
-            <input
+            <label className="auth-label" htmlFor={`${uid}-1`}>Authentication Code</label>
+            <input id={`${uid}-1`}
               className="auth-input"
               inputMode="numeric"
               autoComplete="one-time-code"
