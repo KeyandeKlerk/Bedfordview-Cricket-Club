@@ -400,11 +400,14 @@ export function dryRun(m, log = console.log) {
 /** Runs every step in order; stops at the first failure (re-running resumes, as each step is idempotent). */
 export async function apply(m, deps) {
   const ctx = { m, state: {}, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), log: console.log, ...deps }
-  for (const need of ['SUPABASE_ACCESS_TOKEN', 'VERCEL_TOKEN']) {
-    if (!ctx.env[need]) throw new Error(`env ${need} is required for --apply`)
-  }
   const steps = planSteps(m)
   if (deps.until && !steps.some((s) => s.id === deps.until)) throw new Error(`--until: unknown step ${deps.until}`)
+  // Only the tokens the steps that will run need (an --until before the Vercel steps needs no VERCEL_TOKEN).
+  const toRun = deps.until ? steps.slice(0, steps.findIndex((s) => s.id === deps.until) + 1) : steps
+  const needs = ['SUPABASE_ACCESS_TOKEN', ...(toRun.some((s) => s.id.startsWith('vercel.')) ? ['VERCEL_TOKEN'] : [])]
+  for (const need of needs) {
+    if (!ctx.env[need]) throw new Error(`env ${need} is required for --apply`)
+  }
   const results = []
   for (const step of steps) {
     ctx.log(`→ ${step.id}`)
