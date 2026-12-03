@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listResults, type MatchWithRefs } from '@/lib/db/cricket'
 import { useClub } from '@/components/layout/SessionProvider'
+import LiveNowStrip from '@/components/LiveNowStrip'
 
 type Category = 'all' | 'senior' | 'junior'
 
@@ -147,6 +148,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
         </div>
 
         <div className="container results-body">
+          <LiveNowStrip />
           <div className="cat-filter">
             {(['all', 'senior', 'junior'] as Category[]).map(c => (
               <button

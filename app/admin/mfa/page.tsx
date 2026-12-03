@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import AuthShell from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError, userMessage } from '@/lib/db/errors'
-import { isStaleFactor, mfaStep, type MfaStep } from '@/lib/auth/mfa'
+import { enrolFriendlyName, mfaStep, staleTotpFactors, type MfaStep } from '@/lib/auth/mfa'
 import { safeNext } from '@/lib/auth/safe-next'
 
 type Enrolment = { factorId: string; qr: string; secret: string }
@@ -50,8 +50,8 @@ function MfaForm() {
         } else {
           // A factor's QR/secret is only returned at enrol time, so an unverified factor can't be re-shown;
           // only abandoned (stale) ones are removed, never one that may still be mid-scan.
-          for (const f of totp.filter((x) => isStaleFactor(x))) await db.auth.mfa.unenroll({ factorId: f.id })
-          const { data, error: enrolErr } = await db.auth.mfa.enroll({ factorType: 'totp' })
+          for (const f of staleTotpFactors(factors?.all ?? [])) await db.auth.mfa.unenroll({ factorId: f.id })
+          const { data, error: enrolErr } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: enrolFriendlyName() })
           if (enrolErr) throw enrolErr
           setEnrolment({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret })
           setFactorId(data.id)

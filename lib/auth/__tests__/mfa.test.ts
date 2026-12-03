@@ -31,3 +31,22 @@ describe('mfa gating and cleanup', () => {
     expect(isStaleFactor({ status: 'unverified' }, now)).toBe(false)
   })
 })
+
+import { enrolFriendlyName, staleTotpFactors } from '../mfa'
+
+describe('mfa re-enrolment', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z')
+  it('stale_totp_factors_come_from_all_factors_including_unverified', () => {
+    const all = [
+      { id: 'old', factor_type: 'totp', status: 'unverified', created_at: '2026-12-02T11:00:00Z' },
+      { id: 'fresh', factor_type: 'totp', status: 'unverified', created_at: '2026-12-02T11:59:00Z' },
+      { id: 'ok', factor_type: 'totp', status: 'verified', created_at: '2026-12-01T00:00:00Z' },
+      { id: 'phone', factor_type: 'phone', status: 'unverified', created_at: '2026-12-02T10:00:00Z' },
+    ]
+    expect(staleTotpFactors(all, now).map((f) => f.id)).toEqual(['old'])
+  })
+  it('each_enrolment_gets_a_unique_friendly_name', () => {
+    expect(enrolFriendlyName(now)).not.toBe(enrolFriendlyName(now + 1))
+    expect(enrolFriendlyName(now)).not.toBe('')
+  })
+})

@@ -188,7 +188,11 @@ export function AvailabilityStyles() {
         border: 1px solid var(--border);
         background: rgba(255,255,255,0.02);
         margin-bottom: 6px; transition: all 0.13s; user-select: none;
+        width: 100%; text-align: left; color: inherit; font: inherit;
       }
+      .av-match-row-info, .av-match-row-vs, .av-match-row-meta { display: block; }
+      .av-match-row-meta { display: flex; }
+      .av-match-row:focus-visible { outline: 2px solid var(--sky, #38bdf8); outline-offset: 2px; }
       .av-match-row.selected {
         border-color: rgba(59,130,246,0.55);
         background: rgba(37,99,235,0.08);
