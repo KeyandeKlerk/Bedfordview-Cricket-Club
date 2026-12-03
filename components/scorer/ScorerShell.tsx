@@ -1,5 +1,6 @@
 'use client'
 import DialogFrame from '@/components/ui/DialogFrame'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BallAnnotation, BallEvent, BowlingType, DismissalType, ExtrasType, InningsState, MatchPlayer, ScoringMode } from '@/lib/cricket/types'
 import { allOutWickets, computeInningsState, isNaturalEnd, loneBatter, totalBallRuns, recomputeBatterSequence, type InningsRules } from '@/lib/cricket/engine'
@@ -191,6 +192,7 @@ function ScorerShellInner({
   queueCount,
   onQueueCount,
 }: Props & { queueCount: number; onQueueCount: (n: number) => void }) {
+  const [confirmDialog, confirm] = useConfirm()
 
   const db = useMemo(() => createBrowserDb(), [])
   const club = useClubStatus()
@@ -722,8 +724,12 @@ function ScorerShellInner({
         {!attention && queueCount > 0 && (lock.status === 'lost' || lock.status === 'held_by_other') && (
           <button
             data-testid="discard-readonly"
-            onClick={() => {
-              if (window.confirm(`Discard ${queueCount} unsynced ball${queueCount === 1 ? '' : 's'}? They will never be recorded, and another scorer holds this match.`)) void discardUnsynced()
+            onClick={async () => {
+              const ok = await confirm({
+                message: `Discard ${queueCount} unsynced ball${queueCount === 1 ? '' : 's'}? They will never be recorded, and another scorer holds this match.`,
+                confirmLabel: 'Discard', danger: true,
+              })
+              if (ok) void discardUnsynced()
             }}
             style={{ marginLeft: 10, background: 'none', border: '1px solid var(--red)', borderRadius: 6, color: 'var(--red)', fontSize: 12, padding: '2px 8px', cursor: 'pointer' }}
           >
@@ -755,7 +761,7 @@ function ScorerShellInner({
 
     // Above the scorer's modals (z-index 1000), so the lock and sync actions stay reachable while one is open.
     return (lockBanner || chip)
-      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{chip}</div>
+      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{chip}{confirmDialog}</div>
       : null
   }
 
