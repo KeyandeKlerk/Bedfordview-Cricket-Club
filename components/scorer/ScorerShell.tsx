@@ -609,6 +609,11 @@ function ScorerShellInner({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reload recovery runs once on mount from initialBalls
     if (pos.needsNewBatter) setShowNewBatter(true)
     if (pos.needsNewBowler) setShowChangeBowler(true)
+    // The innings had already reached its natural end (target met, all out, overs up): offer the same
+    // "Innings Over? / Match Over?" choice as when the last ball is scored live, not just a bare button.
+    if (initialBalls.length > 0 && innings?.status === 'in_progress' && inningsOverFor(s)) {
+      setEndInningsBallId(initialBalls[initialBalls.length - 1].id)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // mount-only — captures initialBalls from the first render's closure
 
@@ -2316,7 +2321,8 @@ function ScorerShellInner({
         />
       )}
 
-      {showChangeBowler && canWrite && !showEndInnings && !endInningsBallId && (
+      {/* One prompt at a time: when a wicket ends the over, the new batter is chosen first, then the bowler. */}
+      {showChangeBowler && canWrite && !showEndInnings && !endInningsBallId && !showNewBatter && !needsNewBatter && (
         <PlayerSelectModal
           purpose="change_bowler"
           players={bowlingCandidates}
