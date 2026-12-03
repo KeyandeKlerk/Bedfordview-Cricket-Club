@@ -39,7 +39,7 @@ select is((select action from audit.log where table_name = 'players' and record_
 select is((select new_values ->> 'first_name' from audit.log where table_name = 'players' and record_id = pg_temp.tv('audrey')),
   'Audrey', 'insert_new_values_full_row');
 select is((select source from audit.log where table_name = 'players' and record_id = pg_temp.tv('audrey')),
-  'unknown', 'direct_write_without_source_is_unknown');
+  'rest:authenticated', 'direct_write_without_source_names_jwt_role');
 select ok((select txid = txid_current() and occurred_at = now() from audit.log
             where table_name = 'players' and record_id = pg_temp.tv('audrey')), 'txid_and_time_recorded');
 
@@ -127,7 +127,7 @@ insert into public.grounds (name) values ('Service Ground');
 select tests.clear_authentication();
 select is((select actor_kind || '|' || source || '|' || coalesce(actor_user_id::text, 'null') from audit.log
             where table_name = 'grounds' and new_values ->> 'name' = 'Service Ground'),
-  'system|unknown|null', 'service_role_without_context_is_system_unknown');
+  'system|rest:service_role|null', 'service_role_without_context_is_system_rest');
 
 -- operator_context_recorded
 select tests.authenticate_as_service_role();

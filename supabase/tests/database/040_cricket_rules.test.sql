@@ -94,7 +94,7 @@ select throws_ok(
   $q$insert into public.ball_events (innings_id, match_id, sequence_number, over_number, ball_in_over, batter_id, non_striker_id, bowler_id)
      values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000000000002', 3, 0, 0,
        '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f3')$q$,
-  '23503', null, 'ball_innings_match_mismatch_rejected');
+  'P0001', 'INVALID_BALL', 'ball_innings_match_mismatch_rejected');
 select throws_ok(pg_temp.ball(4, ', extras_type, extras_runs, runs_off_bat', ', ''wide'', 1, 2'), '23514', null, 'wide_with_bat_runs_rejected');
 select lives_ok(pg_temp.ball(5, ', extras_type, extras_runs', ', ''wide'', 1'), 'wide_accepted');
 select throws_ok(pg_temp.ball(6, ', dismissal_type, dismissed_player_id', ', ''caught'', ''00000000-0000-0000-0000-0000000000f1'''), '23514', null, 'caught_without_fielder_rejected');
