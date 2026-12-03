@@ -8,6 +8,7 @@ import {
 } from '@/lib/db/cricket'
 import type { BallEvent } from '@/lib/cricket/types'
 import { computeInningsState } from '@/lib/cricket/engine'
+import { inningsBreakTarget, pickActiveInnings } from '@/lib/cricket/publicInnings'
 import { ballLabels, publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
 import { useClub } from '@/components/layout/SessionProvider'
@@ -31,9 +32,7 @@ export default function PublicMatchPage() {
     try {
       const db = createBrowserDb()
       const [m, sc] = await Promise.all([getMatch(db, matchId), getScorecard(db, matchId)])
-      const active = sc.innings.find(i => i.id === selectedRef.current)
-        ?? sc.innings.find(i => i.status === 'in_progress')
-        ?? sc.innings[sc.innings.length - 1]
+      const active = pickActiveInnings(sc.innings, selectedRef.current, m.status)
       const b = active ? await getAllMatchBalls(db, matchId, active.id) : []
       if (seq !== requestRef.current) return // a newer refetch superseded this one
       setMatch(m)
@@ -100,9 +99,9 @@ export default function PublicMatchPage() {
   }
 
   const innings = card.innings
-  const activeInnings = innings.find(i => i.id === selectedId)
-    ?? innings.find(i => i.status === 'in_progress')
-    ?? innings[innings.length - 1]
+  const activeInnings = pickActiveInnings(innings, selectedId, match.status)
+  // Innings break and no tab chosen: the headline is innings 1's final score and the chase target.
+  const atBreak = match.status === 'innings_break' && selectedId === null && activeInnings?.status !== 'in_progress'
   const state = computeInningsState(balls as unknown as BallEvent[], playerNameMap)
   const ballText = (b: BallPublic) => publicBallText(b, id => playerNameMap.get(id) ?? 'Player')
 
@@ -251,7 +250,7 @@ export default function PublicMatchPage() {
                   {match.status === 'in_progress' ? (
                     <><span className="live-dot" />Live</>
                   ) : match.status === 'innings_break' ? (
-                    <><span className="live-dot" />Innings break</>
+                    <><span className="live-dot" />Innings break{atBreak && <> · Target {inningsBreakTarget(innings, activeInnings, state.totalRuns)}</>}</>
                   ) : match.status.replace('_', ' ')}
                 </div>
                 <div className="score-big">
