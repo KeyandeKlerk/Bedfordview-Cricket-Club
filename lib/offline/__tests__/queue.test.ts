@@ -282,4 +282,69 @@ describe('offline queue', () => {
     expect(await q.flushQueue(db, 'm1', 'sess', hooks())).toBe('done')
     expect(calls.map((c) => [c.id, c.expected_sequence])).toEqual([['b1', 10], ['b2', 11], ['b3', 12], ['n1', 1]])
   })
+
+  it('warns_from_250_and_blocks_at_300_across_matches', async () => {
+    for (let i = 1; i <= 249; i++) expect((await enqueue(`w${i}`, i)).warned).toBe(false)
+    expect(await enqueue('w250', 250)).toEqual({ warned: true, blocked: false })
+    for (let i = 251; i <= 299; i++) await enqueue(`w${i}`, i, 'm2', 'i9') // the cap is per device, not per match
+    expect(await enqueue('w300', 300, 'm2', 'i9')).toEqual({ warned: true, blocked: false })
+    expect(await enqueue('w301', 301, 'm3', 'i3')).toEqual({ warned: false, blocked: true })
+    expect(await q.pendingCount('m3')).toBe(0) // a blocked ball is not stored
+    expect((await q.listQueued('m1')).length + (await q.listQueued('m2')).length).toBe(300)
+  }, 60000)
+
+  it('same_hooks_joined_twice_get_each_outcome_once', async () => {
+    await enqueue('b1', 1)
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    let started!: () => void
+    const firstCall = new Promise<void>((r) => { started = r })
+    const { db } = stubDb(async (a) => { started(); await gate; return ok(a) })
+    const h = hooks()
+    const p1 = q.flushQueue(db, 'm1', 'sess', h)
+    await firstCall
+    const p2 = q.flushQueue(db, 'm1', 'sess', h)
+    const p3 = q.flushQueue(db, 'm1', 'sess', h)
+    release()
+    await Promise.all([p1, p2, p3])
+    expect(h.onRecorded).toHaveBeenCalledTimes(1)
+  })
+
+  it('hooks_with_the_same_key_replace_each_other_latest_wins', async () => {
+    await enqueue('b1', 1)
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    let started!: () => void
+    const firstCall = new Promise<void>((r) => { started = r })
+    const { db } = stubDb(async (a) => { started(); await gate; return ok(a) })
+    const first = { ...hooks(), key: 'shell' }
+    const second = { ...hooks(), key: 'shell' }
+    const other = { ...hooks(), key: 'other' }
+    const p1 = q.flushQueue(db, 'm1', 'sess', first)
+    await firstCall
+    const p2 = q.flushQueue(db, 'm1', 'sess', second)
+    const p3 = q.flushQueue(db, 'm1', 'sess', other)
+    release()
+    await Promise.all([p1, p2, p3])
+    expect(first.onRecorded).not.toHaveBeenCalled()
+    expect(second.onRecorded).toHaveBeenCalledTimes(1)
+    expect(other.onRecorded).toHaveBeenCalledTimes(1)
+  })
+
+  it('resequence_only_touches_the_oldest_innings_and_a_later_conflict_follows_up', async () => {
+    const now = vi.spyOn(Date, 'now')
+    now.mockReturnValue(1000); await enqueue('a1', 3, 'm1', 'i1')
+    now.mockReturnValue(2000); await enqueue('b1', 1, 'm1', 'i2')
+    now.mockReturnValue(3000); await enqueue('b2', 2, 'm1', 'i2')
+    now.mockRestore()
+    expect(await q.resequenceQueue('m1', 4)).toBe(1)
+    const { db } = stubDb((a) => (a.ball.id === 'b1' ? p0001('SEQUENCE_CONFLICT', 'Expected sequence 1; current max is 2.') : ok(a)))
+    const h = hooks()
+    expect(await q.flushQueue(db, 'm1', 'sess', h)).toBe('paused')
+    expect(h.onRecorded.mock.calls.map((c) => c[0].id)).toEqual(['a1'])
+    expect(h.onConflict).toHaveBeenCalledWith(2)
+    // The caller refetches innings i2 and renumbers: now i2 is the oldest queued innings.
+    expect(await q.resequenceQueue('m1', 3)).toBe(2)
+    expect((await q.listQueued('m1')).map((b) => [b.id, b.expectedSequence])).toEqual([['b1', 3], ['b2', 4]])
+  })
 })

@@ -24,6 +24,12 @@ export type QueuedBall = {
 export type EnqueueInput = Pick<QueuedBall, 'matchId' | 'inningsId' | 'ball' | 'expectedSequence'>
 
 export type FlushHooks = {
+  /**
+   * Identifies the caller. A call that joins a running flush replaces an earlier joiner with the same key (the
+   * latest closures win) and a hooks object already joined is not added twice, so repeated calls from one
+   * caller (timer + "Sync now") never produce duplicate outcomes.
+   */
+  key?: string
   onRecorded?: (row: BallRow) => void
   /** SEQUENCE_CONFLICT: refetch balls; the item stays queued. currentMax is null if the detail was unparseable. */
   onConflict: (currentMax: number | null) => void
@@ -123,7 +129,10 @@ export async function enqueueBall(input: EnqueueInput): Promise<{ warned: boolea
 /**
  * After onConflict and a refetch of the server's balls: renumbers expectedSequence of the match's queued balls
  * contiguously from nextSequence, in enqueue order. sequence_number restarts per innings, so only balls of the
- * oldest queued ball's innings (the one that conflicted) are renumbered. Returns how many were renumbered.
+ * oldest queued ball's innings (the one that conflicted) are renumbered; later innings keep their own numbering
+ * (a later innings that conflicts too surfaces as the next onConflict, once the older one has flushed).
+ * Call it only after onConflict and a refetch of the server's balls for that innings: renumbering without the
+ * server's current max would manufacture conflicts. Returns how many were renumbered.
  */
 export async function resequenceQueue(matchId: string, nextSequence: number): Promise<number> {
   const rows = await all(matchId)
@@ -149,7 +158,9 @@ const runs = new Map<string, Run>()
 export function flushQueue(db: Db, matchId: string, sessionId: string, hooks: FlushHooks): Promise<FlushResult> {
   const running = runs.get(matchId)
   if (running) {
-    running.hooks.push(hooks)
+    const same = running.hooks.findIndex((h) => h === hooks || (hooks.key != null && h.key === hooks.key))
+    if (same >= 0) running.hooks[same] = hooks
+    else running.hooks.push(hooks)
     running.dirty = true
     return running.promise
   }
