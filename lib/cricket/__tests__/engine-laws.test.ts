@@ -168,3 +168,16 @@ describe('correction cascade carries replacements (P2-8)', () => {
     expect(updates).toHaveLength(1)
   })
 })
+
+describe('bonus (awarded penalty) runs count for the innings (P2-23)', () => {
+  it('are in the total and the penalty extras from the start, and reach the target', () => {
+    const st = computeInningsState([b({ runs_off_bat: 4 })], NAMES, { bonusRuns: 5 })
+    expect(st.totalRuns).toBe(9)
+    expect(st.extras.penalty).toBe(5)
+    expect(st.extras.total).toBe(5)
+    expect(st.fallOfWickets).toEqual([])
+  })
+  it('apply before the first ball too', () => {
+    expect(computeInningsState([], NAMES, { bonusRuns: 5 }).totalRuns).toBe(5)
+  })
+})

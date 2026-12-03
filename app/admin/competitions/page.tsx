@@ -17,6 +17,9 @@ interface Competition {
   season_id: string
   type: CompetitionType
   overs_per_innings: number
+  xi_size: number
+  last_man_stands: boolean
+  max_overs_per_bowler: number | null
   match_format: MatchFormat
   is_active: boolean
   category: 'senior' | 'junior'
@@ -33,6 +36,7 @@ export default function AdminCompetitionsPage() {
   const [editId, setEditId]               = useState<string | null>(null)
   const [form, setForm]                   = useState({
     name: '', season_id: '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior',
+    xi_size: '11', last_man_stands: false, max_overs_per_bowler: '',
   })
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
@@ -56,13 +60,16 @@ export default function AdminCompetitionsPage() {
   function startEdit(c: Competition | null) {
     if (!c) {
       const active = seasons.find(s => s.is_active)
-      setForm({ name: '', season_id: active?.id ?? '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior' })
+      setForm({ name: '', season_id: active?.id ?? '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior',
+        xi_size: '11', last_man_stands: false, max_overs_per_bowler: '' })
       setEditId('new')
     } else {
       setForm({
         name: c.name, season_id: c.season_id, type: c.type as string,
         overs_per_innings: String(c.overs_per_innings), match_format: c.match_format as string,
         category: c.category ?? 'senior',
+        xi_size: String(c.xi_size ?? 11), last_man_stands: !!c.last_man_stands,
+        max_overs_per_bowler: c.max_overs_per_bowler != null ? String(c.max_overs_per_bowler) : '',
       })
       setEditId(c.id)
     }
@@ -71,12 +78,19 @@ export default function AdminCompetitionsPage() {
 
   async function handleSave() {
     if (!form.name.trim() || !form.season_id) { setError('Name and season are required.'); return }
+    const xi = parseInt(form.xi_size)
+    if (!(xi >= 2 && xi <= 15)) { setError('Players per side must be between 2 and 15.'); return }
+    const maxOvers = form.max_overs_per_bowler.trim() === '' ? null : parseInt(form.max_overs_per_bowler)
+    if (maxOvers !== null && !(maxOvers > 0)) { setError('Max overs per bowler must be a positive number (or blank for no limit).'); return }
     setSaving(true); setError(null)
     const payload = {
       name: form.name.trim(),
       season_id: form.season_id,
       type: form.type as CompetitionType,
       overs_per_innings: parseInt(form.overs_per_innings) || 20,
+      xi_size: xi,
+      last_man_stands: form.last_man_stands,
+      max_overs_per_bowler: maxOvers,
       match_format: form.match_format as MatchFormat,
       category: form.category,
     }
@@ -164,6 +178,21 @@ export default function AdminCompetitionsPage() {
                 onChange={e => f('overs_per_innings', e.target.value)}
                 min={1} max={100}
               />
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--muted)' }}>
+                Players per side
+                <input style={inputStyle} type="number" aria-label="Players per side" value={form.xi_size}
+                  onChange={e => f('xi_size', e.target.value)} min={2} max={15} />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--muted)' }}>
+                Max overs per bowler
+                <input style={inputStyle} type="number" aria-label="Max overs per bowler" placeholder="No limit"
+                  value={form.max_overs_per_bowler} onChange={e => f('max_overs_per_bowler', e.target.value)} min={1} />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, minHeight: 44 }}>
+                <input type="checkbox" checked={form.last_man_stands}
+                  onChange={e => setForm(prev => ({ ...prev, last_man_stands: e.target.checked }))} />
+                Last man stands
+              </label>
             </div>
             {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 10 }}>

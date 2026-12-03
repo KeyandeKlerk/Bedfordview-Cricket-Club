@@ -59,6 +59,8 @@ interface MatchData {
   xi_size?: number
   /** The last batter may bat alone (all out = side size wickets instead of side size - 1). */
   last_man_stands?: boolean
+  /** Overs one bowler may bowl in the innings (null = no limit); the server enforces it too. */
+  max_overs_per_bowler?: number | null
   resultText?: string | null
 }
 
@@ -309,7 +311,9 @@ function ScorerShellInner({
   const oppPlayers = matchPlayers.filter(p => p.side === oppSide)
   const professional = match.scoring_mode === 'professional'
 
-  const state: InningsState = computeInningsState(balls, playerNameMap)
+  // bonus_runs (penalty runs awarded to this side outside its deliveries) count towards the total and target (P2-23).
+  const bonusRuns = innings?.bonus_runs ?? 0
+  const state: InningsState = computeInningsState(balls, playerNameMap, { bonusRuns })
 
   // All out follows the batting side's size (short sides, substitutes excluded) and last man stands, as on the server.
   const battingSideSize = innings
@@ -1041,8 +1045,8 @@ function ScorerShellInner({
         innings2BattingSide={bowlingSide}
         oversPerInnings={oversPerInnings}
         target={nextInnings?.target ?? null}
-        battingPlayers={matchPlayers.filter(p => p.side === bowlingSide)}
-        bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side)}
+        battingPlayers={matchPlayers.filter(p => p.side === bowlingSide && !p.is_substitute)}
+        bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
         playerName={playerName}
         disabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}
         onStartInnings2={async (op1, op2, bowler, dls) => {
@@ -1169,7 +1173,18 @@ function ScorerShellInner({
   }
 
   const freeHit = state.nextBallIsFreeHit && match.free_hit_on_no_ball
+  // Everyone fielding (substitutes may take a catch or effect a run out) …
   const fieldingPlayers = matchPlayers.filter(p => p.side !== innings.batting_side)
+  // … but substitutes may not bowl.
+  const bowlingCandidates = fieldingPlayers.filter(p => !p.is_substitute)
+  // Bowlers who have bowled their allocation (P2-21; record_ball rejects a further over with bowler_over_limit).
+  const maxOvers = match.max_overs_per_bowler ?? null
+  const bowlerBlocked: Record<string, string> = {}
+  if (maxOvers != null) {
+    for (const [id, bs] of Object.entries(state.bowlerStats)) {
+      if (bs.legalBalls >= maxOvers * 6) bowlerBlocked[id] = `Bowled ${maxOvers} over${maxOvers !== 1 ? 's' : ''} (the maximum)`
+    }
+  }
   // Bowler of the last completed over (derived overs: queued balls carry a placeholder over_number).
   const prevBowlerId = state.legalBalls >= 6
     ? state.completedOvers[Math.floor(state.legalBalls / 6) - 1]?.[0]?.bowler_id
@@ -1256,7 +1271,7 @@ function ScorerShellInner({
       newBall.commentary = generateCommentary(newBall, state, playerName)
 
       // Compute state after this ball to detect a natural end caused by it
-      const nextState = computeInningsState([...balls, newBall], playerNameMap)
+      const nextState = computeInningsState([...balls, newBall], playerNameMap, { bonusRuns })
       const endsInnings = inningsOverFor(nextState)
 
       // Optimistic row (replaced by the server's row once recorded)
@@ -1487,6 +1502,11 @@ function ScorerShellInner({
     if (r.ok) {
       setNotice(`5 penalty runs awarded to ${fieldingSide === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')}.`)
       if (innings.innings_number === 1) void loadNextInnings(1)
+      else {
+        // The runs went to the side that batted first: the server moved this innings' chase target (P2-23).
+        const row = (await getScoringSetup(db, match.id).catch(() => null))?.innings.find(i => i.id === innings.id)
+        if (row) setInnings(prev => prev ? { ...prev, target: row.target, bonus_runs: row.bonus_runs } : prev)
+      }
     }
   }
 
@@ -2192,9 +2212,10 @@ function ScorerShellInner({
       {showChangeBowler && canWrite && (
         <PlayerSelectModal
           purpose="change_bowler"
-          players={fieldingPlayers}
+          players={bowlingCandidates}
           playerName={playerName}
           previousBowlerId={prevBowlerId}
+          blocked={bowlerBlocked}
           excludeIds={[]}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowChangeBowler(false) }}
           onClose={() => setShowChangeBowler(false)}
@@ -2204,9 +2225,10 @@ function ScorerShellInner({
       {showInjuryBowler && innings && (
         <PlayerSelectModal
           purpose="change_bowler"
-          players={fieldingPlayers}
+          players={bowlingCandidates}
           playerName={playerName}
           previousBowlerId={prevBowlerId}
+          blocked={bowlerBlocked}
           excludeIds={state.currentBowlerId ? [state.currentBowlerId] : []}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowInjuryBowler(false) }}
           onClose={() => setShowInjuryBowler(false)}

@@ -6,6 +6,8 @@ interface Props {
   players: MatchPlayer[]
   playerName: (id: string) => string
   previousBowlerId?: string   // grey out bowler who bowled previous over
+  /** Players shown but not selectable, with the reason (e.g. bowled their maximum overs). */
+  blocked?: Record<string, string>
   excludeIds?: string[]       // already out / on field
   onSelect: (matchPlayerId: string) => void
   onClose: () => void
@@ -22,6 +24,7 @@ export default function PlayerSelectModal({
   players,
   playerName,
   previousBowlerId,
+  blocked = {},
   excludeIds = [],
   onSelect,
   onClose,
@@ -62,27 +65,28 @@ export default function PlayerSelectModal({
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', paddingBottom: 8 }}>
           {available.map(p => {
             const isPreviousBowler = purpose === 'change_bowler' && p.id === previousBowlerId
+            const blockedReason = isPreviousBowler ? 'Can\u2019t bowl consecutive overs' : blocked[p.id]
             return (
               <button
                 key={p.id}
                 onClick={() => { onSelect(p.id); onClose() }}
-                disabled={isPreviousBowler}
+                disabled={!!blockedReason}
                 className="btn btn-ghost"
                 style={{
                   justifyContent: 'flex-start',
                   fontSize: 15,
                   padding: '14px 16px',
                   minHeight: 54,
-                  opacity: isPreviousBowler ? 0.45 : 1,
+                  opacity: blockedReason ? 0.45 : 1,
                   flexDirection: 'column',
                   alignItems: 'flex-start',
                   gap: 2,
                 }}
               >
                 <span>{p.is_captain ? '(C) ' : ''}{p.is_keeper ? '† ' : ''}{playerName(p.id)}</span>
-                {isPreviousBowler && (
+                {blockedReason && (
                   <span style={{ fontSize: 12, color: 'var(--dim)', fontStyle: 'italic', fontWeight: 400 }}>
-                    Can&apos;t bowl consecutive overs
+                    {blockedReason}
                   </span>
                 )}
               </button>

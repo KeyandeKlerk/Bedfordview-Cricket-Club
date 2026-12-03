@@ -351,11 +351,15 @@ function makeBowlerStats(matchPlayerId: string, name: string): BowlerStats {
  *
  * @param balls       - all ball_events for this innings, ordered by sequence_number
  * @param playerNames - map from match_players.id → display name
+ * @param opts.bonusRuns - innings.bonus_runs: penalty runs awarded to this side outside its deliveries
+ *                         (award_penalty_runs); in the total and the penalty extras, as on the server
  */
 export function computeInningsState(
   balls: BallEvent[],
-  playerNames: Map<string, string>
+  playerNames: Map<string, string>,
+  opts: { bonusRuns?: number } = {},
 ): InningsState {
+  const bonus = opts.bonusRuns ?? 0
   const name = (id: string) => playerNames.get(id) ?? id
 
   let nextBallIsFreeHit = false
@@ -382,12 +386,16 @@ export function computeInningsState(
     nextBallIsFreeHit: false,
   }
 
-  if (balls.length === 0) return empty
+  if (balls.length === 0) {
+    if (!bonus) return empty
+    return { ...empty, totalRuns: bonus, extras: { ...empty.extras, penalty: bonus, total: bonus } }
+  }
 
   const state: InningsState = {
     ...empty,
     inningsId: balls[0].innings_id,
-    extras: { wide: 0, no_ball: 0, bye: 0, leg_bye: 0, penalty: 0, total: 0 },
+    totalRuns: bonus,
+    extras: { wide: 0, no_ball: 0, bye: 0, leg_bye: 0, penalty: bonus, total: bonus },
     batterStats: {},
     bowlerStats: {},
     completedOvers: [],

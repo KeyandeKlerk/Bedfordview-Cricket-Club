@@ -681,7 +681,7 @@ describe('queued balls keep retrying (P2-7)', () => {
   it('retries the flush every 15 s while balls are waiting', async () => {
     queue.pendingCount.mockImplementation(async () => 2)
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     await renderShell()
     await waitFor(() => expect(screen.getByTestId('sync-chip')).toHaveTextContent('2 unsynced'))
     const before = queue.flushQueue.mock.calls.length
@@ -693,10 +693,29 @@ describe('queued balls keep retrying (P2-7)', () => {
 
   it('does not poll when nothing is queued', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     await renderShell()
     const before = queue.flushQueue.mock.calls.length
     await act(async () => { vi.advanceTimersByTime(45_000) })
     expect(queue.flushQueue.mock.calls.length).toBe(before)
+  })
+})
+
+describe('bowler picker (P2-21)', () => {
+  it('greys out a bowler who has bowled the maximum overs and never offers a substitute', async () => {
+    // max 1 over each: mp12 bowled over 1, mp13 bowls over 2 → at the end of over 2 both are done.
+    const balls = Array.from({ length: 12 }, (_, i) => makeBall(i + 1, i % 6, { bowler_id: i < 6 ? 'mp12' : 'mp13' }))
+    const players = [...PLAYERS, { ...mp('mp30', 'away', 12), is_substitute: true }]
+    await act(async () => {
+      render(<ScorerShell match={{ ...MATCH, max_overs_per_bowler: 1 }} innings={INNINGS} initialBalls={balls} allPlayers={players} availablePlayers={[]} />)
+    })
+    const title = await screen.findByText('Select Bowler')
+    const sheet = title.parentElement!
+    const btn = (name: string) => [...sheet.querySelectorAll('button')].find(b => b.textContent?.includes(name))
+    expect(btn('Opp 1')).toBeDisabled()               // mp12: bowled 1 over (the maximum)
+    expect(btn('Opp 1')?.textContent).toContain('the maximum')
+    expect(btn('Opp 2')).toBeDisabled()               // mp13: previous over
+    expect(btn('Opp 3')).toBeEnabled()
+    expect(btn('Opp 12')).toBeUndefined()             // substitute
   })
 })
