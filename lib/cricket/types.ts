@@ -67,6 +67,10 @@ export type BallEvent = {
   runs_off_bat: number
   extras_type: ExtrasType | null
   extras_runs: number
+  /** No-ball only: what the runs were ('bat' default). For 'bye'/'leg_bye', extras_runs = 1 (no-ball) + the byes. */
+  noball_runs_type?: 'bat' | 'bye' | 'leg_bye' | null
+  /** Penalty / retirement / timed out: never a ball (server column). Derived by isNonDelivery() when absent. */
+  is_non_delivery?: boolean
   is_boundary_four: boolean
   is_boundary_six: boolean
   dismissal_type: DismissalType | null
@@ -101,6 +105,8 @@ export type MatchPlayer = {
   actual_batting_position: number | null
   is_captain: boolean
   is_keeper: boolean
+  /** Substitutes do not bat and do not count towards the side's size. */
+  is_substitute?: boolean
 }
 
 // ── ENGINE STATE TYPES ────────────────────────────────────────────────────────

@@ -9,13 +9,45 @@ import type {
 } from './types'
 
 // ── PRIMITIVE HELPERS ─────────────────────────────────────────────────────────
+// Per-ball rules mirror the server's rule functions (supabase/migrations/…000400_cricket.sql); parity is pinned by
+// lib/cricket/__tests__/rules-parity.test.ts against supabase/tests/fixtures/cricket_rules.json.
+
+/** Dismissals recorded as non-delivery events (no ball bowled). */
+export const NON_DELIVERY_DISMISSALS: readonly DismissalType[] = ['retired_hurt', 'retired_out', 'timed_out']
 
 export function isWideOrNoBall(ball: BallEvent): boolean {
   return ball.extras_type === 'wide' || ball.extras_type === 'no_ball'
 }
 
+/**
+ * Penalty, retirement and timed-out events are not deliveries: they never count as a ball, are never faced and
+ * never rotate the strike. Server rows carry `is_non_delivery`; a ball built on the client derives it.
+ */
+export function isNonDelivery(ball: Pick<BallEvent, 'extras_type' | 'dismissal_type' | 'is_non_delivery'>): boolean {
+  if (ball.is_non_delivery != null) return ball.is_non_delivery
+  return ball.extras_type === 'penalty' || (ball.dismissal_type != null && NON_DELIVERY_DISMISSALS.includes(ball.dismissal_type))
+}
+
+/** Counts towards the over's six balls (private.is_legal_delivery). */
 export function isLegalDelivery(ball: BallEvent): boolean {
-  return !isWideOrNoBall(ball)
+  return !isNonDelivery(ball) && ball.extras_type !== 'wide' && ball.extras_type !== 'no_ball' && ball.extras_type !== 'penalty'
+}
+
+/** The batter faced it: every delivery except wides (private.counts_as_ball_faced). */
+export function countsAsBallFaced(ball: BallEvent): boolean {
+  return !isNonDelivery(ball) && ball.extras_type !== 'wide' && ball.extras_type !== 'penalty'
+}
+
+/** A wicket for the batting side: every dismissal except retired hurt (private.is_team_wicket). */
+export function isTeamWicket(dismissal: DismissalType | null | undefined): boolean {
+  return dismissal != null && dismissal !== 'retired_hurt'
+}
+
+const BOWLER_WICKET_TYPES: readonly DismissalType[] = ['bowled', 'caught', 'lbw', 'stumped', 'hit_wicket']
+
+/** Credited to the bowler (private.is_bowler_wicket). */
+export function isBowlerWicket(dismissal: DismissalType | null | undefined): boolean {
+  return dismissal != null && BOWLER_WICKET_TYPES.includes(dismissal)
 }
 
 /** Total runs added to the innings score on this ball */
@@ -24,30 +56,74 @@ export function totalBallRuns(ball: BallEvent): number {
 }
 
 /**
- * Runs charged to the bowler.
- * Byes and leg-byes are NOT charged to the bowler.
- * Penalty runs are NOT charged to the bowler.
- * Wides and no-ball extras ARE charged to the bowler.
+ * Runs charged to the bowler (private.bowler_runs): bat runs, wides and no-ball extras. Byes, leg-byes and
+ * penalty runs are not charged; on a no-ball whose runs were byes/leg-byes only the 1-run no-ball is.
  */
 export function bowlerRuns(ball: BallEvent): number {
-  if (ball.extras_type === 'bye' || ball.extras_type === 'leg_bye' || ball.extras_type === 'penalty') {
-    return ball.runs_off_bat  // typically 0 for bye/leg-bye
+  if (ball.extras_type === 'penalty') return 0
+  if (ball.extras_type === 'bye' || ball.extras_type === 'leg_bye') return ball.runs_off_bat
+  if (ball.extras_type === 'no_ball' && (ball.noball_runs_type === 'bye' || ball.noball_runs_type === 'leg_bye')) {
+    return ball.runs_off_bat + Math.min(ball.extras_runs, 1)
   }
   return ball.runs_off_bat + ball.extras_runs
 }
 
+/** Spoils a maiden (private.breaks_maiden; MCC Laws: byes and leg-byes do not). */
+export function breaksMaiden(ball: BallEvent): boolean {
+  return ball.runs_off_bat > 0 || ball.extras_type === 'wide' || ball.extras_type === 'no_ball'
+}
+
 /**
- * Returns true when the innings has reached a natural conclusion:
- *   - 10 wickets have fallen, OR
- *   - all allocated overs have been bowled (legalBalls >= oversPerInnings * 6)
+ * Runs the batters physically ran (or the boundary), which decide crossing: not the 1-run wide/no-ball
+ * penalty, not penalty runs, nothing on a non-delivery.
+ */
+export function physicalRuns(ball: BallEvent): number {
+  if (isNonDelivery(ball) || ball.extras_type === 'penalty') return 0
+  if (ball.extras_type === 'wide') return Math.max(0, ball.extras_runs - 1)
+  if (ball.extras_type === 'no_ball') return ball.runs_off_bat + Math.max(0, ball.extras_runs - 1)
+  return ball.runs_off_bat + ball.extras_runs
+}
+
+/** Who can bat: the batting side's size (non-substitute match players) and the match's last-man-stands rule. */
+export interface InningsRules {
+  /** Players in the batting side (short sides allowed); defaults to 11. */
+  sideSize?: number
+  lastManStands?: boolean
+}
+
+/** Team wickets at which the side is all out (server: side_size - 1, or side_size with last man stands). */
+export function allOutWickets(rules: InningsRules = {}): number {
+  return (rules.sideSize ?? 11) - (rules.lastManStands ? 0 : 1)
+}
+
+/**
+ * Returns true when the innings has reached a natural conclusion: target reached, all out (by side size and
+ * last man stands), or all allocated overs bowled.
  *
  * A false result does NOT prevent the scorer from manually ending the innings
  * (declare / weather / forfeit). It only signals that a confirmation prompt
  * should be shown before ending early.
  */
-export function isNaturalEnd(state: InningsState, oversPerInnings: number, target?: number | null): boolean {
+export function isNaturalEnd(
+  state: InningsState, oversPerInnings: number, target?: number | null, rules: InningsRules = {},
+): boolean {
   if (target != null && state.totalRuns >= target) return true
-  return state.wickets >= 10 || state.legalBalls >= oversPerInnings * 6
+  return state.wickets >= allOutWickets(rules) || state.legalBalls >= oversPerInnings * 6
+}
+
+/**
+ * Last man stands with one batter left: that batter and the departed partner (recorded as the non-striker
+ * placeholder, as the server expects). Null otherwise.
+ */
+export function loneBatter(
+  state: Pick<InningsState, 'wickets' | 'batterStats' | 'fallOfWickets' | 'currentStrikerId' | 'currentNonStrikerId'>,
+  rules: InningsRules,
+): { batterId: string; partnerId: string } | null {
+  if (!rules.lastManStands || rules.sideSize == null || state.wickets !== rules.sideSize - 1) return null
+  const notOut = (id: string | null) => id != null && !state.batterStats[id]?.isOut
+  const batterId = notOut(state.currentStrikerId) ? state.currentStrikerId : notOut(state.currentNonStrikerId) ? state.currentNonStrikerId : null
+  const partnerId = state.fallOfWickets[state.fallOfWickets.length - 1]?.matchPlayerId ?? null
+  return batterId && partnerId ? { batterId, partnerId } : null
 }
 
 /**
@@ -138,18 +214,11 @@ export function computeStrikeAfterBall(
   currentBatterId: string,
   nonStrikerId: string
 ): { striker: string; nonStriker: string } {
-  const isEndOfOver = legalBallsAfterThisBall > 0 && legalBallsAfterThisBall % 6 === 0
+  // Only a legal delivery can complete an over: a wide/no-ball/non-delivery after the sixth ball must not swap again.
+  const isEndOfOver = isLegalDelivery(ball) && legalBallsAfterThisBall > 0 && legalBallsAfterThisBall % 6 === 0
 
-  // Physical runs determine crossing — penalty runs (wide +1, no-ball +1) don't count
-  let physicalRuns: number
-  if (ball.extras_type === 'wide') {
-    physicalRuns = Math.max(0, ball.extras_runs - 1)
-  } else if (ball.extras_type === 'no_ball') {
-    physicalRuns = ball.runs_off_bat
-  } else {
-    physicalRuns = ball.runs_off_bat + ball.extras_runs
-  }
-  const crossForRuns = physicalRuns % 2 === 1
+  // Physical runs decide crossing — not the 1-run wide/no-ball penalty, penalty runs or non-deliveries.
+  const crossForRuns = physicalRuns(ball) % 2 === 1
 
   // Apply crossing-for-runs first, then end-of-over swap
   let striker    = currentBatterId
@@ -209,10 +278,6 @@ export function recomputeBatterSequence(
 }
 
 // ── FULL INNINGS STATE ────────────────────────────────────────────────────────
-
-const BOWLER_WICKET_TYPES: DismissalType[] = [
-  'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket',
-]
 
 function makeBatterStats(matchPlayerId: string, name: string): BatterStats {
   return {
@@ -331,8 +396,8 @@ export function computeInningsState(
     if (!state.batterStats[batterId]) {
       state.batterStats[batterId] = makeBatterStats(batterId, name(batterId))
     }
-    // Wides: batter doesn't face the ball
-    if (ball.extras_type !== 'wide') {
+    // Faced: every delivery except wides; never a non-delivery (penalty, retirement)
+    if (countsAsBallFaced(ball)) {
       state.batterStats[batterId].balls++
     }
     // Bat runs (not for byes/leg-byes where runs_off_bat should be 0)
@@ -357,8 +422,11 @@ export function computeInningsState(
     if (ball.extras_type === 'no_ball') state.bowlerStats[bowlerId].noBalls++
 
     // ── Over grouping ──────────────────────────────────────────
-    if (!ballsByOver.has(ball.over_number)) ballsByOver.set(ball.over_number, [])
-    ballsByOver.get(ball.over_number)!.push(ball)
+    // Derived like the server (over = legal balls before this one / 6), so queued balls whose over_number is
+    // still a placeholder group correctly; a wide/non-delivery after the sixth ball opens the next over.
+    const overIndex = Math.floor((state.legalBalls - (legal ? 1 : 0)) / 6)
+    if (!ballsByOver.has(overIndex)) ballsByOver.set(overIndex, [])
+    ballsByOver.get(overIndex)!.push(ball)
 
     // ── Dismissal ──────────────────────────────────────────────
     if (ball.dismissal_type && ball.dismissed_player_id) {
@@ -378,11 +446,11 @@ export function computeInningsState(
       // retired_hurt is NOT a real dismissal — the batter can return later, so
       // it must not increment the wicket count or produce a fall-of-wickets
       // entry. isOut stays false above via this same guard.
-      if (ball.dismissal_type === 'retired_hurt') {
+      if (!isTeamWicket(ball.dismissal_type)) {
         state.batterStats[dismissedId].isOut = false
       } else {
         state.wickets++
-        if (BOWLER_WICKET_TYPES.includes(ball.dismissal_type as DismissalType)) {
+        if (isBowlerWicket(ball.dismissal_type)) {
           state.bowlerStats[bowlerId].wickets++
         }
 
@@ -424,7 +492,7 @@ export function computeInningsState(
   state.currentOverBalls = ballsByOver.get(lastOverNum) ?? []
   state.currentOverLegalBalls = state.currentOverBalls.filter(b => isLegalDelivery(b)).length
 
-  // ── Maidens (spec: bye breaks a maiden) ──────────────────────
+  // ── Maidens (MCC Laws: byes / leg-byes / penalties do not spoil one) ──
   for (const [, overBalls] of ballsByOver) {
     if (overBalls.length === 0) continue
     const legalInOver = overBalls.filter(b => isLegalDelivery(b)).length
@@ -435,8 +503,7 @@ export function computeInningsState(
     const allSameBowler = overBalls.every(b => b.bowler_id === bowlerIdForOver)
     if (!allSameBowler) continue
 
-    const totalRunsInOver = overBalls.reduce((s, b) => s + totalBallRuns(b), 0)
-    if (totalRunsInOver === 0 && state.bowlerStats[bowlerIdForOver]) {
+    if (!overBalls.some(breaksMaiden) && state.bowlerStats[bowlerIdForOver]) {
       state.bowlerStats[bowlerIdForOver].maidens++
     }
   }

@@ -329,3 +329,43 @@ describe('opener fallback only relevant before any balls', () => {
     expect(r.effectiveBowlerId).toBe('mp15')
   })
 })
+
+// ── Innings over / last man stands (P2-9, P2-20) ──────────────────────────────
+
+describe('innings over: no batter or bowler prompts', () => {
+  it('the sixth ball of the final over does not ask for a bowler', () => {
+    const r = deriveEffectivePositions(makeInputs({
+      state: { currentStrikerId: 'mp2', currentNonStrikerId: 'mp1', currentBowlerId: 'mp11', legalBalls: 12, currentOverLegalBalls: 6 },
+      ballCount: 12, inningsOver: true,
+    }))
+    expect(r.needsNewBowler).toBe(false)
+  })
+  it('the last wicket (all out) does not ask for a batter', () => {
+    const r = deriveEffectivePositions(makeInputs({
+      state: { currentStrikerId: null, currentNonStrikerId: 'mp2', currentBowlerId: 'mp11', legalBalls: 9 },
+      ballCount: 9, inningsOver: true,
+    }))
+    expect(r.needsNewBatter).toBe(false)
+  })
+})
+
+describe('last man stands: the lone batter keeps strike', () => {
+  it('uses the lone batter as striker and the departed partner as the non-striker placeholder', () => {
+    // mp2 was just dismissed; mp1 is the last batter. The engine may have put either in either slot.
+    const r = deriveEffectivePositions(makeInputs({
+      state: { currentStrikerId: null, currentNonStrikerId: 'mp1', currentBowlerId: 'mp11', legalBalls: 4 },
+      ballCount: 4, loneBatter: { batterId: 'mp1', partnerId: 'mp2' },
+    }))
+    expect(r.effectiveStrikerId).toBe('mp1')
+    expect(r.effectiveNonStrikerId).toBe('mp2')
+    expect(r.needsNewBatter).toBe(false)
+  })
+  it('keeps strike even when the engine swapped ends for an odd run', () => {
+    const r = deriveEffectivePositions(makeInputs({
+      state: { currentStrikerId: 'mp2', currentNonStrikerId: 'mp1', currentBowlerId: 'mp11', legalBalls: 5 },
+      ballCount: 5, loneBatter: { batterId: 'mp1', partnerId: 'mp2' },
+    }))
+    expect(r.effectiveStrikerId).toBe('mp1')
+    expect(r.effectiveNonStrikerId).toBe('mp2')
+  })
+})

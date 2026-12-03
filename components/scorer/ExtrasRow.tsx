@@ -1,10 +1,10 @@
 'use client'
 import { useState } from 'react'
 import type { ExtrasType } from '@/lib/cricket/types'
-import ExtraRunsModal from './ExtraRunsModal'
+import ExtraRunsModal, { type NoBallRunsType } from './ExtraRunsModal'
 
 interface Props {
-  onExtra: (type: ExtrasType, extrasRuns: number, batRuns: number) => void
+  onExtra: (type: ExtrasType, extrasRuns: number, batRuns: number, noballRunsType?: NoBallRunsType) => void
   onPenalty?: () => void
   disabled?: boolean
 }
@@ -63,8 +63,8 @@ export default function ExtrasRow({ onExtra, onPenalty, disabled }: Props) {
       {open && (
         <ExtraRunsModal
           extrasType={open}
-          onConfirm={(extrasRuns, batRuns) => {
-            onExtra(open, extrasRuns, batRuns)
+          onConfirm={(extrasRuns, batRuns, noballRunsType) => {
+            onExtra(open, extrasRuns, batRuns, noballRunsType)
           }}
           onClose={() => setOpen(null)}
         />

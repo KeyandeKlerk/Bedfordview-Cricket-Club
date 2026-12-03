@@ -231,10 +231,14 @@ Live state comes from `live_match_state` / `match_scoring_status` via `lib/db/cr
 
 - `totalBallRuns(ball)` = runs_off_bat + extras_runs
 - `bowlerRuns(ball)` = 0 for bye/leg_bye/penalty; runs_off_bat + extras_runs for wide/no_ball
-- `isLegalDelivery(ball)` = NOT (wide OR no_ball)
-- End-of-over swap + odd runs = net cancel (original striker faces next over)
+- Per-ball rules mirror the server rule functions (`private.is_legal_delivery`, `counts_as_ball_faced`, `is_team_wicket`, `is_bowler_wicket`, `bowler_runs`, `breaks_maiden`); `lib/cricket/__tests__/rules-parity.test.ts` runs the engine against `supabase/tests/fixtures/cricket_rules.json` (the same fixture as pgTAP) — change both together
+- `isNonDelivery(ball)` (penalty, retired hurt/out, timed out) = never a ball, never faced, never rotates strike; `isLegalDelivery` = not a non-delivery, wide or no-ball
+- No-ball byes: `noball_runs_type` `'bye' | 'leg_bye'`, `extras_runs` = 1 + byes; only the 1 is the bowler's; crossing uses `physicalRuns`
+- End-of-over swap only on a legal delivery; + odd runs = net cancel (original striker faces next over)
+- Overs are derived from legal deliveries (server rule `legal_balls / 6`), not the stored `over_number` (a queued ball's is a placeholder)
+- All out = `allOutWickets({ sideSize, lastManStands })` (batting side's non-substitute players − 1, or − 0 with last man stands); with last man stands the lone batter keeps strike and the departed partner is the `non_striker_id` placeholder (`loneBatter`)
 - `nextBallIsFreeHit` = last ball was a no_ball
-- Bye breaks a maiden
+- Byes / leg-byes / penalties do not break a maiden (MCC Laws)
 
 ## Dependencies
 
