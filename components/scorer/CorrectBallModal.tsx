@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 import type { BallEvent, DismissalType, ExtrasType, MatchPlayer } from '@/lib/cricket/types'
 import { EITHER_END_DISMISSALS } from '@/lib/cricket/engine'
@@ -39,6 +40,7 @@ export default function CorrectBallModal({
   ball, playerName, onSave, onClose, disabledReason,
   battingPlayers = [], bowlers = [], fieldingPlayers = [], isLatestBall = false,
 }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [runsOffBat, setRunsOffBat]     = useState(ball.runs_off_bat)
   const [extrasType, setExtrasType]     = useState<ExtrasType | ''>(ball.extras_type ?? '')
   const [extrasRuns, setExtrasRuns]     = useState(ball.extras_runs)
@@ -124,7 +126,7 @@ export default function CorrectBallModal({
           width: '100%',
           maxWidth: 420,
         }}
-        onClick={e => e.stopPropagation()}
+        ref={dialogRef} role="dialog" aria-modal="true" aria-label="Correct this ball" tabIndex={-1} onClick={e => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <div>

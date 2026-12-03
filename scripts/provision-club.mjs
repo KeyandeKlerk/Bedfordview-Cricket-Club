@@ -5,6 +5,7 @@
 //   node scripts/provision-club.mjs fleet/clubs/<slug>.json            # dry run
 //   PROVISION_CONFIRM=<slug> SUPABASE_ACCESS_TOKEN=… VERCEL_TOKEN=… \
 //     node scripts/provision-club.mjs fleet/clubs/<slug>.json --apply   # real (idempotent; re-run resumes)
+//   … --apply --until supabase.auth   # stop after a step (an empty project for a restore: docs/RESTORE_RUNBOOK.md)
 //
 // Secrets never touch disk. A newly generated database password is printed once: store it as
 // SUPABASE_DB_PASSWORD_<SLUG> (re-runs) and the pooler URL as the fleet secret SUPABASE_DB_URL_<SLUG>.
@@ -13,7 +14,9 @@ import { spawn } from 'node:child_process'
 import { apply, dryRun, fetchHttp, validateManifest } from './lib/provision.mjs'
 
 const args = process.argv.slice(2)
-const file = args.find((a) => !a.startsWith('--'))
+const untilAt = args.indexOf('--until')
+const until = untilAt >= 0 ? args[untilAt + 1] : undefined
+const file = args.find((a, i) => !a.startsWith('--') && (untilAt < 0 || i !== untilAt + 1))
 if (!file) { console.error('usage: provision-club.mjs <manifest.json> [--apply]'); process.exit(2) }
 
 const m = JSON.parse(readFileSync(file, 'utf8'))
@@ -33,6 +36,6 @@ const run = (cmd, argv, { env = {} } = {}) => new Promise((resolve, reject) => {
   p.on('error', reject)
 })
 
-apply(m, { http: fetchHttp(), run, env: process.env })
+apply(m, { http: fetchHttp(), run, env: process.env, until })
   .then(({ state }) => console.log(`Done: ${JSON.stringify(state)}`))
   .catch((e) => { console.error(`Failed: ${e.message}\nRe-run with the same command to resume.`); process.exit(1) })

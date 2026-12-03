@@ -117,4 +117,17 @@ describe('availability', () => {
     expect(rows.length).toBe(2)
     expect(await membershipStatus(coach, [])).toEqual([])
   })
+
+  it('reliability_and_membership_hidden_from_non_owners', async () => {
+    const player = await signInAs('player')
+    const other = await signInAs('guardian')
+    const [mine] = (await listSquad(player)).filter((p) => p.display_name?.startsWith('Pat'))
+    // A player sees only their own reliability rows; an unrelated signed-in user sees none of them.
+    expect((await reliability(player)).every((r) => r.player_id === mine.id)).toBe(true)
+    expect((await reliability(other)).some((r) => r.player_id === mine.id)).toBe(false)
+    // Membership status: self sees own row, unrelated users see nothing for it, coach sees it.
+    expect((await membershipStatus(player, [mine.id!])).map((r) => r.player_id)).toEqual([mine.id])
+    expect(await membershipStatus(other, [mine.id!])).toEqual([])
+    expect((await membershipStatus(await signInAs('coach'), [mine.id!])).length).toBe(1)
+  })
 })

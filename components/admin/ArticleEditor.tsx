@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
@@ -34,27 +34,32 @@ type ArticleEditorProps = {
   readOnly?: boolean
 }
 
-async function insertImageFile(editor: Editor, file: File) {
-  if (!file.type.startsWith('image/')) return
+/** Resizes, uploads and inserts an image; returns an error message instead of throwing. */
+async function insertImageFile(editor: Editor, file: File): Promise<string | null> {
+  if (!file.type.startsWith('image/')) return null
   let blob: Blob
   try {
     blob = await resizeImageFile(file)
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : 'Image processing failed.')
-    return
+    return err instanceof Error ? err.message : 'Image processing failed.'
   }
   let url: string
   try {
     url = await uploadImage(createBrowserDb(), 'news-images', blob)
   } catch (err) {
-    window.alert(`Image upload failed: ${toDbError(err).message}`)
-    return
+    return `Image upload failed: ${toDbError(err).message}`
   }
   editor.chain().focus().setImage({ src: url, alt: file.name.replace(/\.[^.]+$/, '') }).run()
+  return null
 }
 
 export default function ArticleEditor({ value, onChange, readOnly = false }: ArticleEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const addImage = useCallback((ed: Editor, file: File) => {
+    setImageError(null)
+    void insertImageFile(ed, file).then(setImageError)
+  }, [])
   const readOnlyRef = useRef(readOnly)
   useEffect(() => { readOnlyRef.current = readOnly }, [readOnly])
 
@@ -70,6 +75,7 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
     ],
     content: value,
     immediatelyRender: false,
+    editable: !readOnly,
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
     editorProps: {
       handleDrop: (_view, event) => {
@@ -77,7 +83,7 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
         if (!file || !file.type.startsWith('image/')) return false
         event.preventDefault()
         if (readOnlyRef.current) return true
-        insertImageFile(editorRef.current!, file)
+        addImage(editorRef.current!, file)
         return true
       },
       handlePaste: (_view, event) => {
@@ -86,13 +92,16 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
           ?.getAsFile()
         if (!file) return false
         if (readOnlyRef.current) return true
-        insertImageFile(editorRef.current!, file)
+        addImage(editorRef.current!, file)
         return true
       },
     },
   })
 
   useEffect(() => { editorRef.current = editor }, [editor])
+
+  // Lock the text itself (not just the toolbar) while the club is read-only.
+  useEffect(() => { if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly) }, [editor, readOnly])
 
   useEffect(() => {
     if (!editor) return
@@ -104,8 +113,8 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
   const onPickImage = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (file && editor && !readOnly) insertImageFile(editor, file)
-  }, [editor, readOnly])
+    if (file && editor && !readOnly) addImage(editor, file)
+  }, [editor, readOnly, addImage])
 
   if (!editor) return null
 
@@ -170,6 +179,7 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
         <button type="button" className="tiptap-btn" onClick={() => editor.chain().focus().undo().run()}>Undo</button>
         <button type="button" className="tiptap-btn" onClick={() => editor.chain().focus().redo().run()}>Redo</button>
       </div>
+      {imageError && <p role="alert" style={{ color: '#fca5a5', fontSize: 13, margin: '6px 0' }}>{imageError}</p>}
       <EditorContent editor={editor} className="tiptap-content" />
     </>
   )

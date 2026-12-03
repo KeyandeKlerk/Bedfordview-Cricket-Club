@@ -16,6 +16,7 @@ npm run start             # Serve the production build
 npm run lint              # ESLint (0 errors expected; CI gate)
 npx tsc --noEmit          # Typecheck (CI gate)
 npm run check:bundle      # After a build: fail if service-role code/keys reached .next/static (CI gate)
+node scripts/backup.mjs   # Nightly per-club encrypted backups (dry run; --apply in CI); restore: scripts/restore-club.mjs + docs/RESTORE_RUNBOOK.md
 ```
 
 ### Test tiers
@@ -66,6 +67,7 @@ Migrations (`supabase/migrations/`, one per domain, in order):
 - `…000900_audit` — append-only trigger-based audit log
 - `…001000_stats_views` — security-invoker stats and scorecard views
 - P3 (`20261203…`): `000100_p3_entitlements` (`private.known_features()`; a trigger refuses unknown `club_entitlements.features` names with `INVALID_INPUT`, so a typo in `bootstrap_club` fails loudly), `000200_demo` (`club_entitlements.is_demo`; owner-only `private.reset_demo()` / `assert_demo()` for the nightly demo reset)
+- P4 (`20261204…`): `000400_cleanup` (substitutes never bat/bowl, run-out second fielder credited, bounded rate-limit key), `000500_people_commerce_minors` / `000600_cricket_minors` / `000700_stats_minors` (deferred-minors sweep: anon has no `matches.created_by` — select `MATCH_COLUMNS`, never `*`; ball player refs must belong to the match; `release_scoring_lock` allowed while suspended; direct REST writes audited as `rest:<role>`; phases scale with overs via `private.over_phase`), `000100_email_outbox` (transactional email: `private.outbox` + `email-dispatch` cron via pg_net to Resend, or Mailpit locally; `private.configure_email` (postgres only, key in Vault); `notification_settings` + `set_email_notifications`; admin `email_delivery_status` / `list_email_failures` / `retry_email`; `create_order` now also queues the order confirmation), `000200_membership_lifecycle` (`membership-renewal-reminders` cron, expiry notice, `list_outstanding_fees`), `000300_popia` (`export_my_data`, `prepare_my_erasure`, service-role `erase_audit_subject`; consents trigger lets a giver's account be deleted)
 - P2a app switch-over (`20261202…`): `000100_app_switchover` (`create_my_player`, `award_penalty_runs` + `penalty_awards`, `list_audit_events`, anon opener columns), `000200_stats_extras` (over scoring, wicket breakdown, over consistency, fielding impact views), `000300_club_contact` (`club_settings.address`, `social_links`), `000400_article_meta` (`cover_image_alt`, `meta_description`), `000500_scoring_extras` (`revise_innings`, `list_scorers`, `my_pending_handover`, scorer read of players)
 
 `supabase/seed.sql` is local/dev only (never used by provisioning). It creates confirmed users `admin@`, `coach@`, `scorer@`, `shop@`, `player@`, `guardian@` `local.test` (password `Password123!`), 14 players (2 juniors), a season, competition, ground, two opponents, one completed match scored through the real RPCs, one upcoming fixture with an open availability window, and two products.
@@ -96,6 +98,8 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - `session.ts` — `getSession(db)` → `{ userId, email, capabilities, playerId, dependantIds }`; `hasCapability`, `requireCapability`, `listMyRoles` (raw roles, for MFA)
 - `action-result.ts` — `ActionResult` / `actionFailure` for server actions
 - Anon reads of `club_settings`, `innings`, `ball_events` list columns explicitly (column-level grants: `select('*')` is 42501). Public names only via `public_players` / `public_match_players` / `public_player_names`.
+
+**Dialogs:** never `window.confirm`/`alert`. Use `useConfirm()` (`components/ui/ConfirmDialog.tsx`) for confirmations and `DialogFrame` / `useDialogA11y` (`components/ui/`) for modals: focus moves in, Tab is trapped, Escape closes and focus returns to the opener.
 
 **Session & capabilities in the UI:** the root layout loads the session + club settings + club status server-side and mounts `components/layout/SessionProvider.tsx` → `useSession()`, `useClub()` (name, colours, contact), `useClubStatus()` (`readOnly` when the club is `suspended`; every write control is disabled with `READ_ONLY_HINT`; `ClubStatusBanner` shows the banner). Admin sections are defined in `lib/auth/sections.ts` (`ADMIN_SECTIONS`, `navSectionsFor`, `canAccessPath`, `mfaRedirectNeeded`); each section layout calls `guardSection(key)` from `lib/auth/guard.ts` (404 when not permitted). `lib/auth/safe-next.ts` validates `?next=` redirects.
 
@@ -129,11 +133,11 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 
 **Public RPCs:**
 - Roles/club: `grant_role`, `revoke_role`, `my_capabilities`, `list_audit_events` (admin)
-- People: `update_my_player_private`, `add_dependant`, `give_consent`, `withdraw_consent`, `submit_claim`, `cancel_claim`, `review_claim`, `invite_dependant_claim`, `create_my_player` (adult self-profile, inactive until approved)
+- People: `export_my_data`, `prepare_my_erasure` (POPIA; erasure finishes in `lib/db/admin/accounts.ts` `eraseOwnAccount`), `update_my_player_private`, `add_dependant`, `give_consent`, `withdraw_consent`, `submit_claim`, `cancel_claim`, `review_claim`, `invite_dependant_claim`, `create_my_player` (adult self-profile, inactive until approved)
 - Scoring: `acquire_scoring_lock`, `renew_scoring_lock`, `release_scoring_lock`, `request_handover`, `accept_handover`, `start_match`, `amend_match_setup`, `start_innings`, `record_ball`, `undo_last_ball`, `correct_ball`, `end_innings`, `declare_innings`, `complete_match`, `abandon_match`, `award_penalty_runs`, `revise_innings`, `list_scorers`, `my_pending_handover`
 - Availability/selection: `submit_availability`, `save_selection`, `announce_selection`, `confirm_selection`, `withdraw_selection`
-- Commerce: `create_order`, `get_order_by_token` (guest lookup; returns NULL for unknown tokens), `mark_order_paid`, `fulfil_order`, `cancel_order`, `refund_order`
-- Comms: `submit_enquiry`, `mark_notifications_read`
+- Commerce: `list_outstanding_fees` (shop/admin), `create_order`, `get_order_by_token` (guest lookup; returns NULL for unknown tokens), `mark_order_paid`, `fulfil_order`, `cancel_order`, `refund_order`
+- Comms: `submit_enquiry`, `mark_notifications_read`, `set_email_notifications`; admin `email_delivery_status`, `list_email_failures`, `retry_email`
 
 **Views (all `security_invoker`):**
 - Public-safe names: `public_players`, `public_match_players`, `public_selections`, `public_player_names` — junior display follows `club_settings.junior_display` (`full | first_name_initial | hidden`, default `first_name_initial`); anon-facing code must never join `players` directly
@@ -142,7 +146,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - Analytics: `batter_bowler_matchups`, `phase_batting_stats`, `phase_bowling_stats`, `partnership_stats`, `dismissal_analysis`, `scoring_intent`, `bowling_pair_stats`
 - `audit_events` (admin)
 
-**Scheduled jobs (pg_cron, defined in migrations):** `availability-deadline-reminders` (hourly), `membership-expiry`, `billing-suspend-after-grace`, `scoring-session-reaper`, `rate-limit-cleanup`, `audit-retention`. Every job body sets `app.source` so the audit log attributes service/cron writes.
+**Scheduled jobs (pg_cron, defined in migrations):** `email-dispatch` (every minute), `availability-deadline-reminders` (hourly), `membership-renewal-reminders` (daily, 30/7 days), `membership-expiry`, `billing-suspend-after-grace`, `scoring-session-reaper`, `rate-limit-cleanup`, `audit-retention`. Every job body sets `app.source` so the audit log attributes service/cron writes.
 
 ## Identity Bridge (players ↔ auth.users)
 
@@ -164,6 +168,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - `/stats`, `/stats/[id]`, `/players/[id]`, `/records`, `/squad` (`public_players`)
 - `/analytics`, `/analytics/match/[id]` — gated by the `analytics` entitlement
 - `/news`, `/news/[slug]` — articles (cover alt + meta description)
+- `/privacy` — the club's POPIA privacy notice (templated from club settings; `PRIVACY_NOTICE_VERSION` in `lib/privacy.ts`)
 - `/shop` (products + memberships; `/membership` redirects here), `/shop/order/[id]`, `/membership/order/[id]` (member orders), `/order?token=` (guest order via `get_order_by_token`, shows EFT bank details)
 - `/contact` (`submit_enquiry`; honeypot), `/gallery`
 - `/junior/*` → redirect to the category-filtered public pages
@@ -173,11 +178,11 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - admin: `/admin/users` (accounts, roles, claim approvals), `/admin/settings`, `/admin/setup`, `/admin/seasons`, `/admin/grounds`, `/admin/opponents`, `/admin/news`, `/admin/audit`, `/admin/enquiries`
 - coach: `/admin/competitions`, `/admin/players`, `/admin/availability`, `/admin/availability/[id]`, `/admin/matches/new`, `/admin/matches/[id]/select`
 - scorer: `/admin/matches` (list), `/admin/matches/[id]/score` (ScorerShell)
-- shop: `/admin/orders` (lifecycle + CSV export), `/admin/products`
+- shop: `/admin/orders` (lifecycle + CSV export), `/admin/products`, `/admin/memberships` (outstanding fees + CSV)
 - any signed-in user with a capability: `/admin` hub, `/admin/mfa`
 
 ### Member
-- `/dashboard` — hub (create profile card, live match, fixtures, membership), `/dashboard/family`, `/dashboard/players` (coach/admin squad + approvals)
+- `/dashboard` — hub (create profile card, live match, fixtures, membership), `/dashboard/family`, `/dashboard/players` (coach/admin squad + approvals), `/dashboard/privacy` (consents, own details, data export, delete account)
 - `/availability/[windowId]`, `/selection/[matchId]`, `/notifications`, `/claim-profile`
 
 ### Redirects
@@ -191,7 +196,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 
 ## Edge Functions
 
-**All retired.** `supabase/functions/` is empty. Notifications are created in the database (`private.notify`, with `idempotency_key` in the format `{type}:{entity_id}:{user_id}` to prevent duplicates; selection keys also carry the announcement version) by triggers/RPCs (availability window created, selection announced or removed, match completed) and pg_cron jobs. Order-paid membership activation happens inside `mark_order_paid`; ball validation lives in `record_ball`. There is no outbox/email delivery yet (planned for P4).
+**All retired.** `supabase/functions/` is empty. Notifications are created in the database (`private.notify`, with `idempotency_key` in the format `{type}:{entity_id}:{user_id}` to prevent duplicates; selection keys also carry the announcement version) by triggers/RPCs (availability window created, selection announced or removed, match completed) and pg_cron jobs. Order-paid membership activation happens inside `mark_order_paid`; ball validation lives in `record_ball`. Every notification is also emailed (unless the user turned emails off on `/notifications`) through the transactional outbox: rows in `private.outbox` written in the same transaction, sent every minute by `private.dispatch_outbox()` (pg_cron `email-dispatch` + pg_net; Resend batch API, Mailpit locally via `supabase/seed/local-email.sql`). Email is off until the operator runs `private.configure_email` (provisioning does it from the manifest's `email` block). Notification links live in `lib/notifications.ts` and are mirrored by `private.notification_path` (change both).
 
 ## Professional Scoring Mode
 

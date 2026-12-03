@@ -20,3 +20,14 @@ export function firstRow<T>(rows: T[] | null, code: DbErrorCode = 'FORBIDDEN'): 
   if (!row) throw new DbError(code)
   return row
 }
+
+/** Reads every page of a bounded list (stops at the first short page; `maxPages` is a runaway guard). */
+export async function allPages<T>(page: (n: number) => Promise<T[]>, size = PAGE_SIZE, maxPages = 50): Promise<T[]> {
+  const out: T[] = []
+  for (let n = 0; n < maxPages; n++) {
+    const rows = await page(n)
+    out.push(...rows)
+    if (rows.length < size) break
+  }
+  return out
+}

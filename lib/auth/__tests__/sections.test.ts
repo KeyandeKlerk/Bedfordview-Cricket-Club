@@ -12,7 +12,7 @@ describe('admin sections', () => {
     expect(keys(['admin'])).toEqual(ADMIN_SECTIONS.map((s) => s.key).sort())
     expect(keys(['admin'])).toEqual(expect.arrayContaining([
       'users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries',
-      'competitions', 'players', 'availability', 'selection', 'matches', 'scoring', 'orders', 'products',
+      'competitions', 'players', 'availability', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
     ]))
   })
 
@@ -25,7 +25,7 @@ describe('admin sections', () => {
   })
 
   it('shop_only_orders_products', () => {
-    expect(keys(['shop'])).toEqual(['orders', 'products'])
+    expect(keys(['shop'])).toEqual(['memberships', 'orders', 'products'])
   })
 
   it('no capabilities sees nothing', () => {
@@ -58,6 +58,13 @@ describe('admin sections', () => {
     expect(mfaRedirectNeeded({ roles: ['shop'], path: '/admin/orders', ...on })).toBe(true)
     expect(mfaRedirectNeeded({ roles: ['shop', 'coach'], path: '/admin/players', ...on })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['coach'], path: '/admin/players', ...on })).toBe(false)
+    // hub: shop-only is sent to MFA; shop + coach/scorer can use the hub at aal1; admin always enrols
+    expect(mfaRedirectNeeded({ roles: ['shop'], path: '/admin', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['shop', 'coach'], path: '/admin', ...on })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['shop', 'scorer'], path: '/admin', ...on })).toBe(false)
+    expect(mfaRedirectNeeded({ roles: ['shop', 'coach'], path: '/admin/orders', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['admin', 'coach'], path: '/admin', ...on })).toBe(true)
+    expect(mfaRedirectNeeded({ roles: ['shop'], path: '/admin', requireMfa: false, aal: 'aal1' })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/mfa', ...on })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: false, aal: 'aal1' })).toBe(false)
     expect(mfaRedirectNeeded({ roles: ['admin'], path: '/admin/users', requireMfa: true, aal: 'aal2' })).toBe(false)

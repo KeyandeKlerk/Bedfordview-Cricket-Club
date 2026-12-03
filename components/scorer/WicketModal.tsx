@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 import type { DismissalType, MatchPlayer } from '@/lib/cricket/types'
 
@@ -49,6 +50,7 @@ export default function WicketModal({
   onConfirm,
   onClose,
 }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [step, setStep] = useState<Step>('type')
   const [selectedType, setSelectedType] = useState<DismissalType | null>(null)
   const [isNonStrikerOut, setIsNonStrikerOut] = useState(false)
@@ -168,7 +170,7 @@ export default function WicketModal({
         }
       `}</style>
       <div className="wicket-overlay" onClick={onClose}>
-      <div className="wicket-panel" onClick={e => e.stopPropagation()}>
+      <div className="wicket-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Record a wicket" tabIndex={-1} onClick={e => e.stopPropagation()}>
         {/* Drag handle — mobile bottom sheet affordance */}
         <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(224,60,46,0.3)', margin: '0 auto 16px' }} />
         {isFreeHit && (

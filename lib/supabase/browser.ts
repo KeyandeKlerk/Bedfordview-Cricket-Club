@@ -10,7 +10,7 @@ export function createBrowserDb(): Db {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !key) throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY')
-  instance = createBrowserClient<Database>(url, key, {
+  const client = createBrowserClient<Database>(url, key, {
     global: {
       fetch: (input, init) => {
         const headers = new Headers(init?.headers)
@@ -19,5 +19,8 @@ export function createBrowserDb(): Db {
       },
     },
   }) as Db
-  return instance
+  // Client components are also SSR'd, so this can run on the server. Never cache there: a module-level
+  // instance would be shared across requests (and users). Server code should use createServerDb().
+  if (typeof window !== 'undefined') instance = client
+  return client
 }

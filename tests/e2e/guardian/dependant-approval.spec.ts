@@ -17,6 +17,7 @@ test('guardian adds a child → pending → coach approves → active', async ({
   await form.locator('input').nth(1).fill(last)
   await form.locator('input[type="date"]').fill(childDob)
   await form.locator('select').selectOption('parent')
+  await form.getByRole('checkbox').check()
   await form.getByRole('button', { name: 'Add Child' }).click()
 
   const card = page.locator('.fam-card', { hasText: `Sky ${last}` })
@@ -29,7 +30,7 @@ test('guardian adds a child → pending → coach approves → active', async ({
   await coach.goto('/dashboard/players')
   const row = coach.locator('tr', { hasText: `Sky ${last}` })
   await expect(row).toContainText('Junior')
-  await row.getByRole('button', { name: 'Awaiting approval · Activate' }).click()
+  await row.getByRole('button', { name: 'Inactive · Activate' }).click()
   await expect(row.getByRole('button', { name: 'Active' })).toBeVisible()
   await coachCtx.close()
 

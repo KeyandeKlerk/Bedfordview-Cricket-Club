@@ -1,6 +1,7 @@
 import type { Database } from '@/lib/database.types'
 import type { Json } from '@/lib/database.types'
-import { DbError, toDbError, unwrap } from './errors'
+import type { ConsentKind } from '@/lib/privacy'
+import { DbError, toDbError, unwrap, unwrapCount } from './errors'
 import { firstRow, pageRange, type PageOpts } from './paging'
 import type { Capability, Db } from './types'
 
@@ -42,12 +43,27 @@ export async function listPlayersAdmin(db: Db, opts?: PageOpts & { status?: Play
   return unwrap(await q.order('last_name').order('first_name').order('id').range(a, b)) as unknown as Player[]
 }
 
+/** Count of players awaiting activation (a count query, so it is exact beyond one page). */
+export async function countPendingPlayers(db: Db): Promise<number> {
+  return unwrapCount(await db.from('players').select('id', { count: 'exact', head: true }).eq('is_active', false).is('archived_at', null))
+}
+
+/** Players by id (any page size; used to label claims etc.). RLS decides which rows come back. */
+export async function listPlayersByIds(db: Db, ids: string[]): Promise<Player[]> {
+  const out: Player[] = []
+  const unique = [...new Set(ids)]
+  for (let i = 0; i < unique.length; i += 100) {
+    out.push(...(unwrap(await db.from('players').select(PLAYER_COLUMNS).in('id', unique.slice(i, i + 100)).range(0, 99)) as unknown as Player[]))
+  }
+  return out
+}
+
 export async function createPlayer(db: Db, input: PlayerInput): Promise<Player> {
   return unwrap(await db.from('players').insert(input).select(PLAYER_COLUMNS).single()) as unknown as Player
 }
 
 export async function updatePlayer(db: Db, id: string, patch: PlayerPatch): Promise<Player> {
-  return firstRow(unwrap(await db.from('players').update(patch).eq('id', id).select(PLAYER_COLUMNS)), 'NOT_FOUND') as unknown as Player
+  return firstRow(unwrap(await db.from('players').update(patch).eq('id', id).select(PLAYER_COLUMNS))) as unknown as Player
 }
 
 export function setPlayerActive(db: Db, id: string, active: boolean): Promise<Player> {
@@ -62,6 +78,12 @@ export function archivePlayer(db: Db, id: string): Promise<Player> {
 
 export async function getPlayerPrivate(db: Db, playerId: string): Promise<PlayerPrivate | null> {
   return unwrap(await db.from('player_private').select('*').eq('player_id', playerId).maybeSingle())
+}
+
+/** Private details for several players in one query (RLS returns only the rows the caller may read). */
+export async function listPlayerPrivate(db: Db, playerIds: string[]): Promise<PlayerPrivate[]> {
+  if (playerIds.length === 0) return []
+  return unwrap(await db.from('player_private').select('*').in('player_id', playerIds))
 }
 
 export async function updatePlayerPrivate(db: Db, playerId: string, patch: PlayerPrivatePatch): Promise<void> {
@@ -120,9 +142,10 @@ export async function cancelClaim(db: Db, id: string): Promise<void> {
 }
 
 /** Admin: every claim (RLS limits non-admins to their own). */
-export async function listClaims(db: Db, opts?: PageOpts & { status?: string }): Promise<PlayerClaim[]> {
+export async function listClaims(db: Db, opts?: PageOpts & { status?: string; userId?: string }): Promise<PlayerClaim[]> {
   const [a, b] = pageRange(opts)
   let q = db.from('player_claims').select('*')
+  if (opts?.userId) q = q.eq('user_id', opts.userId)
   if (opts?.status) q = q.eq('status', opts.status)
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b))
 }
@@ -137,7 +160,14 @@ export async function inviteDependantClaim(db: Db, playerId: string, email: stri
 
 // ── consent ─────────────────────────────────────────────────────────────────
 
-export type ConsentKind = 'privacy_notice' | 'guardian_consent' | 'photo' | 'marketing'
+export type { ConsentKind }
+export type Consent = Tables['consents']['Row']
+
+/** Consents about these players (RLS: own, dependants', or ones the caller gave). */
+export async function listConsents(db: Db, playerIds: string[]): Promise<Consent[]> {
+  if (playerIds.length === 0) return []
+  return unwrap(await db.from('consents').select('*').in('subject_player_id', playerIds).order('given_at', { ascending: false }).range(0, 999))
+}
 
 export async function giveConsent(db: Db, playerId: string, kind: ConsentKind, version: string): Promise<void> {
   unwrap(await db.rpc('give_consent', { player_id: playerId, kind, version }))
@@ -145,6 +175,18 @@ export async function giveConsent(db: Db, playerId: string, kind: ConsentKind, v
 
 export async function withdrawConsent(db: Db, id: string): Promise<void> {
   unwrap(await db.rpc('withdraw_consent', { consent_id: id }))
+}
+
+// ── POPIA: access and erasure ───────────────────────────────────────────────
+
+/** Everything the club holds about the caller and their dependants (rate limited). */
+export async function exportMyData(db: Db): Promise<Record<string, unknown>> {
+  return unwrap(await db.rpc('export_my_data')) as Record<string, unknown>
+}
+
+/** Erasure step 1 (as the member): clears/archives the own profile, withdraws consents given. */
+export async function prepareMyErasure(db: Db): Promise<{ user_id: string; player_id: string | null; email: string | null }> {
+  return unwrap(await db.rpc('prepare_my_erasure')) as { user_id: string; player_id: string | null; email: string | null }
 }
 
 // ── roles ───────────────────────────────────────────────────────────────────

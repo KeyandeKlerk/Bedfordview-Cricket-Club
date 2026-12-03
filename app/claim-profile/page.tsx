@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useSession } from '@/components/layout/SessionProvider'
+import { allPages } from '@/lib/db/paging'
 import { listSquad, listClaims, submitClaim, type SquadPlayer } from '@/lib/db/people'
 import { toDbError, userMessage } from '@/lib/db/errors'
 
@@ -50,8 +51,8 @@ export default function ClaimProfilePage() {
       try {
         const db = createBrowserDb()
         // Own pending claim (RLS limits non-admins to their own; admins filter by user).
-        const claims = (await listClaims(db, { status: 'pending' })).filter(c => c.user_id === session.userId)
-        const squad = (await listSquad(db)).filter(p => !p.is_junior).map(toPlayer)
+        const claims = await listClaims(db, { status: 'pending', userId: session.userId ?? undefined })
+        const squad = (await allPages((page) => listSquad(db, { page }))).filter(p => !p.is_junior).map(toPlayer)
         if (cancelled) return
         if (claims[0]) {
           const c = claims[0]

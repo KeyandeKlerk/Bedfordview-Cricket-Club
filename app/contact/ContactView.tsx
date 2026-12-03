@@ -7,7 +7,7 @@ import { submitEnquiry } from '@/lib/db/content'
 import { toDbError } from '@/lib/db/errors'
 import { validateEnquiry } from '@/lib/contact'
 
-type FormState = { name: string; email: string; phone: string; subject: string; message: string; website: string }
+type FormState = { name: string; email: string; phone: string; subject: string; message: string; hp_ref: string }
 type SubmitState = 'idle' | 'submitting' | 'success' | 'error'
 
 const SOCIAL: Record<string, { icon: string; label: string }> = {
@@ -20,7 +20,7 @@ const SOCIAL: Record<string, { icon: string; label: string }> = {
 
 export default function ContactView({ email, address, socialLinks }: { email: string | null; address: string | null; socialLinks: [string, string][] }) {
   const { readOnly } = useClubStatus()
-  const [form, setForm] = useState<FormState>({ name: '', email: '', phone: '', subject: '', message: '', website: '' })
+  const [form, setForm] = useState<FormState>({ name: '', email: '', phone: '', subject: '', message: '', hp_ref: '' })
   const [submitState, setSubmitState] = useState<SubmitState>('idle')
   const [error, setError] = useState('')
 
@@ -31,7 +31,7 @@ export default function ContactView({ email, address, socialLinks }: { email: st
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     // Honeypot: real people never see or fill this field. Pretend it worked, send nothing.
-    if (form.website.trim() !== '') {
+    if (form.hp_ref.trim() !== '') {
       setSubmitState('success')
       return
     }
@@ -331,8 +331,9 @@ export default function ContactView({ email, address, socialLinks }: { email: st
                 </div>
                 {/* Honeypot: hidden from people and assistive tech; bots fill it in. */}
                 <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
-                  <label htmlFor="website">Website</label>
-                  <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" value={form.website} onChange={handleChange} />
+                  {/* Not a name browsers autofill (a "website" field gets filled by password managers and drops real enquiries). */}
+                  <label htmlFor="hp_ref">Leave this field empty</label>
+                  <input id="hp_ref" name="hp_ref" type="text" tabIndex={-1} autoComplete="off" value={form.hp_ref} onChange={handleChange} />
                 </div>
                 <button
                   type="submit"

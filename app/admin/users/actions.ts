@@ -20,7 +20,8 @@ export async function inviteUserAction(email: string): Promise<ActionResult> {
     await inviteUser(await createServerDb(), String(email ?? ''))
     return { ok: true, data: undefined }
   } catch (e) {
-    return actionFailure(e)
+    // The invite's INVALID_INPUT detail ("enter a valid email", "already registered") is what the admin needs to see.
+    return actionFailure(e, console.error, { exposeDetail: true })
   }
 }
 

@@ -10,11 +10,13 @@ import type { BallEvent } from '@/lib/cricket/types'
 import { computeInningsState } from '@/lib/cricket/engine'
 import { publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
+import { useClub } from '@/components/layout/SessionProvider'
 
 const POLL_MS = 15_000
 
 export default function PublicMatchPage() {
   const { id: matchId } = useParams<{ id: string }>()
+  const club = useClub()
 
   const [match, setMatch]       = useState<MatchWithRefs | null>(null)
   const [card, setCard]         = useState<Scorecard | null>(null)
@@ -222,6 +224,8 @@ export default function PublicMatchPage() {
         .sc-table tbody tr:last-child td { border-bottom: none; }
         .sc-table tbody tr:hover { background: rgba(37,99,235,0.04); }
 
+        .score-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: #e2eeff; margin: 0 0 8px; }
+
         .big-num { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: #60a5fa; }
 
         /* Hide less critical columns on small screens */
@@ -239,6 +243,9 @@ export default function PublicMatchPage() {
           <div className="container">
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
               <div>
+                <h1 className="score-title" data-testid="match-title">
+                  {club.name} v {match.opponent?.canonical_name ?? 'Opposition'}
+                </h1>
                 <div className="score-status">
                   {match.status === 'in_progress' ? (
                     <><span className="live-dot" />Live</>
@@ -256,7 +263,7 @@ export default function PublicMatchPage() {
                 {match.status !== 'completed' && activeInnings?.target && (activeInnings.target - state.totalRuns) > 0 && (
                   <div className="score-target">
                     Need {activeInnings.target - state.totalRuns} off {(((match.overs_per_innings ?? 0) * 6) - state.legalBalls)} balls
-                    {activeInnings.is_dls && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: '#7dd3fc', background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 4, padding: '1px 5px', verticalAlign: 'middle' }}>DLS</span>}
+                    {activeInnings.is_dls && <span title="DLS Standard Edition (approximate)" style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: '#7dd3fc', background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 4, padding: '1px 5px', verticalAlign: 'middle' }}>DLS</span>}
                   </div>
                 )}
               </div>

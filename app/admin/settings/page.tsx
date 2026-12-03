@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { refreshClubBranding } from './actions'
+import EmailDelivery from '@/components/admin/EmailDelivery'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
@@ -400,6 +401,7 @@ export default function ClubSettingsPage() {
               </div>
             </form>
           )}
+          {form && <EmailDelivery />}
         </div>
       </div>
     </>

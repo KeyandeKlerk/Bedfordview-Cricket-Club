@@ -1,31 +1,42 @@
 import type { Database } from '@/lib/database.types'
 import { unwrap } from './errors'
-import { pageRange, type PageOpts } from './paging'
+import { allPages, PAGE_SIZE, pageRange, type PageOpts } from './paging'
 import { getEntitlements, hasFeature } from './club'
 import { listMatchesByIds } from './cricket'
 import type { Db } from './types'
 
 type Views = Database['public']['Views']
-export type StatsFilter = PageOpts & { playerId?: string; seasonId?: string; competitionId?: string }
+type BaseFilter = PageOpts & { playerId?: string }
+/** Filters are typed per view: a view only accepts the dimensions it has a column for (no silent ignoring). */
+export type StatsFilter = BaseFilter
+export type SeasonStatsFilter = BaseFilter & { seasonId?: string }
+export type CompetitionStatsFilter = BaseFilter & { competitionId?: string }
+export type SeasonCompetitionStatsFilter = BaseFilter & { seasonId?: string; competitionId?: string }
 
 type Order = readonly [column: string, ascending?: boolean]
 type Spec = {
   /** column(s) matched by `playerId` (any of them). */
   player: readonly string[]
-  /** present only on views that carry the column; the filter is otherwise ignored. */
-  season?: boolean
-  competition?: boolean
   order: readonly Order[]
 }
 
+/** The slice of the PostgREST filter builder fetchView uses (the generic builder's types collapse on a dynamic view name). */
+type ViewQuery = PromiseLike<{ data: unknown; error: unknown }> & {
+  or(filters: string): ViewQuery
+  eq(column: string, value: string): ViewQuery
+  order(column: string, opts: { ascending: boolean }): ViewQuery
+  range(from: number, to: number): ViewQuery
+}
+
 // Analytics views are empty (not an error) while the 'analytics' entitlement is off — enforced inside the views.
-async function fetchView<V extends keyof Views>(db: Db, view: V, spec: Spec, f?: StatsFilter): Promise<Views[V]['Row'][]> {
+async function fetchView<V extends keyof Views>(
+  db: Db, view: V, spec: Spec, f?: SeasonCompetitionStatsFilter,
+): Promise<Views[V]['Row'][]> {
   const [a, b] = pageRange(f)
-  // Dynamic view name: the generic query builder types collapse, so go through an untyped handle.
-  let q = (db as unknown as { from(v: string): any }).from(view as string).select('*')
+  let q = (db as unknown as { from(v: string): { select(c: string): ViewQuery } }).from(view as string).select('*')
   if (f?.playerId) q = q.or(spec.player.map((c) => `${c}.eq.${f.playerId}`).join(','))
-  if (f?.seasonId && spec.season) q = q.eq('season_id', f.seasonId)
-  if (f?.competitionId && spec.competition) q = q.eq('competition_id', f.competitionId)
+  if (f?.seasonId) q = q.eq('season_id', f.seasonId)
+  if (f?.competitionId) q = q.eq('competition_id', f.competitionId)
   for (const [col, asc = true] of spec.order) q = q.order(col, { ascending: asc })
   return unwrap(await q.range(a, b)) as Views[V]['Row'][]
 }
@@ -37,83 +48,73 @@ const byDismissals: Order[] = [['total_dismissals', false], ['player_id'], ['tea
 
 // ── batting ─────────────────────────────────────────────────────────────────
 export const careerBatting = (db: Db, f?: StatsFilter) => fetchView(db, 'career_batting_stats', { player: P, order: byRuns }, f)
-export const seasonBatting = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'season_batting_stats', { player: P, season: true, order: [...byRuns, ['season_id']] }, f)
-export const competitionBatting = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'competition_batting_stats', { player: P, competition: true, order: [...byRuns, ['competition_id']] }, f)
+export const seasonBatting = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'season_batting_stats', { player: P, order: [...byRuns, ['season_id']] }, f)
+export const competitionBatting = (db: Db, f?: CompetitionStatsFilter) =>
+  fetchView(db, 'competition_batting_stats', { player: P, order: [...byRuns, ['competition_id']] }, f)
 export const careerBattingTotals = (db: Db, f?: StatsFilter) =>
   fetchView(db, 'career_batting_totals', { player: P, order: [['total_runs', false], ['player_id']] }, f)
 
 // ── bowling ─────────────────────────────────────────────────────────────────
 export const careerBowling = (db: Db, f?: StatsFilter) => fetchView(db, 'career_bowling_stats', { player: P, order: byWickets }, f)
-export const seasonBowling = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'season_bowling_stats', { player: P, season: true, order: [...byWickets, ['season_id']] }, f)
-export const competitionBowling = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'competition_bowling_stats', { player: P, competition: true, order: [...byWickets, ['competition_id']] }, f)
+export const seasonBowling = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'season_bowling_stats', { player: P, order: [...byWickets, ['season_id']] }, f)
+export const competitionBowling = (db: Db, f?: CompetitionStatsFilter) =>
+  fetchView(db, 'competition_bowling_stats', { player: P, order: [...byWickets, ['competition_id']] }, f)
 export const careerBowlingTotals = (db: Db, f?: StatsFilter) =>
   fetchView(db, 'career_bowling_totals', { player: P, order: [['wickets', false], ['player_id']] }, f)
 
 // ── fielding ────────────────────────────────────────────────────────────────
 export const careerFielding = (db: Db, f?: StatsFilter) => fetchView(db, 'career_fielding_stats', { player: P, order: byDismissals }, f)
-export const seasonFielding = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'season_fielding_stats', { player: P, season: true, order: [...byDismissals, ['season_id']] }, f)
-export const competitionFielding = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'competition_fielding_stats', { player: P, competition: true, order: [...byDismissals, ['competition_id']] }, f)
+export const seasonFielding = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'season_fielding_stats', { player: P, order: [...byDismissals, ['season_id']] }, f)
+export const competitionFielding = (db: Db, f?: CompetitionStatsFilter) =>
+  fetchView(db, 'competition_fielding_stats', { player: P, order: [...byDismissals, ['competition_id']] }, f)
 
 // ── analytics (entitlement-gated) ───────────────────────────────────────────
 export const matchups = (db: Db, f?: StatsFilter) =>
   fetchView(db, 'batter_bowler_matchups', {
     player: ['batter_player_id', 'bowler_player_id'], order: [['batter_player_id'], ['bowler_player_id']],
   }, f)
-export const phaseBatting = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'phase_batting_stats', { player: P, season: true, order: [['player_id'], ['season_id'], ['team_category'], ['phase']] }, f)
-export const phaseBowling = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'phase_bowling_stats', { player: P, season: true, order: [['player_id'], ['season_id'], ['team_category'], ['phase']] }, f)
+export const phaseBatting = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'phase_batting_stats', { player: P, order: [['player_id'], ['season_id'], ['team_category'], ['phase']] }, f)
+export const phaseBowling = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'phase_bowling_stats', { player: P, order: [['player_id'], ['season_id'], ['team_category'], ['phase']] }, f)
 export const partnerships = (db: Db, f?: StatsFilter) =>
   fetchView(db, 'partnership_stats', {
     player: ['player1_id', 'player2_id'], order: [['partnership_runs', false], ['innings_id'], ['player1_id'], ['player2_id']],
   }, f)
-export const dismissals = (db: Db, f?: StatsFilter) =>
+export const dismissals = (db: Db, f?: SeasonStatsFilter) =>
   fetchView(db, 'dismissal_analysis', {
-    player: P, season: true, order: [['player_id'], ['season_id'], ['team_category'], ['dismissal_type']],
+    player: P, order: [['player_id'], ['season_id'], ['team_category'], ['dismissal_type']],
   }, f)
-export const scoringIntent = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'scoring_intent', { player: P, season: true, order: [['player_id'], ['season_id'], ['team_category']] }, f)
+export const scoringIntent = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'scoring_intent', { player: P, order: [['player_id'], ['season_id'], ['team_category']] }, f)
 export const bowlingPairs = (db: Db, f?: StatsFilter) =>
   fetchView(db, 'bowling_pair_stats', {
     player: ['player1_id', 'player2_id'], order: [['combined_wickets', false], ['innings_id'], ['player1_id'], ['player2_id']],
   }, f)
 
 // ── stats extras (20261202000200) ───────────────────────────────────────────
-export const overScoring = (db: Db, f?: StatsFilter) =>
+export const overScoring = (db: Db, f?: SeasonCompetitionStatsFilter) =>
   fetchView(db, 'over_scoring_stats', {
-    player: [], season: true, competition: true, order: [['season_id'], ['competition_id'], ['team_category'], ['over_number']],
+    player: [], order: [['season_id'], ['competition_id'], ['team_category'], ['over_number']],
   }, f)
-export const bowlerWicketBreakdown = (db: Db, f?: StatsFilter) =>
+export const bowlerWicketBreakdown = (db: Db, f?: SeasonStatsFilter) =>
   fetchView(db, 'bowler_wicket_breakdown', {
-    player: P, season: true, order: [['player_id'], ['season_id'], ['team_category'], ['over_number'], ['dismissal_type'], ['batting_tier']],
+    player: P, order: [['player_id'], ['season_id'], ['team_category'], ['over_number'], ['dismissal_type'], ['batting_tier']],
   }, f)
-export const bowlerOverConsistency = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'bowler_over_consistency', { player: P, season: true, order: [['player_id'], ['season_id'], ['team_category']] }, f)
-export const fieldingMatchImpact = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'fielding_match_impact', { player: P, season: true, order: [['player_id'], ['season_id'], ['team_category']] }, f)
+export const bowlerOverConsistency = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'bowler_over_consistency', { player: P, order: [['player_id'], ['season_id'], ['team_category']] }, f)
+export const fieldingMatchImpact = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'fielding_match_impact', { player: P, order: [['player_id'], ['season_id'], ['team_category']] }, f)
 
 // ── per-player innings logs (scorecard views) ───────────────────────────────
 export type PlayerBattingInning = Views['batting_scorecard']['Row'] & { match_date: string | null }
 export type PlayerBowlingInning = Views['bowling_scorecard']['Row'] & { match_date: string | null }
 
-export const playerReliability = (db: Db, f?: StatsFilter) =>
-  fetchView(db, 'player_reliability', { player: P, season: true, order: [['season_id']] }, f)
-
-async function allPages<T>(page: (n: number) => Promise<T[]>): Promise<T[]> {
-  const out: T[] = []
-  for (let n = 0; n < 50; n++) {
-    const rows = await page(n)
-    out.push(...rows)
-    if (rows.length < 100) break
-  }
-  return out
-}
+export const playerReliability = (db: Db, f?: SeasonStatsFilter) =>
+  fetchView(db, 'player_reliability', { player: P, order: [['season_id']] }, f)
 
 /** A player's innings (most recent first), with the match date attached from `matches`. */
 export async function playerInnings(db: Db, playerId: string): Promise<{ batting: PlayerBattingInning[]; bowling: PlayerBowlingInning[] }> {
@@ -142,7 +143,7 @@ export async function bestBowlingInnings(db: Db, opts?: { category?: string; lim
 
 /** Reads every page of a stats getter (club-scale lists; capped). */
 export async function allStatsRows<T>(page: (n: number) => Promise<T[]>, maxPages = 20): Promise<T[]> {
-  return allPages(page).then((r) => r.slice(0, maxPages * 100))
+  return allPages(page, PAGE_SIZE, maxPages)
 }
 
 export type AnalyticsStatus = 'on' | 'off' | 'unknown'

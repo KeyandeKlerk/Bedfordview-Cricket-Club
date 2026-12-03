@@ -55,7 +55,7 @@ export async function getMatchReportArticle(db: Db, matchId: string): Promise<Ar
 export async function upsertArticle(db: Db, input: ArticleInput): Promise<Article> {
   const { id, ...rest } = input
   const row = rest.content_html === undefined ? rest : { ...rest, content_html: sanitizeArticleHtml(rest.content_html) }
-  if (id) return firstRow(unwrap(await db.from('articles').update(row).eq('id', id).select('*')), 'NOT_FOUND')
+  if (id) return firstRow(unwrap(await db.from('articles').update(row).eq('id', id).select('*')))
   return unwrap(await db.from('articles').insert(row).select('*').single())
 }
 
@@ -82,6 +82,41 @@ export async function markNotificationsRead(db: Db, ids: string[]): Promise<numb
   return unwrap(await db.rpc('mark_notifications_read', { ids }))
 }
 
+/** Whether the caller gets notification emails (on unless they turned it off). */
+export async function getEmailNotifications(db: Db, userId: string): Promise<boolean> {
+  const { data, error } = await db.from('notification_settings').select('email_notifications').eq('user_id', userId).maybeSingle()
+  if (error) throw toDbError(error)
+  return data?.email_notifications ?? true
+}
+
+export async function setEmailNotifications(db: Db, enabled: boolean): Promise<void> {
+  unwrap(await db.rpc('set_email_notifications', { enabled }))
+}
+
+// ── email delivery (admin) ──────────────────────────────────────────────────
+
+export type EmailDeliveryStatus = {
+  enabled: boolean
+  provider: 'resend' | 'mailpit'
+  from_address: string | null
+  pending: number
+  failed: number
+  sent_last_7_days: number
+}
+export type EmailFailure = Database['public']['Functions']['list_email_failures']['Returns'][number]
+
+export async function getEmailDeliveryStatus(db: Db): Promise<EmailDeliveryStatus> {
+  return unwrap(await db.rpc('email_delivery_status')) as unknown as EmailDeliveryStatus
+}
+
+export async function listEmailFailures(db: Db, maxRows = 50): Promise<EmailFailure[]> {
+  return unwrap(await db.rpc('list_email_failures', { max_rows: maxRows }))
+}
+
+export async function retryEmail(db: Db, emailId: string): Promise<void> {
+  unwrap(await db.rpc('retry_email', { email_id: emailId }))
+}
+
 let channelSeq = 0
 
 /** Realtime inserts for one user. Unique topic per call (realtime-js reuses channels by topic). Returns a sync unsubscribe. */
@@ -92,11 +127,18 @@ let channelSeq = 0
  */
 export function subscribeNotifications(
   db: Db, userId: string, onInsert: (n: Notification) => void, onStatus?: (status: string) => void,
+  onUpdate?: (n: Notification) => void,
 ): () => void {
-  const channel = db
+  let channel = db
     .channel(`notifications:${userId}:${++channelSeq}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
       (p) => onInsert(p.new as Notification))
+  // Read receipts (mark_notifications_read in another tab or device).
+  if (onUpdate) {
+    channel = channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+      (p) => onUpdate(p.new as Notification))
+  }
+  channel = channel
     .on('system', {}, (p: { extension?: string; status?: string }) => {
       if (p?.extension === 'postgres_changes' && p?.status === 'ok') onStatus?.('READY')
     })
@@ -124,7 +166,7 @@ export async function listEnquiries(db: Db, opts?: PageOpts & { status?: Enquiry
 
 /** handled_by is set by a DB trigger. */
 export async function updateEnquiryStatus(db: Db, id: string, status: EnquiryStatus): Promise<Enquiry> {
-  return firstRow(unwrap(await db.from('enquiries').update({ status }).eq('id', id).select('*')), 'NOT_FOUND')
+  return firstRow(unwrap(await db.from('enquiries').update({ status }).eq('id', id).select('*')))
 }
 
 // ── storage ─────────────────────────────────────────────────────────────────
@@ -137,11 +179,13 @@ const EXT_BY_TYPE: Record<string, string> = {
 
 /** Uploads to a public bucket under the caller's user id; returns the public URL. */
 export async function uploadImage(db: Db, bucket: ImageBucket, file: Blob | File): Promise<string> {
+  // The extension comes from the blob's MIME type only; a user-chosen file name is never trusted.
+  const ext = EXT_BY_TYPE[file.type]
+  if (!ext) throw new DbError('INVALID_INPUT', 'Unsupported image type')
   const { data: { user }, error: userError } = await db.auth.getUser()
   if (userError || !user) throw toDbError(userError ?? new DbError('NOT_AUTHENTICATED'))
-  const ext = EXT_BY_TYPE[file.type] ?? (file instanceof File ? file.name.split('.').pop() : undefined) ?? 'jpg'
   const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-  const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type || undefined })
+  const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type })
   if (error) throw toDbError(error)
   return db.storage.from(bucket).getPublicUrl(path).data.publicUrl
 }

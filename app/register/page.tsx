@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { AuthLogo } from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError, userMessage } from '@/lib/db/errors'
+import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 
 const MIN_PASSWORD = 10
 
@@ -12,6 +13,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false)
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
 
@@ -20,6 +22,7 @@ export default function RegisterPage() {
     if (!form.full_name || !form.email || !form.password) { setError('Please fill in all required fields.'); return }
     if (form.password !== form.confirm_password) { setError('Passwords do not match.'); return }
     if (form.password.length < MIN_PASSWORD) { setError(`Password must be at least ${MIN_PASSWORD} characters.`); return }
+    if (!acceptPrivacy) { setError('Please confirm you have read the privacy notice.'); return }
 
     setLoading(true)
     try {
@@ -27,7 +30,7 @@ export default function RegisterPage() {
         email: form.email.trim(),
         password: form.password,
         options: {
-          data: { full_name: form.full_name.trim() },
+          data: { full_name: form.full_name.trim(), privacy_notice_version: PRIVACY_NOTICE_VERSION },
           emailRedirectTo: `${window.location.origin}/auth/confirm?next=/dashboard`,
         },
       })
@@ -343,6 +346,11 @@ export default function RegisterPage() {
                       placeholder="Repeat password" />
                   </div>
                 </div>
+
+                <label className="checkbox-row">
+                  <input type="checkbox" checked={acceptPrivacy} onChange={e => setAcceptPrivacy(e.target.checked)} />
+                  <span>I have read the <Link href="/privacy" target="_blank" style={{ color: '#60a5fa' }}>privacy notice</Link>.</span>
+                </label>
 
                 <button className="btn btn-primary btn-submit" onClick={handleSubmit} disabled={loading}>
                   {loading ? 'Creating Account…' : 'Create Account'}

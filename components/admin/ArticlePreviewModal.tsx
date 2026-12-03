@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import ArticleView from '@/components/ArticleView'
 
 type ArticlePreviewModalProps = {
@@ -30,21 +31,15 @@ export default function ArticlePreviewModal({
   onClose,
 }: ArticlePreviewModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
 
   useEffect(() => {
     closeButtonRef.current?.focus()
   }, [])
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: '#050c1a', zIndex: 300, overflowY: 'auto' }}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Article preview" tabIndex={-1}
+      style={{ position: 'fixed', inset: 0, background: '#050c1a', zIndex: 300, overflowY: 'auto' }}>
       <div
         style={{
           position: 'sticky', top: 0, zIndex: 301,

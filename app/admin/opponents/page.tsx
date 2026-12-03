@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { toDbError } from '@/lib/db/errors'
 import { createOpponent, deleteOpponent, listOpponents, updateOpponent } from '@/lib/db/club'
 
@@ -14,6 +15,7 @@ interface Opponent {
 }
 
 export default function AdminOpponentsPage() {
+  const [confirmDialog, confirm] = useConfirm()
   const [opponents, setOpponents] = useState<Opponent[]>([])
   const [loading, setLoading]     = useState(true)
   const [editId, setEditId]       = useState<string | null>(null)
@@ -60,7 +62,7 @@ export default function AdminOpponentsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this opponent? This cannot be undone if matches reference it.')) return
+    if (!(await confirm({ message: 'Delete this opponent? This cannot be undone if matches reference it.', confirmLabel: 'Delete', danger: true }))) return
     try {
       await deleteOpponent(createBrowserDb(), id)
       setOpponents(prev => prev.filter(o => o.id !== id))
@@ -69,6 +71,7 @@ export default function AdminOpponentsPage() {
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
+      {confirmDialog}
       <div className="page-hero">
         <div className="container">
           <div className="section-label">Admin</div>

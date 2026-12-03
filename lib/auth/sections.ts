@@ -36,6 +36,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
   s('orders', 'Orders', 'shop'),
   s('products', 'Products', 'shop'),
+  s('memberships', 'Memberships', 'shop'),
 ]
 
 export function hasCap(caps: readonly Capability[], c: Capability): boolean {
@@ -86,7 +87,8 @@ export function canAccessPath(caps: readonly Capability[], pathname: string): bo
 
 /**
  * True when the user holds a raw admin/shop role, the club requires MFA, the session is below aal2 and the
- * path is an admin/shop-gated page (the hub counts). /admin/mfa itself is always allowed.
+ * path is an admin/shop-gated page. The hub counts for admins and for shop-only users (not for shop + coach/scorer,
+ * who can use it at aal1). /admin/mfa itself is always allowed.
  */
 export function mfaRedirectNeeded(a: { roles: readonly string[]; path: string; requireMfa: boolean; aal: string | null }): boolean {
   if (!a.requireMfa || a.aal === 'aal2') return false
@@ -95,5 +97,8 @@ export function mfaRedirectNeeded(a: { roles: readonly string[]; path: string; r
   if (a.roles.includes('admin')) return true
   if (!a.roles.includes('shop')) return false
   const sec = sectionForPath(path)
-  return sec ? sec.capability === 'shop' : path === '/admin'
+  if (sec) return sec.capability === 'shop'
+  // The hub: a shop user who also holds a capability that works at aal1 (coach/scorer) can use the hub as is,
+  // so MFA is not forced there (the shop sections themselves still redirect through guardSection).
+  return path === '/admin' && !a.roles.some((r) => r === 'coach' || r === 'scorer')
 }

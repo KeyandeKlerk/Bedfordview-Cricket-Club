@@ -83,7 +83,8 @@ export default function LivePage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
     void fetchLive()
-    const interval = setInterval(() => { void fetchLive() }, 30_000)
+    // Poll only while the tab is visible; coming back refetches at once.
+    const interval = setInterval(() => { if (document.visibilityState === 'visible') void fetchLive() }, 30_000)
     const onVisible = () => { if (document.visibilityState === 'visible') void fetchLive() }
     document.addEventListener('visibilitychange', onVisible)
     return () => {

@@ -1,0 +1,48 @@
+# Nightly encrypted logical backups of every club database (P3-8). Each club's roles/schema/data dump is packed and
+# encrypted with age to BACKUP_AGE_RECIPIENT (the operator's public key; the private key never touches GitHub), then
+# kept as a workflow artifact for 35 days. Secrets live in the "fleet" environment: SUPABASE_DB_URL_<SLUG> and
+# BACKUP_AGE_RECIPIENT. Without BACKUP_AGE_RECIPIENT the job does a dry run. Restore: docs/RESTORE_RUNBOOK.md.
+name: Backups
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backups
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    environment: fleet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.4.0 }
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+      - name: Back up every club
+        env:
+          FLEET_SECRETS: ${{ toJSON(secrets) }}
+          HAS_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT != '' }}
+        run: |
+          if [ "$HAS_RECIPIENT" != "true" ]; then
+            echo "BACKUP_AGE_RECIPIENT is not set in the fleet environment: dry run only."
+            node scripts/backup.mjs
+            exit 0
+          fi
+          node scripts/backup.mjs --apply --out backups
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: club-backups-${{ github.run_id }}
+          path: backups/*.age
+          if-no-files-found: ignore
+          retention-days: 35

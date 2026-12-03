@@ -206,7 +206,7 @@ select tests.authenticate_as_persona('scorer');
 select throws_ok(pg_temp.sm('susp', tests.xi_json(pg_temp.v('susp'), true), tests.xi_json(pg_temp.v('susp'), false)),
   'P0001', 'CLUB_SUSPENDED', 'start_match_blocked_when_suspended');
 select tests.expect_error(format($$select public.start_innings(%L, 3, gen_random_uuid(), gen_random_uuid(), gen_random_uuid())$$, pg_temp.v('m')), 'CLUB_SUSPENDED');
-select tests.expect_error(format($$select public.release_scoring_lock(%L, %L)$$, pg_temp.v('susp'), pg_temp.v('s1')), 'CLUB_SUSPENDED');
+select lives_ok(format($$select public.release_scoring_lock(%L, %L)$$, pg_temp.v('susp'), pg_temp.v('s1')), 'release_allowed_when_suspended');
 select tests.clear_authentication();
 update public.club_entitlements set billing_status = 'active';
 

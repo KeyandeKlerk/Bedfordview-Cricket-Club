@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isDbError, toDbError } from '@/lib/db/errors'
+import { watchDuplicateTab } from './tabGuard'
 import {
   acceptHandover as acceptHandoverRpc, acquireLock, getScorerSessionId, getScoringStatus, releaseLock, renewLock,
 } from '@/lib/db/scoring'
@@ -71,20 +72,28 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
    */
   const revive = useCallback(async (): Promise<boolean> => {
     const sid = sessionId()
+    // A revive that lands after the page unmounted must not leave the lock held for the 2-minute expiry (the
+    // unmount's own release may already have run before an acquire fallback re-took it).
+    const settled = (): boolean => {
+      if (mounted.get(matchId)) {
+        heldRef.current = true
+        setState({ status: 'held', holder: null })
+        return true
+      }
+      heldRef.current = false
+      void serial(() => releaseLock(db, matchId, sid)).catch(() => undefined)
+      return false
+    }
     try {
       await serial(() => renewLock(db, matchId, sid))
-      heldRef.current = true
-      setState({ status: 'held', holder: null })
-      return true
+      return settled()
     } catch (raw) {
       const e = toDbError(raw)
       if (e.code !== 'NOT_LOCK_HOLDER') return heldRef.current
     }
     try {
       await serial(() => acquireLock(db, matchId, sid))
-      heldRef.current = true
-      setState({ status: 'held', holder: null })
-      return true
+      return settled()
     } catch (raw) {
       const e = toDbError(raw)
       if (e.code === 'LOCK_HELD') lockHeldBy(e.detail, 'lost')
@@ -113,6 +122,17 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     }
     return reviving.current
   }, [revive, holderName])
+
+  /**
+   * The lock was revived (renew/acquire succeeded) yet the server still refuses this session's write with
+   * NOT_LOCK_HOLDER: the revive's "held" was wrong (another session took it in between, or the renew only
+   * failed on the network). Go read-only and look up who holds it, instead of showing "held" under that error.
+   */
+  const declareLost = useCallback(() => {
+    heldRef.current = false
+    setState({ status: 'lost', holder: null })
+    void holderName().then((holder) => setState((s) => (s.status === 'lost' && !s.holder ? { ...s, holder } : s)))
+  }, [holderName])
 
   const acquire = useCallback(async (isCancelled: () => boolean = () => false): Promise<boolean> => {
     const sid = sessionId()
@@ -194,12 +214,21 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     const onPageShow = (e: PageTransitionEvent) => {
       if (e.persisted && !cancelled) void acquire(() => cancelled)
     }
+    // A duplicated tab shares this tab's sessionStorage session id: the later one takes its own id and re-acquires
+    // (refused with LOCK_HELD, so it is read-only) instead of both tabs scoring under one session.
+    const stopGuard = watchDuplicateTab(matchId, sessionId, () => {
+      if (cancelled) return
+      heldRef.current = false
+      sessionRef.current = crypto.randomUUID()
+      void acquire(() => cancelled)
+    })
     window.addEventListener('pagehide', release)
     window.addEventListener('pageshow', onPageShow)
     return () => {
       cancelled = true
       mounted.set(matchId, (mounted.get(matchId) ?? 1) - 1)
       clearInterval(timer)
+      stopGuard()
       window.removeEventListener('pagehide', release)
       window.removeEventListener('pageshow', onPageShow)
       release()
@@ -220,5 +249,5 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     return acquire(() => unmountedRef.current)
   }, [acquire])
 
-  return { ...state, sessionId, markLost, revive, acquire: retry, acceptHandover, stop }
+  return { ...state, sessionId, markLost, declareLost, revive, acquire: retry, acceptHandover, stop }
 }

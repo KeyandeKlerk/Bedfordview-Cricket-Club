@@ -1,6 +1,6 @@
 import type { Database } from '@/lib/database.types'
-import { DbError, unwrap } from './errors'
-import { firstRow, pageRange, type PageOpts } from './paging'
+import { DbError, unwrap, unwrapCount } from './errors'
+import { allPages, firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
 import type { Competition, Ground, Opponent } from './club'
 
@@ -33,7 +33,13 @@ const BALL_COLUMNS =
   'dismissed_player_id, fielder_id, fielder2_id, penalty_to_fielding, wagon_x, wagon_y, pitch_length, pitch_line, shot_type, ' +
   'bowling_type, execution_quality, decision_quality, created_at'
 
-const MATCH_SELECT = '*, opponent:opponents(*), ground:grounds(*), competition:competitions!inner(*)'
+// Explicit columns: anon has no grant on matches.created_by, so '*' would fail for visitors.
+const MATCH_COLUMNS =
+  'id, season_id, competition_id, opponent_id, ground_id, match_date, our_team_side, match_format, scoring_mode, ' +
+  'overs_per_innings, xi_size, last_man_stands, max_overs_per_bowler, free_hit_on_no_ball, status, toss_won_by, ' +
+  'toss_decision, result_type, winning_side, margin_runs, margin_wickets, result_text, availability_window_id, ' +
+  'created_at, updated_at'
+const MATCH_SELECT = `${MATCH_COLUMNS}, opponent:opponents(*), ground:grounds(*), competition:competitions!inner(*)`
 const BALLS_PAGE_SIZE = 500 // per-match list: a full T20 is ~250-300 deliveries
 const LIVE_STATUSES: Match['status'][] = ['in_progress', 'innings_break']
 
@@ -78,9 +84,12 @@ export async function getMatch(db: Db, id: string): Promise<MatchWithRefs> {
 }
 
 export async function listLiveMatches(db: Db): Promise<LiveMatch[]> {
-  const matches = unwrap(
-    await db.from('matches').select(MATCH_SELECT).in('status', LIVE_STATUSES).order('match_date').order('id').range(0, 99),
-  ) as unknown as MatchWithRefs[]
+  const matches = (await allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(
+      await db.from('matches').select(MATCH_SELECT).in('status', LIVE_STATUSES).order('match_date').order('id').range(a, b),
+    ) as unknown as MatchWithRefs[]
+  }))
   if (matches.length === 0) return []
   const ids = matches.map((m) => m.id)
   const [statesRes, rowsRes] = await Promise.all([
@@ -199,17 +208,13 @@ export async function deleteFixture(db: Db, id: string): Promise<void> {
 export async function countWins(db: Db, seasonId?: string): Promise<number> {
   let q = db.from('matches').select('id', { count: 'exact', head: true }).eq('result_type', 'win')
   if (seasonId) q = q.eq('season_id', seasonId)
-  const r = await q
-  unwrap({ data: null, error: r.error })
-  return r.count ?? 0
+  return unwrapCount(await q)
 }
 
 export async function countCompleted(db: Db, seasonId?: string): Promise<number> {
   let q = db.from('matches').select('id', { count: 'exact', head: true }).eq('status', 'completed')
   if (seasonId) q = q.eq('season_id', seasonId)
-  const r = await q
-  unwrap({ data: null, error: r.error })
-  return r.count ?? 0
+  return unwrapCount(await q)
 }
 
 // ── realtime ────────────────────────────────────────────────────────────────

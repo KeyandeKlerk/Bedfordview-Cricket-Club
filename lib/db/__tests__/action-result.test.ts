@@ -15,4 +15,11 @@ describe('actionFailure', () => {
     expect(JSON.stringify(r)).not.toContain('secret')
     expect(log).toHaveBeenCalledOnce()
   })
+  it('exposes INVALID_INPUT detail only when asked', () => {
+    const e = new DbError('INVALID_INPUT', 'Enter a valid email address.')
+    expect(actionFailure(e, vi.fn()).error).toBe(e.message)
+    expect(actionFailure(e, vi.fn(), { exposeDetail: true }).error).toBe('Enter a valid email address.')
+    const f = new DbError('FORBIDDEN', 'internal')
+    expect(actionFailure(f, vi.fn(), { exposeDetail: true }).error).toBe(f.message)
+  })
 })

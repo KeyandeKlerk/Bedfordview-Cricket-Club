@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClub, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { toDbError } from '@/lib/db/errors'
 import { getArticleById, uploadImage, upsertArticle } from '@/lib/db/content'
 import { getInningsStates, getMatch, getScorecard, listResults, type MatchWithRefs } from '@/lib/db/cricket'
@@ -32,6 +33,7 @@ function toDatetimeLocalValue(d: Date): string {
 }
 
 export default function ArticleEditorPage() {
+  const [confirmDialog, confirm] = useConfirm()
   const params = useParams()
   const router = useRouter()
   const isNew = params.id === 'new'
@@ -110,7 +112,7 @@ export default function ArticleEditorPage() {
   // Builds the report in the browser from the scorecard views and drops it into the editor as a draft body.
   const generateReport = useCallback(async () => {
     if (!matchId) return
-    if (content.replace(/<[^>]*>/g, '').trim() && !window.confirm('Replace the current content with a generated report?')) return
+    if (content.replace(/<[^>]*>/g, '').trim() && !(await confirm({ message: 'Replace the current content with a generated report?', confirmLabel: 'Replace' }))) return
     setGenerating(true)
     setSaveMsg('')
     try {
@@ -180,6 +182,7 @@ export default function ArticleEditorPage() {
 
   return (
     <>
+      {confirmDialog}
       <style>{`
         .article-editor { padding-top: calc(var(--nav-h) + 32px); padding-bottom: 80px; max-width: 100vw; overflow-x: hidden; }
         .editor-header {

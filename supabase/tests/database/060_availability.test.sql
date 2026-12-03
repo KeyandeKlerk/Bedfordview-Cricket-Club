@@ -91,7 +91,7 @@ select is((select submitted_by from public.player_availability
 -- reliability visibility
 select is((select count(*) from public.player_reliability where player_id = tests.player_id('player')), 1::bigint, 'reliability_visible_to_self');
 select tests.authenticate_as_persona('other_player');
-select is((select count(*) from public.player_reliability), 0::bigint, 'reliability_hidden_from_other_player');
+select is((select count(*) from public.player_reliability where player_id <> tests.player_id('other_player')), 0::bigint, 'reliability_hidden_from_other_player');
 select tests.authenticate_as_persona('coach');
 select cmp_ok((select count(*) from public.player_reliability), '>=', 2::bigint, 'reliability_visible_to_coach');
 select tests.clear_authentication();

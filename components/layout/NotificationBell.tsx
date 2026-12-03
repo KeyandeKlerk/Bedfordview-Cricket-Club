@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { countUnreadNotifications, subscribeNotifications } from '@/lib/db/content'
+import { NOTIFICATIONS_READ_EVENT } from '@/lib/notifications'
 
 export default function NotificationBell({ userId }: { userId: string }) {
   const [unread, setUnread] = useState(0)
@@ -14,9 +15,17 @@ export default function NotificationBell({ userId }: { userId: string }) {
       countUnreadNotifications(db).then((n) => { if (!cancelled) setUnread(n) }).catch(() => {})
     }
     refresh()
-    // Inserts are the only realtime event; mark-as-read elsewhere is picked up on the next mount/navigation.
-    const unsubscribe = subscribeNotifications(db, userId, () => setUnread((n) => n + 1))
-    return () => { cancelled = true; unsubscribe() }
+    // New notifications count up; a read anywhere (Realtime UPDATE, or this tab's /notifications page) recounts.
+    const unsubscribe = subscribeNotifications(db, userId, () => setUnread((n) => n + 1), undefined, refresh)
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    window.addEventListener(NOTIFICATIONS_READ_EVENT, refresh)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      unsubscribe()
+      window.removeEventListener(NOTIFICATIONS_READ_EVENT, refresh)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [userId])
 
   return (

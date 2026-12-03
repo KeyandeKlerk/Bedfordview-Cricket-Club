@@ -26,7 +26,7 @@ describe('ArticlePreviewModal', () => {
   it('calls onClose when Escape is pressed', () => {
     const onClose = vi.fn()
     render(<ArticlePreviewModal {...baseProps} onClose={onClose} />)
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 

@@ -36,7 +36,7 @@ project; update the **Status** column as items land and note the commit/PR in **
 | **P0** | Immediate hygiene (secrets, dependencies) | — | In progress (P0-1, P0-3 done) |
 | **P1** | Database foundation: schema, RLS, RPCs, audit log, pgTAP tests | `docs/superpowers/specs/2026-12-01-database-foundation-design.md` · plan: `docs/superpowers/plans/2026-12-01-database-foundation.md` | Done on branch `p1-database-foundation` (commits from `10007f5` to the branch head, including the final-review fixes; not yet merged — app moves in P2) |
 | **P2** | App fixes on the new schema: API routes, scoring correctness, checkout, UX | P2a switch-over: `docs/superpowers/specs/2026-12-02-app-schema-switchover-design.md` · plan: `docs/superpowers/plans/2026-12-02-app-schema-switchover.md` | P2a (app switch-over) done on branch `p1-database-foundation` (`baa01a7`..branch head); P2b (scoring engine/outbox) and UX/security hardening open — see **P2a follow-ups** |
-| **P3** | SaaS layer: provisioning, fleet rollouts, de-branding, entitlements, onboarding, demo | `p2b-hardening` | Built; provisioning/fleet dry-run tested only; P3-7/9/11 partial, P3-8 open (operator accounts, attorney) |
+| **P3** | SaaS layer: provisioning, fleet rollouts, de-branding, entitlements, onboarding, demo | `p2b-hardening` | Built; provisioning/fleet/backups dry-run tested only; P3-7/9/11 partial (operator accounts, attorney) |
 | **P4** | Club ecosystem features: email, POPIA, payments, renewals, ICS, rosters | TBD | Not started |
 
 ---
@@ -129,6 +129,109 @@ Found during P1 and deferred. P2/P3/P4 items to schedule:
 - *Stats views:* `fielder2` not credited in fielding stats; opposition bowlers with the same name merge in matchups; partnerships per pair not per wicket; phase boundaries hard-coded for T20; `public_player_names` lists archived players without stats.
 - *Tooling:* `npm run db:test` resets without the seed (tests assume an empty club); run `npm run db:reset` afterwards to restore dev data. CI checks the seed applies in a separate step.
 
+### Deferred minors sweep (P4, `20261204000500`..`000700` + app commits on `p4-launch`)
+
+Every item in **Deferred minors** and **P2a follow-ups** below is now fixed, was already resolved, or is accepted with a reason. The lists below are kept for history.
+
+**Accepted (not changed, with reason)**
+- Authenticated users can read adult `players.user_id`: session, guardian and claim flows filter on it, and it is an opaque uuid.
+- `public_players` omits hidden juniors while scorecards show "Junior player": a scorecard row must exist, and the squad is a roster.
+- Setup RPCs check the lock holder per user, not per device: a second device already gets `LOCK_HELD`.
+- Guardians of juniors who claimed their own login are still notified: guardians stay informed about a minor's selection and transport.
+- Enquiry `handled_by` history: the audit log keeps every old and new value.
+- Heartbeat-only and `updated_at`-only changes are not audited: deliberate noise reduction.
+- Scoring-lock `pagehide` release has no keepalive: supabase-js `rpc` has no keepalive option, and the 2-minute TTL plus same-session re-acquire cover it.
+- Annotation re-enqueue race: harmless, because `record_ball` is idempotent on the ball id and `correct_ball` applies the annotation.
+- Scorer roster `user_id` visibility: a P2a decision. The selectable roster for new matches is already limited to active players.
+- Server Supabase client `setAll` headers: the installed `@supabase/ssr` API passes none.
+- `create_order` / `submit_enquiry` validation failures don't use rate-limit budget: there are no autonomous transactions (see Launch cleanup).
+- Match report "all out" assumes 10 wickets: the report has no side size, and "n/9" is still accurate for a short side.
+- `/admin/players` "deactivated vs never activated": shown neutrally as **Inactive**. Telling them apart needs an `activated_at` column.
+- Tooling notes (`db:test` resets without seed; one `next dev` per checkout): these are how the tools work.
+
+**Fixed (highlights; tests in pgTAP 230/240, integration `club`/`availability`, unit suites)**
+- *Club/capabilities:*
+  - `feature_enabled` fails closed.
+  - Negative capability tests added, plus behavioural last-admin tests.
+- *People/claims:*
+  - Staff can edit and archive juniors while the juniors feature is off.
+  - `give_consent` dedupes.
+  - Claims on archived players are refused.
+  - The permission check now runs before `CLAIM_EXISTS`.
+  - An empty phone or email is stored as null.
+- *Cricket/scoring:*
+  - Anon can no longer read `matches.created_by`; the app selects an explicit `MATCH_COLUMNS` list.
+  - Ball player refs must belong to the ball's match.
+  - Extras consistency CHECKs.
+  - Duplicate XI ids give `INVALID_INPUT`.
+  - The 4th innings can't be batted by the 3rd innings' side.
+  - A sequence collision is `SEQUENCE_CONFLICT`.
+  - `release_scoring_lock` works while the club is suspended.
+  - New tests: LMS margin, follow-on, no-ball as first ball, free-hit variants.
+- *Availability:* `player_reliability` includes players with no responses.
+- *Commerce:*
+  - No NULL sizes.
+  - `order_items.membership_tier`.
+  - `orders.updated_at` granted.
+  - Lifecycle RPCs require the `shop` feature.
+  - Guardians read only unclaimed dependants' orders.
+  - Renewal-after-expiry and shop MFA tests.
+- *Content:* article `author_id` is forced to the caller, and the cover must be in `news-images`.
+- *Audit:*
+  - Direct REST writes are attributed `rest:<role>`.
+  - Behavioural meta-tests for `begin_rpc` names and cron `app.source`.
+- *Stats:*
+  - Matchups are keyed by opponent.
+  - Partnerships are counted per wicket.
+  - Phase boundaries scale with the innings overs (`private.over_phase`).
+  - Archived players without history are hidden.
+  - Over consistency counts complete single-bowler overs only.
+  - `list_scorers` labels scorers who have no profile.
+- *Scorer/offline:*
+  - One-shot revive, so flush and revive no longer cycle.
+  - The lock is released if a revive lands after unmount.
+  - A lost lock is labelled honestly.
+  - Duplicate-tab guard (`components/scorer/tabGuard.ts`).
+  - Unsynced balls can be discarded while read-only.
+  - Flush hooks are deduped.
+  - Queue cap and warning tests.
+  - Short-side end-of-innings text.
+- *Data layer:*
+  - `PGRST116` with multiple rows is `UNKNOWN`.
+  - Typed `unwrap`, `unwrapMaybe` and `unwrapCount`.
+  - `getSession` makes one auth call.
+  - SSR-safe browser client.
+  - Per-view typed stats filters.
+  - `allPages` paging and count queries replace the silent 100 caps.
+  - `23505` never echoes values.
+  - Consistent `FORBIDDEN` on 0-row updates.
+  - `listMyOrders(playerIds)`.
+- *UX:*
+  - The admin nav is always mounted and highlights client-side.
+  - The hub only forces MFA for admin and shop-only users.
+  - The audit table list is centralised (`lib/audit/tables.ts`).
+  - Invite errors show their detail.
+  - The article editor is locked while read-only.
+  - The availability error renders separately.
+  - Upload extensions come from the MIME type.
+  - Report generator labels fixed.
+  - CSV integration test no longer depends on order.
+
+### Launch cleanup (P4, `20261204000400_cleanup`)
+
+Resolved from the follow-ups below and the P1 deferred minors:
+- Substitutes cannot bat or bowl (trigger on `ball_events`, `INVALID_BALL` `substitute_batting` / `substitute_bowling`); they may still field.
+- Fielding stats credit a run out's second fielder (`fielder2_id`), once per player.
+- Rate-limit keys cap the client-supplied IP part at 64 characters.
+- **Accepted, not fixed:** `create_order` / `submit_enquiry` validation failures do not consume rate-limit budget, because the raise rolls the counter back and Postgres has no autonomous transactions. These calls write nothing, and the Supabase API gateway limits still apply.
+- Contact honeypot renamed `hp_ref` (a `website` field is autofilled by browsers and password managers).
+- The notification bell recounts on a Realtime UPDATE (read in another tab or device), on the `/notifications` page's read event and when the tab becomes visible.
+- `/live` skips its 30s poll while the tab is hidden (it refetches on return).
+- The public `/matches/[id]` header names both sides (`<club> v <opposition>`).
+- `/dashboard/family` loads dependants' private details in one query (`listPlayerPrivate`).
+- P2-33 accessibility and P2-37 DLS labelling: see the P2 table.
+- Photo consent: `/gallery` is static placeholders and holds no member photos, so there is nothing to enforce yet. Photos are published by staff in news articles; if the gallery becomes data-driven, filter on `consents.kind = 'photo'`.
+
 ### P2a follow-ups
 
 Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-app-schema-switchover.md`; ledger `.superpowers/sdd/2026-12-02-app-schema-switchover/progress.md`) and deferred.
@@ -193,11 +296,11 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 | P2-30 | Low | | CSV export misses `\t`/`\r` formula prefixes; no BOM; may truncate at 1000 rows. | `lib/csv.ts`, `orders/export` | Extend guard; paginate. | Done | `lib/csv.ts` guards `= + - @ \t \r` prefixes and adds a UTF-8 BOM; `ordersCsvRows` pages through all orders; export dates validated. `3e31dea`, `16de809` |
 | P2-31 | Low | | Scorer tap targets < 44px (extras 36, penalty 28, undo 34); 400ms debounce silently drops taps; no persistent unsynced count / retry. | `ExtrasRow.tsx`, `RunButtons` | 44px min; visible debounce feedback; sync status chip. | Done | Extras, penalty and undo are 44px minimum; the accepted run button is highlighted and the rest dim for the 400ms debounce window; the `sync-chip` shows unsynced balls with retry/discard. |
 | P2-32 | Low | | End-early reason collected but never saved; end/declare/abandon ignore errors. | `ScorerShell.tsx` | Persist; surface errors. | Done | Reason is passed to `end_innings`; end/declare/abandon go through `runWrite`, which surfaces errors. |
-| P2-33 | Low | | Accessibility: low-contrast muted/placeholder text; `outline: none` focus; modals without focus trap; `alert/confirm` dialogs. | `globals.css:211`, admin pages | WCAG 2.2 AA pass; shared accessible Dialog. | Open | |
+| P2-33 | Low | | Accessibility: low-contrast muted/placeholder text; `outline: none` focus; modals without focus trap; `alert/confirm` dialogs. | `globals.css:211`, admin pages | WCAG 2.2 AA pass; shared accessible Dialog. | Done | Global `:focus-visible` ring and a stronger input focus ring; `--dim` and placeholder text raised to ≥ 4.5:1 on navy. `components/ui/useDialogA11y` (focus in, Tab trap, Escape, focus return) is applied to every scorer modal, the article preview, product and selection-override modals and the scorer's declare/abandon/overs/revise dialogs (`DialogFrame`). `useConfirm` replaces `window.confirm`, and editor image errors render inline. Unit `components/ui/__tests__/dialog.test.tsx`, e2e `admin/confirm-dialog.spec.ts`. |
 | P2-34 | Low | | Navigation: Squad, Gallery, Contact, Junior unlinked; gallery is placeholder tiles. | `components/layout` , `app/gallery` | Nav from config; real gallery (P4) or hide. | Done (gallery → P4) | Squad and Contact added to the main nav (desktop breakpoint raised to 1240px so the signed-in nav fits); junior pages redirect to the category-filtered public pages. Gallery is still a placeholder and stays unlinked until the P4 gallery. `885b10d` |
-| P2-35 | Low | | Very large page files (900–1100 lines) — admin players/availability/orders/products, shop. | `app/admin/**`, `app/(public)/shop` | Split into components as touched. | Open | |
+| P2-35 | Low | | Very large page files (900–1100 lines) — admin players/availability/orders/products, shop. | `app/admin/**`, `app/(public)/shop` | Split into components as touched. | Done | Ten pages (shop, admin orders/availability/availability[id]/products/players/select, stats/[id], analytics, dashboard) are split into a thin `page.tsx` plus `_components/` and `_lib/` (with unit tests). The largest page went from 2307 lines to 68. `ScorerShell.tsx` is still large; split it as it's touched. |
 | P2-36 | Low | | Maiden rule: engine says byes break a maiden; MCC Laws say they don't. | `engine.ts:436` | Align engine + views with Laws; test. | Done | Engine follows `private.breaks_maiden` (byes/leg-byes/penalties do not spoil a maiden); views already did. |
-| P2-37 | Low | | DLS is a simplified formula, always sets `is_dls`. | scorer | Label "approximate" or integrate proper resource table; separate "revise target" from DLS. | Open | |
+| P2-37 | Low | | DLS is a simplified formula, always sets `is_dls`. | scorer | Label "approximate" or integrate proper resource table; separate "revise target" from DLS. | Done | The DLS target is labelled "approx." (Standard Edition curve) with a note to use the umpires' official target. The revise dialog takes an optional official or agreed target, which saves `is_dls = false`, so only a computed target is flagged DLS. DLS badges carry a tooltip. |
 | P2-38 | Medium | | E2E tests mock Supabase entirely → RLS, API auth, checkout never exercised. | `tests/e2e` | Add integration tier against local Supabase (`supabase start`) for critical flows. | Done | CI also runs `npm run check:bundle` (no service-role code/key in client bundles) after the build. Mocked suite deleted; 16 Playwright journeys run against the real seeded local stack (personas via `/login`, fixtures via `lib/db`, Mailpit for auth email), plus the `lib/db` integration tier; CI runs both on `supabase start` + `db reset`. `2dbd8d1` |
 
 ## P3 — SaaS layer
@@ -211,7 +314,7 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 | P3-5 | Medium | Demo: nightly destructive reset guarded only by a DB flag. | Separate demo deployment; reset requires env `DEPLOYMENT_KIND=demo` **and** entitlement flag; seed via script. | Done | Demo = its own deployment (manifest `"demo": true` → `is_demo` flag + `DEPLOYMENT_KIND=demo`, demo banner with the persona logins). Nightly `.github/workflows/demo-reset.yml` → `scripts/reset-demo.mjs`: refuses without `DEPLOYMENT_KIND=demo`; `private.reset_demo()` (`20261203000200_demo`, owner-only) refuses unless `is_demo`, wipes club data + auth users, then re-applies `supabase/seed.sql` (the dataset CI exercises) + `supabase/demo/after-seed.sql` (Riverside branding). Verified twice against the local stack; pgTAP `180_demo`. Old `seed-demo.ts` (pre-P1 schema) removed. |
 | P3-6 | Medium | Onboarding checklist for new club admin. | Keep `/admin/setup` concept, driven by real setup state. | Done | `/admin/setup` from real state (`lib/db/setup.ts`): logo, contact email, staff grants, bank details (shop on), season, players, fixture, availability; steps filtered by who can act (coach dashboard card shows coach steps); admin hub banner until done. e2e `admin/setup-checklist`. |
 | P3-7 | Medium | Observability: no error tracking, uptime, or log drain per club. | Sentry (per-club tag), Vercel log drain, uptime checks, Supabase usage alerts. | Partial | Sentry wired (`@sentry/nextjs`, `instrumentation*.ts`, `lib/observability/sentry.ts`): off unless `NEXT_PUBLIC_SENTRY_DSN`, tag `club` from `NEXT_PUBLIC_CLUB_SLUG` (provisioning sets it and passes a fleet-wide `SENTRY_DSN`), PII scrubbed, CSP allows the ingest origin. Not yet verified against a real Sentry project; source-map upload (`withSentryConfig` + auth token) not set up. Remaining: Vercel log drain, uptime checks, Supabase usage alerts (operator accounts). |
-| P3-8 | Medium | Backups/DR: rely on Supabase defaults. | PITR on paid plan; nightly logical dump to operator storage; tested restore runbook. | Open | |
+| P3-8 | Medium | Backups/DR: rely on Supabase defaults. | PITR on paid plan; nightly logical dump to operator storage; tested restore runbook. | Built (`p4-launch`); dry-run only against real projects; needs `BACKUP_AGE_RECIPIENT` + the PITR add-on per club | `.github/workflows/backup.yml` + `scripts/backup.mjs`: nightly per-club roles/schema/data/migration-history dump, age-encrypted to the operator key, 35-day artifacts; a failing club does not stop the rest. `scripts/restore-club.mjs` (guarded by `RESTORE_CONFIRM`) + `supabase/restore/*.sql` re-create pg_cron jobs from the history. [docs/RESTORE_RUNBOOK.md](RESTORE_RUNBOOK.md) covers PITR, new-project restore (`provision --until supabase.auth`), email key, storage files, smoke test; local restore drill passed 2026-12-03. |
 | P3-9 | Medium | Legal: operator agreement (POPIA s21 operator contract), terms, SLA. | Templates in `docs/legal/`. | Partial | Outlines in `docs/legal/` (operator agreement POPIA s20–21, terms of service, club privacy notice, SLA), marked draft/not legal advice, with the platform's processing facts (data held, children, audit retention, security measures, what is not built yet). Remaining: drafting and review by a South African attorney. |
 | P3-10 | Low | Docs drift (README/CLAUDE.md/DEPLOYMENT.md migration ranges, setup steps). | Rewrite after P1. | Done | `DEPLOYMENT.md` rewritten (provisioning, fleet rollout, demo, manual fallback, full env table, plans, troubleshooting); README deploy/status/directories; `docs/DEMO_SCRIPT.md` matches the seeded demo data; CLAUDE.md covers the P3 modules and migrations. |
 | P3-11 | Medium | Custom domains + per-club email sender. | Vercel domain via API; email provider domain verification per club. | Partial | Custom domain attached by provisioning (`vercel.domain` step, DNS hint when misconfigured); per-club auth email sender via manifest `smtp` (password from `SMTP_PASS_<SLUG>`). Remaining: sender-domain verification with the email provider, chosen with P4 email delivery. |
@@ -220,10 +323,10 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 
 | ID | Pri | Need | Notes | Status | Resolution |
 |----|-----|------|-------|--------|------------|
-| P4-1 | High | Transactional email (order + EFT details, availability, selection, reminders, auth). | Resend/Postmark; per-club sender; notification preferences. | Open | |
-| P4-2 | High | POPIA baseline: privacy notice, consent records (adult + guardian), junior display rules, data export/delete, emergency/medical info, photo consent, retention policy. | Schema groundwork in P1 (`player_private`, `consents`). | Open | |
+| P4-1 | High | Transactional email (order + EFT details, availability, selection, reminders, auth). | Resend/Postmark; per-club sender; notification preferences. | Done (`p4-launch`) | Outbox in the database (`private.outbox`, migration `20261204000100_email_outbox`), drained every minute by pg_cron + pg_net: Resend `/emails/batch` (≤100 per tick; a failed batch's rows retry solo), backoff 1→128 min, dead-letter after 8; admin status/failures/retry on **Admin → Settings → Email delivery**. Producers: every in-app notification (per-user opt-out on `/notifications`), order confirmation with EFT details (guest link scrubbed from the outbox once sent), guest order status changes. Per-club sender via manifest `email.from` + `RESEND_API_KEY_<SLUG>` (key in Vault); the same key relays auth emails via Resend SMTP. Local stack sends to Mailpit. Also fixed: `/notifications` links/icons used type names the database never produces (`lib/notifications.ts`). |
+| P4-2 | High | POPIA baseline: privacy notice, consent records (adult + guardian), junior display rules, data export/delete, emergency/medical info, photo consent, retention policy. | Schema groundwork in P1 (`player_private`, `consents`). | Done (`p4-launch`); notice text needs attorney review per club | `/privacy` (club-templated notice, `PRIVACY_NOTICE_VERSION` in `lib/privacy.ts`); acceptance required at sign-up (auth metadata) and recorded as a `privacy_notice` consent on profile creation; adding a child requires guardian consent (recorded). `/dashboard/privacy`: consents per player (notice, guardian, photos, club news), own details incl. emergency/medical (correction), JSON export (`export_my_data`), account deletion (password re-check → `prepare_my_erasure` clears/archives the profile and withdraws consents → service-role delete → `erase_audit_subject` pseudonymises the audit log; scorecard names and 7-year order records kept). Migration `20261204000300_popia`. Also fixed: the consents immutability trigger blocked deleting any account that had given a consent (admin deletes too). Photo consent is recorded but not yet enforced in the gallery. |
 | P4-3 | High | Payments: PayFast/Yoco/Ozow gateway or proof-of-payment upload; emailed receipts; reconciliation. | Webhook → `mark_order_paid()`. | Open | |
-| P4-4 | High | Membership lifecycle: expiry cron, renewal reminders (30/7 day), renew flow, outstanding-fees report + CSV. | | Open | |
+| P4-4 | High | Membership lifecycle: expiry cron, renewal reminders (30/7 day), renew flow, outstanding-fees report + CSV. | | Done (`p4-launch`) | Migration `20261204000200_membership_lifecycle`: daily `membership-renewal-reminders` (30- and 7-day stages, skipped once a renewal is ordered), `membership-expiry` now notifies `membership_expired`; both are emailed via P4-1. Renew = buy again from `/shop?for=<player>` (dashboard **Renew**, inside 60 days; payment extends from the current expiry). **Admin → Memberships** (shop/admin, `list_outstanding_fees`): unpaid / none / ended / ending-within-30-days, filters, unpaid total, CSV (formula guard + BOM). |
 | P4-5 | Medium | Per-match availability (not per weekend). | | Open | |
 | P4-6 | Medium | ICS calendar feeds per team + "add to calendar". | | Open | |
 | P4-7 | Medium | WhatsApp share for selections/fixtures. | Deep links first; API later. | Open | |

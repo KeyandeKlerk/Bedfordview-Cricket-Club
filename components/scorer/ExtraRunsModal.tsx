@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 import type { ExtrasType } from '@/lib/cricket/types'
 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const isWide   = extrasType === 'wide'
   const isNoBall = extrasType === 'no_ball'
 
@@ -67,7 +69,7 @@ export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props
         }
       `}</style>
       <div className="extras-overlay" onClick={onClose}>
-        <div className="extras-sheet" onClick={e => e.stopPropagation()}>
+        <div className="extras-sheet" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Extra runs" tabIndex={-1} onClick={e => e.stopPropagation()}>
           {/* Drag handle */}
           <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgba(147,197,253,0.2)', margin: '0 auto 16px' }} />
 

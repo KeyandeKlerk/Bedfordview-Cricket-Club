@@ -1,0 +1,95 @@
+import { redirect } from 'next/navigation'
+import { createServerDb } from '@/lib/supabase/server'
+import { getSession, hasCapability } from '@/lib/db/session'
+import { getMyPlayer, hasPendingClaim, listPlayersAdmin } from '@/lib/db/people'
+import { listFixtures, listLiveMatches, listResults } from '@/lib/db/cricket'
+import { getMyAvailability, listWindows, membershipStatus } from '@/lib/db/availability'
+import { getClubSettings, getEntitlements, hasFeature, listSeasons } from '@/lib/db/club'
+import { listOrdersAdmin } from '@/lib/db/commerce'
+import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
+import { getSetupAdminFacts } from '@/lib/db/setup'
+import { profileCardState } from '@/lib/profile-state'
+export async function loadDashboard() {
+  const db = await createServerDb()
+  const session = await getSession(db)
+  if (!session.userId) redirect('/login')
+
+  const isAdminRole   = hasCapability(session, 'admin')
+  const isCoachRole   = hasCapability(session, 'coach')
+  const isScorerRole  = hasCapability(session, 'scorer')
+  const isShopRole    = hasCapability(session, 'shop')
+  const hasToolsPanel = (session.capabilities.includes('scorer') || session.capabilities.includes('coach')) && !isAdminRole
+
+  const [settings, ent, upcomingAll, liveMatches, recentAll, allWindows, myPlayer, pendingClaim] = await Promise.all([
+    getClubSettings(db),
+    getEntitlements(db).catch(() => null),
+    listFixtures(db),
+    listLiveMatches(db),
+    listResults(db),
+    listWindows(db),
+    session.playerId ? getMyPlayer(db, session.userId) : Promise.resolve(null),
+    session.playerId ? Promise.resolve(false) : hasPendingClaim(db, session.userId),
+  ])
+  const pro = !!ent && hasFeature(ent, 'analytics')
+
+  // Only fetch setup data for roles that see the setup card
+  const [players, seasons, adminFacts] = isCoachRole
+    ? await Promise.all([
+        listPlayersAdmin(db, { status: 'active' }), listSeasons(db),
+        isAdminRole ? getSetupAdminFacts(db).catch(() => undefined) : Promise.resolve(undefined),
+      ])
+    : [[], [], undefined]
+  const setupSteps = getSetupSteps({
+    playerCount: players.length,
+    seasonCount: seasons.length,
+    matchCount: upcomingAll.length + recentAll.length + liveMatches.length,
+    windowCount: allWindows.length,
+    admin: adminFacts,
+  }, { admin: isAdminRole, coach: isCoachRole })
+  const setupDone = setupSteps.filter(s => s.done).length
+  const allSetupDone = isOnboarded(setupSteps)
+
+  const liveMatch = liveMatches[0]?.match
+  const upcoming  = upcomingAll.slice(0, 3)
+  const recent    = recentAll.slice(0, 3)
+
+  const email = session.email ?? ''
+  const fullName = myPlayer ? `${myPlayer.first_name} ${myPlayer.last_name}` : (email.split('@')[0] || 'Member')
+  const firstName = fullName.split(' ')[0]
+  const initials  = fullName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+  const roleLabel = session.capabilities.length ? session.capabilities.join(' · ') : 'member'
+  const cardState = profileCardState({
+    playerId: session.playerId,
+    playerActive: myPlayer ? myPlayer.is_active : null,
+    hasPendingClaim: pendingClaim,
+  })
+
+  // Membership status for the linked player
+  const membership = session.playerId ? (await membershipStatus(db, [session.playerId]))[0] ?? null : null
+
+  // Pending order count for shop badge
+  const pendingOrderCount = isShopRole ? (await listOrdersAdmin(db, { status: 'pending_eft' })).length : 0
+
+  // Open availability windows + this player's responses
+  const nowMs = Date.now()
+  const windows = allWindows
+    .filter(w => new Date(w.deadline).getTime() > nowMs)
+    .sort((x, y) => x.deadline.localeCompare(y.deadline))
+    .slice(0, 5)
+  const responseMap: Record<string, string> = {}
+  if (session.playerId) {
+    await Promise.all(windows.map(async w => {
+      const mine = (await getMyAvailability(db, w.id).catch(() => [])).find(r => r.player_id === session.playerId)
+      if (mine) responseMap[w.id] = mine.status
+    }))
+  }
+
+  const tod = (() => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening' })()
+  const todayStr = new Date().toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
+  return {
+    db, session, isAdminRole, isCoachRole, isScorerRole, isShopRole, hasToolsPanel, settings, ent, upcomingAll, liveMatches, recentAll, allWindows, myPlayer, pendingClaim, pro, players, seasons, adminFacts, setupSteps, setupDone, allSetupDone, liveMatch, upcoming, recent, email, fullName, firstName, initials, roleLabel, cardState, membership, pendingOrderCount, nowMs, windows, responseMap, tod, todayStr
+  }
+}
+
+export type DashboardData = Awaited<ReturnType<typeof loadDashboard>>

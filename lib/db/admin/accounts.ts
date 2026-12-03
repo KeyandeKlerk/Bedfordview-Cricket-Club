@@ -1,9 +1,10 @@
 import 'server-only'
+import { createClient } from '@supabase/supabase-js'
 import { createAdminDb } from '@/lib/supabase/admin'
 import { DbError, toDbError, unwrap } from '../errors'
 import { PAGE_SIZE } from '../paging'
-import { listRoles, revokeRole } from '../people'
-import { requireCapability } from '../session'
+import { listRoles, prepareMyErasure, revokeRole } from '../people'
+import { getSession, requireCapability } from '../session'
 import type { Capability, Db } from '../types'
 
 export type Account = {
@@ -102,4 +103,33 @@ export async function deleteAccount(userDb: Db, userId: string): Promise<void> {
     const e = authError(error)
     throw new DbError(e.code, `${roles.length ? 'roles revoked; ' : ''}account deletion failed${e.detail ? `: ${e.detail}` : ''}`)
   }
+}
+
+/**
+ * POPIA erasure of the caller's own account (P4-2). The password is re-checked on a throwaway client. Then, in order:
+ * prepare_my_erasure as the member (private details cleared, profile archived, consents withdrawn; LAST_ADMIN
+ * refused), the auth user deleted with the service role (notifications, preferences, roles, guardian links and claims
+ * cascade), and the audit log pseudonymised for the user, their player and their email. Match records keep the
+ * player's name; orders are kept as financial records.
+ */
+export async function eraseOwnAccount(userDb: Db, password: string): Promise<void> {
+  const session = await getSession(userDb)
+  if (!session.userId || !session.email) throw new DbError('NOT_AUTHENTICATED')
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !anon) throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  const check = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data: signedIn, error: pwError } = await check.auth.signInWithPassword({ email: session.email, password })
+  if (pwError || signedIn.user?.id !== session.userId) throw new DbError('FORBIDDEN', 'That password is not correct.')
+  await check.auth.signOut({ scope: 'local' })
+
+  const subject = await prepareMyErasure(userDb)
+  const admin = createAdminDb()
+  const { error } = await admin.auth.admin.deleteUser(session.userId)
+  if (error) throw authError(error)
+  // The generated Args mark every parameter non-null; SQL NULL is what a member without a player needs.
+  const nullable = (v: string | null) => v as string
+  unwrap(await admin.rpc('erase_audit_subject', {
+    user_id: subject.user_id, player_id: nullable(subject.player_id), subject_email: nullable(subject.email),
+  }))
 }

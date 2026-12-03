@@ -3,7 +3,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { createMyPlayer } from '@/lib/db/people'
+import { createMyPlayer, giveConsent } from '@/lib/db/people'
+import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { toDbError } from '@/lib/db/errors'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
@@ -29,10 +30,13 @@ export default function CreateProfileCard({ state }: { state: Exclude<ProfileCar
     }
     setSaving(true)
     try {
-      await createMyPlayer(createBrowserDb(), {
+      const db = createBrowserDb()
+      const playerId = await createMyPlayer(db, {
         first_name: form.first.trim(), last_name: form.last.trim(), date_of_birth: form.dob,
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
       })
+      // Evidence of the notice accepted at sign-up, now that there is a player to record it against (POPIA).
+      await giveConsent(db, playerId, 'privacy_notice', PRIVACY_NOTICE_VERSION).catch(() => undefined)
       setSubmitted(true)
       router.refresh()
     } catch (e) {

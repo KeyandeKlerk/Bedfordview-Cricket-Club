@@ -107,3 +107,15 @@ describe('ArticleEditor controlled value resync (Finding 2)', () => {
     expect(onChangeCalls).toBe(0)
   })
 })
+
+describe('ArticleEditor read-only', () => {
+  it('locks the text when readOnly and unlocks when it flips', async () => {
+    const { container, rerender } = render(<ArticleEditor value="<p>Hi</p>" onChange={() => {}} readOnly />)
+    await act(async () => {})
+    const pm = () => container.querySelector('.ProseMirror')!
+    expect(pm().getAttribute('contenteditable')).toBe('false')
+    rerender(<ArticleEditor value="<p>Hi</p>" onChange={() => {}} readOnly={false} />)
+    await act(async () => {})
+    expect(pm().getAttribute('contenteditable')).toBe('true')
+  })
+})

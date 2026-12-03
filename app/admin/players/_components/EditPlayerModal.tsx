@@ -1,0 +1,59 @@
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import type { Player } from '@/lib/db/people'
+import { BATTING_STYLES, BOWLING_STYLES } from '../_lib/players'
+import type { PlayersState } from '../_lib/usePlayersAdmin'
+
+export function EditPlayerModal({ pa }: { pa: PlayersState }) {
+  const { readOnly, editPlayer, form, setForm, saving, formError, closeModal, handleSave, isNew } = pa
+  return (
+      <div className="ap-modal-overlay" onClick={e => { if (e.target === e.currentTarget) closeModal() }}>
+        <div className="ap-modal">
+          <div className="ap-modal-handle" />
+          <div className="ap-modal-head">
+            <div className="ap-modal-title">{isNew ? 'New Player' : `Edit ${(editPlayer as Player).first_name}`}</div>
+            <button className="ap-modal-close" onClick={closeModal} aria-label="Close">✕</button>
+          </div>
+          <div className="ap-modal-body">
+            <div className="ap-form-row">
+              <div className="ap-field">
+                <label className="ap-label">First Name *</label>
+                <input className="ap-input" placeholder="e.g. James" value={form.first_name ?? ''} onChange={e => setForm(p => ({ ...p, first_name: e.target.value }))} autoFocus={isNew} />
+              </div>
+              <div className="ap-field">
+                <label className="ap-label">Last Name *</label>
+                <input className="ap-input" placeholder="e.g. Anderson" value={form.last_name ?? ''} onChange={e => setForm(p => ({ ...p, last_name: e.target.value }))} />
+              </div>
+            </div>
+            <div className="ap-field">
+              <label className="ap-label" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={!!form.is_junior} onChange={e => setForm(p => ({ ...p, is_junior: e.target.checked }))} /> Junior player
+              </label>
+            </div>
+            <div className="ap-form-row">
+              <div className="ap-field">
+                <label className="ap-label">Batting Style</label>
+                <select className="ap-select" value={form.batting_style ?? ''} onChange={e => setForm(p => ({ ...p, batting_style: e.target.value }))}>
+                  <option value="">Not set</option>
+                  {BATTING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="ap-field">
+                <label className="ap-label">Bowling Style</label>
+                <select className="ap-select" value={form.bowling_style ?? ''} onChange={e => setForm(p => ({ ...p, bowling_style: e.target.value }))}>
+                  <option value="">Not set</option>
+                  {BOWLING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+            </div>
+            {formError && <div className="ap-form-error">{formError}</div>}
+            <div className="ap-form-actions">
+              <button className="ap-btn-cancel" onClick={closeModal}>Cancel</button>
+              <button className="ap-btn-save" onClick={handleSave} disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
+                {saving ? 'Saving…' : isNew ? 'Add Player' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+  )
+}
