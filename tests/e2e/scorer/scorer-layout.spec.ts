@@ -6,7 +6,8 @@ import { ball, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
  * scorer_layout: the scoring screen fits every supported size with no page scroll. Every run key, Wicket, the
  * extras, 5+ and ⚙ Match options sit inside the viewport, upright (one column, pad at the bottom) and sideways
  * (two columns). Banners never push the pad off-screen, a long name never widens the page, and rotating with a
- * pop-up open keeps it open (the layout switch is CSS-only).
+ * pop-up open keeps it open (the layout switch is CSS-only). The scorecard opens as a dialog upright and as a tab
+ * beside the pad sideways, without any lock or write call.
  */
 
 const SIZES = [
@@ -134,4 +135,70 @@ test('rotating with the Wide pop-up open keeps it open', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toHaveCount(0)
   await expectPadInside(page)
+})
+
+/** RPCs the page calls while `run` runs, apart from the lock heartbeat (it may fall due at any moment). */
+async function rpcsDuring(page: Page, run: () => Promise<void>): Promise<string[]> {
+  const seen: string[] = []
+  const onRequest = (req: { url(): string }) => {
+    const m = req.url().match(/\/rest\/v1\/rpc\/([a-z_]+)/)
+    if (m && m[1] !== 'renew_scoring_lock') seen.push(m[1])
+  }
+  page.on('request', onRequest)
+  try { await run() } finally { page.off('request', onRequest) }
+  return seen
+}
+
+test('upright, the Scorecard opens as a dialog and closing it leaves the pad live', async ({ page }) => {
+  const match = await createMatch({ xiSize: 2, overs: 2 })
+  await openScorer(page, match.id)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
+  await ball(page, '4', '4/0', '0.1')
+
+  const dialog = page.getByRole('dialog', { name: 'Scorecard' })
+  const rpcs = await rpcsDuring(page, async () => {
+    await page.getByRole('button', { name: 'Scorecard', exact: true }).click()
+    await expect(dialog).toBeVisible()
+    const batting = dialog.getByRole('region', { name: /^Innings 1/ }).getByRole('table').first()
+    await expect(batting.getByRole('columnheader', { name: 'Batter' })).toBeVisible()
+    await expect(batting.getByRole('row', { name: /Pat Player/ })).toContainText('not out')
+    await shot(page, 'scorecard-390x844')
+    await dialog.getByRole('button', { name: 'Close scorecard' }).click()
+    await expect(dialog).toHaveCount(0)
+  })
+  expect(rpcs, 'no lock or write calls while the scorecard is open').toEqual([])
+
+  await ball(page, '1', '5/0', '0.2')
+})
+
+test('sideways, the Scorecard tab shows the card beside a live pad', async ({ page }) => {
+  const match = await createMatch({ xiSize: 2, overs: 2 })
+  await openScorer(page, match.id)
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
+  await ball(page, '4', '4/0', '0.1')
+
+  const tabs = page.getByRole('tablist')
+  const panel = page.getByRole('tabpanel', { name: 'Scorecard' })
+  const rpcs = await rpcsDuring(page, async () => {
+    await tabs.getByRole('tab', { name: 'Scorecard' }).click()
+    await expect(panel.getByRole('columnheader', { name: 'Batter' }).first()).toBeVisible()
+    await expect(page.getByTestId('match-panel')).toBeHidden()
+    await shot(page, 'scorecard-1024x768')
+  })
+  expect(rpcs, 'no lock or write calls while the scorecard is open').toEqual([])
+  await expectPadInside(page)
+  await expectNoPageScroll(page)
+
+  // The pad still scores, and the open card follows the ball.
+  await ball(page, '1', '5/0', '0.2')
+  await expect(panel.getByRole('region', { name: /^Innings 1/ })).toContainText('5/0 (0.2 ov)')
+
+  // Back to Match; the top bar's Scorecard button selects the tab here rather than opening a dialog.
+  await tabs.getByRole('tab', { name: 'Match' }).click()
+  await expect(page.getByTestId('match-panel')).toBeVisible()
+  await page.getByRole('button', { name: 'Scorecard', exact: true }).click()
+  await expect(tabs.getByRole('tab', { name: 'Scorecard' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('dialog', { name: 'Scorecard' })).toHaveCount(0)
 })

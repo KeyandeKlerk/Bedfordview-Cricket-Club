@@ -8,6 +8,7 @@ import { deriveEffectivePositions } from '@/lib/cricket/positions'
 import { detectPhase as _detectPhase, type Phase } from '@/lib/cricket/phases'
 import { validateBall } from '@/lib/cricket/validators'
 import { generateCommentary } from '@/lib/cricket/commentary'
+import { dismissalShortText, localScorecard } from '@/lib/cricket/localScorecard'
 import { dlsTarget } from '@/lib/cricket/dls'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { isDbError, toDbError, userMessage, type DbError } from '@/lib/db/errors'
@@ -36,7 +37,8 @@ import PlayerSelectModal from './PlayerSelectModal'
 import { groupByOver } from './BallPickerSheet'
 import UndoButton from './UndoButton'
 import MatchPanel from './MatchPanel'
-import ScoringLayout from './ScoringLayout'
+import ScoringLayout, { TWO_COLUMN_QUERY, type LeftTab } from './ScoringLayout'
+import ScorecardPanel from './ScorecardPanel'
 import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
 import CorrectBallModal from './CorrectBallModal'
@@ -301,8 +303,9 @@ function ScorerShellInner({
   const [showNewBatter, setShowNewBatter]           = useState(false)
   const [showChangeBowler, setShowChangeBowler]     = useState(false)
   const [changeBowlerPending, setChangeBowlerPending] = useState(false)
-  // Rendered by the scorecard panel (Task 5); the top bar's Scorecard button sets it.
+  // The top bar's Scorecard button: a dialog upright, the left column's Scorecard tab in two-column.
   const [showScorecard, setShowScorecard] = useState(false)
+  const [leftTab, setLeftTab] = useState<LeftTab>('match')
   const [matchOptionsSheet, setMatchOptionsSheet]   = useState<null | 'menu' | 'end_innings'>(null)
   const [endEarlyReason, setEndEarlyReason]               = useState('')
   const [endEarlyOtherText, setEndEarlyOtherText]         = useState('')
@@ -1748,6 +1751,25 @@ function ScorerShellInner({
   const overs = groupByOver(balls)
   const completedOvers = overs.slice(0, -1).map(o => o.balls)
 
+  const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
+  // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
+  const openScorecard = () => {
+    if (typeof window !== 'undefined' && window.matchMedia?.(TWO_COLUMN_QUERY).matches) setLeftTab('scorecard')
+    else setShowScorecard(true)
+  }
+  const scorecardPanel = (variant: 'dialog' | 'tab') => (
+    <ScorecardPanel
+      matchId={match.id}
+      currentInningsId={innings.id}
+      current={localScorecard(state, playerName, b => dismissalShortText(b, playerName), balls)}
+      currentLabel={`Innings ${innings.innings_number} · ${sideName(innings.batting_side)}`}
+      online={online}
+      variant={variant}
+      onClose={variant === 'dialog' ? () => setShowScorecard(false) : undefined}
+      sideName={sideName}
+    />
+  )
+
   return (
     <>
     <style>{`
@@ -1826,7 +1848,7 @@ function ScorerShellInner({
             runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
             chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
             backHref="/admin/matches"
-            onScorecard={() => setShowScorecard(true)}
+            onScorecard={openScorecard}
             onOptions={() => setMatchOptionsSheet('menu')}
             optionsDisabled={!canWrite}
             inningsNumber={innings.innings_number}
@@ -1893,7 +1915,12 @@ function ScorerShellInner({
             ) : undefined}
           />
         </>}
+        scorecardTab={leftTab === 'scorecard' ? scorecardPanel('tab') : <></>}
+        tab={leftTab}
+        onTab={setLeftTab}
       />
+
+      {showScorecard && scorecardPanel('dialog')}
 
       {/* Match options bottom sheet */}
       {matchOptionsSheet !== null && (
