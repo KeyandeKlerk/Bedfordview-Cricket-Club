@@ -15,5 +15,6 @@
   "supabase": { "organizationId": "your-supabase-org-id", "region": "eu-west-2" },
   "vercel": { "teamId": "team_yourteamid" },
   "operatorContactEmail": "support@operator.example",
+  "email": { "from": "Riverside CC <noreply@riversidecricket.example>" },
   "cspReportOnly": true
 }

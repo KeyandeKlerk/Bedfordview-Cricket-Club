@@ -82,6 +82,41 @@ export async function markNotificationsRead(db: Db, ids: string[]): Promise<numb
   return unwrap(await db.rpc('mark_notifications_read', { ids }))
 }
 
+/** Whether the caller gets notification emails (on unless they turned it off). */
+export async function getEmailNotifications(db: Db, userId: string): Promise<boolean> {
+  const { data, error } = await db.from('notification_settings').select('email_notifications').eq('user_id', userId).maybeSingle()
+  if (error) throw toDbError(error)
+  return data?.email_notifications ?? true
+}
+
+export async function setEmailNotifications(db: Db, enabled: boolean): Promise<void> {
+  unwrap(await db.rpc('set_email_notifications', { enabled }))
+}
+
+// ── email delivery (admin) ──────────────────────────────────────────────────
+
+export type EmailDeliveryStatus = {
+  enabled: boolean
+  provider: 'resend' | 'mailpit'
+  from_address: string | null
+  pending: number
+  failed: number
+  sent_last_7_days: number
+}
+export type EmailFailure = Database['public']['Functions']['list_email_failures']['Returns'][number]
+
+export async function getEmailDeliveryStatus(db: Db): Promise<EmailDeliveryStatus> {
+  return unwrap(await db.rpc('email_delivery_status')) as unknown as EmailDeliveryStatus
+}
+
+export async function listEmailFailures(db: Db, maxRows = 50): Promise<EmailFailure[]> {
+  return unwrap(await db.rpc('list_email_failures', { max_rows: maxRows }))
+}
+
+export async function retryEmail(db: Db, emailId: string): Promise<void> {
+  unwrap(await db.rpc('retry_email', { email_id: emailId }))
+}
+
 let channelSeq = 0
 
 /** Realtime inserts for one user. Unique topic per call (realtime-js reuses channels by topic). Returns a sync unsubscribe. */

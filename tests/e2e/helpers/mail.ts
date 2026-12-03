@@ -37,3 +37,24 @@ export async function latestAuthLink(to: string, subject: RegExp): Promise<strin
     .not.toBe('')
   return link
 }
+
+/**
+ * Waits for the newest mail to `to` whose subject matches and returns its plain-text body. Transactional email is
+ * sent by the database's email-dispatch cron (every minute), so allow a little over a minute.
+ */
+export async function latestMailText(to: string, subject: RegExp, timeout = 90_000): Promise<string> {
+  let text = ''
+  await expect
+    .poll(
+      async () => {
+        const { messages } = await api<{ messages: Summary[] }>(`/search?query=${encodeURIComponent(`to:"${to}"`)}`)
+        const hit = messages.find((m) => subject.test(m.Subject))
+        if (!hit) return ''
+        text = (await api<{ Text: string }>(`/message/${hit.ID}`)).Text
+        return text
+      },
+      { message: `email to ${to} (${subject})`, timeout, intervals: [2000, 5000] },
+    )
+    .not.toBe('')
+  return text
+}

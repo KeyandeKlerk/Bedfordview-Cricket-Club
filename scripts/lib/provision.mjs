@@ -34,6 +34,9 @@ export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'jun
  * @property {boolean} [cspReportOnly] send the CSP report-only (default true for a new club's first rollout)
  * @property {{ host: string, port: number, user: string, senderName: string, adminEmail: string }} [smtp]
  *   per-club email sender; the password comes from env SMTP_PASS_<SLUG> (never in the manifest)
+ * @property {{ from: string }} [email] transactional email via Resend (P4-1), e.g. "Riverside CC <noreply@riverside.example>"
+ *   (the domain must be verified in Resend). The key comes from env RESEND_API_KEY_<SLUG>; without an `smtp` block the
+ *   same key also sends the auth emails through Resend's SMTP relay.
  */
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/
@@ -70,7 +73,21 @@ export function validateManifest(m) {
     req(s && typeof s.host === 'string' && Number.isInteger(s.port) && typeof s.user === 'string'
       && typeof s.senderName === 'string' && EMAIL.test(s.adminEmail ?? ''), 'smtp: host, port, user, senderName, adminEmail')
   }
+  if (m.email !== undefined) {
+    const from = m.email?.from
+    const addr = typeof from === 'string' ? (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim() : ''
+    req(EMAIL.test(addr), 'email.from: "Name <address>" or an address')
+  }
   return errs
+}
+
+/** Resend's SMTP relay for auth emails, when the club has `email` but no explicit `smtp`. */
+export function smtpFor(m) {
+  if (m.smtp) return { ...m.smtp, passEnv: `SMTP_PASS_${envSuffix(m)}` }
+  if (!m.email) return null
+  const addr = (m.email.from.match(/<([^<>]+)>\s*$/)?.[1] ?? m.email.from).trim()
+  const name = m.email.from.match(/^\s*"?([^"<]*?)"?\s*</)?.[1]?.trim() || m.name
+  return { host: 'smtp.resend.com', port: 465, user: 'resend', senderName: name, adminEmail: addr, passEnv: `RESEND_API_KEY_${envSuffix(m)}` }
 }
 
 export const projectName = (m) => `cc-${m.slug}`
@@ -127,12 +144,13 @@ export function authConfigFor(m, { configPath = path.join(ROOT, 'supabase/config
     mfa_totp_enroll_enabled: auth.mfa.totp.enroll_enabled,
     mfa_totp_verify_enabled: auth.mfa.totp.verify_enabled,
   }
-  if (m.smtp) {
-    const pass = env[`SMTP_PASS_${envSuffix(m)}`]
-    if (!pass) throw new Error(`SMTP configured but env SMTP_PASS_${envSuffix(m)} is not set`)
+  const smtp = smtpFor(m)
+  if (smtp) {
+    const pass = env[smtp.passEnv]
+    if (!pass) throw new Error(`SMTP configured but env ${smtp.passEnv} is not set`)
     Object.assign(cfg, {
-      smtp_host: m.smtp.host, smtp_port: String(m.smtp.port), smtp_user: m.smtp.user, smtp_pass: pass,
-      smtp_admin_email: m.smtp.adminEmail, smtp_sender_name: m.smtp.senderName,
+      smtp_host: smtp.host, smtp_port: String(smtp.port), smtp_user: smtp.user, smtp_pass: pass,
+      smtp_admin_email: smtp.adminEmail, smtp_sender_name: smtp.senderName,
     })
   }
   return cfg
@@ -157,6 +175,13 @@ export function dollarQuote(text) {
   let tag
   do { tag = `q${randomBytes(6).toString('hex')}` } while (text.includes(`$${tag}$`))
   return `$${tag}$${text}$${tag}$`
+}
+
+/** Turns on transactional email (private.configure_email; the key goes to Vault, never to disk). */
+export function emailSql(m, apiKey) {
+  if (!m.email) throw new Error('manifest has no email block')
+  if (!apiKey) throw new Error(`env RESEND_API_KEY_${envSuffix(m)} is required for email`)
+  return `select private.configure_email('resend', ${dollarQuote(m.email.from)}, ${dollarQuote(apiKey)}, ${dollarQuote(siteUrl(m))});`
 }
 
 export function bootstrapSql(settings, adminUserId) {
@@ -256,7 +281,7 @@ export function planSteps(m) {
     },
     {
       id: 'supabase.auth',
-      describe: `Auth settings from supabase/config.jsonc; site URL ${siteUrl(m)}${m.smtp ? `; SMTP sender ${m.smtp.senderName} <${m.smtp.adminEmail}>` : ''}`,
+      describe: `Auth settings from supabase/config.jsonc; site URL ${siteUrl(m)}${smtpFor(m) ? `; SMTP sender ${smtpFor(m).senderName} <${smtpFor(m).adminEmail}> via ${smtpFor(m).host}` : ''}`,
       async apply(ctx) {
         await ctx.http('PATCH', `${SUPABASE_API}/v1/projects/${ctx.state.ref}/config/auth`, { ...sb(ctx), body: authConfigFor(m, { env: ctx.env }) })
         return 'applied'
@@ -301,6 +326,16 @@ export function planSteps(m) {
         return 'applied'
       },
     },
+    ...(m.email ? [{
+      id: 'supabase.email',
+      describe: `Transactional email via Resend from ${m.email.from} (key from RESEND_API_KEY_${envSuffix(m)} into Vault)`,
+      async apply(ctx) {
+        await ctx.http('POST', `${SUPABASE_API}/v1/projects/${ctx.state.ref}/database/query`, {
+          ...sb(ctx), body: { query: emailSql(m, ctx.env[`RESEND_API_KEY_${envSuffix(m)}`]) },
+        })
+        return 'configured'
+      },
+    }] : []),
     ...(m.demo ? [{
       id: 'supabase.demo',
       describe: 'Flag the deployment as a demo (club_entitlements.is_demo): the nightly reset may wipe and re-seed it',

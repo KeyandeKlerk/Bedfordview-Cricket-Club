@@ -18,11 +18,11 @@ Each club is its own deployment: **one Supabase project + one Vercel project**, 
 
 Copy `fleet/example-club.json` to `fleet/clubs/<slug>.json` and fill it in (name, short name, order prefix, first
 admin email, rollout stage `canary` | `general`, plan and features, Supabase org + region, optional custom domain,
-colours, operator contact, per-club SMTP sender).
+colours, operator contact, email sender).
 
 ```bash
 npm run provision -- fleet/clubs/<slug>.json          # dry run: prints the plan, no network calls
-PROVISION_CONFIRM=<slug> SUPABASE_ACCESS_TOKEN=… VERCEL_TOKEN=… [SENTRY_DSN=…] \
+PROVISION_CONFIRM=<slug> SUPABASE_ACCESS_TOKEN=… VERCEL_TOKEN=… [RESEND_API_KEY_<SLUG>=…] [SENTRY_DSN=…] \
   npm run provision -- fleet/clubs/<slug>.json --apply
 ```
 
@@ -33,11 +33,13 @@ The steps, each idempotent (re-running resumes after a failure):
    pooler connection string as the fleet secret `SUPABASE_DB_URL_<SLUG>`.
 2. Wait for the project to be healthy; read the URL and keys (memory only).
 3. Auth settings derived from `supabase/config.jsonc` (email confirmation, password rules, MFA, token rotation),
-   site URL and redirect allow-list for the club's domain, and the club's SMTP sender if the manifest has `smtp`
-   (password from `SMTP_PASS_<SLUG>`).
+   site URL and redirect allow-list for the club's domain, and the auth email sender: the manifest's `smtp` block
+   (password from `SMTP_PASS_<SLUG>`), or, with only an `email` block, Resend's SMTP relay with `RESEND_API_KEY_<SLUG>`.
 4. `supabase link` + `supabase db push` (migrations only — never the seed).
 5. First admin: found, or invited by email (they set a password from the link).
 6. `private.bootstrap_club`: club settings, the admin role, plan/features (`billing_status` `trial`).
+   With an `email` block (`{"from": "Club Name <noreply@club-domain>"}`; verify the domain in Resend first),
+   `private.configure_email` turns on transactional email; the Resend key goes into the project's Vault.
 7. Vercel project `cc-<slug>` (Next.js, **no git link** — deploys go through the fleet rollout) and its env vars.
 8. Custom domain attached, with a DNS hint while it is not pointed at Vercel.
 
@@ -103,8 +105,22 @@ A demo is a club manifest with `"demo": true`. Provisioning additionally sets `c
 | `CSP_REPORT_ONLY` | optional | `1` sends the Content-Security-Policy report-only (provisioning sets it for a new club's first rollout; remove once the browser console shows no reports) |
 | `DEPLOYMENT_KIND` | demo only | `demo` |
 
-Scheduled work (reminders, membership expiry, billing suspension, lock reaper, retention) runs in pg_cron inside
-each database; there are no Vercel crons or edge functions.
+Scheduled work (email dispatch, reminders, membership expiry, billing suspension, lock reaper, retention) runs in
+pg_cron inside each database; there are no Vercel crons or edge functions.
+
+## Transactional email
+
+Notifications, order confirmations (with EFT details) and guest order updates are queued in `private.outbox` and sent
+every minute through Resend (pg_net). Email is off until configured; to set it up or rotate the key on an existing
+club, as the database owner (Dashboard → SQL editor):
+
+```sql
+select private.configure_email('resend', 'Club Name <noreply@club-domain>', '<resend api key>', 'https://club-domain');
+select private.disable_email();  -- turn it off again
+```
+
+Club admins see delivery status and failed emails (with **Retry**) under **Admin → Settings → Email delivery**.
+Members turn notification emails off on `/notifications`; order emails are always sent.
 
 ## Changing a club's plan
 

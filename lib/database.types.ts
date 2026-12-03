@@ -379,6 +379,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notification_settings": {
+                  Row: {
+                    "email_notifications": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "email_notifications"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "email_notifications"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"notifications": {
                   Row: {
                     "body": string,"created_at": string,"data": NonNullable<Json>,"id": string,"idempotency_key": string,"read_at": string | null,"title": string,"type": string,"user_id": string
@@ -1148,6 +1162,9 @@ isOneToOne: false
 "declare_innings":
 { Args: { "innings_id": string,"session_id": string }; Returns: undefined
                            },
+"email_delivery_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "end_innings":
 { Args: { "innings_id": string,"reason": string,"session_id": string }; Returns: undefined
                            },
@@ -1189,6 +1206,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"list_email_failures":
+{ Args: { "max_rows"?: number }; Returns: {
+              "attempts": number,"created_at": string,"dead_at": string,"id": string,"kind": string,"last_error": string,"subject": string,"to_email": string
+            }[]
+                           },
 "list_scorers":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"user_id": string
@@ -1261,6 +1283,9 @@ isOneToOne: false
 "request_handover":
 { Args: { "match_id": string,"to_user_id": string }; Returns: undefined
                            },
+"retry_email":
+{ Args: { "email_id": string }; Returns: undefined
+                           },
 "review_claim":
 { Args: { "approve": boolean,"claim_id": string,"note": string }; Returns: undefined
                            },
@@ -1272,6 +1297,9 @@ isOneToOne: false
                            },
 "save_selection":
 { Args: { "match_id": string,"picks": Json }; Returns: number
+                           },
+"set_email_notifications":
+{ Args: { "enabled": boolean }; Returns: undefined
                            },
 "start_innings":
 { Args: { "bowler_id": string,"innings_no": number,"match_id": string,"non_striker_id": string,"striker_id": string }; Returns: string

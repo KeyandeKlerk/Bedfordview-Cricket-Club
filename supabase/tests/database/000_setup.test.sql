@@ -174,7 +174,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows']::text[];
+  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation']::text[];
 $$;
 
 create function tests.make_persona(kind text)
@@ -365,13 +365,16 @@ $$;
 --   my_capabilities: a read (has no _impl; listed for completeness).
 --   list_audit_events: an admin read.
 --   list_scorers, my_pending_handover: scorer reads (handover).
+--   set_email_notifications: a personal preference (like marking notifications read).
+--   email_delivery_status, list_email_failures: admin reads.
 create function tests.suspension_exempt_rpcs()
 returns text[]
 language sql
 immutable
 as $$
   select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events',
-               'list_scorers','my_pending_handover']::text[];
+               'list_scorers','my_pending_handover','set_email_notifications','email_delivery_status',
+               'list_email_failures']::text[];
 $$;
 
 create function tests.write_rpcs()
@@ -427,6 +430,7 @@ as $$
     when 'renew_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'request_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'revise_innings' then $a$gen_random_uuid(), 10, null::int, false, gen_random_uuid()$a$
+    when 'retry_email' then $a$gen_random_uuid()$a$
     when 'review_claim' then $a$gen_random_uuid(), true, 'note'$a$
     when 'revoke_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$

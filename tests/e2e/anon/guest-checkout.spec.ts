@@ -1,13 +1,15 @@
 import { test, expect } from '@playwright/test'
-import { uniqueEmail } from '../helpers/mail'
+import { latestMailText, uniqueEmail } from '../helpers/mail'
 import { authFile } from '../helpers/personas'
 
 /**
  * guest_checkout_token_page_shows_bank: an anonymous visitor buys a shirt; create_order (anon RPC) returns a guest
  * token and the /order?token= page (get_order_by_token) shows the reference, items and the club's EFT bank
- * details. An unknown token shows "not found". The shop persona sees the order in /admin/orders.
+ * details. An unknown token shows "not found". The shop persona sees the order in /admin/orders. The order
+ * confirmation email (outbox → email-dispatch cron → Mailpit) carries the reference, EFT details and the order link.
  */
 test('guest buys a shirt → token page shows reference and bank details', async ({ page, browser }) => {
+  test.setTimeout(150_000)
   const email = uniqueEmail('guest')
 
   await page.goto('/shop')
@@ -46,4 +48,13 @@ test('guest buys a shirt → token page shows reference and bank details', async
   await shop.goto('/admin/orders')
   await expect(shop.locator('body')).toContainText(ref)
   await shopCtx.close()
+
+  // Confirmation email: reference, bank details, and the private link that opens the same order.
+  const mail = await latestMailText(email, new RegExp(`Order ${ref} received`))
+  expect(mail).toContain(`using ${ref} as the reference`)
+  expect(mail).toContain('Account number: 1234567890')
+  const link = mail.match(/https?:\/\/[^\s]+(\/order\?token=[A-Za-z0-9_-]+)/)
+  expect(link).not.toBeNull()
+  await page.goto(link![1])
+  await expect(page.getByTestId('order-reference')).toHaveText(ref)
 })

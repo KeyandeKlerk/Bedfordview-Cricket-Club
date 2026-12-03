@@ -7,7 +7,10 @@ import * as F from '../lib/fleet.mjs'
 import example from '../../fleet/example-club.json'
 
 type Manifest = Parameters<typeof P.authConfigFor>[0]
-const club = (over: Record<string, unknown> = {}) => ({ ...structuredClone(example), ...over }) as unknown as Manifest
+// The base club has no email block (tests that need one pass it), so most cases need no Resend key.
+const { email: _exampleEmail, ...exampleNoEmail } = example
+void _exampleEmail
+const club = (over: Record<string, unknown> = {}) => ({ ...structuredClone(exampleNoEmail), ...over }) as unknown as Manifest
 
 describe('validateManifest', () => {
   it('the example manifest is valid', () => {
@@ -42,6 +45,24 @@ describe('derived config', () => {
     const m = club({ smtp: { host: 'smtp.x.example', port: 587, user: 'u', senderName: 'RCC', adminEmail: 'noreply@riverside.example' } })
     expect(() => P.authConfigFor(m, { env: {} })).toThrow(/SMTP_PASS_RIVERSIDE/)
     expect(P.authConfigFor(m, { env: { SMTP_PASS_RIVERSIDE: 's3cret' } })).toMatchObject({ smtp_host: 'smtp.x.example', smtp_port: '587', smtp_pass: 's3cret' })
+  })
+  it('an email block without smtp sends auth emails through Resend SMTP with the same key', () => {
+    const m = club({ email: { from: 'Riverside CC <noreply@riverside.example>' } })
+    expect(() => P.authConfigFor(m, { env: {} })).toThrow(/RESEND_API_KEY_RIVERSIDE/)
+    expect(P.authConfigFor(m, { env: { RESEND_API_KEY_RIVERSIDE: 're_x' } })).toMatchObject({
+      smtp_host: 'smtp.resend.com', smtp_port: '465', smtp_user: 'resend', smtp_pass: 're_x',
+      smtp_admin_email: 'noreply@riverside.example', smtp_sender_name: 'Riverside CC',
+    })
+  })
+  it('email.from must hold an address', () => {
+    expect(P.validateManifest(club({ email: { from: 'Riverside CC' } }))).toContain('email.from: "Name <address>" or an address')
+    expect(P.validateManifest(club({ email: { from: 'noreply@riverside.example' } }))).toEqual([])
+  })
+  it('email SQL dollar-quotes the sender and key and needs the key', () => {
+    const m = club({ email: { from: "O'Brien CC <noreply@riverside.example>" } })
+    expect(() => P.emailSql(m, undefined)).toThrow(/RESEND_API_KEY_RIVERSIDE/)
+    const sql = P.emailSql(m, "re_'key")
+    expect(sql).toMatch(/^select private\.configure_email\('resend', \$q[0-9a-f]+\$O'Brien CC <noreply@riverside\.example>\$q[0-9a-f]+\$, \$q[0-9a-f]+\$re_'key\$q[0-9a-f]+\$, \$q[0-9a-f]+\$https:\/\/riversidecricket\.example\$q[0-9a-f]+\$\);$/)
   })
   it('site URL falls back to the Vercel project domain', () => {
     const m = club(); delete m.domain
@@ -136,6 +157,19 @@ describe('apply (fake APIs)', () => {
     expect(calls.some((c) => (c.body as { query?: string })?.query === 'update public.club_entitlements set is_demo = true;')).toBe(true)
     expect(P.vercelEnv(m, { url: '', anon: '', serviceRole: '' }).find((v: { key: string }) => v.key === 'DEPLOYMENT_KIND')?.value).toBe('demo')
     expect(P.validateManifest(club({ demo: 'yes' }))).toContain('demo must be true/false')
+  })
+
+  it('a club with email configures it after bootstrap, without logging the key', async () => {
+    const { http, calls } = fakeApis()
+    const logs: string[] = []
+    const m = club({ email: { from: 'Riverside CC <noreply@riverside.example>' } })
+    const { results } = await P.apply(m, {
+      http, run: async () => {}, env: { ...ENV, RESEND_API_KEY_RIVERSIDE: 're_secret_123' }, sleep: async () => {}, log: (s: string) => logs.push(s),
+    })
+    const ids = results.map((r: { id: string }) => r.id)
+    expect(ids.indexOf('supabase.email')).toBe(ids.indexOf('supabase.bootstrap') + 1)
+    expect(calls.some((c) => (c.body as { query?: string })?.query?.includes('private.configure_email'))).toBe(true)
+    expect(logs.join('\n')).not.toContain('re_secret_123')
   })
 
   it('a dry run makes no calls', () => {
