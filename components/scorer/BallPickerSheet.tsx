@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import type { BallEvent } from '@/lib/cricket/types'
 import { isLegalDelivery } from '@/lib/cricket/engine'
 import OverDots from './OverDots'
@@ -27,12 +28,13 @@ export function groupByOver(balls: BallEvent[]): { over: number; balls: BallEven
 
 /** Pick any ball of the innings to correct, newest over first (P2-19). */
 export default function BallPickerSheet({ balls, playerName, onPick, onClose }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const overs = groupByOver(balls).reverse()
   return (
-    <div role="dialog" aria-label="Choose a ball to correct"
+    <div
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 190, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
       onClick={onClose}>
-      <div onClick={e => e.stopPropagation()}
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Choose a ball to correct" tabIndex={-1} onClick={e => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 520, maxHeight: '80dvh', overflowY: 'auto', background: '#0a1628', border: '1px solid rgba(59,130,246,0.25)', borderRadius: '14px 14px 0 0', padding: '20px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>Correct a ball</div>

@@ -1,4 +1,5 @@
 'use client'
+import DialogFrame from '@/components/ui/DialogFrame'
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -774,7 +775,7 @@ export default function SelectXIPage() {
           className="sx-modal-overlay"
           onClick={e => { if (e.target === e.currentTarget) setOverrideTarget(null) }}
         >
-          <div className="sx-modal" role="dialog" aria-modal="true" aria-label="Override unavailable player">
+          <DialogFrame className="sx-modal" label="Override unavailable player" onClose={() => setOverrideTarget(null)}>
             <div className="sx-modal-title">Player is unavailable</div>
             <div className="sx-modal-body">
               <strong style={{ color: 'var(--text)' }}>
@@ -809,7 +810,7 @@ export default function SelectXIPage() {
                 Override & Select
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
 

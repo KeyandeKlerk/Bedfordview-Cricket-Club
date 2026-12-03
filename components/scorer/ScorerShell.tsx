@@ -1,4 +1,5 @@
 'use client'
+import DialogFrame from '@/components/ui/DialogFrame'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BallAnnotation, BallEvent, BowlingType, DismissalType, ExtrasType, InningsState, MatchPlayer, ScoringMode } from '@/lib/cricket/types'
 import { allOutWickets, computeInningsState, isNaturalEnd, loneBatter, totalBallRuns, recomputeBatterSequence, type InningsRules } from '@/lib/cricket/engine'
@@ -246,6 +247,8 @@ function ScorerShellInner({
   const [newOversInput, setNewOversInput]           = useState('')
   const [showReviseDlsDialog, setShowReviseDlsDialog] = useState(false)
   const [revisedTeam2Overs, setRevisedTeam2Overs]     = useState(match.overs_per_innings)
+  // Revise dialog: blank = the approximate DLS target; a number = a target set by hand (umpires' sheet, league rule).
+  const [manualTarget, setManualTarget]               = useState('')
   const [team1Score, setTeam1Score]                   = useState(0)
   const [team1OversAllocated, setTeam1OversAllocated] = useState(match.overs_per_innings)
   const [showInjuryBowler, setShowInjuryBowler]     = useState(false)
@@ -1696,12 +1699,12 @@ function ScorerShellInner({
             {innings.target ? (
               state.totalRuns >= innings.target ? (
                 <div style={{ background: 'rgba(184,240,0,0.12)', border: '1px solid var(--lime)', borderRadius: 7, padding: '3px 7px', textAlign: 'center' }}>
-                  {innings.is_dls && <div style={{ fontSize: 'var(--sf-label)', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--sky)', marginBottom: 1 }}>DLS</div>}
+                  {innings.is_dls && <div title="DLS Standard Edition (approximate)" style={{ fontSize: 'var(--sf-label)', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--sky)', marginBottom: 1 }}>DLS</div>}
                   <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, color: 'var(--lime)', fontSize: 'var(--sf-body)' }}>Target!</div>
                 </div>
               ) : (
                 <div style={{ background: 'rgba(255,200,0,0.1)', border: '1px solid rgba(255,200,0,0.35)', borderRadius: 7, padding: '3px 7px', textAlign: 'center' }}>
-                  {innings.is_dls && <div style={{ fontSize: 'var(--sf-label)', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--sky)', marginBottom: 1 }}>DLS</div>}
+                  {innings.is_dls && <div title="DLS Standard Edition (approximate)" style={{ fontSize: 'var(--sf-label)', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--sky)', marginBottom: 1 }}>DLS</div>}
                   <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, color: 'var(--gold)', fontSize: 'var(--sf-stat)', lineHeight: 1 }}>
                     {innings.target - state.totalRuns}
                   </div>
@@ -2037,8 +2040,8 @@ function ScorerShellInner({
       {/* DLS revision dialog */}
       {showReviseDlsDialog && innings && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <div style={{ maxWidth: 360, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>Revise Target — Rain / DLS</div>
+          <DialogFrame label="Revise target" onClose={() => setShowReviseDlsDialog(false)} style={{ maxWidth: 360, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>Revise target — rain</div>
             <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>
               Team 1 scored <strong style={{ color: 'var(--text)' }}>{team1Score}</strong> from <strong style={{ color: 'var(--text)' }}>{team1OversAllocated}</strong> overs.
               Enter Team 2&apos;s revised overs allocation.
@@ -2047,6 +2050,7 @@ function ScorerShellInner({
               <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Team 2 overs</div>
               <input
                 type="number"
+                aria-label="Team 2 overs"
                 min={1}
                 max={match.overs_per_innings}
                 value={revisedTeam2Overs}
@@ -2054,10 +2058,21 @@ function ScorerShellInner({
                 style={{ width: 80, padding: '8px 12px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 18, textAlign: 'center' }}
               />
             </div>
-            <div style={{ fontSize: 13, marginBottom: 20 }}>
-              DLS target: <strong style={{ color: 'var(--gold)', fontSize: 20, fontFamily: 'var(--font-display)' }}>
+            <div style={{ fontSize: 13, marginBottom: 6 }}>
+              DLS target (approx.): <strong style={{ color: 'var(--gold)', fontSize: 20, fontFamily: 'var(--font-display)' }}>
                 {dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs)}
               </strong>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--dim)', lineHeight: 1.5, marginBottom: 14 }}>
+              Worked out from the DLS Standard Edition resource curve. It can differ from the official Professional
+              Edition target, so if the umpires give you a target, enter it below.
+            </div>
+            <div style={{ marginBottom: 18 }}>
+              <label htmlFor="manual-target" style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Official / agreed target (optional)</label>
+              <input id="manual-target" type="number" min={0} inputMode="numeric" value={manualTarget}
+                onChange={e => setManualTarget(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder={String(dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs))}
+                style={{ width: 100, padding: '8px 12px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 18, textAlign: 'center' }} />
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setShowReviseDlsDialog(false)}
@@ -2065,24 +2080,28 @@ function ScorerShellInner({
                 Cancel
               </button>
               <button disabled={!!onlineOnlyReason} title={onlineOnlyReason ?? undefined} onClick={async () => {
-                const newTarget = dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs)
-                const r = await runWrite(() => reviseInnings(db, innings.id, { overs: revisedTeam2Overs, target: newTarget, isDls: true }, lock.sessionId()))
+                // A hand-entered target is a plain revision, not a DLS calculation (P2-37).
+                const manual = manualTarget === '' ? null : Number(manualTarget)
+                const newTarget = manual ?? dlsTarget(team1Score, team1OversAllocated, revisedTeam2Overs)
+                const isDls = manual === null
+                const r = await runWrite(() => reviseInnings(db, innings.id, { overs: revisedTeam2Overs, target: newTarget, isDls }, lock.sessionId()))
                 if (!r.ok) return
-                setInnings(prev => prev ? { ...prev, target: newTarget, is_dls: true, total_overs_override: revisedTeam2Overs } : prev)
+                setInnings(prev => prev ? { ...prev, target: newTarget, is_dls: isDls, total_overs_override: revisedTeam2Overs } : prev)
+                setManualTarget('')
                 setShowReviseDlsDialog(false)
               }}
                 style={{ flex: 2, padding: '10px', minHeight: 40, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.45)', color: 'var(--sky)' }}>
                 Apply new target
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
 
       {/* Declare confirmation modal */}
       {showDeclareConfirm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <div style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28, textAlign: 'center' }}>
+          <DialogFrame label="Declare innings" onClose={() => setShowDeclareConfirm(false)} style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28, textAlign: 'center' }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--text)', marginBottom: 8 }}>Declare Innings?</h2>
             <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
               Current score: {state.totalRuns}/{state.wickets} ({state.oversDisplay} overs).<br />
@@ -2104,14 +2123,14 @@ function ScorerShellInner({
                 Declare
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
 
       {/* Abandon match modal */}
       {showAbandonFlow && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <div style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid rgba(224,60,46,0.4)', borderRadius: 16, padding: 28 }}>
+          <DialogFrame label="Abandon match" onClose={() => setShowAbandonFlow(false)} style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid rgba(224,60,46,0.4)', borderRadius: 16, padding: 28 }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--red)', marginBottom: 16 }}>Abandon Match?</h2>
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Reason</div>
@@ -2147,13 +2166,13 @@ function ScorerShellInner({
                 Confirm Abandon
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
 
       {showEditFormat && innings && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <div style={{ maxWidth: 380, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28 }}>
+          <DialogFrame label="Edit match overs" onClose={() => setShowEditFormat(false)} style={{ maxWidth: 380, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 28 }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--text)', marginBottom: 8 }}>Edit match overs</h2>
             <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.6, marginBottom: 20 }}>
               Currently set to <strong style={{ color: 'var(--text)' }}>{oversPerInnings} overs</strong>.
@@ -2193,7 +2212,7 @@ function ScorerShellInner({
                 Update overs
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
 

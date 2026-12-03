@@ -1,4 +1,5 @@
 'use client'
+import DialogFrame from '@/components/ui/DialogFrame'
 import { useEffect, useState, useCallback } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
@@ -100,7 +101,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly
       }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div style={{
+      <DialogFrame label={isNew ? 'Add product' : 'Edit product'} onClose={onClose} style={{
         background: 'var(--panel)',
         border: '1px solid rgba(59,130,246,0.25)',
         borderRadius: '20px 20px 0 0',
@@ -324,7 +325,7 @@ function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly
             </button>
           </div>
         </form>
-      </div>
+      </DialogFrame>
     </div>
   )
 }
@@ -349,7 +350,7 @@ function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, error }:
       }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div style={{
+      <DialogFrame label="Delete product" onClose={onClose} style={{
         background: 'var(--panel)',
         border: '1px solid rgba(239,68,68,0.3)',
         borderRadius: '20px 20px 0 0',
@@ -420,7 +421,7 @@ function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, error }:
             {deleting ? 'Deleting...' : 'Yes, delete'}
           </button>
         </div>
-      </div>
+      </DialogFrame>
     </div>
   )
 }

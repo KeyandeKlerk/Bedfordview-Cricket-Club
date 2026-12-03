@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { toDbError } from '@/lib/db/errors'
 import { deleteArticle as removeArticle, listArticlesAdmin, upsertArticle } from '@/lib/db/content'
 import { categoryLabel } from '@/lib/content/categories'
@@ -20,6 +21,7 @@ type Article = {
 }
 
 export default function AdminNewsPage() {
+  const [confirmDialog, confirm] = useConfirm()
   const [articles, setArticles] = useState<Article[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -34,7 +36,7 @@ export default function AdminNewsPage() {
   }, [])
 
   async function deleteArticle(id: string) {
-    if (!confirm('Delete this article? This cannot be undone.')) return
+    if (!(await confirm({ message: 'Delete this article? This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return
     try {
       await removeArticle(createBrowserDb(), id)
       setArticles(a => a.filter(x => x.id !== id))
@@ -56,6 +58,7 @@ export default function AdminNewsPage() {
 
   return (
     <>
+      {confirmDialog}
       <style>{`
         .news-admin { padding-top: calc(var(--nav-h) + 32px); padding-bottom: 80px; }
         .news-admin-header {

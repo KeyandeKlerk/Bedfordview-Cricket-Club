@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
 import { totalBallRuns } from '@/lib/cricket/engine'
@@ -18,6 +19,7 @@ export default function CorrectOverBowlerModal({
   onConfirm,
   onClose,
 }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [step, setStep] = useState<'pick_over' | 'pick_bowler'>('pick_over')
   const [selectedOverIndex, setSelectedOverIndex] = useState<number | null>(null)
   const [selectedBowlerId, setSelectedBowlerId] = useState<string | null>(null)
@@ -72,7 +74,7 @@ export default function CorrectOverBowlerModal({
         }
       `}</style>
       <div className="correct-bowler-overlay" onClick={onClose}>
-        <div className="correct-bowler-panel" onClick={e => e.stopPropagation()}>
+        <div className="correct-bowler-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Correct the over bowler" tabIndex={-1} onClick={e => e.stopPropagation()}>
           <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(56,189,248,0.2)', margin: '0 auto 16px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>

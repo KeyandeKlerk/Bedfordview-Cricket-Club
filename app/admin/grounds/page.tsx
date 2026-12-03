@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { toDbError } from '@/lib/db/errors'
 import { createGround, deleteGround, listGrounds, updateGround } from '@/lib/db/club'
 
@@ -13,6 +14,7 @@ interface Ground {
 }
 
 export default function AdminGroundsPage() {
+  const [confirmDialog, confirm] = useConfirm()
   const [grounds, setGrounds] = useState<Ground[]>([])
   const [loading, setLoading] = useState(true)
   const [editId, setEditId]   = useState<string | null>(null)
@@ -58,7 +60,7 @@ export default function AdminGroundsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this ground? Matches linked to it will lose their venue.')) return
+    if (!(await confirm({ message: 'Delete this ground? Matches linked to it will lose their venue.', confirmLabel: 'Delete', danger: true }))) return
     try {
       await deleteGround(createBrowserDb(), id)
       setGrounds(prev => prev.filter(g => g.id !== id))
@@ -67,6 +69,7 @@ export default function AdminGroundsPage() {
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
+      {confirmDialog}
       <div className="page-hero">
         <div className="container">
           <div className="section-label">Admin</div>

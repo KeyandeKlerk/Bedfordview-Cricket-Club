@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 
 interface Props {
@@ -38,6 +39,7 @@ const FIELDING_REASONS = [
 ]
 
 export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConfirm, onClose, fieldingDisabledReason }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [toFielding, setToFielding] = useState(false)
   const [selectedReason, setSelectedReason] = useState<string | null>(null)
 
@@ -80,7 +82,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
         }
       `}</style>
       <div className="penalty-overlay" onClick={onClose}>
-        <div className="penalty-panel" onClick={e => e.stopPropagation()}>
+        <div className="penalty-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Award penalty runs" tabIndex={-1} onClick={e => e.stopPropagation()}>
           <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(184,240,0,0.2)', margin: '0 auto 16px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>

@@ -115,7 +115,7 @@ export default function InningsBreakFlow({
                     <span style={{ color: 'var(--muted)', fontSize: 13 }}>overs</span>
                   </div>
                   <div style={{ marginTop: 10, fontSize: 13 }}>
-                    DLS target: <strong style={{ color: 'var(--gold)', fontSize: 17 }}>{dlsTarget(completedState.totalRuns, inn1OversUsed, team2OversAllocated)}</strong>
+                    DLS target (approx.): <strong style={{ color: 'var(--gold)', fontSize: 17 }}>{dlsTarget(completedState.totalRuns, inn1OversUsed, team2OversAllocated)}</strong>
                   </div>
                 </>
               )}

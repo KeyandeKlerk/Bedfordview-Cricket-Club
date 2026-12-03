@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError } from '@/lib/db/errors'
@@ -23,6 +24,7 @@ interface Props {
  * with "Accept handover" (accept_handover) within 5 minutes. Candidates come from list_scorers (scorer/admin users).
  */
 export default function HandoverModal({ matchId, currentUserId, onInitiated, onLockLost, onClose }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [scorers, setScorers]     = useState<ScorerUser[]>([])
   const [selected, setSelected]   = useState<string | null>(null)
   const [loading, setLoading]     = useState(true)
@@ -80,7 +82,7 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
           width: '100%',
           maxWidth: 400,
         }}
-        onClick={e => e.stopPropagation()}
+        ref={dialogRef} role="dialog" aria-modal="true" aria-label="Hand over scoring" tabIndex={-1} onClick={e => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>

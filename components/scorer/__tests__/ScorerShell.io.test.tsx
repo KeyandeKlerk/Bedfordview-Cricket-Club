@@ -466,10 +466,29 @@ describe('revise innings', () => {
     fireEvent.click(screen.getByRole('button', { name: /match options/i }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Revise target (DLS)' })) })
     expect(screen.getByText(/Team 1 scored/)).toHaveTextContent('Team 1 scored 150 from 15 overs.')
-    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '10' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Team 2 overs' }), { target: { value: '10' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply new target' })) })
     expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1',
       expect.objectContaining({ overs: 10, isDls: true, target: expect.any(Number) }), 'session-1')
+  })
+
+  it('a hand-entered target is a plain revision, not DLS (P2-37)', async () => {
+    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 90 }])
+    await act(async () => {
+      render(
+        <ScorerShell match={MATCH} innings={{ ...INNINGS, innings_number: 2, batting_side: 'away', target: 151 }}
+          initialBalls={BALLS.map(b => ({ ...b, batter_id: 'mp12', non_striker_id: 'mp13', bowler_id: 'mp1' }))}
+          allPlayers={PLAYERS} availablePlayers={[]} />
+      )
+    })
+    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Revise target (DLS)' })) })
+    expect(screen.getByRole('dialog', { name: 'Revise target' })).toHaveTextContent('DLS target (approx.)')
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Team 2 overs' }), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText(/Official \/ agreed target/), { target: { value: '120' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply new target' })) })
+    expect(scoring.reviseInnings).toHaveBeenLastCalledWith(fakeDb, 'innings-1',
+      expect.objectContaining({ overs: 10, isDls: false, target: 120 }), 'session-1')
   })
 })
 

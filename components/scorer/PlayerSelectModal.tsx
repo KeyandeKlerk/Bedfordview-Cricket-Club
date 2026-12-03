@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import type { ReactNode } from 'react'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
@@ -33,6 +34,7 @@ export default function PlayerSelectModal({
   onSelect,
   onClose,
 }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const available = players.filter(p => !excludeIds.includes(p.id))
 
   return (
@@ -53,7 +55,7 @@ export default function PlayerSelectModal({
           maxHeight: '80vh',
           display: 'flex', flexDirection: 'column',
         }}
-        onClick={e => e.stopPropagation()}
+        ref={dialogRef} role="dialog" aria-modal="true" aria-label={TITLE[purpose]} tabIndex={-1} onClick={e => e.stopPropagation()}
       >
         {/* Drag handle */}
         <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--border)', margin: '0 auto 16px' }} />
