@@ -14,8 +14,25 @@ export type LockStatus =
   | 'held_by_other'  // LOCK_HELD on mount
   | 'lost'           // NOT_LOCK_HOLDER on a write or renew
   | 'error'
-/** `self`: the holder is this user's own other tab or device (LOCK_HELD with SELF_HELD), not another scorer. */
-export type LockState = { status: LockStatus; holder: string | null; message?: string; self?: boolean }
+/**
+ * `self`: the holder is this user's own other tab or device (LOCK_HELD with SELF_HELD), not another scorer.
+ * `unconfirmed`: the page opened with no connection on a device that held this match's lock, so scoring carries on
+ * into the offline queue; the lock is confirmed (renew, else acquire) when the connection returns.
+ */
+export type LockState = { status: LockStatus; holder: string | null; message?: string; self?: boolean; unconfirmed?: boolean }
+
+// This device last held the lock for a match (localStorage, survives a closed tab): lets a page reopened offline keep
+// scoring. Cleared when another scorer is found holding it or the match is finished.
+const HELD_KEY = (matchId: string) => `bcc-scorer-held:${matchId}`
+function markHeld(matchId: string, held: boolean): void {
+  try {
+    if (held) localStorage.setItem(HELD_KEY(matchId), '1')
+    else localStorage.removeItem(HELD_KEY(matchId))
+  } catch { /* storage unavailable */ }
+}
+function heldHere(matchId: string): boolean {
+  try { return localStorage.getItem(HELD_KEY(matchId)) === '1' } catch { return false }
+}
 
 /** acquire_scoring_lock's LOCK_HELD detail when the caller's own other session holds the lock. */
 export const SELF_HELD = 'Scoring is in progress in your other tab or device.'
@@ -65,11 +82,12 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
 
   const lockHeldBy = useCallback((detail: string | undefined, status: 'held_by_other' | 'lost') => {
     heldRef.current = false
+    markHeld(matchId, false)
     if (detail === SELF_HELD) { setState({ status, holder: null, self: true }); return }
     const named = detail?.match(/ by (.+)\.$/)?.[1] ?? null
     setState({ status, holder: named })
     if (!named) void holderName().then((holder) => setState((s) => (s.status === status ? { ...s, holder } : s)))
-  }, [holderName])
+  }, [holderName, matchId])
 
   /**
    * Re-establish this session's lock: renew (revives an expired lock nobody took), else acquire (the reaper
@@ -82,6 +100,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     const settled = (): boolean => {
       if (mounted.get(matchId)) {
         heldRef.current = true
+        markHeld(matchId, true)
         setState({ status: 'held', holder: null })
         return true
       }
@@ -102,7 +121,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     } catch (raw) {
       const e = toDbError(raw)
       if (e.code === 'LOCK_HELD') lockHeldBy(e.detail, 'lost')
-      else if (e.code !== 'UNKNOWN') { heldRef.current = false; setState({ status: 'lost', holder: null }) }
+      else if (e.code !== 'UNKNOWN') { heldRef.current = false; markHeld(matchId, false); setState({ status: 'lost', holder: null }) }
       return false
     }
   }, [db, matchId, sessionId, lockHeldBy])
@@ -119,6 +138,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
       reviving.current = revive().then((held) => {
         if (!held) {
           heldRef.current = false
+          markHeld(matchId, false)
           setState((s) => (s.status === 'lost' ? s : { status: 'lost', holder: null }))
           void holderName().then((holder) => setState((s) => (s.status === 'lost' && !s.holder ? { ...s, holder } : s)))
         }
@@ -126,7 +146,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
       }).finally(() => { reviving.current = null })
     }
     return reviving.current
-  }, [revive, holderName])
+  }, [revive, holderName, matchId])
 
   /**
    * The lock was revived (renew/acquire succeeded) yet the server still refuses this session's write with
@@ -135,9 +155,10 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
    */
   const declareLost = useCallback(() => {
     heldRef.current = false
+    markHeld(matchId, false)
     setState({ status: 'lost', holder: null })
     void holderName().then((holder) => setState((s) => (s.status === 'lost' && !s.holder ? { ...s, holder } : s)))
-  }, [holderName])
+  }, [holderName, matchId])
 
   const acquire = useCallback(async (isCancelled: () => boolean = () => false): Promise<boolean> => {
     const sid = sessionId()
@@ -150,6 +171,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
         return false
       }
       heldRef.current = true
+      markHeld(matchId, true)
       setState({ status: 'held', holder: null })
       return true
     } catch (raw) {
@@ -157,6 +179,11 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
       const e = toDbError(raw)
       if (e.code === 'LOCK_HELD') {
         lockHeldBy(e.detail, 'held_by_other')
+      } else if (e.code === 'UNKNOWN' && heldHere(matchId)) {
+        // No connection, and this device was scoring the match: carry on into the offline queue. The renew timer
+        // (or the page's 'online' handler) confirms the lock; NOT_LOCK_HOLDER then goes through markLost as usual.
+        heldRef.current = true
+        setState({ status: 'held', holder: null, unconfirmed: true })
       } else {
         setState({ status: 'error', holder: null, message: e.message })
       }
@@ -169,6 +196,7 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     try {
       await serial(() => acceptHandoverRpc(db, matchId, sessionId()))
       heldRef.current = true
+      markHeld(matchId, true)
       setState({ status: 'held', holder: null })
       return { ok: true }
     } catch (raw) {
@@ -183,8 +211,9 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
   /** The server released the lock (complete_match / abandon_match): stop renewing without a release call. */
   const stop = useCallback(() => {
     heldRef.current = false
+    markHeld(matchId, false)
     setState({ status: 'disabled', holder: null })
-  }, [])
+  }, [matchId])
 
   // The renew timer outlives renders; give it the current markLost.
   const markLostRef = useRef(markLost)
@@ -201,7 +230,9 @@ export function useScorerLock(db: Db, matchId: string, enabled: boolean) {
     const timer = setInterval(() => {
       if (!heldRef.current) return
       const sid = sessionId()
-      serial(() => renewLock(db, matchId, sid)).catch((raw) => {
+      serial(() => renewLock(db, matchId, sid)).then(() => {
+        setState((s) => (s.unconfirmed && heldRef.current ? { status: 'held', holder: null } : s))
+      }, (raw) => {
         if (heldRef.current && isDbError(toDbError(raw), 'NOT_LOCK_HOLDER')) void markLostRef.current()
         // other failures (offline): keep trying; the lock lasts 2 minutes without a heartbeat
       })

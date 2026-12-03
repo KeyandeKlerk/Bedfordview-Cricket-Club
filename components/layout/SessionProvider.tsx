@@ -23,6 +23,8 @@ export default function SessionProvider({ session, club, clubStatus = CLUB_OK, c
     const { data: { subscription } } = createBrowserDb().auth.onAuthStateChange((event) => {
       // INITIAL_SESSION fires on subscribe; the server already rendered with it.
       if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return
+      // Offline (the scorer's cached page): a refresh would fall back to a full navigation and lose the page.
+      if (navigator.onLine === false) return
       router.refresh()
     })
     return () => subscription.unsubscribe()

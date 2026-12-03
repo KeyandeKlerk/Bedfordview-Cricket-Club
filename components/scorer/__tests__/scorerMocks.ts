@@ -68,6 +68,8 @@ export const sessionProvider = {
 export function resetScorerMocks() {
   vi.clearAllMocks()
   club.status = CLUB_OK
+  // The lock and queue keep per-match flags in localStorage (offline reopen, superseded queue).
+  if (typeof localStorage !== 'undefined') localStorage.clear()
   scoring.getScorerSessionId.mockImplementation(() => 'session-1')
   scoring.acquireLock.mockImplementation(async () => ({ held: true as const, expires_at: '' }))
   scoring.renewLock.mockImplementation(async () => ({ held: true as const, expires_at: '' }))

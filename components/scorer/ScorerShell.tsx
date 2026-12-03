@@ -18,6 +18,8 @@ import {
   type BallPatch, type BallRow, type ScorerInnings,
 } from '@/lib/db/scoring'
 import { clearQueue, enqueueBall, flushQueue, listQueued, pendingCount, resequenceQueue } from '@/lib/offline/queue'
+import { loadSnapshot, saveSnapshot, servedFromOfflineShell, type ScorerSnapshot } from '@/lib/offline/snapshot'
+import { useOfflineShell } from './useOfflineShell'
 import { useClub, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { useScorerLock } from './useScorerLock'
@@ -106,8 +108,48 @@ interface Props {
   currentUserId?: string | null
 }
 
+/** The server state a page keeps on the device (lib/offline/snapshot) to reopen offline from. */
+type ShellState = {
+  matchStatus: string
+  tossWonBy: 'home' | 'away' | null
+  tossDecision: 'bat' | 'field' | null
+  innings: InningsData | null
+  nextInnings: InningsData | null
+  matchPlayers: MatchPlayer[]
+  playerNames: Record<string, string>
+  balls: BallEvent[]
+}
+
+/** Props with the snapshot's state laid over them. */
+function withSnapshot(props: Props, snap: ScorerSnapshot<ShellState> | null): Props {
+  if (!snap) return props
+  const s = snap.state
+  return {
+    ...props,
+    match: { ...props.match, status: s.matchStatus, initialTossWonBy: s.tossWonBy, initialTossDecision: s.tossDecision },
+    innings: s.innings,
+    nextInnings: s.nextInnings,
+    initialBalls: s.balls,
+    allPlayers: s.matchPlayers,
+    playerNames: s.playerNames,
+  }
+}
+
 const SETUP_PHASES: Phase[] = ['setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
 const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
+const SUPERSEDED_HINT =
+  'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
+
+const SUPERSEDED_KEY = (matchId: string) => `bcc-scorer-superseded:${matchId}`
+function markSuperseded(matchId: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(SUPERSEDED_KEY(matchId), '1')
+    else localStorage.removeItem(SUPERSEDED_KEY(matchId))
+  } catch { /* storage unavailable */ }
+}
+function wasSuperseded(matchId: string): boolean {
+  try { return localStorage.getItem(SUPERSEDED_KEY(matchId)) === '1' } catch { return false }
+}
 
 const bySeq = (a: BallEvent, b: BallEvent) => a.sequence_number - b.sequence_number
 const maxSeq = (balls: BallEvent[]) => balls.reduce((m, b) => Math.max(m, b.sequence_number), 0)
@@ -171,10 +213,29 @@ function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
 
 export default function ScorerShell(props: Props) {
   const [queueCount, setQueueCount] = useState(0)
+  // The offline shell's cached copy starts from the device's snapshot of the latest synced state (its props are
+  // whatever the page held when it was cached); a server render starts from its props.
+  // Decided after mount (the server render cannot tell), so both renders start from the same placeholder.
+  const [start, setStart] = useState<Props | null>(null)
+  useOfflineShell()
+  useEffect(() => {
+    if (!servedFromOfflineShell()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time choice of starting state after hydration
+      setStart(props)
+      return
+    }
+    let cancelled = false
+    loadSnapshot<ShellState>(props.match.id)
+      .then((snap) => withSnapshot(props, snap), () => props)
+      .then((p) => { if (!cancelled) setStart(p) })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount: the inner shell owns state from here
+  }, [])
 
+  if (!start) return <p role="status" style={{ padding: 24, color: 'var(--muted)' }}>Loading scorer…</p>
   return (
     <ScorerErrorBoundary queueCount={queueCount}>
-      <ScorerShellInner {...props} queueCount={queueCount} onQueueCount={setQueueCount} />
+      <ScorerShellInner {...start} queueCount={queueCount} onQueueCount={setQueueCount} />
     </ScorerErrorBoundary>
   )
 }
@@ -426,7 +487,11 @@ function ScorerShellInner({
     void flushQueue(db, match.id, lockRef.current.sessionId(), {
       key: 'scorer-shell',
       onRecorded: (row) => { revivedForFlushRef.current = false; applyServerRow(row); void syncAnnotation(row) },
-      onConflict: () => setAttention({ message: 'The scorebook on the server changed while balls were waiting to sync.', canRetry: true }),
+      // After another session scored this match while these balls waited, appending them would put deliveries out of
+      // order (and likely twice): discard only.
+      onConflict: () => setAttention(wasSuperseded(match.id)
+        ? { message: SUPERSEDED_HINT, canRetry: false }
+        : { message: 'The scorebook on the server changed while balls were waiting to sync.', canRetry: true }),
       // NOT_LOCK_HOLDER: revive the lock (e.g. after a long outage) and carry on; read-only only if that fails.
       onLockLost: () => {
         if (revivedForFlushRef.current) {
@@ -447,7 +512,11 @@ function ScorerShellInner({
         })
       },
     }).then((result) => {
-      if (result === 'done') { revivedForFlushRef.current = false; void syncPendingAnnotationsRef.current() }
+      if (result === 'done') {
+        revivedForFlushRef.current = false
+        markSuperseded(match.id, false) // the queue drained in order
+        void syncPendingAnnotationsRef.current()
+      }
     }).catch(() => undefined).finally(() => void refreshPending())
   }, [db, match.id, applyServerRow, syncAnnotation, refreshPending])
   const flushRef = useRef(flush)
@@ -563,6 +632,22 @@ function ScorerShellInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Balls waiting while another session holds the lock: remember it (survives reloads and a handover back) so a
+  // later SEQUENCE_CONFLICT offers discard only. Cleared when the queue drains or is discarded.
+  useEffect(() => {
+    if (queueCount > 0 && (lock.status === 'lost' || lock.status === 'held_by_other')) markSuperseded(match.id, true)
+  }, [queueCount, lock.status, match.id])
+
+  // Keep the server state on the device (lib/offline/snapshot) so this page can be reopened offline from the offline
+  // shell's cached copy. Unsynced balls stay out: the offline queue holds them.
+  useEffect(() => {
+    const state: ShellState = {
+      matchStatus, tossWonBy, tossDecision, innings, nextInnings, matchPlayers,
+      playerNames: serverNames, balls: balls.filter(b => !unsyncedRef.current.has(b.id)),
+    }
+    void saveSnapshot<ShellState>({ matchId: match.id, savedAt: Date.now(), state }).catch(() => undefined)
+  }, [match.id, matchStatus, tossWonBy, tossDecision, innings, nextInnings, matchPlayers, serverNames, balls])
+
   // Over boundary → prompt new bowler (must be before any early returns)
   // In professional mode, defer until annotation panel is dismissed
   const prevLegalBalls = useRef(state.legalBalls)
@@ -673,6 +758,7 @@ function ScorerShellInner({
     for (const id of dropped) pendingAnnotationsRef.current.delete(id)
     setBalls(prev => prev.filter(b => !dropped.has(b.id)))
     unsyncedRef.current = new Set()
+    markSuperseded(match.id, false)
     setAttention(null)
     await refreshPending()
   }
@@ -772,9 +858,16 @@ function ScorerShellInner({
       </div>
     ) : null
 
+    // Reopened with no connection: scoring carries on here and syncs (and re-confirms the lock) on reconnect.
+    const offlineNote = !club.readOnly && lock.status === 'held' && lock.unconfirmed ? (
+      <div data-testid="offline-note" role="status" style={{ background: 'rgba(56,189,248,0.1)', borderBottom: '1px solid var(--sky, #38bdf8)', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
+        Offline — keep scoring. Balls are saved on this device and sync when the connection returns.
+      </div>
+    ) : null
+
     // Above the scorer's modals (z-index 1000), so the lock and sync actions stay reachable while one is open.
-    return (lockBanner || chip)
-      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{chip}{confirmDialog}</div>
+    return (lockBanner || offlineNote || chip)
+      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{offlineNote}{chip}{confirmDialog}</div>
       : null
   }
 
