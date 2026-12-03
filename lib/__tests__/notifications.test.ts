@@ -12,6 +12,7 @@ describe('notificationLink', () => {
     ['match_completed', { match_id: 'm1' }, '/matches/m1'],
     ['order_paid', { order_id: 'o1' }, '/shop/order/o1'],
     ['membership_expiring', {}, '/shop'],
+    ['membership_expired', { player_id: 'p1' }, '/shop?for=p1'],
     ['claim_reviewed', { claim_id: 'c1' }, '/dashboard'],
     ['availability_window', {}, null],
     ['something_else', { match_id: 'm1' }, null],

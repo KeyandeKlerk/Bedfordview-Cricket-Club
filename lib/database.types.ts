@@ -1211,6 +1211,11 @@ isOneToOne: false
               "attempts": number,"created_at": string,"dead_at": string,"id": string,"kind": string,"last_error": string,"subject": string,"to_email": string
             }[]
                            },
+"list_outstanding_fees":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "amount_cents": number,"first_name": string,"is_junior": boolean,"last_name": string,"order_created_at": string,"order_id": string,"order_reference": string,"player_id": string,"status": string,"tier": string,"valid_until": string
+            }[]
+                           },
 "list_scorers":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"user_id": string

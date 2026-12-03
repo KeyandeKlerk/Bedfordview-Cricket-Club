@@ -12,7 +12,7 @@ describe('admin sections', () => {
     expect(keys(['admin'])).toEqual(ADMIN_SECTIONS.map((s) => s.key).sort())
     expect(keys(['admin'])).toEqual(expect.arrayContaining([
       'users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries',
-      'competitions', 'players', 'availability', 'selection', 'matches', 'scoring', 'orders', 'products',
+      'competitions', 'players', 'availability', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
     ]))
   })
 
@@ -25,7 +25,7 @@ describe('admin sections', () => {
   })
 
   it('shop_only_orders_products', () => {
-    expect(keys(['shop'])).toEqual(['orders', 'products'])
+    expect(keys(['shop'])).toEqual(['memberships', 'orders', 'products'])
   })
 
   it('no capabilities sees nothing', () => {

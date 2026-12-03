@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClub, useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { canRenew, daysLeft } from '@/lib/membership'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { createOrder, listMemberships, listProducts, productImageUrl, type Membership, type Product } from '@/lib/db/commerce'
 import { getClubSettings, getEntitlements, hasFeature } from '@/lib/db/club'
@@ -99,7 +100,9 @@ export default function ShopPage() {
           if (me) list.push({ id: me.id, name: `${me.first_name} ${me.last_name}` })
           for (const d of deps) list.push({ id: d.id, name: `${d.first_name} ${d.last_name}` })
           setBuyers(list)
-          setOrderingForPlayerId(me?.id ?? list[0]?.id ?? null)
+          // ?for=<player> (renewal reminders) preselects that player when the caller may order for them.
+          const wanted = new URLSearchParams(window.location.search).get('for')
+          setOrderingForPlayerId(list.some(b => b.id === wanted) ? wanted : (me?.id ?? list[0]?.id ?? null))
           const name = me ? `${me.first_name} ${me.last_name}` : ''
           setForm(prev => ({ ...prev, customerEmail: sessionEmail ?? '', customerName: name }))
           setMemForm({ customerName: name, customerEmail: sessionEmail ?? '' })
@@ -131,6 +134,7 @@ export default function ShopPage() {
   }, [db, userId, orderingForPlayerId])
 
   const membership = userId && memberships?.playerId === orderingForPlayerId ? memberships.current : null
+  const renewable = canRenew(membership)
 
   const kitProducts = products.filter(p => p.category === 'kit')
   const membershipProducts = products.filter(p => p.category === 'membership')
@@ -635,7 +639,7 @@ export default function ShopPage() {
 
         {/* Membership section */}
         {(loading || membershipProducts.length > 0) && (
-          <div className="mem-section">
+          <div className="mem-section" id="membership">
             <div className="container">
               <div className="section-heading">{club.name}</div>
               <div className="section-title">Membership</div>
@@ -652,6 +656,11 @@ export default function ShopPage() {
                       {membership.valid_until
                         ? `Valid until ${new Date(membership.valid_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' })}`
                         : 'Season membership active'}
+                      {renewable && (
+                        <span data-testid="renew-due">
+                          {` · ends in ${daysLeft(membership.valid_until)} days. Renew now: the new year starts when this one ends.`}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -682,7 +691,7 @@ export default function ShopPage() {
                         ? <ul className="tier-benefits">{lines.map((l, i) => <li key={i} className="tier-benefit">{l}</li>)}</ul>
                         : <div className="tier-desc">{lines[0]}</div>
                     })()}
-                    {membership?.status === 'active' ? (
+                    {membership?.status === 'active' && !renewable ? (
                       <div style={{ padding: '10px 0', fontSize: 13, color: '#86efac', textAlign: 'center' }}>You have an active membership</div>
                     ) : activeMembershipForm === product.id ? (
                       <form className="mem-join-form" onSubmit={e => handleMembershipJoin(product, e)}>
@@ -717,7 +726,7 @@ export default function ShopPage() {
                       </form>
                     ) : (
                       userId ? (
-                        <button className="btn btn-primary" onClick={() => { setActiveMembershipForm(product.id); setMemSubmitError(null) }} style={{ width: '100%', justifyContent: 'center' }}>Join Now →</button>
+                        <button className="btn btn-primary" onClick={() => { setActiveMembershipForm(product.id); setMemSubmitError(null) }} style={{ width: '100%', justifyContent: 'center' }}>{renewable ? 'Renew →' : 'Join Now →'}</button>
                       ) : (
                         <Link className="btn btn-primary" href="/login?next=/shop" style={{ width: '100%', justifyContent: 'center' }}>Sign in to join →</Link>
                       )

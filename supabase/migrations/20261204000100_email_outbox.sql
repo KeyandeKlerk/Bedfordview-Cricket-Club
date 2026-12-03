@@ -234,7 +234,7 @@ as $$
     when type like 'selection%' then '/selection/' || nullif(data ->> 'match_id', '')
     when type = 'match_completed' then '/matches/' || nullif(data ->> 'match_id', '')
     when type like 'order\_%' then '/shop/order/' || nullif(data ->> 'order_id', '')
-    when type like 'membership%' then '/shop'
+    when type like 'membership%' then '/shop' || coalesce('?for=' || nullif(data ->> 'player_id', ''), '')
     when type = 'claim_reviewed' then '/dashboard'
   end, '/notifications');
 $$;

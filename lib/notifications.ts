@@ -23,7 +23,10 @@ export function notificationLink(type: string, data: Data | null | undefined): s
     const id = str(d.order_id)
     return id ? `/shop/order/${id}` : null
   }
-  if (type.startsWith('membership')) return '/shop'
+  if (type.startsWith('membership')) {
+    const id = str(d.player_id)
+    return id ? `/shop?for=${id}` : '/shop'
+  }
   if (type === 'claim_reviewed') return '/dashboard'
   return null
 }

@@ -10,6 +10,7 @@ import { listOrdersAdmin } from '@/lib/db/commerce'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
 import { getSetupAdminFacts } from '@/lib/db/setup'
 import { profileCardState } from '@/lib/profile-state'
+import { canRenew } from '@/lib/membership'
 import CreateProfileCard from '@/components/dashboard/CreateProfileCard'
 
 export const dynamic = 'force-dynamic'
@@ -592,11 +593,16 @@ export default async function DashboardPage() {
                             {membership.valid_until ? ` · until ${new Date(membership.valid_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}` : ''}
                           </div>
                         </div>
+                        {canRenew({ status: 'active', valid_until: membership.valid_until }) && (
+                          <Link href={`/shop?for=${session.playerId}`} data-testid="dashboard-renew" className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '6px 12px', minHeight: 32 }}>
+                            Renew →
+                          </Link>
+                        )}
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <div style={{ fontSize: 12, color: 'var(--muted)' }}>No active membership this season.</div>
-                        <Link href="/membership" className="btn btn-ghost" style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, display: 'inline-flex', alignItems: 'center' }}>
+                        <Link href={session.playerId ? `/shop?for=${session.playerId}` : '/shop'} className="btn btn-ghost" style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, display: 'inline-flex', alignItems: 'center' }}>
                           Join this season →
                         </Link>
                       </div>

@@ -36,6 +36,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
   s('orders', 'Orders', 'shop'),
   s('products', 'Products', 'shop'),
+  s('memberships', 'Memberships', 'shop'),
 ]
 
 export function hasCap(caps: readonly Capability[], c: Capability): boolean {

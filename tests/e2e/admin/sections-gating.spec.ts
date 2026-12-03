@@ -6,7 +6,7 @@ import { authFile, type Persona } from '../helpers/personas'
  * admin_sections_gated_per_capability: each persona's admin nav lists exactly its sections, permitted section pages
  * render (200) and every other section is a 404 from the server-side guard. Members without a capability are sent
  * from /admin to /dashboard. Capabilities: admin → everything; coach → competitions, players, availability,
- * fixtures (matches/new) and selection; scorer → match list + scoring; shop → orders, products.
+ * fixtures (matches/new) and selection; scorer → match list + scoring; shop → orders, products, memberships.
  */
 test.describe.configure({ mode: 'serial' })
 
@@ -19,7 +19,7 @@ const ADMIN_ONLY = ['users', 'settings', 'setup', 'seasons', 'grounds', 'opponen
 const COACH = ['/admin/competitions', '/admin/players', '/admin/availability', '/admin/matches/new', () => `/admin/matches/${matchId}/select`]
 const MATCH_LIST = ['/admin/matches']
 const SCORING = [() => `/admin/matches/${matchId}/score`]
-const SHOP = ['/admin/orders', '/admin/products']
+const SHOP = ['/admin/orders', '/admin/products', '/admin/memberships']
 
 type P = string | (() => string)
 const all: P[] = [...ADMIN_ONLY, ...COACH, ...MATCH_LIST, ...SCORING, ...SHOP]
@@ -28,11 +28,11 @@ const cases: { persona: Persona; allowed: P[]; nav: string[] }[] = [
   {
     persona: 'admin', allowed: all,
     nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries',
-      'Competitions', 'Players', 'Availability', 'Matches', 'Orders', 'Products'],
+      'Competitions', 'Players', 'Availability', 'Matches', 'Orders', 'Products', 'Memberships'],
   },
   { persona: 'coach', allowed: [...COACH, ...MATCH_LIST], nav: ['Competitions', 'Players', 'Availability', 'Matches'] },
   { persona: 'scorer', allowed: [...MATCH_LIST, ...SCORING], nav: ['Scoring'] },
-  { persona: 'shop', allowed: SHOP, nav: ['Orders', 'Products'] },
+  { persona: 'shop', allowed: SHOP, nav: ['Orders', 'Products', 'Memberships'] },
 ]
 
 const resolve = (p: P) => (typeof p === 'function' ? p() : p)

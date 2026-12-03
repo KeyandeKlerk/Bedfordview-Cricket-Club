@@ -367,6 +367,7 @@ $$;
 --   list_scorers, my_pending_handover: scorer reads (handover).
 --   set_email_notifications: a personal preference (like marking notifications read).
 --   email_delivery_status, list_email_failures: admin reads.
+--   list_outstanding_fees: a shop/admin read.
 create function tests.suspension_exempt_rpcs()
 returns text[]
 language sql
@@ -374,7 +375,7 @@ immutable
 as $$
   select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events',
                'list_scorers','my_pending_handover','set_email_notifications','email_delivery_status',
-               'list_email_failures']::text[];
+               'list_email_failures','list_outstanding_fees']::text[];
 $$;
 
 create function tests.write_rpcs()

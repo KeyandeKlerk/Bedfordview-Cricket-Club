@@ -66,7 +66,7 @@ Migrations (`supabase/migrations/`, one per domain, in order):
 - `…000900_audit` — append-only trigger-based audit log
 - `…001000_stats_views` — security-invoker stats and scorecard views
 - P3 (`20261203…`): `000100_p3_entitlements` (`private.known_features()`; a trigger refuses unknown `club_entitlements.features` names with `INVALID_INPUT`, so a typo in `bootstrap_club` fails loudly), `000200_demo` (`club_entitlements.is_demo`; owner-only `private.reset_demo()` / `assert_demo()` for the nightly demo reset)
-- P4 (`20261204…`): `000100_email_outbox` (transactional email: `private.outbox` + `email-dispatch` cron via pg_net to Resend, or Mailpit locally; `private.configure_email` (postgres only, key in Vault); `notification_settings` + `set_email_notifications`; admin `email_delivery_status` / `list_email_failures` / `retry_email`; `create_order` now also queues the order confirmation)
+- P4 (`20261204…`): `000100_email_outbox` (transactional email: `private.outbox` + `email-dispatch` cron via pg_net to Resend, or Mailpit locally; `private.configure_email` (postgres only, key in Vault); `notification_settings` + `set_email_notifications`; admin `email_delivery_status` / `list_email_failures` / `retry_email`; `create_order` now also queues the order confirmation), `000200_membership_lifecycle` (`membership-renewal-reminders` cron, expiry notice, `list_outstanding_fees`)
 - P2a app switch-over (`20261202…`): `000100_app_switchover` (`create_my_player`, `award_penalty_runs` + `penalty_awards`, `list_audit_events`, anon opener columns), `000200_stats_extras` (over scoring, wicket breakdown, over consistency, fielding impact views), `000300_club_contact` (`club_settings.address`, `social_links`), `000400_article_meta` (`cover_image_alt`, `meta_description`), `000500_scoring_extras` (`revise_innings`, `list_scorers`, `my_pending_handover`, scorer read of players)
 
 `supabase/seed.sql` is local/dev only (never used by provisioning). It creates confirmed users `admin@`, `coach@`, `scorer@`, `shop@`, `player@`, `guardian@` `local.test` (password `Password123!`), 14 players (2 juniors), a season, competition, ground, two opponents, one completed match scored through the real RPCs, one upcoming fixture with an open availability window, and two products.
@@ -133,7 +133,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - People: `update_my_player_private`, `add_dependant`, `give_consent`, `withdraw_consent`, `submit_claim`, `cancel_claim`, `review_claim`, `invite_dependant_claim`, `create_my_player` (adult self-profile, inactive until approved)
 - Scoring: `acquire_scoring_lock`, `renew_scoring_lock`, `release_scoring_lock`, `request_handover`, `accept_handover`, `start_match`, `amend_match_setup`, `start_innings`, `record_ball`, `undo_last_ball`, `correct_ball`, `end_innings`, `declare_innings`, `complete_match`, `abandon_match`, `award_penalty_runs`, `revise_innings`, `list_scorers`, `my_pending_handover`
 - Availability/selection: `submit_availability`, `save_selection`, `announce_selection`, `confirm_selection`, `withdraw_selection`
-- Commerce: `create_order`, `get_order_by_token` (guest lookup; returns NULL for unknown tokens), `mark_order_paid`, `fulfil_order`, `cancel_order`, `refund_order`
+- Commerce: `list_outstanding_fees` (shop/admin), `create_order`, `get_order_by_token` (guest lookup; returns NULL for unknown tokens), `mark_order_paid`, `fulfil_order`, `cancel_order`, `refund_order`
 - Comms: `submit_enquiry`, `mark_notifications_read`, `set_email_notifications`; admin `email_delivery_status`, `list_email_failures`, `retry_email`
 
 **Views (all `security_invoker`):**
@@ -143,7 +143,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - Analytics: `batter_bowler_matchups`, `phase_batting_stats`, `phase_bowling_stats`, `partnership_stats`, `dismissal_analysis`, `scoring_intent`, `bowling_pair_stats`
 - `audit_events` (admin)
 
-**Scheduled jobs (pg_cron, defined in migrations):** `email-dispatch` (every minute), `availability-deadline-reminders` (hourly), `membership-expiry`, `billing-suspend-after-grace`, `scoring-session-reaper`, `rate-limit-cleanup`, `audit-retention`. Every job body sets `app.source` so the audit log attributes service/cron writes.
+**Scheduled jobs (pg_cron, defined in migrations):** `email-dispatch` (every minute), `availability-deadline-reminders` (hourly), `membership-renewal-reminders` (daily, 30/7 days), `membership-expiry`, `billing-suspend-after-grace`, `scoring-session-reaper`, `rate-limit-cleanup`, `audit-retention`. Every job body sets `app.source` so the audit log attributes service/cron writes.
 
 ## Identity Bridge (players ↔ auth.users)
 
@@ -174,7 +174,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - admin: `/admin/users` (accounts, roles, claim approvals), `/admin/settings`, `/admin/setup`, `/admin/seasons`, `/admin/grounds`, `/admin/opponents`, `/admin/news`, `/admin/audit`, `/admin/enquiries`
 - coach: `/admin/competitions`, `/admin/players`, `/admin/availability`, `/admin/availability/[id]`, `/admin/matches/new`, `/admin/matches/[id]/select`
 - scorer: `/admin/matches` (list), `/admin/matches/[id]/score` (ScorerShell)
-- shop: `/admin/orders` (lifecycle + CSV export), `/admin/products`
+- shop: `/admin/orders` (lifecycle + CSV export), `/admin/products`, `/admin/memberships` (outstanding fees + CSV)
 - any signed-in user with a capability: `/admin` hub, `/admin/mfa`
 
 ### Member

@@ -201,3 +201,18 @@ export function productImageUrl(db: Db, imagePath: string | null): string | null
   if (/^https?:\/\//i.test(imagePath)) return imagePath
   return db.storage.from('product-images').getPublicUrl(imagePath).data.publicUrl
 }
+
+// ── outstanding fees (shop/admin) ───────────────────────────────────────────
+
+export type OutstandingStatus = 'unpaid' | 'none' | 'expired' | 'expiring'
+/** A list_outstanding_fees row (the generated RPC types mark every column non-null; these may be null). */
+export type OutstandingFee = {
+  player_id: string; first_name: string; last_name: string; is_junior: boolean; status: OutstandingStatus
+  tier: string | null; valid_until: string | null
+  order_id: string | null; order_reference: string | null; amount_cents: number | null; order_created_at: string | null
+}
+
+/** Active players whose membership needs attention (unpaid order, none, expired, ending within 30 days). */
+export async function listOutstandingFees(db: Db): Promise<OutstandingFee[]> {
+  return unwrap(await db.rpc('list_outstanding_fees')) as OutstandingFee[]
+}
