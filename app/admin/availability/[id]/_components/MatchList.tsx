@@ -1,0 +1,104 @@
+import Link from 'next/link'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { formatMatchDate } from '../_lib/format'
+import type { DetailState } from '../_lib/useAvailabilityDetail'
+
+export function MatchList({ av }: { av: DetailState }) {
+  const { readOnly, ro, matches, selections, loading, showLinkPanel, setShowLinkPanel, unlinkingId, openLinkPanel, handleUnlink } = av
+  return (
+    <>
+      {loading ? (
+        <>
+          {[1,2].map(i => (
+            <div key={i} style={{
+              background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)',
+              borderRadius: 12, padding: '16px 18px', marginBottom: 10,
+            }}>
+              <div style={{ height: 15, width: '48%', background: 'rgba(59,130,246,0.07)', borderRadius: 4, marginBottom: 8 }} />
+              <div style={{ height: 12, width: '35%', background: 'rgba(59,130,246,0.05)', borderRadius: 4, marginBottom: 14 }} />
+              <div style={{ height: 36, width: 120, background: 'rgba(59,130,246,0.06)', borderRadius: 8 }} />
+            </div>
+          ))}
+        </>
+      ) : matches.length === 0 ? (
+        <div className="avd-empty">
+          No matches linked yet.{' '}
+          <button
+            onClick={() => showLinkPanel ? setShowLinkPanel(false) : openLinkPanel()}
+            style={{ color: 'var(--blue-mid)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', fontSize: 'inherit' }}
+            {...ro}
+          >
+            Link a match &rarr;
+          </button>
+        </div>
+      ) : (
+        matches.map(match => {
+          const hasSelections = !!selections[match.id]
+          const category = match.competition?.category
+          return (
+            <div key={match.id} className="avd-match-card">
+              <div className="avd-match-card-header">
+                <div className="avd-match-vs">
+                  vs {match.opponent?.canonical_name ?? 'Unknown'}
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                  {category && (
+                    <span className={`badge ${category === 'senior' ? 'badge-blue' : 'badge-gold'}`}>
+                      {category.charAt(0).toUpperCase() + category.slice(1)}
+                    </span>
+                  )}
+                  {match.competition?.name && (
+                    <span className="badge badge-muted">{match.competition.name}</span>
+                  )}
+                </div>
+              </div>
+              <div className="avd-match-meta">
+                <span>&#128197;</span>
+                {formatMatchDate(match.match_date)}
+              </div>
+              <div className="avd-match-sel-status">
+                <span
+                  className="avd-match-sel-dot"
+                  style={{
+                    background: hasSelections ? '#22c55e' : 'rgba(147,197,253,0.25)',
+                    boxShadow: hasSelections ? '0 0 6px rgba(34,197,94,0.6)' : 'none',
+                  }}
+                />
+                {hasSelections ? (
+                  <span style={{ color: '#86efac', fontSize: 12, fontWeight: 600 }}>XI selected</span>
+                ) : (
+                  <span style={{ color: 'var(--muted)', fontSize: 12 }}>XI not selected yet</span>
+                )}
+              </div>
+              <div className="avd-match-actions">
+                <Link
+                  href={`/admin/matches/${match.id}/select`}
+                  className="btn btn-primary"
+                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}
+                >
+                  Select XI &rarr;
+                </Link>
+                <Link
+                  href={`/matches/${match.id}`}
+                  className="btn btn-ghost"
+                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}
+                >
+                  View Match
+                </Link>
+                <button
+                  className="btn btn-ghost"
+                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.25)' }}
+                  onClick={() => handleUnlink(match.id)}
+                  disabled={unlinkingId === match.id || readOnly}
+                  title={readOnly ? READ_ONLY_HINT : undefined}
+                >
+                  {unlinkingId === match.id ? 'Unlinking…' : 'Unlink'}
+                </button>
+              </div>
+            </div>
+          )
+        })
+      )}
+    </>
+  )
+}
