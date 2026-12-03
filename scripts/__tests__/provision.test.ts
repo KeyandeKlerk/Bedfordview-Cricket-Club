@@ -29,6 +29,15 @@ describe('validateManifest', () => {
 })
 
 describe('derived config', () => {
+  it('auth config carries the invite template (with SMTP), which links to /auth/confirm with a token_hash', () => {
+    // Hosted projects refuse custom templates on the default mailer, so they only travel with SMTP.
+    expect(P.authConfigFor(club())).not.toHaveProperty('mailer_templates_invite_content')
+    const m = club({ smtp: { host: 'smtp.x.example', port: 587, user: 'u', senderName: 'RCC', adminEmail: 'noreply@riverside.example' } })
+    const cfg = P.authConfigFor(m, { env: { SMTP_PASS_RIVERSIDE: 'p' } }) as Record<string, unknown>
+    expect(cfg.mailer_subjects_invite).toBe('You have been invited')
+    expect(cfg.mailer_templates_invite_content).toContain('/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite')
+    expect(cfg.mailer_templates_invite_content).not.toContain('ConfirmationURL')
+  })
   it('auth config mirrors supabase/config.jsonc with the club site URL', () => {
     const cfg = P.authConfigFor(club())
     expect(cfg).toMatchObject({
@@ -67,6 +76,11 @@ describe('derived config', () => {
   it('site URL falls back to the Vercel project domain', () => {
     const m = club(); delete m.domain
     expect(P.siteUrl(m)).toBe('https://cc-riverside.vercel.app')
+  })
+  it('an explicit siteUrl overrides the domain (local trial against a hosted project)', () => {
+    expect(P.siteUrl(club({ siteUrl: 'http://localhost:3000' }))).toBe('http://localhost:3000')
+    expect(P.validateManifest(club({ siteUrl: 'http://localhost:3000' }))).toEqual([])
+    expect(P.validateManifest(club({ siteUrl: 'localhost:3000/x' })).join()).toMatch(/siteUrl/)
   })
   it('bootstrap SQL dollar-quotes the settings so a quote in the club name cannot break out', () => {
     const sql = P.bootstrapSql(P.bootstrapSettings(club({ name: "O'Brien's $q$ CC" }), new Date('2027-01-01T00:00:00Z')), '11111111-1111-1111-1111-111111111111')
@@ -121,7 +135,7 @@ describe('apply (fake APIs)', () => {
       'vercel.project:created', 'vercel.env:upserted', 'vercel.domain:exists',
     ])
     expect(state).toEqual({ ref: 'ref123', vercelProjectId: 'prj_1', adminUserId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' })
-    expect(run).toHaveBeenCalledWith('supabase', ['db', 'push', '--linked'], expect.objectContaining({ env: expect.objectContaining({ SUPABASE_DB_PASSWORD: expect.any(String) }) }))
+    expect(run).toHaveBeenCalledWith('supabase', ['db', 'push', '--remote', '--yes'], expect.objectContaining({ env: expect.objectContaining({ SUPABASE_DB_PASSWORD: expect.any(String) }) }))
     const boot = calls.find((c) => c.url.endsWith('/database/query'))!.body as { query: string }
     expect(boot.query).toContain("'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid")
     expect(logs.join('\n')).not.toMatch(/service-key|anon-key/)
@@ -172,6 +186,15 @@ describe('apply (fake APIs)', () => {
     expect(logs.join('\n')).not.toContain('re_secret_123')
   })
 
+  it('needs VERCEL_TOKEN only when a Vercel step will run', async () => {
+    const { http } = fakeApis()
+    const run = vi.fn(async () => {})
+    const env = { SUPABASE_ACCESS_TOKEN: 'sbp_x' }
+    const { results } = await P.apply(club(), { http, run, env, sleep: async () => {}, log: () => {}, until: 'supabase.bootstrap' })
+    expect(results.at(-1)?.id).toBe('supabase.bootstrap')
+    await expect(P.apply(club(), { http, run, env, sleep: async () => {}, log: () => {} })).rejects.toThrow(/VERCEL_TOKEN/)
+    await expect(P.apply(club(), { http, run, env: {}, sleep: async () => {}, log: () => {}, until: 'supabase.auth' })).rejects.toThrow(/SUPABASE_ACCESS_TOKEN/)
+  })
   it('--until stops after the named step (an empty project for a restore)', async () => {
     const { http } = fakeApis()
     const run = vi.fn(async () => {})
@@ -222,13 +245,14 @@ describe('fleet', () => {
     expect(steps[1].args).toContain('cc-alpha')
     expect(() => F.planFleet([c], { actions: ['migrate'], secrets, requireSecrets: true })).toThrow(/SUPABASE_DB_URL_CHARLIE/)
     const printed = steps.map((s: unknown) => F.describeCommand(s, secrets)).join('\n')
-    expect(printed).not.toMatch(/postgresql:|vercel-token-1/)
+    expect(printed).not.toMatch(/postgresql:|u:p@h|vercel-token-1/)
+    expect(steps[0].args).toEqual(['db', 'push', '--yes', '--remote=postgresql://u:p@h/db'])
   })
 
   it('halts at the first failure; later clubs are untouched', async () => {
     const secrets = { SUPABASE_DB_URL_BRAVO: 'postgresql://b', SUPABASE_DB_URL_ALPHA: 'postgresql://a' }
     const steps = F.planFleet([b, a], { actions: ['migrate'], secrets })
-    const run = vi.fn(async (_cmd: string, args: string[]) => { if (args.includes('postgresql://b')) throw new Error('boom') })
+    const run = vi.fn(async (_cmd: string, args: string[]) => { if (args.includes('--remote=postgresql://b')) throw new Error('boom') })
     const res = await F.runFleet(steps, { run, log: () => {}, secrets })
     expect(res.ok).toBe(false)
     expect(res.failed.club).toBe('bravo')

@@ -3,7 +3,7 @@
 // Clubs come from fleet/clubs/*.json (see fleet/example-club.json). Canary clubs go first; general clubs only
 // after every canary club succeeded. Within a stage, each club is migrated then deployed, and the run halts on
 // the first failure. Per-club secrets come from env (or FLEET_SECRETS, the workflow's toJSON(secrets)):
-//   SUPABASE_DB_URL_<SLUG>  pooler connection string for `supabase db push --db-url`
+//   SUPABASE_DB_URL_<SLUG>  pooler connection string for `supabase db push --remote=<url>`
 //   VERCEL_TOKEN, VERCEL_ORG_ID  shared for every club's Vercel project (cc-<slug>)
 
 import { readdirSync, readFileSync } from 'node:fs'
@@ -55,7 +55,7 @@ export function planFleet(clubs, { actions, secrets = {}, requireSecrets = false
       return v ?? `<${k}>`
     }
     if (actions.includes('migrate')) {
-      out.push({ club: c.slug, stage: c.rollout, label: 'migrate', cmd: 'supabase', args: ['db', 'push', '--db-url', need(`SUPABASE_DB_URL_${sfx}`)], env: {} })
+      out.push({ club: c.slug, stage: c.rollout, label: 'migrate', cmd: 'supabase', args: ['db', 'push', '--yes', `--remote=${need(`SUPABASE_DB_URL_${sfx}`)}`], env: {} })
     }
     if (actions.includes('deploy')) {
       const token = need('VERCEL_TOKEN')
@@ -75,7 +75,12 @@ export function planFleet(clubs, { actions, secrets = {}, requireSecrets = false
 /** Secrets in printed commands are masked. */
 export function describeCommand(step, secrets = {}) {
   const values = Object.values(secrets).filter((v) => typeof v === 'string' && v.length >= 8)
-  const mask = (a) => (values.includes(a) || /^postgres(ql)?:\/\//.test(a) ? '***' : a)
+  // Mask secrets anywhere in an argument (e.g. --remote=<db-url>), and any connection string.
+  const mask = (a) => {
+    let out = a
+    for (const v of values) out = out.split(v).join('***')
+    return out.replace(/postgres(ql)?:\/\/\S*/g, '***')
+  }
   return `[${step.club} · ${step.label}] ${step.cmd} ${step.args.map(mask).join(' ')}`
 }
 

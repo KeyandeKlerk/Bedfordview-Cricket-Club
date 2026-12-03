@@ -1,6 +1,10 @@
+/** Local Supabase (dev / e2e) serves storage on loopback; only then may the image optimizer fetch from a private IP. */
+const localSupabase = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
+    dangerouslyAllowLocalIP: localSupabase,
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
       // Local Supabase storage (development only).
