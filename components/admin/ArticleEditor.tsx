@@ -78,6 +78,7 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
     editable: !readOnly,
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
     editorProps: {
+      attributes: { 'aria-label': 'Article content', 'aria-multiline': 'true' },
       handleDrop: (_view, event) => {
         const file = event.dataTransfer?.files?.[0]
         if (!file || !file.type.startsWith('image/')) return false

@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import Link from 'next/link'
 import { AuthLogo } from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -9,6 +9,7 @@ import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 const MIN_PASSWORD = 10
 
 export default function RegisterPage() {
+  const uid = useId()
   const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm_password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -320,27 +321,27 @@ export default function RegisterPage() {
                 {error && <div className="error-box">{error}</div>}
 
                 <div className="auth-field">
-                  <label className="auth-label">Full Name *</label>
-                  <input className="auth-input" value={form.full_name}
+                  <label className="auth-label" htmlFor={`${uid}-1`}>Full Name *</label>
+                  <input id={`${uid}-1`} className="auth-input" value={form.full_name}
                     onChange={e => set('full_name', e.target.value)}
                     placeholder="Your full name" />
                 </div>
                 <div className="auth-field">
-                  <label className="auth-label">Email Address *</label>
-                  <input className="auth-input" type="email" value={form.email}
+                  <label className="auth-label" htmlFor={`${uid}-2`}>Email Address *</label>
+                  <input id={`${uid}-2`} className="auth-input" type="email" value={form.email}
                     onChange={e => set('email', e.target.value)}
                     placeholder="you@example.com" />
                 </div>
                 <div className="field-row">
                   <div className="auth-field">
-                    <label className="auth-label">Password *</label>
-                    <input className="auth-input" type="password" value={form.password}
+                    <label className="auth-label" htmlFor={`${uid}-3`}>Password *</label>
+                    <input id={`${uid}-3`} className="auth-input" type="password" value={form.password}
                       onChange={e => set('password', e.target.value)}
                       placeholder={`Min ${MIN_PASSWORD} characters`} />
                   </div>
                   <div className="auth-field">
-                    <label className="auth-label">Confirm *</label>
-                    <input className="auth-input" type="password" value={form.confirm_password}
+                    <label className="auth-label" htmlFor={`${uid}-4`}>Confirm *</label>
+                    <input id={`${uid}-4`} className="auth-input" type="password" value={form.confirm_password}
                       onChange={e => set('confirm_password', e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && handleSubmit()}
                       placeholder="Repeat password" />

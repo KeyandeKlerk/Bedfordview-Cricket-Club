@@ -92,19 +92,19 @@ export default function AdminOpponentsPage() {
             <div style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
               <input
                 style={inputStyle}
-                placeholder="Full name (e.g. Wanderers Cricket Club) *"
+                aria-label="Opponent full name" placeholder="Full name (e.g. Wanderers Cricket Club) *"
                 value={form.canonical_name}
                 onChange={e => setForm(p => ({ ...p, canonical_name: e.target.value }))}
               />
               <input
                 style={inputStyle}
-                placeholder="Short name (e.g. Wanderers)"
+                aria-label="Opponent short name" placeholder="Short name (e.g. Wanderers)"
                 value={form.short_name}
                 onChange={e => setForm(p => ({ ...p, short_name: e.target.value }))}
               />
               <input
                 style={inputStyle}
-                placeholder="Aliases (comma-separated, e.g. Wands, WCC)"
+                aria-label="Opponent aliases, comma-separated" placeholder="Aliases (comma-separated, e.g. Wands, WCC)"
                 value={form.aliases}
                 onChange={e => setForm(p => ({ ...p, aliases: e.target.value }))}
               />

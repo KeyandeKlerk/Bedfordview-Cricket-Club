@@ -155,7 +155,7 @@ export default function AdminCompetitionsPage() {
               {editId === 'new' ? 'New Competition' : 'Edit Competition'}
             </h3>
             <div className="comp-form-grid">
-              <input style={inputStyle} placeholder="Competition name *" value={form.name} onChange={e => f('name', e.target.value)} />
+              <input style={inputStyle} aria-label="Competition name" placeholder="Competition name *" value={form.name} onChange={e => f('name', e.target.value)} />
               <select style={inputStyle} value={form.season_id} onChange={e => f('season_id', e.target.value)}>
                 <option value="">Select season *</option>
                 {seasons.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -173,7 +173,7 @@ export default function AdminCompetitionsPage() {
               <input
                 style={inputStyle}
                 type="number"
-                placeholder="Overs per innings"
+                aria-label="Overs per innings" placeholder="Overs per innings"
                 value={form.overs_per_innings}
                 onChange={e => f('overs_per_innings', e.target.value)}
                 min={1} max={100}

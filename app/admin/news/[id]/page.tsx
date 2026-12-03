@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useId } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClub, useClubStatus } from '@/components/layout/SessionProvider'
@@ -33,6 +33,7 @@ function toDatetimeLocalValue(d: Date): string {
 }
 
 export default function ArticleEditorPage() {
+  const uid = useId()
   const [confirmDialog, confirm] = useConfirm()
   const params = useParams()
   const router = useRouter()
@@ -273,8 +274,8 @@ export default function ArticleEditorPage() {
 
           {showScheduler && (
             <div className="field" style={{ maxWidth: 320 }}>
-              <label>Publish at</label>
-              <input
+              <label htmlFor={`${uid}-1`}>Publish at</label>
+              <input id={`${uid}-1`}
                 type="datetime-local"
                 value={scheduleAt}
                 min={toDatetimeLocalValue(new Date())}
@@ -297,8 +298,8 @@ export default function ArticleEditorPage() {
           )}
 
           <div className="field">
-            <label>Title</label>
-            <input
+            <label htmlFor={`${uid}-2`}>Title</label>
+            <input id={`${uid}-2`}
               value={title}
               onChange={e => handleTitleChange(e.target.value)}
               placeholder="Article title…"
@@ -307,16 +308,16 @@ export default function ArticleEditorPage() {
 
           <div className="two-col">
             <div className="field">
-              <label>Slug</label>
-              <input
+              <label htmlFor={`${uid}-3`}>Slug</label>
+              <input id={`${uid}-3`}
                 value={slug}
                 onChange={e => { setSlug(e.target.value); setSlugEdited(true) }}
                 placeholder="url-friendly-slug"
               />
             </div>
             <div className="field">
-              <label>Excerpt (optional)</label>
-              <input
+              <label htmlFor={`${uid}-4`}>Excerpt (optional)</label>
+              <input id={`${uid}-4`}
                 value={excerpt}
                 onChange={e => setExcerpt(e.target.value)}
                 placeholder="Short preview text…"
@@ -326,8 +327,8 @@ export default function ArticleEditorPage() {
 
           <div className="two-col" style={{ marginTop: 20 }}>
             <div className="field">
-              <label>Category</label>
-              <select value={category} onChange={e => setCategory(e.target.value)}>
+              <label htmlFor={`${uid}-5`}>Category</label>
+              <select id={`${uid}-5`} value={category} onChange={e => setCategory(e.target.value)}>
                 {ARTICLE_CATEGORIES.map(c => (
                   <option key={c.value} value={c.value}>{c.label}</option>
                 ))}
@@ -336,8 +337,8 @@ export default function ArticleEditorPage() {
           </div>
 
           <div className="field">
-            <label>Meta Description ({metaDescription.length}/155)</label>
-            <input
+            <label htmlFor={`${uid}-6`}>Meta Description ({metaDescription.length}/155)</label>
+            <input id={`${uid}-6`}
               value={metaDescription}
               onChange={e => setMetaDescription(e.target.value.slice(0, 155))}
               placeholder="Short summary for search engines & link previews…"
@@ -347,8 +348,8 @@ export default function ArticleEditorPage() {
 
           <div className="match-row">
             <div className="field">
-              <label>Linked Match (optional)</label>
-              <select value={matchId} onChange={e => setMatchId(e.target.value)}>
+              <label htmlFor={`${uid}-7`}>Linked Match (optional)</label>
+              <select id={`${uid}-7`} value={matchId} onChange={e => setMatchId(e.target.value)}>
                 <option value="">— No match linked —</option>
                 {matches.map(m => (
                   <option key={m.id} value={m.id}>
@@ -368,12 +369,12 @@ export default function ArticleEditorPage() {
           </div>
 
           <div className="field">
-            <label>Featured Image (optional)</label>
+            <label htmlFor={`${uid}-8`}>Featured Image (optional)</label>
             {featuredImageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={featuredImageUrl} alt={featuredImageAlt} style={{ maxWidth: 320, borderRadius: 8, marginBottom: 10, display: 'block' }} />
             )}
-            <input type="file" accept="image/*" onChange={onPickFeaturedImage} disabled={uploadingFeatured || readOnly} title={readOnly ? READ_ONLY_HINT : undefined} />
+            <input id={`${uid}-8`} type="file" accept="image/*" onChange={onPickFeaturedImage} disabled={uploadingFeatured || readOnly} title={readOnly ? READ_ONLY_HINT : undefined} />
             {uploadingFeatured && <div className="save-msg">Uploading…</div>}
             {featuredImageUrl && (
               <input

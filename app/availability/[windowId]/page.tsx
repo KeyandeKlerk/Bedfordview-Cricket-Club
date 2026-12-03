@@ -400,7 +400,7 @@ export default function AvailabilityPage() {
                 <>
                   <textarea
                     className="note-area"
-                    placeholder="e.g. Available from 12pm, or can make Saturday only…"
+                    aria-label="Availability note" placeholder="e.g. Available from 12pm, or can make Saturday only…"
                     value={note}
                     onChange={e => setNote(e.target.value)}
                   />

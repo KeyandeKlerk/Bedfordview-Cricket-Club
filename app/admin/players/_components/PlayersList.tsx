@@ -21,7 +21,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
             <input
               className="ap-search"
               type="search"
-              placeholder="Search by name…"
+              aria-label="Search players by name" placeholder="Search by name…"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />

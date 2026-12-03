@@ -2058,7 +2058,7 @@ function ScorerShellInner({
                 {endEarlyReason === 'Other' && (
                   <input
                     type="text"
-                    placeholder="Describe reason…"
+                    aria-label="Reason for ending early" placeholder="Describe reason…"
                     value={endEarlyOtherText}
                     onChange={e => setEndEarlyOtherText(e.target.value)}
                     autoFocus
