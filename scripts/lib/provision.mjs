@@ -58,6 +58,7 @@ export function validateManifest(m) {
   if (m.primaryColour !== undefined) req(/^#[0-9a-fA-F]{6}$/.test(m.primaryColour), 'primaryColour must be #rrggbb')
   if (m.operatorContactEmail !== undefined) req(EMAIL.test(m.operatorContactEmail), 'operatorContactEmail must be an email')
   if (m.demo !== undefined) req(typeof m.demo === 'boolean', 'demo must be true/false')
+  if (m.siteUrl !== undefined) req(typeof m.siteUrl === 'string' && /^https?:\/\/[^\s/]+$/.test(m.siteUrl), 'siteUrl: http(s)://host[:port], no path')
   const ent = m.entitlements
   req(ent && typeof ent.plan === 'string' && ent.plan.length > 0, 'entitlements.plan is required')
   if (ent?.features) {
@@ -91,7 +92,8 @@ export function smtpFor(m) {
 }
 
 export const projectName = (m) => `cc-${m.slug}`
-export const siteUrl = (m) => (m.domain ? `https://${m.domain}` : `https://${projectName(m)}.vercel.app`)
+// `siteUrl` overrides (a trial run locally against a hosted project uses http://localhost:3000).
+export const siteUrl = (m) => m.siteUrl ?? (m.domain ? `https://${m.domain}` : `https://${projectName(m)}.vercel.app`)
 export const envSuffix = (m) => m.slug.toUpperCase().replace(/-/g, '_')
 
 // ── Auth config (mirrors supabase/config.jsonc so hosted auth never drifts from local) ──
@@ -152,6 +154,13 @@ export function authConfigFor(m, { configPath = path.join(ROOT, 'supabase/config
       smtp_host: smtp.host, smtp_port: String(smtp.port), smtp_user: smtp.user, smtp_pass: pass,
       smtp_admin_email: smtp.adminEmail, smtp_sender_name: smtp.senderName,
     })
+    // Email templates from config.jsonc (auth.email.template.<kind>): subject + HTML from content_path. Hosted
+    // projects refuse custom templates on Supabase's default mailer (entitlement_required), so only with SMTP;
+    // without it admin invites use the default link, which /auth/confirm cannot complete (trial projects only).
+    for (const [kind, t] of Object.entries(auth.email.template ?? {})) {
+      if (t.subject) cfg[`mailer_subjects_${kind}`] = t.subject
+      if (t.content_path) cfg[`mailer_templates_${kind}_content`] = readFileSync(path.join(path.dirname(configPath), '..', t.content_path), 'utf8')
+    }
   }
   return cfg
 }
@@ -293,7 +302,8 @@ export function planSteps(m) {
       async apply(ctx) {
         const env = { SUPABASE_ACCESS_TOKEN: ctx.env.SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD: ctx.state.dbPassword }
         await ctx.run('supabase', ['link', '--project-ref', ctx.state.ref], { env })
-        await ctx.run('supabase', ['db', 'push', '--linked'], { env })
+        // --yes: the CLI refuses hosted changes from a non-interactive run without it; PROVISION_CONFIRM is the consent.
+        await ctx.run('supabase', ['db', 'push', '--remote', '--yes'], { env })
         return 'pushed'
       },
     },
@@ -398,11 +408,14 @@ export function dryRun(m, log = console.log) {
 /** Runs every step in order; stops at the first failure (re-running resumes, as each step is idempotent). */
 export async function apply(m, deps) {
   const ctx = { m, state: {}, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), log: console.log, ...deps }
-  for (const need of ['SUPABASE_ACCESS_TOKEN', 'VERCEL_TOKEN']) {
-    if (!ctx.env[need]) throw new Error(`env ${need} is required for --apply`)
-  }
   const steps = planSteps(m)
   if (deps.until && !steps.some((s) => s.id === deps.until)) throw new Error(`--until: unknown step ${deps.until}`)
+  // Only the tokens the steps that will run need (an --until before the Vercel steps needs no VERCEL_TOKEN).
+  const toRun = deps.until ? steps.slice(0, steps.findIndex((s) => s.id === deps.until) + 1) : steps
+  const needs = ['SUPABASE_ACCESS_TOKEN', ...(toRun.some((s) => s.id.startsWith('vercel.')) ? ['VERCEL_TOKEN'] : [])]
+  for (const need of needs) {
+    if (!ctx.env[need]) throw new Error(`env ${need} is required for --apply`)
+  }
   const results = []
   for (const step of steps) {
     ctx.log(`→ ${step.id}`)

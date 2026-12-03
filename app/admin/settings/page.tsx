@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { refreshClubBranding } from './actions'
 import EmailDelivery from '@/components/admin/EmailDelivery'
+import ImageUploadField from './_components/ImageUploadField'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
@@ -53,6 +54,7 @@ export default function ClubSettingsPage() {
   const [ent, setEnt]         = useState<Entitlements | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving]   = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError]     = useState<string | null>(null)
 
@@ -219,22 +221,16 @@ export default function ClubSettingsPage() {
               <div className="settings-section">
                 <div className="settings-section-title">Logo &amp; Favicon</div>
                 <div className="settings-grid">
-                  <div>
-                    <label className="field-label">Logo URL</label>
-                    <input className="settings-input" placeholder="https://example.com/logo.png" value={form.logo_url} onChange={e => set('logo_url', e.target.value)} />
-                    {form.logo_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={form.logo_url} alt="Logo preview" className="logo-preview" onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                    )}
-                  </div>
-                  <div>
-                    <label className="field-label">Favicon URL</label>
-                    <input className="settings-input" placeholder="https://example.com/favicon.ico" value={form.favicon_url} onChange={e => set('favicon_url', e.target.value)} />
-                    {form.favicon_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={form.favicon_url} alt="Favicon preview" className="logo-preview" style={{ width: 32, height: 32 }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                    )}
-                  </div>
+                  <ImageUploadField
+                    label="Logo" value={form.logo_url} onChange={v => set('logo_url', v)}
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml" hint="PNG, JPG, WebP or SVG, up to 2 MB. Save to apply."
+                    previewSize={80} disabled={readOnly} disabledTitle={READ_ONLY_HINT} onUploadingChange={setUploading}
+                  />
+                  <ImageUploadField
+                    label="Favicon" value={form.favicon_url} onChange={v => set('favicon_url', v)}
+                    accept="image/png,image/svg+xml" hint="Square PNG or SVG (e.g. 64×64). Save to apply."
+                    previewSize={32} disabled={readOnly} disabledTitle={READ_ONLY_HINT} onUploadingChange={setUploading}
+                  />
                 </div>
               </div>
 
@@ -394,7 +390,7 @@ export default function ClubSettingsPage() {
               )}
 
               <div className="save-row">
-                <button type="submit" className="btn btn-primary" disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
+                <button type="submit" className="btn btn-primary" disabled={saving || uploading || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
                   {saving ? 'Saving…' : 'Save Settings'}
                 </button>
                 {success && <span style={{ fontSize: 13, color: '#4ade80' }}>Saved.</span>}
