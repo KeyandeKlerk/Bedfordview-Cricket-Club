@@ -1,21 +1,10 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { anonSupabase as supabase } from '@/lib/supabase/server'
+import { createServerDb } from '@/lib/supabase/server'
+import { articleCoverUrl, getArticleBySlug } from '@/lib/db/content'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
 import ArticleView from '@/components/ArticleView'
-
-export const revalidate = 60
-
-async function getArticle(slug: string) {
-  const { data, error } = await supabase
-    .from('articles')
-    .select('*')
-    .eq('slug', slug)
-    .not('published_at', 'is', null)
-    .lte('published_at', new Date().toISOString())
-    .single()
-  if (error) return null
-  return data
-}
+import { resolveExcerpt } from '../page'
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-ZA', {
@@ -23,19 +12,29 @@ function formatDate(iso: string) {
   })
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params
+  const a = await getArticleBySlug(await createServerDb(), slug).catch(() => null)
+  if (!a || !a.published_at || new Date(a.published_at) > new Date()) return {}
+  return { title: a.title, description: a.meta_description?.trim() || resolveExcerpt(a.excerpt, a.content_html) }
+}
+
 export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const article = await getArticle(slug)
+  const db = await createServerDb()
+  const found = await getArticleBySlug(db, slug).catch(() => null)
+  // Drafts and future-dated articles are not public (RLS also hides them from non-admins).
+  const article = found && found.published_at && new Date(found.published_at) <= new Date() ? found : null
   if (!article) notFound()
 
   return (
     <ArticleView
       title={article.title}
       category={article.category}
-      dateLabel={formatDate(article.published_at)}
-      featuredImageUrl={article.featured_image_url}
-      featuredImageAlt={article.featured_image_alt}
-      bodyHtml={sanitizeArticleHtml(article.content)}
+      dateLabel={formatDate(article.published_at!)}
+      featuredImageUrl={articleCoverUrl(db, article.cover_image_path)}
+      featuredImageAlt={article.cover_image_alt?.trim() || article.title}
+      bodyHtml={sanitizeArticleHtml(article.content_html)}
       matchId={article.match_id}
     />
   )

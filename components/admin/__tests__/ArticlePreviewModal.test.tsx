@@ -9,6 +9,7 @@ vi.mock('next/link', () => ({
 }))
 
 vi.mock('next/image', () => ({
+  // eslint-disable-next-line @next/next/no-img-element -- test stub for next/image
   default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }))
 
@@ -25,7 +26,7 @@ describe('ArticlePreviewModal', () => {
   it('calls onClose when Escape is pressed', () => {
     const onClose = vi.fn()
     render(<ArticlePreviewModal {...baseProps} onClose={onClose} />)
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 

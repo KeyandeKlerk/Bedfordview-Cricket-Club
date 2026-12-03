@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState, useMemo } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { listFixtures, type MatchWithRefs } from '@/lib/db/cricket'
+import { useClub } from '@/components/layout/SessionProvider'
 
 type Category = 'all' | 'senior' | 'junior'
 
@@ -14,30 +16,40 @@ function formatTime(d: string) {
 }
 
 export default function FixturesContent({ initialCategory = 'all' }: { initialCategory?: Category }) {
-  const [allFixtures, setAllFixtures] = useState<any[]>([])
+  const [allFixtures, setAllFixtures] = useState<MatchWithRefs[]>([])
   const [category, setCategory] = useState<Category>(initialCategory)
   const [loading, setLoading] = useState(true)
+  const club = useClub()
 
   useEffect(() => {
-    supabase
-      .from('matches')
-      .select('*, opponent:opponents(canonical_name), ground:grounds(name), competition:competitions(name, overs_per_innings, match_format, category)')
-      .eq('status', 'upcoming')
-      .order('match_date', { ascending: true })
-      .then(({ data }) => {
-        setAllFixtures(data ?? [])
-        setLoading(false)
-      })
+    let cancelled = false
+    ;(async () => {
+      try {
+        const db = createBrowserDb()
+        const all: MatchWithRefs[] = []
+        for (let page = 0; page < 20; page++) {
+          const rows = await listFixtures(db, { page })
+          all.push(...rows)
+          if (rows.length < 100) break
+        }
+        if (!cancelled) setAllFixtures(all)
+      } catch {
+        if (!cancelled) setAllFixtures([])
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
   }, [])
 
   const fixtures = useMemo(() =>
-    category === 'all' ? allFixtures : allFixtures.filter((m: any) => m.competition?.category === category),
+    category === 'all' ? allFixtures : allFixtures.filter((m: MatchWithRefs) => m.competition?.category === category),
     [allFixtures, category]
   )
 
   const grouped = useMemo(() => {
-    const g: Record<string, any[]> = {}
-    fixtures.forEach((m: any) => {
+    const g: Record<string, MatchWithRefs[]> = {}
+    fixtures.forEach((m: MatchWithRefs) => {
       const month = new Date(m.match_date).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })
       if (!g[month]) g[month] = []
       g[month].push(m)
@@ -157,7 +169,7 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
           <div className="container">
             <div className="section-label">Schedule</div>
             <h1>Fixtures</h1>
-            <p style={{ marginTop: 12, fontSize: 15 }}>Upcoming matches for Bedfordview Cricket Club.</p>
+            <p style={{ marginTop: 12, fontSize: 15 }}>Upcoming matches for {club.name}.</p>
           </div>
         </div>
 
@@ -186,7 +198,7 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
             Object.entries(grouped).map(([month, ms]) => (
               <div key={month} className="month-group">
                 <div className="month-label">{month}</div>
-                {ms.map((m: any) => {
+                {ms.map((m: MatchWithRefs) => {
                   const isJunior = m.competition?.category === 'junior'
                   return (
                     <div key={m.id} className="fixture-card">
@@ -194,7 +206,7 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
                       <div className="fixture-body">
                         <div className="fixture-left">
                           <div className="fixture-teams">
-                            BCC
+                            {club.shortName}
                             <span className="fixture-vs">vs</span>
                             {m.opponent?.canonical_name ?? 'TBC'}
                           </div>
@@ -206,8 +218,8 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
                           </div>
                         </div>
                         <div className="fixture-right">
-                          <span className={`format-badge ${m.competition?.match_format === 't20' ? 'format-t20' : 'format-od'}`}>
-                            {m.competition?.match_format === 't20' ? 'T20' : `${m.competition?.overs_per_innings ?? '?'} ov`}
+                          <span className={`format-badge ${m.match_format === 't20' ? 'format-t20' : 'format-od'}`}>
+                            {m.match_format === 't20' ? 'T20' : `${m.overs_per_innings ?? '?'} ov`}
                           </span>
                           {category === 'all' && (
                             <span className={`team-pill team-pill-${isJunior ? 'junior' : 'senior'}`}>

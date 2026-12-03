@@ -1,13 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { uploadImage } from '@/lib/db/content'
+import { toDbError } from '@/lib/db/errors'
+import { READ_ONLY_HINT } from '@/lib/club-status'
 import { resizeImageFile } from '@/lib/images/resize'
-import { uploadNewsImage } from '@/lib/supabase/storage'
 
 const AlignableImage = Image.extend({
   addAttributes() {
@@ -28,25 +30,38 @@ const AlignableImage = Image.extend({
 type ArticleEditorProps = {
   value: string
   onChange: (html: string) => void
-  userId: string
+  /** Club is read-only: image uploads (button, drop, paste) are disabled. */
+  readOnly?: boolean
 }
 
-async function insertImageFile(editor: Editor, file: File, userId: string) {
-  if (!file.type.startsWith('image/')) return
+/** Resizes, uploads and inserts an image; returns an error message instead of throwing. */
+async function insertImageFile(editor: Editor, file: File): Promise<string | null> {
+  if (!file.type.startsWith('image/')) return null
   let blob: Blob
   try {
     blob = await resizeImageFile(file)
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : 'Image processing failed.')
-    return
+    return err instanceof Error ? err.message : 'Image processing failed.'
   }
-  const { url, error } = await uploadNewsImage(supabase, blob, userId, 'jpg')
-  if (error || !url) { window.alert(`Image upload failed: ${error ?? 'unknown error'}`); return }
+  let url: string
+  try {
+    url = await uploadImage(createBrowserDb(), 'news-images', blob)
+  } catch (err) {
+    return `Image upload failed: ${toDbError(err).message}`
+  }
   editor.chain().focus().setImage({ src: url, alt: file.name.replace(/\.[^.]+$/, '') }).run()
+  return null
 }
 
-export default function ArticleEditor({ value, onChange, userId }: ArticleEditorProps) {
+export default function ArticleEditor({ value, onChange, readOnly = false }: ArticleEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const addImage = useCallback((ed: Editor, file: File) => {
+    setImageError(null)
+    void insertImageFile(ed, file).then(setImageError)
+  }, [])
+  const readOnlyRef = useRef(readOnly)
+  useEffect(() => { readOnlyRef.current = readOnly }, [readOnly])
 
   // editorProps callbacks are created once by Tiptap, before `editor` exists —
   // a ref lets them reach the current editor instance without stale closures.
@@ -60,13 +75,15 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
     ],
     content: value,
     immediatelyRender: false,
+    editable: !readOnly,
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
     editorProps: {
       handleDrop: (_view, event) => {
         const file = event.dataTransfer?.files?.[0]
         if (!file || !file.type.startsWith('image/')) return false
         event.preventDefault()
-        insertImageFile(editorRef.current!, file, userId)
+        if (readOnlyRef.current) return true
+        addImage(editorRef.current!, file)
         return true
       },
       handlePaste: (_view, event) => {
@@ -74,13 +91,17 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
           .find(item => item.type.startsWith('image/'))
           ?.getAsFile()
         if (!file) return false
-        insertImageFile(editorRef.current!, file, userId)
+        if (readOnlyRef.current) return true
+        addImage(editorRef.current!, file)
         return true
       },
     },
   })
 
-  editorRef.current = editor
+  useEffect(() => { editorRef.current = editor }, [editor])
+
+  // Lock the text itself (not just the toolbar) while the club is read-only.
+  useEffect(() => { if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly) }, [editor, readOnly])
 
   useEffect(() => {
     if (!editor) return
@@ -92,8 +113,8 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
   const onPickImage = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (file && editor) insertImageFile(editor, file, userId)
-  }, [editor, userId])
+    if (file && editor && !readOnly) addImage(editor, file)
+  }, [editor, readOnly, addImage])
 
   if (!editor) return null
 
@@ -136,7 +157,7 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
         .tiptap-content img.align-center { margin: 12px auto; }
         .tiptap-content img.align-full { width: 100%; margin: 12px 0; }
       `}</style>
-      <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPickImage} />
+      <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPickImage} disabled={readOnly} />
       <div className="tiptap-toolbar">
         <button type="button" className={`tiptap-btn ${editor.isActive('bold') ? 'is-active' : ''}`} onClick={() => editor.chain().focus().toggleBold().run()}>Bold</button>
         <button type="button" className={`tiptap-btn ${editor.isActive('italic') ? 'is-active' : ''}`} onClick={() => editor.chain().focus().toggleItalic().run()}>Italic</button>
@@ -146,7 +167,7 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
         <button type="button" className={`tiptap-btn ${editor.isActive('orderedList') ? 'is-active' : ''}`} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1. List</button>
         <button type="button" className={`tiptap-btn ${editor.isActive('blockquote') ? 'is-active' : ''}`} onClick={() => editor.chain().focus().toggleBlockquote().run()}>Quote</button>
         <button type="button" className={`tiptap-btn ${editor.isActive('link') ? 'is-active' : ''}`} onClick={setLink}>Link</button>
-        <button type="button" className="tiptap-btn" onClick={() => fileInputRef.current?.click()}>🖼 Image</button>
+        <button type="button" className="tiptap-btn" onClick={() => fileInputRef.current?.click()} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>🖼 Image</button>
         {editor.isActive('image') && (
           <>
             <button type="button" className="tiptap-btn" onClick={() => editor.chain().focus().updateAttributes('image', { align: 'left' }).run()}>⯇ Left</button>
@@ -158,6 +179,7 @@ export default function ArticleEditor({ value, onChange, userId }: ArticleEditor
         <button type="button" className="tiptap-btn" onClick={() => editor.chain().focus().undo().run()}>Undo</button>
         <button type="button" className="tiptap-btn" onClick={() => editor.chain().focus().redo().run()}>Redo</button>
       </div>
+      {imageError && <p role="alert" style={{ color: '#fca5a5', fontSize: 13, margin: '6px 0' }}>{imageError}</p>}
       <EditorContent editor={editor} className="tiptap-content" />
     </>
   )

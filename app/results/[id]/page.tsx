@@ -1,44 +1,14 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { anonSupabase as supabase } from '@/lib/supabase/server'
-import { computeInningsState, oversDisplay, deriveResultText } from '@/lib/cricket/engine'
+import { createServerDb } from '@/lib/supabase/server'
+import { getAllMatchBalls, getMatch, getScorecard as loadScorecard, type BallPublic } from '@/lib/db/cricket'
+import { getClubSettings } from '@/lib/db/club'
+import { getMatchReportArticle } from '@/lib/db/content'
+import { getSession } from '@/lib/db/session'
+import { sanitizeArticleHtml } from '@/lib/content/sanitize'
+import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
 import type { BallEvent } from '@/lib/cricket/types'
 import ShareButton from '@/components/ShareButton'
-import { getClubConfig } from '@/lib/club-config'
-
-export const revalidate = 30
-
-/** Returns cricket-standard dismissal string, e.g. "c Smith b Jones", "b Jones", "run out (Smith/Jones)" */
-function formatHowOut(
-  dismissalType: string | null,
-  bowlerName: string | null,
-  fielderName: string | null,
-  fielder2Name?: string | null,
-): string {
-  if (!dismissalType) return 'not out'
-  const b = bowlerName ? shortName(bowlerName) : null
-  const f = fielderName ? shortName(fielderName) : null
-  const f2 = fielder2Name ? shortName(fielder2Name) : null
-  switch (dismissalType) {
-    case 'bowled':     return b ? `b ${b}` : 'bowled'
-    case 'lbw':        return b ? `lbw b ${b}` : 'lbw'
-    case 'caught':
-      if (f && b && f === b) return `c & b ${b}`
-      if (f && b)            return `c ${f} b ${b}`
-      if (b)                 return `c & b ${b}`
-      return 'caught'
-    case 'stumped':    return f && b ? `st †${f} b ${b}` : b ? `st b ${b}` : 'stumped'
-    case 'run_out': {
-      const fielders = [f, f2].filter(Boolean).join('/')
-      return fielders ? `run out (${fielders})` : 'run out'
-    }
-    case 'hit_wicket': return b ? `hit wkt b ${b}` : 'hit wicket'
-    case 'obstructing_the_field': return 'obstructing the field'
-    case 'timed_out':  return 'timed out'
-    case 'handled_the_ball': return 'handled the ball'
-    default:           return dismissalType.replace(/_/g, ' ')
-  }
-}
 
 /** "Andrew Griesel" → "A Griesel" */
 function shortName(full: string): string {
@@ -47,14 +17,6 @@ function shortName(full: string): string {
   return `${parts[0][0]} ${parts.slice(1).join(' ')}`
 }
 
-function sr(runs: number, balls: number) {
-  if (!balls) return '—'
-  return ((runs / balls) * 100).toFixed(0)
-}
-function econ(runs: number, legalBalls: number) {
-  if (!legalBalls) return '—'
-  return ((runs / legalBalls) * 6).toFixed(1)
-}
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
@@ -62,69 +24,31 @@ function formatDate(d: string) {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 import { computePartnerships, type Partnership } from '@/lib/cricket/partnerships'
-export type { Partnership }
-export { computePartnerships }
+import { detectHatTricks } from '@/lib/cricket/milestones'
 
-// Returns set of match_player_ids who took a hat-trick in this innings
-function detectHatTricks(balls: BallEvent[]): Set<string> {
-  const bowlerWicketBalls = balls.filter(b =>
-    b.dismissal_type &&
-    !['run_out', 'retired_hurt', 'retired_out', 'timed_out', 'handled_ball', 'obstructing_field'].includes(b.dismissal_type)
-  )
-  const ht = new Set<string>()
-  for (let i = 0; i + 2 < bowlerWicketBalls.length; i++) {
-    const [a, b, c] = [bowlerWicketBalls[i], bowlerWicketBalls[i + 1], bowlerWicketBalls[i + 2]]
-    if (a.bowler_id === b.bowler_id && b.bowler_id === c.bowler_id) {
-      ht.add(a.bowler_id)
-    }
-  }
-  return ht
-}
-
-async function getScorecard(matchId: string) {
-  const [matchRes, inningsRes, playersRes, registeredRes] = await Promise.all([
-    supabase.from('matches').select('*, opponent:opponents(canonical_name), ground:grounds(name), competition:competitions(name,match_format,overs_per_innings)').eq('id', matchId).single(),
-    supabase.from('innings').select('*').eq('match_id', matchId).order('innings_number'),
-    supabase.from('match_players').select('*').eq('match_id', matchId),
-    supabase.from('players').select('id, first_name, last_name'),
+async function getResultData(matchId: string, ourName: string) {
+  const db = await createServerDb()
+  const [match, card, article] = await Promise.all([
+    getMatch(db, matchId),
+    loadScorecard(db, matchId),
+    getMatchReportArticle(db, matchId),
   ])
 
-  if (matchRes.error) throw new Error('Match not found')
-
-  const match = matchRes.data
-  const allInnings = inningsRes.data ?? []
-  const allPlayers = playersRes.data ?? []
-
-  // Build a lookup for registered (BCC) players: players.id → display name
-  const registeredNames = new Map(
-    (registeredRes.data ?? []).map((p: any) => [
-      p.id,
-      `${p.first_name} ${p.last_name}`.trim(),
-    ])
-  )
-
-  // Resolve name: opposition players have opposition_name set directly;
-  // BCC players link via player_id to the players table.
-  const playerNameMap = new Map(
-    allPlayers.map((p: any) => [
-      p.id,
-      p.opposition_name ?? registeredNames.get(p.player_id) ?? 'Unknown',
-    ])
-  )
+  // match_players.id → public display name (opposition names / registered names via public_match_players)
+  const playerNameMap = new Map<string, string>(card.players.map(p => [p.id as string, (p.display_name ?? 'Unknown') as string]))
 
   const inningsWithState = []
-  for (const inn of allInnings) {
-    const { data: balls } = await supabase
-      .from('ball_events')
-      .select('*')
-      .eq('innings_id', inn.id)
-      .order('sequence_number')
-
-    const typedBalls = (balls ?? []) as BallEvent[]
+  for (const inn of card.innings) {
+    const balls = await getAllMatchBalls(db, matchId, inn.id)
+    const typedBalls = balls as unknown as BallEvent[]
     const state = computeInningsState(typedBalls, playerNameMap)
     const partnerships = computePartnerships(typedBalls, playerNameMap)
     const hatTrickBowlers = detectHatTricks(typedBalls)
-    inningsWithState.push({ inn, state, partnerships, hatTrickBowlers })
+    inningsWithState.push({
+      inn, state, partnerships, hatTrickBowlers,
+      batting: card.batting.filter(b => b.innings_id === inn.id),
+      bowling: card.bowling.filter(b => b.innings_id === inn.id),
+    })
   }
 
   // Derive result text from innings data if not already stored (covers historical matches)
@@ -133,34 +57,23 @@ async function getScorecard(matchId: string) {
     const s1 = inningsWithState[0].state
     const s2 = inningsWithState[1].state
     const inn2Side = inningsWithState[1].inn.batting_side
-    resultText = deriveResultText(
-      s1.totalRuns,
-      s2.totalRuns,
-      s2.wickets,
-      inn2Side === match.our_team_side,
-    )
+    resultText = deriveResultText(s1.totalRuns, s2.totalRuns, s2.wickets, inn2Side === match.our_team_side, ourName)
   }
 
-  // Linked match report article (published)
-  const { data: article } = await supabase
-    .from('articles')
-    .select('id, title, slug, content, published_at')
-    .eq('match_id', matchId)
-    .not('published_at', 'is', null)
-    .maybeSingle()
-
-  return { match: { ...match, result_text: resultText }, inningsWithState, playerNameMap, article: article ?? null }
+  return { match: { ...match, result_text: resultText }, inningsWithState, playerNameMap, article }
 }
 
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [config, scorecard] = await Promise.allSettled([getClubConfig(), getScorecard(id)])
-  if (scorecard.status === 'rejected') notFound()
-  const clubShortName = config.status === 'fulfilled' ? config.value.club_short_name : 'BCC'
-  let data: any
-  data = scorecard.value
+  const db = await createServerDb()
+  const settingsP = getClubSettings(db)
+  const ourName = settingsP.then(st => st.short_name, () => 'Our team')
+  const [settings, session, result] = await Promise.allSettled([settingsP, getSession(db), ourName.then(n => getResultData(id, n))])
+  if (result.status === 'rejected') notFound()
+  const clubShortName = settings.status === 'fulfilled' ? settings.value.short_name : 'CC'
+  const canEdit = session.status === 'fulfilled' && session.value.capabilities.includes('admin')
 
-  const { match, inningsWithState, playerNameMap, article } = data
+  const { match, inningsWithState, playerNameMap, article } = result.value
 
   return (
     <>
@@ -522,7 +435,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="container">
-          {match.status === 'in_progress' && (
+          {(match.status === 'in_progress' || match.status === 'innings_break') && (
             <div style={{ textAlign: 'center', marginBottom: 24 }}>
               <Link href={`/matches/${match.id}`} className="btn btn-outline">
                 <span className="live-dot" /> Watch Live
@@ -536,7 +449,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
             </div>
           ) : (
             <div className="innings-blocks">
-              {inningsWithState.map(({ inn, state, partnerships, hatTrickBowlers }: any) => (
+              {inningsWithState.map(({ inn, state, partnerships, hatTrickBowlers, batting, bowling }) => (
                 <div key={inn.id} className="innings-block">
                   <details className="innings-details" open>
                   <summary>
@@ -568,34 +481,23 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                         <tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>
                       </thead>
                       <tbody>
-                        {Object.values(state.batterStats).map((b: any) => {
-                          const bowlerName = b.dismissalBowlerId ? (playerNameMap.get(b.dismissalBowlerId) ?? null) : null
-                          const fielderName = b.dismissalFielderSubName
-                            ?? (b.dismissalFielderId ? (playerNameMap.get(b.dismissalFielderId) ?? null) : null)
-                          const fielder2Name = b.dismissalFielder2SubName
-                            ?? (b.dismissalFielder2Id ? (playerNameMap.get(b.dismissalFielder2Id) ?? null) : null)
-                          return (
-                          <tr key={b.matchPlayerId}>
+                        {batting.map((b) => (
+                          <tr key={b.match_player_id}>
                             <td>
-                              <div className="player-name">{b.name}</div>
-                              <div className="how-out">
-                                {b.isOut
-                                  ? formatHowOut(b.dismissalType, bowlerName, fielderName, fielder2Name)
-                                  : 'not out'}
-                              </div>
+                              <div className="player-name">{b.player_name}</div>
+                              <div className="how-out">{b.dismissal_text ?? (b.not_out ? 'not out' : '')}</div>
                             </td>
                             <td>
                               <span className="big-num">{b.runs}</span>
-                              {b.runs >= 100 && <span className="milestone milestone-100">100</span>}
-                              {b.runs >= 50 && b.runs < 100 && <span className="milestone milestone-50">50</span>}
+                              {(b.runs ?? 0) >= 100 && <span className="milestone milestone-100">100</span>}
+                              {(b.runs ?? 0) >= 50 && (b.runs ?? 0) < 100 && <span className="milestone milestone-50">50</span>}
                             </td>
-                            <td>{b.balls}</td>
+                            <td>{b.balls_faced}</td>
                             <td>{b.fours}</td>
                             <td>{b.sixes}</td>
-                            <td>{b.balls > 0 ? ((b.runs / b.balls) * 100).toFixed(0) : '—'}</td>
+                            <td>{(b.balls_faced ?? 0) > 0 ? (((b.runs ?? 0) / (b.balls_faced ?? 1)) * 100).toFixed(0) : '—'}</td>
                           </tr>
-                          )
-                        })}
+                        ))}
                       </tbody>
                     </table></div>
                     <div className="extras-row">
@@ -609,7 +511,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                     {state.fallOfWickets.length > 0 && (
                       <div className="fow-row">
                         <div className="fow-label">Fall of Wickets</div>
-                        {state.fallOfWickets.map((f: any) => (
+                        {state.fallOfWickets.map((f) => (
                           <span key={f.wicketNumber} style={{ marginRight: 12 }}>
                             {f.wicketNumber}/{f.runs} ({playerNameMap.get(f.matchPlayerId) ?? '?'}, {f.over} ov)
                           </span>
@@ -642,21 +544,21 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                         <tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Wd</th><th>NB</th><th>Econ</th></tr>
                       </thead>
                       <tbody>
-                        {Object.values(state.bowlerStats).map((b: any) => (
-                          <tr key={b.matchPlayerId}>
+                        {bowling.map((b) => (
+                          <tr key={b.match_player_id}>
                             <td>
-                              <div className="player-name">{b.name}</div>
-                              {hatTrickBowlers.has(b.matchPlayerId) && <span className="milestone milestone-ht">HT</span>}
+                              <div className="player-name">{b.player_name}</div>
+                              {b.match_player_id && hatTrickBowlers.has(b.match_player_id) && <span className="milestone milestone-ht">HT</span>}
                             </td>
-                            <td>{b.overs}</td>
-                            <td>{b.runs}</td>
+                            <td>{Math.floor((b.legal_balls ?? 0) / 6)}.{(b.legal_balls ?? 0) % 6}</td>
+                            <td>{b.runs_conceded}</td>
                             <td>
                               <span className="big-num wickets-num">{b.wickets}</span>
-                              {b.wickets >= 5 && <span className="milestone milestone-5w">5W</span>}
+                              {(b.wickets ?? 0) >= 5 && <span className="milestone milestone-5w">5W</span>}
                             </td>
                             <td>{b.wides}</td>
-                            <td>{b.noBalls}</td>
-                            <td>{b.economy || '—'}</td>
+                            <td>{b.no_balls}</td>
+                            <td>{b.economy ?? '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -676,40 +578,20 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                   <div className="match-report-label">Match Report</div>
                   <div className="match-report-title">{article.title}</div>
                 </div>
-                <Link href={`/admin/news/${article.id}`} className="match-report-edit-link">
-                  Edit →
-                </Link>
+                {canEdit && (
+                  <Link href={`/admin/news/${article.id}`} className="match-report-edit-link">
+                    Edit →
+                  </Link>
+                )}
               </div>
               <div
                 className="match-report-body"
-                dangerouslySetInnerHTML={{ __html: renderArticle(article.content) }}
+                dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(article.content_html) }}
               />
             </div>
           )}
         </div>
       </div>
     </>
-  )
-}
-
-function sanitizeHtml(html: string): string {
-  return html
-    .replace(/\s*on\w+\s*=\s*["'][^"']*["']/gi, '') // remove event handlers
-    .replace(/javascript\s*:/gi, '')                  // remove javascript: URLs
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '') // remove script tags
-}
-
-/** Minimal markdown → HTML: paragraphs only (no headings needed for auto reports) */
-function renderArticle(md: string): string {
-  return sanitizeHtml(
-    md
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em>$1</em>')
-      .split(/\n{2,}/)
-      .map(p => p.trim())
-      .filter(Boolean)
-      .map(p => `<p>${p.replace(/\n/g, '<br />')}</p>`)
-      .join('')
   )
 }

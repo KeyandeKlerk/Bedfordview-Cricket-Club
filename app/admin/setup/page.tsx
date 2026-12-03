@@ -1,27 +1,14 @@
 // app/admin/setup/page.tsx
 import Link from 'next/link'
-import { serverSupabase } from '@/lib/supabase/server'
-import { getClubConfig } from '@/lib/club-config'
+import { createServerDb } from '@/lib/supabase/server'
+import { getSetupCheckData } from '@/lib/db/setup'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SetupPage() {
-  const [config, playerRes, seasonRes, matchRes, windowRes] = await Promise.all([
-    getClubConfig(),
-    serverSupabase.from('players').select('*', { count: 'exact', head: true }).eq('is_active', true),
-    serverSupabase.from('seasons').select('*', { count: 'exact', head: true }),
-    serverSupabase.from('matches').select('*', { count: 'exact', head: true }),
-    serverSupabase.from('availability_windows').select('*', { count: 'exact', head: true }),
-  ])
-
-  const steps = getSetupSteps({
-    clubName: config.club_name,
-    playerCount: playerRes.count ?? 0,
-    seasonCount: seasonRes.count ?? 0,
-    matchCount: matchRes.count ?? 0,
-    windowCount: windowRes.count ?? 0,
-  })
+  const db = await createServerDb()
+  const steps = getSetupSteps(await getSetupCheckData(db, { admin: true }), { admin: true, coach: true })
   const done = steps.filter(s => s.done).length
   const allDone = isOnboarded(steps)
 

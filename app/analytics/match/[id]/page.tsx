@@ -1,10 +1,12 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { anonSupabase as supabase } from '@/lib/supabase/server'
+import { createServerDb } from '@/lib/supabase/server'
+import { getAllMatchBalls, getMatch, getScorecard } from '@/lib/db/cricket'
+import { getClubSettings } from '@/lib/db/club'
 import { computeInningsState } from '@/lib/cricket/engine'
 import { computePartnerships } from '@/lib/cricket/partnerships'
 import { labelDismissal, overs } from '@/lib/stats/formatters'
-import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
+import type { BallEvent } from '@/lib/cricket/types'
 import MatchRunRateChart from '@/components/analytics/charts/MatchRunRateChart'
 import FallOfWicketsTimeline from '@/components/analytics/charts/FallOfWicketsTimeline'
 import WagonWheel from '@/components/analytics/charts/WagonWheel'
@@ -14,44 +16,29 @@ import QualityScorePanel from '@/components/analytics/charts/QualityScorePanel'
 import InningsTabSwitcher from './InningsTabSwitcher'
 import PressureIndicatorPanel from './PressureIndicatorPanel'
 
-export const revalidate = 30
-
 export default async function MatchAnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: matchId } = await params
+  const db = await createServerDb()
 
-  const [matchRes, inningsRes, mpRes, ballsRes] = await Promise.all([
-    supabase
-      .from('matches')
-      .select('id, match_date, result_text, overs_per_innings, our_team_side, opponent:opponents(canonical_name), competition:competitions(name,category), ground:grounds(name)')
-      .eq('id', matchId)
-      .single(),
-    supabase.from('innings').select('*').eq('match_id', matchId).order('innings_number'),
-    supabase
-      .from('match_players')
-      .select('id, player_id, opposition_name, side, players(first_name, last_name)')
-      .eq('match_id', matchId),
-    supabase
-      .from('ball_events')
-      .select('id, innings_id, over_number, ball_in_over, sequence_number, batter_id, non_striker_id, bowler_id, runs_off_bat, extras_type, extras_runs, is_boundary_four, is_boundary_six, dismissal_type, dismissed_player_id, created_at, wagon_x, wagon_y, pitch_length, pitch_line, shot_type, bowling_type, execution_quality, decision_quality')
-      .eq('match_id', matchId)
-      .order('sequence_number'),
+  const [matchRes, cardRes, ballsRes, settingsRes] = await Promise.allSettled([
+    getMatch(db, matchId),
+    getScorecard(db, matchId),
+    getAllMatchBalls(db, matchId), // this match's balls only, paged
+    getClubSettings(db),
   ])
 
-  if (!matchRes.data) notFound()
+  if (matchRes.status === 'rejected') notFound()
 
-  const match = matchRes.data
-  const allInnings: any[] = inningsRes.data ?? []
-  const matchPlayers: any[] = mpRes.data ?? []
-  const allBalls: BallEvent[] = (ballsRes.data ?? []) as BallEvent[]
+  const match = matchRes.value
+  const allInnings = cardRes.status === 'fulfilled' ? cardRes.value.innings : []
+  const matchPlayers = cardRes.status === 'fulfilled' ? cardRes.value.players : []
+  const allBalls = (ballsRes.status === 'fulfilled' ? ballsRes.value : []) as unknown as BallEvent[]
+  const clubShort = settingsRes.status === 'fulfilled' ? settingsRes.value.short_name : 'CC'
+  const oversPerInnings = match.overs_per_innings ?? 20
 
-  // Build player name map (match_players.id → name)
+  // Build player name map (match_players.id → public display name)
   const playerNameMap = new Map<string, string>()
-  for (const mp of matchPlayers) {
-    const name = mp.players
-      ? `${mp.players.first_name} ${mp.players.last_name}`
-      : (mp.opposition_name ?? 'Unknown')
-    playerNameMap.set(mp.id, name)
-  }
+  for (const mp of matchPlayers) playerNameMap.set(mp.id as string, (mp.display_name ?? 'Unknown') as string)
 
   // Per-innings computed data
   const inningsData = allInnings.map(inn => {
@@ -101,14 +88,14 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
     }
 
     const battingSide = inn.batting_side === match.our_team_side
-      ? ((match.competition as any)?.category === 'junior' ? 'Junior XI' : 'BCC')
-      : ((match.opponent as any)?.canonical_name ?? 'Opponents')
+      ? (match.competition?.category === 'junior' ? 'Junior XI' : clubShort)
+      : (match.opponent?.canonical_name ?? 'Opponents')
 
     return { inn, state, partnerships, overData, phases, fow, balls, battingSide }
   })
 
-  const opponent = (match.opponent as any)?.canonical_name ?? 'Opponents'
-  const competition = (match.competition as any)?.name ?? ''
+  const opponent = match.opponent?.canonical_name ?? 'Opponents'
+  const competition = match.competition?.name ?? ''
   const matchDate = match.match_date
     ? new Date(match.match_date).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
     : ''
@@ -145,9 +132,9 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
               <Link href="/analytics" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Analytics</Link>
               {' '}/ Match
             </div>
-            <h1>BCC vs {opponent}</h1>
+            <h1>{clubShort} vs {opponent}</h1>
             <div style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
-              {matchDate}{competition ? ` · ${competition}` : ''}{(match.ground as any)?.name ? ` · ${(match.ground as any).name}` : ''}
+              {matchDate}{competition ? ` · ${competition}` : ''}{match.ground?.name ? ` · ${match.ground.name}` : ''}
             </div>
             {match.result_text && (
               <div style={{ marginTop: 8, fontSize: 14, color: 'var(--highlight)', fontWeight: 600 }}>
@@ -249,7 +236,7 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
                     <PressureIndicatorPanel
                       balls={balls}
                       target={inn.target}
-                      overs_per_innings={match.overs_per_innings}
+                      overs_per_innings={oversPerInnings}
                     />
                   </div>
                 )}

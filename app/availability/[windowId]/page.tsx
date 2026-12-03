@@ -1,23 +1,17 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import {
+  getMyAvailability, getWindow, listWindowMatches, submitAvailability,
+  type AvailabilityWindow, type WindowMatch,
+} from '@/lib/db/availability'
+import { listMyDependants } from '@/lib/db/people'
+import { toDbError } from '@/lib/db/errors'
 
-interface Window {
-  id: string
-  title: string
-  window_start: string
-  window_end: string
-  deadline: string
-  season_id: string
-}
-
-interface Match {
-  id: string
-  match_date: string
-  competition: { name: string; category: string } | null
-  opponent: { canonical_name: string } | null
-}
+type Window = AvailabilityWindow
 
 interface ExistingResponse {
   status: 'available' | 'unavailable' | 'tentative'
@@ -49,10 +43,12 @@ function deadlineCountdown(deadline: string) {
 export default function AvailabilityPage() {
   const { windowId } = useParams<{ windowId: string }>()
   const router = useRouter()
+  const session = useSession()
+  const club = useClub()
+  const { readOnly } = useClubStatus()
 
   const [window, setWindow] = useState<Window | null>(null)
-  const [matches, setMatches] = useState<Match[]>([])
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+  const [matches, setMatches] = useState<WindowMatch[]>([])
   const [actablePlayers, setActablePlayers] = useState<ActablePlayer[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
   const [responsesByPlayer, setResponsesByPlayer] = useState<Record<string, ExistingResponse>>({})
@@ -64,55 +60,40 @@ export default function AvailabilityPage() {
   const [countdown, setCountdown] = useState({ label: '', urgent: false, expired: false })
 
   useEffect(() => {
+    if (!session.userId) { router.push('/login'); return }
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-      setCurrentUserId(user.id)
+      try {
+        const db = createBrowserDb()
+        const [win, winMatches, deps] = await Promise.all([
+          getWindow(db, windowId),
+          listWindowMatches(db, windowId),
+          listMyDependants(db),
+        ])
+        if (!win) { router.push('/dashboard'); return }
+        setWindow(win)
+        setCountdown(deadlineCountdown(win.deadline))
+        setMatches(winMatches)
 
-      const [windowRes, matchesRes, selfPlayerRes, guardianLinksRes] = await Promise.all([
-        supabase.from('availability_windows').select('*').eq('id', windowId).single(),
-        supabase
-          .from('matches')
-          .select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
-          .eq('availability_window_id', windowId)
-          .order('match_date'),
-        supabase.from('players').select('id, first_name, last_name').eq('user_id', user.id).maybeSingle(),
-        supabase
-          .from('player_guardians')
-          .select('player:players(id, first_name, last_name, user_id)')
-          .eq('guardian_user_id', user.id),
-      ])
+        const players: ActablePlayer[] = []
+        if (session.playerId) players.push({ id: session.playerId, name: 'You' })
+        for (const p of deps.filter(d => d.user_id == null)) players.push({ id: p.id, name: `${p.first_name} ${p.last_name}` })
 
-      if (!windowRes.data) { router.push('/dashboard'); return }
-      setWindow(windowRes.data)
-      setCountdown(deadlineCountdown(windowRes.data.deadline))
-      if (matchesRes.data) setMatches(matchesRes.data as unknown as Match[])
+        setActablePlayers(players)
+        if (players.length === 0) { setLoading(false); return }
+        setSelectedPlayerId(players[0].id)
 
-      const players: ActablePlayer[] = []
-      if (selfPlayerRes.data) players.push({ id: selfPlayerRes.data.id, name: 'You' })
-      const dependents = ((guardianLinksRes.data ?? []) as unknown as { player: { id: string; first_name: string; last_name: string; user_id: string | null } | null }[])
-        .map(row => row.player)
-        .filter((p): p is { id: string; first_name: string; last_name: string; user_id: string | null } => !!p && p.user_id == null)
-      for (const p of dependents) players.push({ id: p.id, name: `${p.first_name} ${p.last_name}` })
-
-      setActablePlayers(players)
-      if (players.length === 0) { setLoading(false); return }
-      setSelectedPlayerId(players[0].id)
-
-      const { data: resp } = await supabase
-        .from('player_availability')
-        .select('player_id, status, note')
-        .eq('window_id', windowId)
-        .in('player_id', players.map(p => p.id))
-
-      const map: Record<string, ExistingResponse> = {}
-      for (const r of resp ?? []) map[r.player_id] = { status: r.status as Status, note: r.note }
-      setResponsesByPlayer(map)
-      setNote(map[players[0].id]?.note ?? '')
+        const resp = await getMyAvailability(db, windowId)
+        const map: Record<string, ExistingResponse> = {}
+        for (const r of resp) map[r.player_id] = { status: r.status as Status, note: r.note }
+        setResponsesByPlayer(map)
+        setNote(map[players[0].id]?.note ?? '')
+      } catch (e) {
+        setError(toDbError(e).message)
+      }
       setLoading(false)
     }
     load()
-  }, [windowId, router])
+  }, [windowId, router, session.userId, session.playerId])
 
   // Update countdown every minute
   useEffect(() => {
@@ -129,26 +110,17 @@ export default function AvailabilityPage() {
   }
 
   async function submit(status: Status) {
-    if (!selectedPlayerId || !window || !currentUserId) return
+    if (!selectedPlayerId || !window) return
     setSaving(status); setError(null)
-
-    const { error: err } = await supabase
-      .from('player_availability')
-      .upsert(
-        {
-          window_id: windowId,
-          player_id: selectedPlayerId,
-          status,
-          note: note || null,
-          submitted_by: currentUserId,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'window_id,player_id' }
-      )
-
+    try {
+      await submitAvailability(createBrowserDb(), windowId, selectedPlayerId, status, note.trim() || undefined)
+      setResponsesByPlayer(prev => ({ ...prev, [selectedPlayerId]: { status, note: note.trim() || null } }))
+    } catch (e) {
+      const err = toDbError(e)
+      setError(err.message)
+      if (err.code === 'DEADLINE_PASSED') setCountdown(c => ({ ...c, label: 'Deadline passed', urgent: false, expired: true }))
+    }
     setSaving(null)
-    if (err) { setError(err.message); return }
-    setResponsesByPlayer(prev => ({ ...prev, [selectedPlayerId]: { status, note: note || null } }))
   }
 
   if (loading) return (
@@ -164,10 +136,11 @@ export default function AvailabilityPage() {
         No Player Profile
       </div>
       <div style={{ fontSize: 14, color: 'var(--muted)', textAlign: 'center', maxWidth: 300 }}>
-        You need to claim your player profile before submitting availability.
+        You need a player profile before submitting availability. Create or claim one from your dashboard.
       </div>
-      <button className="btn btn-primary" onClick={() => router.push('/claim-profile')}>
-        Claim Profile →
+      {error && <div role="alert" style={{ fontSize: 13, color: 'var(--red)', textAlign: 'center', maxWidth: 300 }}>{error}</div>}
+      <button className="btn btn-primary" onClick={() => router.push('/dashboard')}>
+        Go to Dashboard →
       </button>
     </div>
   )
@@ -302,7 +275,7 @@ export default function AvailabilityPage() {
             <div className="avail-eyebrow">Availability</div>
             <h1 className="avail-title">{window?.title}</h1>
             <div className="avail-dates">
-              {window && `${formatDate(window.window_start)} — ${formatDate(window.window_end)}`}
+              {window && `${formatDate(window.starts_on)} — ${formatDate(window.ends_on)}`}
             </div>
             <div
               className="deadline-pill"
@@ -362,7 +335,7 @@ export default function AvailabilityPage() {
                   <div key={match.id} className="match-row">
                     <div className="match-row-info">
                       <div className="match-row-vs">
-                        BCC vs {match.opponent?.canonical_name ?? 'Unknown'}
+                        {club.shortName} vs {match.opponent?.canonical_name ?? 'Unknown'}
                       </div>
                       <div className="match-row-meta">
                         <span>{formatDate(match.match_date)}</span>
@@ -391,7 +364,8 @@ export default function AvailabilityPage() {
                 <button
                   key={status}
                   className="status-btn"
-                  disabled={isExpired || saving !== null}
+                  disabled={isExpired || readOnly || saving !== null}
+                  title={readOnly ? READ_ONLY_HINT : undefined}
                   onClick={() => submit(status)}
                   style={{
                     background: isActive ? cfg.activeBg : cfg.bg,
@@ -434,7 +408,8 @@ export default function AvailabilityPage() {
                     <button
                       className="btn btn-primary"
                       style={{ width: '100%', justifyContent: 'center' }}
-                      disabled={saving !== null}
+                      disabled={readOnly || saving !== null}
+                      title={readOnly ? READ_ONLY_HINT : undefined}
                       onClick={() => submit(saved)}
                     >
                       Save Note

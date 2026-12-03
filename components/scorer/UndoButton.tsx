@@ -8,9 +8,11 @@ interface Props {
   playerName: (id: string) => string
   onUndo: (ballId: string) => void
   disabled?: boolean
+  /** Undo goes through undo_last_ball (online only): why it is unavailable right now, shown under the button. */
+  disabledReason?: string | null
 }
 
-export default function UndoButton({ lastBall, playerName, onUndo, disabled }: Props) {
+export default function UndoButton({ lastBall, playerName, onUndo, disabled, disabledReason }: Props) {
   const [confirming, setConfirming] = useState(false)
 
   if (!lastBall) return null
@@ -32,17 +34,19 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled }: P
     return parts.join(', ')
   }
 
-  if (!confirming) {
+  if (!confirming || disabledReason) {
     return (
+      <>
       <button
         className="btn btn-ghost"
-        disabled={disabled}
+        disabled={disabled || !!disabledReason}
+        title={disabledReason ?? undefined}
         onClick={() => setConfirming(true)}
         style={{
           fontSize: 'clamp(11px, 1.7dvh, 14px)' as any,
           color: 'var(--red)',
           borderColor: 'rgba(224,60,46,0.4)',
-          minHeight: 'clamp(34px, 5dvh, 44px)' as any,
+          minHeight: 44,
           width: '100%',
           justifyContent: 'center',
           opacity: 0.75,
@@ -51,6 +55,10 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled }: P
       >
         Undo last ball
       </button>
+      {disabledReason && (
+        <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginTop: 4 }}>{disabledReason}</div>
+      )}
+      </>
     )
   }
 

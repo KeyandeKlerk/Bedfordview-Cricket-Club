@@ -1,0 +1,19 @@
+# Weekly dependency update PRs (active once this file is on the default branch).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      tiptap:
+        patterns: ['@tiptap/*']
+      supabase:
+        patterns: ['@supabase/*']
+      test-tooling:
+        patterns: ['vitest', '@vitest/*', '@testing-library/*', '@playwright/test', 'jsdom']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -2,15 +2,21 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClub, useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
+import { toDbError } from '@/lib/db/errors'
+import { getArticleById, uploadImage, upsertArticle } from '@/lib/db/content'
+import { getInningsStates, getMatch, getScorecard, listResults, type MatchWithRefs } from '@/lib/db/cricket'
+import { buildReportFromScorecard, reportTextToHtml } from '@/lib/cricket/scorecardReport'
 import ArticleEditor from '@/components/admin/ArticleEditor'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
 import { resizeImageFile } from '@/lib/images/resize'
-import { uploadNewsImage } from '@/lib/supabase/storage'
 import { ARTICLE_CATEGORIES } from '@/lib/content/categories'
 import ArticlePreviewModal from '@/components/admin/ArticlePreviewModal'
 
-type Match = { id: string; match_date: string; opponent: { canonical_name: string } | null; status: string }
+type Match = MatchWithRefs
 
 function slugify(s: string) {
   return s
@@ -26,19 +32,8 @@ function toDatetimeLocalValue(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-// Converts plain text (paragraphs separated by blank lines, as produced by
-// lib/cricket/reportGenerator.ts) into simple paragraph HTML so it survives
-// being loaded into the Tiptap-based ArticleEditor, which parses its `value`
-// prop as HTML. Without this, bare text collapses into one run-on paragraph.
-export function reportTextToHtml(text: string): string {
-  return text
-    .split(/\n\n+/)
-    .filter(p => p.trim())
-    .map(p => `<p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
-    .join('')
-}
-
 export default function ArticleEditorPage() {
+  const [confirmDialog, confirm] = useConfirm()
   const params = useParams()
   const router = useRouter()
   const isNew = params.id === 'new'
@@ -51,10 +46,10 @@ export default function ArticleEditorPage() {
   const [matchId, setMatchId] = useState<string>('')
   const [publishedAt, setPublishedAt] = useState<string | null>(null)
   const [featuredImageUrl, setFeaturedImageUrl] = useState<string | null>(null)
-  const [featuredImageAlt, setFeaturedImageAlt] = useState('')
   const [uploadingFeatured, setUploadingFeatured] = useState(false)
-  const [category, setCategory] = useState('general')
+  const [featuredImageAlt, setFeaturedImageAlt] = useState('')
   const [metaDescription, setMetaDescription] = useState('')
+  const [category, setCategory] = useState('general')
   const [scheduleAt, setScheduleAt] = useState('')
   const [showScheduler, setShowScheduler] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
@@ -64,44 +59,34 @@ export default function ArticleEditorPage() {
   const [generating, setGenerating] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [loading, setLoading] = useState(!isNew)
-  const [userId, setUserId] = useState<string>('')
+  const { readOnly } = useClubStatus()
+  const club = useClub()
+  const ro = { title: readOnly ? READ_ONLY_HINT : undefined }
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? ''))
-  }, [])
-
-  useEffect(() => {
-    supabase
-      .from('matches')
-      .select('id, match_date, status, opponent:opponents(canonical_name)')
-      .eq('status', 'completed')
-      .order('match_date', { ascending: false })
-      .then(({ data }) => setMatches((data ?? []) as unknown as Match[]))
+    listResults(createBrowserDb()).then(setMatches).catch(() => setSaveMsg('Could not load completed matches.'))
   }, [])
 
   useEffect(() => {
     if (isNew) return
-    supabase
-      .from('articles')
-      .select('*')
-      .eq('id', params.id as string)
-      .single()
-      .then(({ data }) => {
+    getArticleById(createBrowserDb(), params.id as string)
+      .then(data => {
         if (data) {
           setTitle(data.title)
           setSlug(data.slug)
           setSlugEdited(true)
-          setContent(data.content)
+          setContent(data.content_html)
           setExcerpt(data.excerpt ?? '')
           setMatchId(data.match_id ?? '')
           setPublishedAt(data.published_at ?? null)
-          setFeaturedImageUrl(data.featured_image_url ?? null)
-          setFeaturedImageAlt(data.featured_image_alt ?? '')
-          setCategory(data.category ?? 'general')
+          setFeaturedImageUrl(data.cover_image_path ?? null)
+          setFeaturedImageAlt(data.cover_image_alt ?? '')
           setMetaDescription(data.meta_description ?? '')
+          setCategory(data.category ?? 'general')
         }
-        setLoading(false)
       })
+      .catch(e => setSaveMsg(toDbError(e).message))
+      .finally(() => setLoading(false))
   }, [params.id, isNew])
 
   const handleTitleChange = (v: string) => {
@@ -112,38 +97,42 @@ export default function ArticleEditorPage() {
   const onPickFeaturedImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file || !userId) return
+    if (!file) return
     setUploadingFeatured(true)
     try {
       const blob = await resizeImageFile(file)
-      const { url, error } = await uploadNewsImage(supabase, blob, userId, 'jpg')
-      if (error || !url) { setSaveMsg(`Featured image upload failed: ${error}`); return }
-      setFeaturedImageUrl(url)
+      setFeaturedImageUrl(await uploadImage(createBrowserDb(), 'news-images', blob))
     } catch (err) {
-      setSaveMsg(err instanceof Error ? err.message : 'Featured image processing failed.')
+      setSaveMsg(err instanceof Error && !('code' in err) ? err.message : `Featured image upload failed: ${toDbError(err).message}`)
     } finally {
       setUploadingFeatured(false)
     }
   }
 
+  // Builds the report in the browser from the scorecard views and drops it into the editor as a draft body.
   const generateReport = useCallback(async () => {
     if (!matchId) return
+    if (content.replace(/<[^>]*>/g, '').trim() && !(await confirm({ message: 'Replace the current content with a generated report?', confirmLabel: 'Replace' }))) return
     setGenerating(true)
+    setSaveMsg('')
     try {
-      const res = await fetch(`/api/match-report/${matchId}`, { method: 'POST' })
-      const json = await res.json()
-      if (json.report) {
-        setContent(reportTextToHtml(json.report))
-        setSaveMsg('Report generated — review and edit before publishing.')
-      } else {
-        setSaveMsg('Could not generate report: ' + (json.error ?? 'Unknown error'))
-      }
-    } catch {
-      setSaveMsg('Generation failed. Please try again.')
+      const db = createBrowserDb()
+      const [match, card, states] = await Promise.all([getMatch(db, matchId), getScorecard(db, matchId), getInningsStates(db, matchId)])
+      if (card.innings.length === 0) { setSaveMsg('That match has no innings to report on.'); return }
+      const text = buildReportFromScorecard({
+        match, innings: card.innings, batting: card.batting, bowling: card.bowling, states,
+        clubName: club.name, clubShortName: club.shortName,
+      })
+      setContent(sanitizeArticleHtml(reportTextToHtml(text)))
+      if (!title.trim()) handleTitleChange(`${club.shortName} vs ${match.opponent.canonical_name}: match report`)
+      setCategory('match_report')
+      setSaveMsg('Report generated — review and edit before publishing.')
+    } catch (e) {
+      setSaveMsg('Could not generate report: ' + toDbError(e).message)
     } finally {
       setGenerating(false)
     }
-  }, [matchId])
+  }, [matchId, content, club.name, club.shortName, title]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (mode: 'draft' | 'publish' | 'schedule') => {
     setSaving(true)
@@ -164,24 +153,22 @@ export default function ArticleEditorPage() {
     const payload = {
       title: title.trim(),
       slug: slug.trim() || slugify(title.trim()),
-      content: sanitizeArticleHtml(content),
+      content_html: sanitizeArticleHtml(content),
       excerpt: excerpt.trim() || null,
       match_id: matchId || null,
-      featured_image_url: featuredImageUrl,
-      featured_image_alt: featuredImageAlt.trim() || null,
-      category,
+      cover_image_path: featuredImageUrl,
+      cover_image_alt: featuredImageAlt.trim() || null,
       meta_description: metaDescription.trim() || null,
+      category,
       published_at: nextPublishedAt,
-      updated_at: now,
     }
-    if (isNew) {
-      const { data, error } = await supabase.from('articles').insert(payload).select('id').single()
-      if (error) { setSaveMsg('Error: ' + error.message); setSaving(false); return }
-      router.replace(`/admin/news/${data.id}`)
-    } else {
-      const { error } = await supabase.from('articles').update(payload).eq('id', params.id as string)
-      if (error) { setSaveMsg('Error: ' + error.message); setSaving(false); return }
-      setPublishedAt(nextPublishedAt)
+    try {
+      const saved = await upsertArticle(createBrowserDb(), isNew ? payload : { ...payload, id: params.id as string })
+      if (isNew) { router.replace(`/admin/news/${saved.id}`) } else { setPublishedAt(nextPublishedAt) }
+    } catch (e) {
+      setSaveMsg('Error: ' + toDbError(e).message)
+      setSaving(false)
+      return
     }
     setSaveMsg(mode === 'draft' ? 'Draft saved.' : mode === 'publish' ? 'Published!' : 'Scheduled!')
     setSaving(false)
@@ -195,6 +182,7 @@ export default function ArticleEditorPage() {
 
   return (
     <>
+      {confirmDialog}
       <style>{`
         .article-editor { padding-top: calc(var(--nav-h) + 32px); padding-bottom: 80px; max-width: 100vw; overflow-x: hidden; }
         .editor-header {
@@ -260,7 +248,7 @@ export default function ArticleEditorPage() {
           <div className="editor-header">
             <div className="editor-title-h">{isNew ? 'New Article' : 'Edit Article'}</div>
             <div className="editor-actions">
-              <button className="btn btn-outline" onClick={() => save('draft')} disabled={saving || uploadingFeatured}>
+              <button className="btn btn-outline" onClick={() => save('draft')} disabled={saving || uploadingFeatured || readOnly} {...ro}>
                 {saving ? 'Saving…' : uploadingFeatured ? 'Uploading image…' : 'Save Draft'}
               </button>
               <button className="btn btn-outline" onClick={() => setShowPreview(true)} disabled={saving || uploadingFeatured}>
@@ -273,11 +261,11 @@ export default function ArticleEditorPage() {
                   setShowScheduler(next)
                   if (!next) setScheduleAt('')
                 }}
-                disabled={saving || uploadingFeatured}
+                disabled={saving || uploadingFeatured || readOnly} {...ro}
               >
                 Schedule…
               </button>
-              <button className="btn btn-primary" onClick={() => save('publish')} disabled={saving || uploadingFeatured}>
+              <button className="btn btn-primary" onClick={() => save('publish')} disabled={saving || uploadingFeatured || readOnly} {...ro}>
                 {saving ? 'Saving…' : uploadingFeatured ? 'Uploading image…' : (publishedAt ? 'Update & Publish Now' : 'Publish Now')}
               </button>
             </div>
@@ -300,7 +288,7 @@ export default function ArticleEditorPage() {
               <button
                 className="btn btn-primary"
                 style={{ marginTop: 10 }}
-                disabled={!scheduleAt || saving || uploadingFeatured || isScheduleInPast}
+                disabled={!scheduleAt || saving || uploadingFeatured || isScheduleInPast || readOnly} {...ro}
                 onClick={() => save('schedule')}
               >
                 Confirm Schedule
@@ -345,14 +333,16 @@ export default function ArticleEditorPage() {
                 ))}
               </select>
             </div>
-            <div className="field">
-              <label>Meta Description ({metaDescription.length}/155)</label>
-              <input
-                value={metaDescription}
-                onChange={e => setMetaDescription(e.target.value.slice(0, 155))}
-                placeholder="Short summary for search engines & link previews…"
-              />
-            </div>
+          </div>
+
+          <div className="field">
+            <label>Meta Description ({metaDescription.length}/155)</label>
+            <input
+              value={metaDescription}
+              onChange={e => setMetaDescription(e.target.value.slice(0, 155))}
+              placeholder="Short summary for search engines & link previews…"
+              aria-label="Meta description"
+            />
           </div>
 
           <div className="match-row">
@@ -362,17 +352,18 @@ export default function ArticleEditorPage() {
                 <option value="">— No match linked —</option>
                 {matches.map(m => (
                   <option key={m.id} value={m.id}>
-                    {new Date(m.match_date).toLocaleDateString('en-ZA')} · BCC vs {m.opponent?.canonical_name ?? '?'}
+                    {new Date(m.match_date).toLocaleDateString('en-ZA')} · {club.shortName} vs {m.opponent?.canonical_name ?? '?'}
                   </option>
                 ))}
               </select>
             </div>
             <button
               className="generate-btn"
-              disabled={!matchId || generating}
+              disabled={!matchId || generating || readOnly}
+              {...ro}
               onClick={generateReport}
             >
-              {generating ? 'Generating…' : '⚡ Generate Report'}
+              {generating ? 'Generating…' : '⚡ Generate from match'}
             </button>
           </div>
 
@@ -382,21 +373,23 @@ export default function ArticleEditorPage() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={featuredImageUrl} alt={featuredImageAlt} style={{ maxWidth: 320, borderRadius: 8, marginBottom: 10, display: 'block' }} />
             )}
-            <input type="file" accept="image/*" onChange={onPickFeaturedImage} disabled={uploadingFeatured} />
+            <input type="file" accept="image/*" onChange={onPickFeaturedImage} disabled={uploadingFeatured || readOnly} title={readOnly ? READ_ONLY_HINT : undefined} />
             {uploadingFeatured && <div className="save-msg">Uploading…</div>}
             {featuredImageUrl && (
               <input
                 style={{ marginTop: 10 }}
                 value={featuredImageAlt}
+                maxLength={300}
                 onChange={e => setFeaturedImageAlt(e.target.value)}
                 placeholder="Alt text (for accessibility & SEO)"
+                aria-label="Featured image alt text"
               />
             )}
           </div>
 
           <div className="field" style={{ marginTop: 20 }}>
             <label>Content</label>
-            {userId && <ArticleEditor value={content} onChange={setContent} userId={userId} />}
+            <ArticleEditor value={content} onChange={setContent} readOnly={readOnly} />
           </div>
 
           {saveMsg && <div className="save-msg">{saveMsg}</div>}

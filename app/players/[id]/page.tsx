@@ -1,64 +1,11 @@
-import { anonSupabase as supabase } from '@/lib/supabase/server'
+import { createServerDb } from '@/lib/supabase/server'
+import { getSquadPlayer } from '@/lib/db/people'
+import { careerBatting, careerBowling, playerInnings, type PlayerBattingInning, type PlayerBowlingInning } from '@/lib/db/stats'
 import { fmt, overs } from '@/lib/stats/formatters'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 
-export const revalidate = 60
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  nickname: string | null
-  batting_style: string | null
-  bowling_style: string | null
-  is_active: boolean
-  jersey_number: number | null
-}
-
-interface CareerBatting {
-  player_id: string
-  innings: number
-  not_outs: number
-  total_runs: number
-  highest_score: number | null
-  fifties: number
-  hundreds: number
-  average: number | null
-  strike_rate: number | null
-}
-
-interface CareerBowling {
-  player_id: string
-  legal_balls: number
-  runs_conceded: number
-  wickets: number
-  economy: number | null
-}
-
-interface BattingScorecard {
-  player_id: string
-  player_name: string
-  runs: number | null
-  balls_faced: number | null
-  fours: number | null
-  sixes: number | null
-  dismissal_type: string | null
-  innings_id: string
-}
-
-interface BowlingScorecard {
-  player_id: string
-  player_name: string
-  legal_balls: number
-  runs_conceded: number
-  wickets: number
-  wides: number
-  no_balls: number
-  innings_id: string
-}
+type BowlingScorecard = PlayerBowlingInning
 
 /** Compute best figures (most wickets, fewest runs on tie) from bowling rows */
 function computeBestFigures(rows: BowlingScorecard[]): string {
@@ -66,8 +13,8 @@ function computeBestFigures(rows: BowlingScorecard[]): string {
   let best: BowlingScorecard | null = null
   for (const r of rows) {
     if (!best) { best = r; continue }
-    if (r.wickets > best.wickets) { best = r; continue }
-    if (r.wickets === best.wickets && r.runs_conceded < best.runs_conceded) { best = r }
+    if ((r.wickets ?? 0) > (best.wickets ?? 0)) { best = r; continue }
+    if (r.wickets === best.wickets && (r.runs_conceded ?? 0) < (best.runs_conceded ?? 0)) { best = r }
   }
   return best ? `${best.wickets}/${best.runs_conceded}` : '—'
 }
@@ -92,58 +39,60 @@ export default async function PlayerProfilePage({
 }) {
   const { id: playerId } = await params
 
-  const [
-    { data: playerData },
-    { data: careerBat },
-    { data: careerBowl },
-    { data: battingRows },
-    { data: bowlingRows },
-  ] = await Promise.all([
-    supabase
-      .from('players')
-      .select('id, first_name, last_name, nickname, batting_style, bowling_style, is_active, jersey_number')
-      .eq('id', playerId)
-      .single(),
-    supabase
-      .from('career_batting_stats')
-      .select('player_id, innings, not_outs, total_runs, highest_score, fifties, hundreds, average, strike_rate')
-      .eq('player_id', playerId)
-      .maybeSingle(),
-    supabase
-      .from('career_bowling_stats')
-      .select('player_id, legal_balls, runs_conceded, wickets, economy')
-      .eq('player_id', playerId)
-      .maybeSingle(),
-    supabase
-      .from('batting_scorecard')
-      .select('player_id, player_name, runs, balls_faced, fours, sixes, dismissal_type, innings_id')
-      .eq('player_id', playerId)
-      .order('innings_id', { ascending: false })
-      .limit(10),
-    supabase
-      .from('bowling_scorecard')
-      .select('player_id, player_name, legal_balls, runs_conceded, wickets, wides, no_balls, innings_id')
-      .eq('player_id', playerId)
-      .order('innings_id', { ascending: false })
-      .limit(10),
-  ])
-
+  const db = await createServerDb()
+  const playerData = await getSquadPlayer(db, playerId).catch(() => null)
   if (!playerData) notFound()
 
-  const player = playerData as Player
-  const bat = careerBat as CareerBatting | null
-  const bowl = careerBowl as CareerBowling | null
-  const batLog = (battingRows ?? []) as BattingScorecard[]
-  const bowlLog = (bowlingRows ?? []) as BowlingScorecard[]
+  const [careerBatRows, careerBowlRows, log] = await Promise.all([
+    careerBatting(db, { playerId }).catch(() => []),
+    careerBowling(db, { playerId }).catch(() => []),
+    playerInnings(db, playerId).catch(() => ({ batting: [] as PlayerBattingInning[], bowling: [] as PlayerBowlingInning[] })),
+  ])
+
+  // Career rows are per team category; fold them for the profile headline.
+  const sum = (rows: Record<string, unknown>[], k: string) => rows.reduce((t, r) => t + Number(r[k] ?? 0), 0)
+  const bat = careerBatRows.length ? (() => {
+    const dismissals = sum(careerBatRows, 'dismissals')
+    const runs = sum(careerBatRows, 'total_runs')
+    const balls = sum(careerBatRows, 'balls_faced')
+    return {
+      innings: sum(careerBatRows, 'innings'),
+      total_runs: runs,
+      highest_score: Math.max(...careerBatRows.map(r => Number(r.highest_score ?? 0))),
+      fifties: sum(careerBatRows, 'fifties'),
+      hundreds: sum(careerBatRows, 'hundreds'),
+      average: dismissals > 0 ? runs / dismissals : null,
+      strike_rate: balls > 0 ? (runs / balls) * 100 : null,
+    }
+  })() : null
+  const bowl = careerBowlRows.length ? (() => {
+    const balls = sum(careerBowlRows, 'legal_balls')
+    const runs = sum(careerBowlRows, 'runs_conceded')
+    return {
+      wickets: sum(careerBowlRows, 'wickets'),
+      runs_conceded: runs,
+      economy: balls > 0 ? runs / (balls / 6) : null,
+    }
+  })() : null
+  const batLog = log.batting
+  const bowlLog = log.bowling
+  const player = {
+    id: playerData.id as string,
+    display_name: playerData.display_name ?? 'Player',
+    nickname: batLog.find(r => r.nickname)?.nickname ?? null,
+    batting_style: playerData.batting_style,
+    bowling_style: playerData.bowling_style,
+    is_active: playerData.is_active ?? false,
+    jersey_number: playerData.jersey_number,
+  }
 
   const hasBatting = bat && (bat.innings ?? 0) > 0
   const hasBowling = bowl && (bowl.wickets ?? 0) > 0
 
   const recentBat = batLog.slice(0, 5)
-  const recentBowlWithWickets = bowlLog.filter(r => r.wickets > 0).slice(0, 5)
+  const recentBowlWithWickets = bowlLog.filter(r => (r.wickets ?? 0) > 0).slice(0, 5)
 
-  const initials =
-    (player.first_name?.[0] ?? '') + (player.last_name?.[0] ?? '')
+  const initials = player.display_name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()
 
   return (
     <>
@@ -440,11 +389,11 @@ export default async function PlayerProfilePage({
                 </div>
 
                 <h1 className="pp-name">
-                  {player.first_name} {player.last_name}
+                  {player.display_name}
                 </h1>
 
                 {player.nickname && (
-                  <div className="pp-nickname">"{player.nickname}"</div>
+                  <div className="pp-nickname">&ldquo;{player.nickname}&rdquo;</div>
                 )}
 
                 <div className="pp-meta">

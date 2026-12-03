@@ -7,32 +7,45 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "check:bundle": "node scripts/check-client-bundle.mjs",
     "test": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase db reset --no-seed && supabase test db",
+    "db:lint": "supabase db lint --level warning --fail-on warning",
+    "db:types": "supabase gen types typescript --local > lib/database.types.ts",
+    "provision": "node scripts/provision-club.mjs",
+    "fleet": "node scripts/fleet.mjs",
+    "fleet:deploy": "node scripts/fleet.mjs deploy"
   },
   "dependencies": {
+    "@sentry/nextjs": "^10.78.0",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.45.0",
-    "@tiptap/extension-image": "^3.27.4",
-    "@tiptap/extension-link": "^3.27.4",
-    "@tiptap/pm": "^3.27.4",
-    "@tiptap/react": "^3.27.4",
-    "@tiptap/starter-kit": "^3.27.4",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-image": "^3.35.1",
+    "@tiptap/extension-link": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "dexie": "^4.0.10",
     "isomorphic-dompurify": "^3.18.0",
-    "next": "^16.2.2",
+    "next": "^16.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "server-only": "^0.0.1",
     "swr": "^2.3.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
-    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^4.3.4",
@@ -41,7 +54,13 @@
     "eslint-config-next": "^16.2.12",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^29.1.1",
+    "supabase": "^3.4.0",
     "typescript": "^5",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.6"
+    }
   }
 }

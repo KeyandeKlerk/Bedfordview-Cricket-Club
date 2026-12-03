@@ -2,45 +2,12 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
-
-interface Notification {
-  id: string
-  type: string
-  title: string
-  body: string
-  data: Record<string, string>
-  read_at: string | null
-  created_at: string
-}
-
-const TYPE_ICON: Record<string, string> = {
-  availability_window_open: '📅',
-  availability_deadline_reminder: '⏰',
-  selection_announced: '🏏',
-  selection_confirmed_by_player: '✅',
-  selection_withdrawn: '🚫',
-  match_started: '▶️',
-  match_completed: '🏆',
-  order_confirmed: '🛒',
-  membership_activated: '⭐',
-}
-
-const TYPE_LINK = (type: string, data: Record<string, string>): string | null => {
-  if (type === 'availability_window_open' || type === 'availability_deadline_reminder') {
-    return data.window_id ? `/availability/${data.window_id}` : null
-  }
-  if (type === 'selection_announced') {
-    return data.match_id ? `/selection/${data.match_id}` : null
-  }
-  if (type === 'match_completed' || type === 'match_started') {
-    return data.match_id ? `/matches/${data.match_id}` : null
-  }
-  if (type === 'order_confirmed' || type === 'membership_activated') {
-    return data.order_id ? `/membership/order/${data.order_id}` : null
-  }
-  return null
-}
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { getEmailNotifications, listNotifications, markNotificationsRead, setEmailNotifications, subscribeNotifications, type Notification } from '@/lib/db/content'
+import { NOTIFICATIONS_READ_EVENT, notificationIcon, notificationLink } from '@/lib/notifications'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { toDbError } from '@/lib/db/errors'
+import { useSession } from '@/components/layout/SessionProvider'
 
 function timeAgo(dateStr: string) {
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -56,61 +23,79 @@ function timeAgo(dateStr: string) {
 
 export default function NotificationsPage() {
   const router = useRouter()
+  const { userId } = useSession()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
-  const [userId, setUserId] = useState<string | null>(null)
   const [markingAll, setMarkingAll] = useState(false)
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [emailOn, setEmailOn] = useState<boolean | null>(null)
+  const [savingEmail, setSavingEmail] = useState(false)
 
-  const loadNotifications = useCallback(async (uid: string) => {
-    const { data } = await supabase
-      .from('notifications')
-      .select('*')
-      .eq('user_id', uid)
-      .order('created_at', { ascending: false })
-      .limit(50)
-    setNotifications((data ?? []) as Notification[])
+  const loadPage = useCallback(async (p: number) => {
+    const rows = await listNotifications(createBrowserDb(), { page: p })
+    setHasMore(rows.length === PAGE_SIZE)
+    setNotifications(ns => {
+      const seen = new Set(ns.map(n => n.id))
+      return p === 0 ? rows : [...ns, ...rows.filter(r => !seen.has(r.id))]
+    })
   }, [])
 
   useEffect(() => {
-    async function init() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-      setUserId(user.id)
-      await loadNotifications(user.id)
-      setLoading(false)
+    if (!userId) { router.push('/login'); return }
+    let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
+    loadPage(0)
+      .catch(e => { if (!cancelled) setError(toDbError(e).message) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    getEmailNotifications(createBrowserDb(), userId)
+      .then(v => { if (!cancelled) setEmailOn(v) })
+      .catch(() => { /* the toggle stays hidden */ })
+    // Subscribe synchronously so the cleanup is always returned to React (P2-16).
+    const unsubscribe = subscribeNotifications(createBrowserDb(), userId, n => {
+      setNotifications(ns => (ns.some(x => x.id === n.id) ? ns : [n, ...ns]))
+    })
+    return () => { cancelled = true; unsubscribe() }
+  }, [userId, router, loadPage])
 
-      // Subscribe to real-time updates
-      const channel = supabase
-        .channel(`notif-page:${user.id}`)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
-          () => loadNotifications(user.id)
-        )
-        .subscribe()
+  async function loadMore() {
+    setLoadingMore(true)
+    try { await loadPage(page + 1); setPage(p => p + 1) }
+    catch (e) { setError(toDbError(e).message) }
+    finally { setLoadingMore(false) }
+  }
 
-      return () => { supabase.removeChannel(channel) }
+  async function markRead(ids: string[]) {
+    if (ids.length === 0) return
+    try {
+      await markNotificationsRead(createBrowserDb(), ids)
+      const now = new Date().toISOString()
+      const set = new Set(ids)
+      setNotifications(ns => ns.map(n => set.has(n.id) && !n.read_at ? { ...n, read_at: now } : n))
+      window.dispatchEvent(new Event(NOTIFICATIONS_READ_EVENT))
+    } catch (e) {
+      setError(toDbError(e).message)
     }
-    init()
-  }, [router, loadNotifications])
+  }
 
-  async function markRead(id: string) {
-    await supabase
-      .from('notifications')
-      .update({ read_at: new Date().toISOString() })
-      .eq('id', id)
-    setNotifications(ns => ns.map(n => n.id === id ? { ...n, read_at: new Date().toISOString() } : n))
+  async function toggleEmail(next: boolean) {
+    setSavingEmail(true)
+    setEmailOn(next)
+    try {
+      await setEmailNotifications(createBrowserDb(), next)
+    } catch (e) {
+      setEmailOn(!next)
+      setError(toDbError(e).message)
+    } finally {
+      setSavingEmail(false)
+    }
   }
 
   async function markAllRead() {
-    if (!userId) return
     setMarkingAll(true)
-    await supabase
-      .from('notifications')
-      .update({ read_at: new Date().toISOString() })
-      .eq('user_id', userId)
-      .is('read_at', null)
-    setNotifications(ns => ns.map(n => n.read_at ? n : { ...n, read_at: new Date().toISOString() }))
+    await markRead(notifications.filter(n => !n.read_at).map(n => n.id))
     setMarkingAll(false)
   }
 
@@ -165,6 +150,11 @@ export default function NotificationsPage() {
           width: 8px; height: 8px; border-radius: 50%; background: #3b82f6;
           flex-shrink: 0; margin-top: 6px;
         }
+        .notif-email {
+          display: flex; align-items: center; gap: 10px; padding: 12px 20px;
+          border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); cursor: pointer;
+        }
+        .notif-email input { width: 18px; height: 18px; accent-color: #3b82f6; }
         .empty-state { padding: 80px 20px; text-align: center; color: var(--muted); font-size: 14px; }
       `}</style>
 
@@ -204,6 +194,24 @@ export default function NotificationsPage() {
             )}
           </div>
 
+          {emailOn !== null && (
+            <label className="notif-email" data-testid="email-notifications">
+              <input
+                type="checkbox"
+                checked={emailOn}
+                disabled={savingEmail}
+                onChange={e => toggleEmail(e.target.checked)}
+              />
+              <span>Also send my notifications by email</span>
+            </label>
+          )}
+
+          {error && (
+            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 16 }}>
+              {error}
+            </div>
+          )}
+
           {notifications.length === 0 ? (
             <div className="empty-state">
               <div style={{ fontSize: 40, marginBottom: 12 }}>🔔</div>
@@ -212,8 +220,8 @@ export default function NotificationsPage() {
           ) : (
             notifications.map(n => {
               const isUnread = !n.read_at
-              const href = TYPE_LINK(n.type, n.data)
-              const icon = TYPE_ICON[n.type] ?? '🔔'
+              const href = notificationLink(n.type, n.data as Record<string, unknown> | null)
+              const icon = notificationIcon(n.type)
 
               const content = (
                 <>
@@ -235,7 +243,7 @@ export default function NotificationsPage() {
                     key={n.id}
                     href={href}
                     className={`notif-item${isUnread ? ' unread' : ''}`}
-                    onClick={() => { if (isUnread) markRead(n.id) }}
+                    onClick={() => { if (isUnread) markRead([n.id]) }}
                   >
                     {content}
                   </Link>
@@ -246,12 +254,20 @@ export default function NotificationsPage() {
                 <div
                   key={n.id}
                   className={`notif-item${isUnread ? ' unread' : ''}`}
-                  onClick={() => { if (isUnread) markRead(n.id) }}
+                  onClick={() => { if (isUnread) markRead([n.id]) }}
                 >
                   {content}
                 </div>
               )
             })
+          )}
+
+          {hasMore && (
+            <div style={{ textAlign: 'center', marginTop: 12 }}>
+              <button className="btn btn-ghost" style={{ padding: '6px 16px', fontSize: 13 }} disabled={loadingMore} onClick={loadMore}>
+                {loadingMore ? 'Loading…' : 'Load more'}
+              </button>
+            </div>
           )}
         </div>
       </div>

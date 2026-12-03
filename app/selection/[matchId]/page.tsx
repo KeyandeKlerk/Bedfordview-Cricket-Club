@@ -1,30 +1,25 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import {
+  confirmSelection, getSelection, membershipStatus, withdrawSelection,
+  type MembershipStatus, type SelectionEntry,
+} from '@/lib/db/availability'
+import { getMatch, type MatchWithRefs } from '@/lib/db/cricket'
+import { getClubSettings } from '@/lib/db/club'
+import { listMyDependants, listSquad } from '@/lib/db/people'
+import { toDbError } from '@/lib/db/errors'
 
-interface Match {
-  id: string
-  match_date: string
-  venue: string | null
-  competitions: { name: string; category: string | null } | null
-  opponents: { canonical_name: string } | null
-}
-
-interface Selection {
-  id: string
-  position: number | null
-  role: string
-  status: string
-  confirmed_at: string | null
-  withdrawn_at: string | null
-}
+type Selection = SelectionEntry
 
 interface TeamMate {
   player_id: string
   position: number | null
   role: string
-  players: { first_name: string; last_name: string } | null
+  name: string
 }
 
 interface ActablePlayer {
@@ -51,76 +46,70 @@ const ROLE_LABELS: Record<string, string> = {
 export default function SelectionConfirmPage() {
   const { matchId } = useParams<{ matchId: string }>()
   const router = useRouter()
+  const session = useSession()
+  const club = useClub()
+  const { readOnly } = useClubStatus()
 
-  const [match, setMatch] = useState<Match | null>(null)
+  const [match, setMatch] = useState<MatchWithRefs | null>(null)
   const [selectionsByPlayer, setSelectionsByPlayer] = useState<Record<string, Selection>>({})
   const [teammates, setTeammates] = useState<TeamMate[]>([])
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [actablePlayers, setActablePlayers] = useState<ActablePlayer[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
+  const [membership, setMembership] = useState<Record<string, MembershipStatus>>({})
+  const [membershipRequired, setMembershipRequired] = useState(false)
+  const [nameMap, setNameMap] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [withdrawConfirm, setWithdrawConfirm] = useState(false)
 
+  async function loadSelections(players: ActablePlayer[], names: Map<string, string>) {
+    const entries = await getSelection(createBrowserDb(), matchId)
+    const mine = new Set(players.map(p => p.id))
+    const map: Record<string, Selection> = {}
+    for (const e of entries) if (mine.has(e.player_id)) map[e.player_id] = e
+    setSelectionsByPlayer(map)
+    setTeammates(
+      entries
+        .filter(e => e.status === 'selected' || e.status === 'confirmed')
+        .map(e => ({ player_id: e.player_id, position: e.position, role: e.role, name: names.get(e.player_id) ?? 'Player' })),
+    )
+  }
+
   useEffect(() => {
+    if (!session.userId) { router.push('/login'); return }
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-      setCurrentUserId(user.id)
+      try {
+        const db = createBrowserDb()
+        const [deps, squad, settings, m] = await Promise.all([
+          listMyDependants(db), listSquad(db), getClubSettings(db), getMatch(db, matchId).catch(() => null),
+        ])
+        if (!m) { router.push('/dashboard'); return }
+        setMatch(m)
+        setMembershipRequired(settings.require_membership_for_selection)
 
-      const [selfPlayerRes, guardianLinksRes] = await Promise.all([
-        supabase.from('players').select('id').eq('user_id', user.id).maybeSingle(),
-        supabase
-          .from('player_guardians')
-          .select('player:players(id, first_name, last_name, user_id)')
-          .eq('guardian_user_id', user.id),
-      ])
+        const players: ActablePlayer[] = []
+        if (session.playerId) players.push({ id: session.playerId, name: 'You' })
+        for (const p of deps.filter(d => d.user_id == null)) players.push({ id: p.id, name: `${p.first_name} ${p.last_name}` })
+        setActablePlayers(players)
+        if (players.length === 0) { setLoading(false); return }
+        setSelectedPlayerId(players[0].id)
 
-      const players: ActablePlayer[] = []
-      if (selfPlayerRes.data) players.push({ id: selfPlayerRes.data.id, name: 'You' })
-      const dependents = ((guardianLinksRes.data ?? []) as unknown as { player: { id: string; first_name: string; last_name: string; user_id: string | null } | null }[])
-        .map(row => row.player)
-        .filter((p): p is { id: string; first_name: string; last_name: string; user_id: string | null } => !!p && p.user_id == null)
-      for (const p of dependents) players.push({ id: p.id, name: `${p.first_name} ${p.last_name}` })
-
-      setActablePlayers(players)
-      if (players.length === 0) { setLoading(false); return }
-      setSelectedPlayerId(players[0].id)
-
-      const [matchRes, selectionsRes, teamsRes] = await Promise.all([
-        supabase
-          .from('matches')
-          .select('id, match_date, venue, competitions(name, category), opponents(canonical_name)')
-          .eq('id', matchId)
-          .single(),
-        supabase
-          .from('selections')
-          .select('id, player_id, position, role, status, confirmed_at, withdrawn_at')
-          .eq('match_id', matchId)
-          .in('player_id', players.map(p => p.id)),
-        supabase
-          .from('selections')
-          .select('player_id, position, role, players(first_name, last_name)')
-          .eq('match_id', matchId)
-          .eq('status', 'selected')
-          .order('position'),
-      ])
-
-      if (!matchRes.data) { router.push('/dashboard'); return }
-      setMatch(matchRes.data as unknown as Match)
-
-      const map: Record<string, Selection> = {}
-      for (const s of (selectionsRes.data ?? []) as unknown as (Selection & { player_id: string })[]) {
-        map[s.player_id] = s
+        const names = new Map<string, string>(squad.map(p => [p.id ?? '', p.display_name ?? 'Player']))
+        for (const p of deps) names.set(p.id, `${p.first_name} ${p.last_name}`)
+        if (session.playerId && !names.has(session.playerId)) names.set(session.playerId, 'You')
+        setNameMap(names)
+        await loadSelections(players, names)
+        const ms = await membershipStatus(db, players.map(p => p.id)).catch(() => [])
+        setMembership(Object.fromEntries(ms.map(r => [r.player_id ?? '', r])))
+      } catch (e) {
+        setError(toDbError(e).message)
       }
-      setSelectionsByPlayer(map)
-      setTeammates((teamsRes.data ?? []) as unknown as TeamMate[])
       setLoading(false)
     }
     load()
-  }, [matchId, router])
+  }, [matchId, router, session.userId, session.playerId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function selectPlayer(playerId: string) {
     setSelectedPlayerId(playerId)
@@ -129,42 +118,29 @@ export default function SelectionConfirmPage() {
   }
 
   async function handleConfirm() {
-    const selection = selectedPlayerId ? selectionsByPlayer[selectedPlayerId] : undefined
-    if (!selection || !selectedPlayerId || !currentUserId) return
+    if (!selectedPlayerId) return
     setConfirming(true); setError(null)
-
-    const { error: err } = await supabase
-      .from('selections')
-      .update({ confirmed_at: new Date().toISOString(), confirmed_by: currentUserId })
-      .eq('id', selection.id)
-      .eq('player_id', selectedPlayerId)
-
+    try {
+      await confirmSelection(createBrowserDb(), matchId, selectedPlayerId)
+      await loadSelections(actablePlayers, nameMap)
+    } catch (e) {
+      setError(toDbError(e).message)
+    }
     setConfirming(false)
-    if (err) { setError(err.message); return }
-    setSelectionsByPlayer(prev => ({
-      ...prev,
-      [selectedPlayerId]: { ...prev[selectedPlayerId], confirmed_at: new Date().toISOString() },
-    }))
   }
 
   async function handleWithdraw() {
-    const selection = selectedPlayerId ? selectionsByPlayer[selectedPlayerId] : undefined
-    if (!selection || !selectedPlayerId || !currentUserId) return
+    if (!selectedPlayerId) return
     setWithdrawing(true); setError(null)
-
-    const { error: err } = await supabase
-      .from('selections')
-      .update({ status: 'withdrawn', withdrawn_at: new Date().toISOString(), confirmed_by: currentUserId })
-      .eq('id', selection.id)
-      .eq('player_id', selectedPlayerId)
-
+    try {
+      await withdrawSelection(createBrowserDb(), matchId, selectedPlayerId, 'Withdrawn by player')
+      await loadSelections(actablePlayers, nameMap)
+      setWithdrawConfirm(false)
+    } catch (e) {
+      setError(toDbError(e).message)
+      setWithdrawConfirm(false)
+    }
     setWithdrawing(false)
-    if (err) { setError(err.message); return }
-    setSelectionsByPlayer(prev => ({
-      ...prev,
-      [selectedPlayerId]: { ...prev[selectedPlayerId], status: 'withdrawn', withdrawn_at: new Date().toISOString() },
-    }))
-    setWithdrawConfirm(false)
   }
 
   if (loading) return (
@@ -180,19 +156,19 @@ export default function SelectionConfirmPage() {
         No Player Profile
       </div>
       <div style={{ fontSize: 14, color: 'var(--muted)', textAlign: 'center', maxWidth: 300 }}>
-        You need to claim your player profile to confirm selection.
+        You need a player profile to confirm selection. Create or claim one from your dashboard.
       </div>
-      <button className="btn btn-primary" onClick={() => router.push('/claim-profile')}>
-        Claim Profile →
+      <button className="btn btn-primary" onClick={() => router.push('/dashboard')}>
+        Go to Dashboard →
       </button>
     </div>
   )
 
   const selection = selectedPlayerId ? selectionsByPlayer[selectedPlayerId] : undefined
 
-  const category = match?.competitions?.category
+  const category = match?.competition?.category
   const isWithdrawn = selection?.status === 'withdrawn'
-  const isConfirmed = !!selection?.confirmed_at
+  const isConfirmed = selection?.status === 'confirmed' || !!selection?.confirmed_at
 
   return (
     <>
@@ -288,7 +264,8 @@ export default function SelectionConfirmPage() {
             <div style={{ display: 'flex', gap: 10 }}>
               <button
                 style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#fca5a5', cursor: 'pointer', fontWeight: 700 }}
-                disabled={withdrawing}
+                disabled={withdrawing || readOnly}
+                title={readOnly ? READ_ONLY_HINT : undefined}
                 onClick={handleWithdraw}
               >
                 {withdrawing ? 'Withdrawing…' : 'Yes, Withdraw'}
@@ -306,11 +283,11 @@ export default function SelectionConfirmPage() {
           <div className="container">
             <div className="sel-eyebrow">Team Selection</div>
             <h1 className="sel-title">
-              BCC vs {match?.opponents?.canonical_name ?? '—'}
+              {club.shortName} vs {match?.opponent?.canonical_name ?? '—'}
             </h1>
             <div className="sel-sub">
               {match && `${formatDate(match.match_date)} · ${formatTime(match.match_date)}`}
-              {match?.venue && ` · ${match.venue}`}
+              {match?.ground?.name && ` · ${match.ground.name}`}
               {category && (
                 <span style={{ marginLeft: 8, padding: '2px 8px', borderRadius: 6, background: 'rgba(59,130,246,0.15)', color: '#93c5fd', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   {category}
@@ -396,11 +373,21 @@ export default function SelectionConfirmPage() {
               ) : (
                 <button
                   className="confirm-btn"
-                  disabled={confirming}
+                  disabled={confirming || readOnly}
+                  title={readOnly ? READ_ONLY_HINT : undefined}
                   onClick={handleConfirm}
                 >
                   {confirming ? 'Confirming…' : "✅  CONFIRM I'LL PLAY"}
                 </button>
+              )}
+
+              {selectedPlayerId && (membershipRequired || membership[selectedPlayerId]) && (
+                <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
+                  Membership:{' '}
+                  {membership[selectedPlayerId]?.is_member
+                    ? `Active${membership[selectedPlayerId]?.valid_until ? ` until ${new Date(membership[selectedPlayerId].valid_until as string).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
+                    : 'No active membership'}
+                </div>
               )}
 
               {/* Withdraw link */}
@@ -408,6 +395,8 @@ export default function SelectionConfirmPage() {
                 <div style={{ textAlign: 'center', marginBottom: 24 }}>
                   <button
                     style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                    disabled={readOnly}
+                    title={readOnly ? READ_ONLY_HINT : undefined}
                     onClick={() => setWithdrawConfirm(true)}
                   >
                     Withdraw from this match
@@ -426,7 +415,7 @@ export default function SelectionConfirmPage() {
               <ul className="team-list">
                 {teammates.map(t => {
                   const isSelectedPlayer = t.player_id === selectedPlayerId
-                  const name = t.players ? `${t.players.first_name} ${t.players.last_name}` : 'Unknown'
+                  const name = t.name
                   return (
                     <li key={t.player_id} className="team-item">
                       <div className="team-pos" style={isSelectedPlayer ? { background: 'rgba(59,130,246,0.3)', borderColor: '#3b82f6' } : {}}>

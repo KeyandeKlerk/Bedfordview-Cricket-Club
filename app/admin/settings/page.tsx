@@ -1,78 +1,104 @@
 'use client'
-import { useEffect, useState, useCallback } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { refreshClubBranding } from './actions'
+import EmailDelivery from '@/components/admin/EmailDelivery'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { getClubSettings, getEntitlements, hasFeature, updateClubSettings, type ClubSettings, type Entitlements } from '@/lib/db/club'
+import { FEATURES, FEATURE_LABELS, operatorContactEmail, upgradeMailto } from '@/lib/features'
+import { SOCIAL_KEYS, SOCIAL_LABELS, socialLinksToForm, validateSocialLinks, type SocialKey } from '@/lib/club/social-links'
 
-interface ClubConfig {
-  club_name: string
-  club_short_name: string
-  logo_url: string | null
-  favicon_url: string | null
-  primary_color: string
-  highlight_color: string
-  bg_color: string
-  default_scoring_mode: 'club' | 'professional'
-  contact_email: string | null
-  plan?: 'club' | 'pro'
+interface Form {
+  name: string; short_name: string
+  primary_colour: string; secondary_colour: string; bg_colour: string
+  logo_url: string; favicon_url: string
+  default_scoring_mode: string
+  contact_email: string; address: string
+  social: Record<SocialKey, string>
+  bank_name: string; bank_account_name: string; bank_account_number: string; bank_branch_code: string
+  require_admin_mfa: boolean
+  require_membership_for_selection: boolean
+  junior_display: string
 }
 
-const DEFAULTS: ClubConfig = {
-  club_name: '',
-  club_short_name: '',
-  logo_url: null,
-  favicon_url: null,
-  primary_color: '#2563eb',
-  highlight_color: '#38bdf8',
-  bg_color: '#050c1a',
-  default_scoring_mode: 'club',
-  contact_email: null,
+function toForm(s: ClubSettings): Form {
+  return {
+    name: s.name, short_name: s.short_name,
+    primary_colour: s.primary_colour, secondary_colour: s.secondary_colour, bg_colour: '#050c1a',
+    logo_url: s.logo_url ?? '', favicon_url: s.favicon_url ?? '',
+    default_scoring_mode: s.default_scoring_mode,
+    contact_email: s.contact_email ?? '', address: s.address ?? '',
+    social: socialLinksToForm(s.social_links),
+    bank_name: s.bank_name ?? '', bank_account_name: s.bank_account_name ?? '',
+    bank_account_number: s.bank_account_number ?? '', bank_branch_code: s.bank_branch_code ?? '',
+    require_admin_mfa: s.require_admin_mfa,
+    require_membership_for_selection: s.require_membership_for_selection,
+    junior_display: s.junior_display,
+  }
 }
+
+const JUNIOR_OPTIONS = [
+  { value: 'full', label: 'Full name' },
+  { value: 'first_name_initial', label: 'First name + initial' },
+  { value: 'hidden', label: 'Hidden' },
+]
 
 export default function ClubSettingsPage() {
-  const [form, setForm]       = useState<ClubConfig>(DEFAULTS)
+  const { readOnly } = useClubStatus()
+  const router = useRouter()
+  const [form, setForm]       = useState<Form | null>(null)
+  const [ent, setEnt]         = useState<Entitlements | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving]   = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError]     = useState<string | null>(null)
 
-  const getToken = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession()
-    return session?.access_token ?? ''
-  }, [])
-
   useEffect(() => {
-    fetch('/api/admin/club-config')
-      .then(r => r.json())
-      .then(data => {
-        if (data) setForm({ ...DEFAULTS, ...data })
-        setLoading(false)
-      })
-      .catch(() => setLoading(false))
+    const db = createBrowserDb()
+    Promise.all([getClubSettings(db, { withBank: true }), getEntitlements(db).catch(() => null)])
+      .then(([s, e]) => { setForm(toForm(s)); setEnt(e) })
+      .catch(e => setError(toDbError(e).message))
+      .finally(() => setLoading(false))
   }, [])
 
-  const set = (k: keyof ClubConfig, v: string) =>
-    setForm(p => ({ ...p, [k]: v || (k === 'logo_url' || k === 'favicon_url' ? null : v) }))
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm(p => (p ? { ...p, [k]: v } : p))
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
+    if (!form) return
+    setError(null); setSuccess(false)
+    const links = validateSocialLinks(form.social)
+    if (!links.ok) { setError(links.error); return }
+    const blank = (v: string) => v.trim() || null
     setSaving(true)
-    setError(null)
-    setSuccess(false)
-    const token = await getToken()
-    const res = await fetch('/api/admin/club-config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(form),
-    })
-    const result = await res.json()
+    try {
+      const saved = await updateClubSettings(createBrowserDb(), {
+        name: form.name.trim(), short_name: form.short_name.trim(),
+        primary_colour: form.primary_colour, secondary_colour: form.secondary_colour,
+        logo_url: blank(form.logo_url), favicon_url: blank(form.favicon_url),
+        default_scoring_mode: form.default_scoring_mode,
+        contact_email: blank(form.contact_email), address: blank(form.address),
+        social_links: links.value,
+        bank_name: blank(form.bank_name), bank_account_name: blank(form.bank_account_name),
+        bank_account_number: blank(form.bank_account_number), bank_branch_code: blank(form.bank_branch_code),
+        require_admin_mfa: form.require_admin_mfa,
+        require_membership_for_selection: form.require_membership_for_selection,
+        junior_display: form.junior_display,
+      })
+      setForm({ ...toForm(saved), bg_colour: form.bg_colour })
+      // Branding is cached across requests: drop it, then re-render so the nav and colours update now.
+      await refreshClubBranding()
+      router.refresh()
+      setSuccess(true)
+      setTimeout(() => setSuccess(false), 3000)
+    } catch (err) { setError(toDbError(err).message) }
     setSaving(false)
-    if (!res.ok) {
-      setError(result.error ?? 'Failed to save settings.')
-      return
-    }
-    setForm({ ...DEFAULTS, ...result })
-    setSuccess(true)
-    setTimeout(() => setSuccess(false), 3000)
   }
+
+  const operatorEmail = operatorContactEmail()
 
   return (
     <>
@@ -169,110 +195,60 @@ export default function ClubSettingsPage() {
         </div>
 
         <div className="container" style={{ paddingTop: 32, maxWidth: 760 }}>
-          {loading ? (
-            <div style={{ color: 'var(--muted)' }}>Loading…</div>
+          {loading || !form ? (
+            <div style={{ color: error ? 'var(--red)' : 'var(--muted)' }}>{error ?? 'Loading…'}</div>
           ) : (
             <form onSubmit={handleSave}>
-              {success && <div className="success-banner">Settings saved successfully.</div>}
-              {error   && <div className="error-banner">{error}</div>}
+              {success && <div className="success-banner" role="status">Settings saved successfully.</div>}
+              {error   && <div className="error-banner" role="alert">{error}</div>}
 
-              {/* Club Identity */}
               <div className="settings-section">
                 <div className="settings-section-title">Club Identity</div>
                 <div className="settings-grid">
                   <div>
-                    <label className="field-label">Club Name</label>
-                    <input
-                      className="settings-input"
-                      placeholder="e.g. Bedfordview Cricket Club"
-                      value={form.club_name}
-                      maxLength={100}
-                      onChange={e => set('club_name', e.target.value)}
-                    />
+                    <label className="field-label" htmlFor="s-name">Club Name</label>
+                    <input id="s-name" className="settings-input" placeholder="e.g. Riverside Cricket Club" value={form.name} maxLength={100} onChange={e => set('name', e.target.value)} />
                   </div>
                   <div>
-                    <label className="field-label">Short Name / Abbreviation</label>
-                    <input
-                      className="settings-input"
-                      placeholder="e.g. BCC"
-                      value={form.club_short_name}
-                      maxLength={10}
-                      onChange={e => set('club_short_name', e.target.value)}
-                    />
+                    <label className="field-label" htmlFor="s-short">Short Name / Abbreviation</label>
+                    <input id="s-short" className="settings-input" placeholder="e.g. ABC CC" value={form.short_name} maxLength={10} onChange={e => set('short_name', e.target.value)} />
                   </div>
                 </div>
               </div>
 
-              {/* Logo */}
               <div className="settings-section">
                 <div className="settings-section-title">Logo &amp; Favicon</div>
                 <div className="settings-grid">
                   <div>
                     <label className="field-label">Logo URL</label>
-                    <input
-                      className="settings-input"
-                      placeholder="https://example.com/logo.png"
-                      value={form.logo_url ?? ''}
-                      onChange={e => set('logo_url', e.target.value)}
-                    />
+                    <input className="settings-input" placeholder="https://example.com/logo.png" value={form.logo_url} onChange={e => set('logo_url', e.target.value)} />
                     {form.logo_url && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={form.logo_url}
-                        alt="Logo preview"
-                        className="logo-preview"
-                        onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-                      />
+                      <img src={form.logo_url} alt="Logo preview" className="logo-preview" onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
                     )}
                   </div>
                   <div>
                     <label className="field-label">Favicon URL</label>
-                    <input
-                      className="settings-input"
-                      placeholder="https://example.com/favicon.ico"
-                      value={form.favicon_url ?? ''}
-                      onChange={e => set('favicon_url', e.target.value)}
-                    />
+                    <input className="settings-input" placeholder="https://example.com/favicon.ico" value={form.favicon_url} onChange={e => set('favicon_url', e.target.value)} />
                     {form.favicon_url && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={form.favicon_url}
-                        alt="Favicon preview"
-                        className="logo-preview"
-                        style={{ width: 32, height: 32 }}
-                        onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-                      />
+                      <img src={form.favicon_url} alt="Favicon preview" className="logo-preview" style={{ width: 32, height: 32 }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Colours */}
               <div className="settings-section">
                 <div className="settings-section-title">Brand Colours</div>
                 <div className="color-field-row" style={{ marginBottom: 8 }}>
-                  <ColorField
-                    label="Primary (accent / buttons)"
-                    value={form.primary_color}
-                    onChange={v => set('primary_color', v)}
-                  />
-                  <ColorField
-                    label="Highlight (links / glow)"
-                    value={form.highlight_color}
-                    onChange={v => set('highlight_color', v)}
-                  />
-                  <ColorField
-                    label="Background"
-                    value={form.bg_color}
-                    onChange={v => set('bg_color', v)}
-                  />
+                  <ColorField label="Primary (accent / buttons)" value={form.primary_colour} onChange={v => set('primary_colour', v)} />
+                  <ColorField label="Secondary (brand accent)" value={form.secondary_colour} onChange={v => set('secondary_colour', v)} />
                 </div>
-
                 {/* Live preview */}
                 <div className="preview-panel">
                   <div
                     className="preview-header"
-                    style={{ background: form.bg_color }}
+                    style={{ background: form.bg_colour }}
                   >
                     {form.logo_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -280,118 +256,152 @@ export default function ClubSettingsPage() {
                     ) : (
                       <div
                         className="preview-logo-placeholder"
-                        style={{ background: form.primary_color, color: form.bg_color }}
+                        style={{ background: form.primary_colour, color: form.bg_colour }}
                       >
-                        {form.club_short_name || 'CC'}
+                        {form.short_name || 'CC'}
                       </div>
                     )}
                     <span style={{ fontWeight: 700, fontSize: 14, color: '#ffffff' }}>
-                      {form.club_name || 'Club Name'}
+                      {form.name || 'Club Name'}
                     </span>
                     <div className="preview-nav-links">
                       {['Fixtures', 'Results', 'Squad'].map(l => (
-                        <span key={l} className="preview-nav-link" style={{ color: form.highlight_color }}>{l}</span>
+                        <span key={l} className="preview-nav-link" style={{ color: form.secondary_colour }}>{l}</span>
                       ))}
                     </div>
                   </div>
                   <div
                     className="preview-body"
-                    style={{ background: form.bg_color }}
+                    style={{ background: form.bg_colour }}
                   >
                     <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                       Live preview
                     </div>
                     <span
                       className="preview-stat"
-                      style={{ background: form.primary_color, color: '#ffffff' }}
+                      style={{ background: form.primary_colour, color: '#ffffff' }}
                     >
-                      {form.club_short_name || 'BCC'} 142/6
+                      {form.short_name || 'Club'} 142/6
                     </span>
                     <span
                       className="preview-stat"
-                      style={{ background: 'transparent', border: `1px solid ${form.primary_color}`, color: form.highlight_color }}
+                      style={{ background: 'transparent', border: `1px solid ${form.primary_colour}`, color: form.secondary_colour }}
                     >
                       22.0 overs
                     </span>
-                    <div style={{ marginTop: 6, fontSize: 13, color: form.highlight_color, fontWeight: 600 }}>
+                    <div style={{ marginTop: 6, fontSize: 13, color: form.secondary_colour, fontWeight: 600 }}>
                       Target: 178 · Need 36 off 28
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Scoring Defaults */}
+
               <div className="settings-section">
                 <div className="settings-section-title">Scoring Defaults</div>
                 <div>
                   <label className="field-label">Default Scoring Mode for New Matches</label>
                   <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
                     {(['club', 'professional'] as const).map(mode => (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={form.default_scoring_mode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
-                        onClick={() => setForm(p => ({ ...p, default_scoring_mode: mode }))}
-                        style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
-                      >
+                      <button key={mode} type="button" className={form.default_scoring_mode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
+                        onClick={() => set('default_scoring_mode', mode)} style={{ flex: 1, justifyContent: 'center' }}>
                         {mode === 'club' ? 'Club' : 'Professional'}
                       </button>
                     ))}
                   </div>
-                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>
-                    {form.default_scoring_mode === 'professional'
-                      ? 'New matches will default to professional mode — post-ball annotation panel for wagon wheel, pitch map, and shot data.'
-                      : 'New matches will default to club mode — standard scoring, no extra data entry required.'}
-                  </p>
                 </div>
               </div>
 
-              {/* Contact & Plan */}
               <div className="settings-section">
-                <div className="settings-section-title">Contact &amp; Plan</div>
+                <div className="settings-section-title">Contact</div>
                 <div className="settings-grid">
                   <div>
-                    <label className="field-label">Contact Email</label>
-                    <input
-                      className="settings-input"
-                      type="email"
-                      placeholder="contact@yourclub.com"
-                      value={form.contact_email ?? ''}
-                      onChange={e => set('contact_email', e.target.value)}
-                    />
-                    <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-                      Shown to users when a feature requires a plan upgrade.
-                    </p>
+                    <label className="field-label" htmlFor="s-email">Contact Email</label>
+                    <input id="s-email" className="settings-input" type="email" placeholder="contact@yourclub.com" value={form.contact_email} onChange={e => set('contact_email', e.target.value)} />
                   </div>
                   <div>
-                    <label className="field-label">Plan</label>
-                    <div style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 8,
-                      padding: '6px 14px', borderRadius: 4,
-                      background: form.plan === 'pro' ? 'rgba(37,99,235,0.15)' : 'var(--surface)',
-                      border: '1px solid var(--border)', marginTop: 2,
-                    }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: form.plan === 'pro' ? 'var(--blue-mid)' : 'var(--muted)', textTransform: 'uppercase' }}>
-                        {form.plan ?? 'Club'}
-                      </span>
-                    </div>
-                    <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-                      To change your plan, contact your account manager.
-                    </p>
+                    <label className="field-label" htmlFor="s-address">Address</label>
+                    <input id="s-address" className="settings-input" maxLength={300} placeholder="Street, suburb, city" value={form.address} onChange={e => set('address', e.target.value)} />
                   </div>
                 </div>
               </div>
 
+              <div className="settings-section">
+                <div className="settings-section-title">Social Links</div>
+                <div className="settings-grid">
+                  {SOCIAL_KEYS.map(k => (
+                    <div key={k}>
+                      <label className="field-label" htmlFor={`s-social-${k}`}>{SOCIAL_LABELS[k]}</label>
+                      <input id={`s-social-${k}`} className="settings-input" placeholder="https://…" value={form.social[k]}
+                        onChange={e => set('social', { ...form.social, [k]: e.target.value })} />
+                    </div>
+                  ))}
+                </div>
+                <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>Links must start with https://. Leave blank to hide.</p>
+              </div>
+
+              <div className="settings-section">
+                <div className="settings-section-title">Bank Details (shown on EFT orders)</div>
+                <div className="settings-grid">
+                  <div><label className="field-label">Bank</label><input className="settings-input" value={form.bank_name} onChange={e => set('bank_name', e.target.value)} /></div>
+                  <div><label className="field-label">Account Name</label><input className="settings-input" value={form.bank_account_name} onChange={e => set('bank_account_name', e.target.value)} /></div>
+                  <div><label className="field-label">Account Number</label><input className="settings-input" value={form.bank_account_number} onChange={e => set('bank_account_number', e.target.value)} /></div>
+                  <div><label className="field-label">Branch Code</label><input className="settings-input" value={form.bank_branch_code} onChange={e => set('bank_branch_code', e.target.value)} /></div>
+                </div>
+              </div>
+
+              <div className="settings-section">
+                <div className="settings-section-title">Policies</div>
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
+                    <input type="checkbox" checked={form.require_admin_mfa} onChange={e => set('require_admin_mfa', e.target.checked)} />
+                    Require two-factor authentication for admins and shop managers
+                  </label>
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
+                    <input type="checkbox" checked={form.require_membership_for_selection} onChange={e => set('require_membership_for_selection', e.target.checked)} />
+                    Require an active membership for selection
+                  </label>
+                  <div>
+                    <label className="field-label" htmlFor="s-junior">Junior names on public pages</label>
+                    <select id="s-junior" className="settings-input" value={form.junior_display} onChange={e => set('junior_display', e.target.value)}>
+                      {JUNIOR_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {ent && (
+                <div className="settings-section" data-testid="entitlements">
+                  <div className="settings-section-title">Plan</div>
+                  <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
+                    Plan <strong style={{ color: 'var(--text)' }}>{ent.plan}</strong> · status <strong style={{ color: 'var(--text)' }}>{ent.billing_status}</strong>. Managed by your provider
+                    {operatorEmail ? <>: <a href={`mailto:${operatorEmail}`} style={{ color: 'var(--sky)' }}>{operatorEmail}</a></> : null}.
+                  </p>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
+                    {FEATURES.map(f => {
+                      const on = ent && hasFeature(ent, f)
+                      const mailto = on ? null : upgradeMailto(f, form.name || 'our club')
+                      return (
+                        <li key={f} data-feature={f} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                          <span className={`badge ${on ? 'badge-lime' : 'badge-muted'}`}>{on ? 'On' : 'Off'}</span>
+                          <span style={{ color: 'var(--text)' }}>{FEATURE_LABELS[f]}</span>
+                          {mailto && <a href={mailto} style={{ color: 'var(--sky)', marginLeft: 'auto' }}>Ask to add</a>}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+
               <div className="save-row">
-                <button type="submit" className="btn btn-primary" disabled={saving}>
+                <button type="submit" className="btn btn-primary" disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
                   {saving ? 'Saving…' : 'Save Settings'}
                 </button>
-                {success && (
-                  <span style={{ fontSize: 13, color: '#4ade80' }}>Saved.</span>
-                )}
+                {success && <span style={{ fontSize: 13, color: '#4ade80' }}>Saved.</span>}
               </div>
             </form>
           )}
+          {form && <EmailDelivery />}
         </div>
       </div>
     </>
@@ -411,6 +421,7 @@ function ColorField({
   const [hex, setHex] = useState(value)
 
   // keep local hex in sync when parent changes (e.g. initial load)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load; state is set after the awaited fetch
   useEffect(() => { setHex(value) }, [value])
 
   function commitHex(raw: string) {

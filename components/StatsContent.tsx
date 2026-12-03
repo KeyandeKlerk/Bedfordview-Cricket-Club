@@ -1,5 +1,11 @@
 'use client'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { PAGE_SIZE } from '@/lib/db/paging'
+import { listSeasons, listCompetitions } from '@/lib/db/club'
+import {
+  careerBatting, careerBowling, careerFielding, seasonBatting, seasonBowling, seasonFielding,
+  competitionBatting, competitionBowling, competitionFielding,
+} from '@/lib/db/stats'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { overs, fmt, bestFigures, BATTING_COLS, BOWLING_COLS, FIELDING_COLS } from '@/lib/stats/formatters'
@@ -39,24 +45,28 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
   // Load seasons + competitions once
   useEffect(() => {
     async function init() {
-      const [{ data: sData }, { data: cData }] = await Promise.all([
-        supabase.from('seasons').select('id, name, is_active').order('start_date', { ascending: false }),
-        supabase.from('competitions').select('id, name, season_id, type, category').order('name'),
-      ])
-      const sList = sData ?? []
-      setSeasons(sList)
-      setCompetitions(cData ?? [])
-      const active = sList.find((s: Season) => s.is_active)
-      setSelectedSeasonId(active ? active.id : 'career')
+      try {
+        const db = createBrowserDb()
+        const [sList, cList] = await Promise.all([listSeasons(db), listCompetitions(db)])
+        setSeasons(sList)
+        setCompetitions(cList)
+        const active = sList.find((s: Season) => s.is_active)
+        setSelectedSeasonId(active ? active.id : 'career')
+      } catch {
+        setSeasons([])
+        setCompetitions([])
+      }
     }
     init()
   }, [])
 
   // Reset competition when season or category changes
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the dependent filter
   useEffect(() => { setSelectedCompId(null) }, [selectedSeasonId, category])
 
   // Reset sort and column mode when tab changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset sort when the tab changes
     setSortKey(TAB_DEFAULTS[tab])
     setSortDir('desc')
     setShowAllCols(false)
@@ -64,39 +74,49 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
 
   // Fetch stats whenever the active filter or category changes
   useEffect(() => {
+    let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset before the async reload
     setLoading(true)
-    async function load() {
-      if (selectedCompId) {
-        const [bRes, wRes, fRes] = await Promise.all([
-          supabase.from('competition_batting_stats').select('*').eq('competition_id', selectedCompId).eq('team_category', category).order('total_runs', { ascending: false }),
-          supabase.from('competition_bowling_stats').select('*').eq('competition_id', selectedCompId).eq('team_category', category).order('wickets', { ascending: false }),
-          supabase.from('competition_fielding_stats').select('*').eq('competition_id', selectedCompId).eq('team_category', category).order('total_dismissals', { ascending: false }),
-        ])
-        setBatting(bRes.data ?? [])
-        setBowling(wRes.data ?? [])
-        setFielding(fRes.data ?? [])
-      } else if (selectedSeasonId === 'career') {
-        const [bRes, wRes, fRes] = await Promise.all([
-          supabase.from('career_batting_stats').select('*').eq('team_category', category).order('total_runs', { ascending: false }),
-          supabase.from('career_bowling_stats').select('*').eq('team_category', category).order('wickets', { ascending: false }),
-          supabase.from('career_fielding_stats').select('*').eq('team_category', category).order('total_dismissals', { ascending: false }),
-        ])
-        setBatting(bRes.data ?? [])
-        setBowling(wRes.data ?? [])
-        setFielding(fRes.data ?? [])
-      } else {
-        const [bRes, wRes, fRes] = await Promise.all([
-          supabase.from('season_batting_stats').select('*').eq('season_id', selectedSeasonId).eq('team_category', category).order('total_runs', { ascending: false }),
-          supabase.from('season_bowling_stats').select('*').eq('season_id', selectedSeasonId).eq('team_category', category).order('wickets', { ascending: false }),
-          supabase.from('season_fielding_stats').select('*').eq('season_id', selectedSeasonId).eq('team_category', category).order('total_dismissals', { ascending: false }),
-        ])
-        setBatting(bRes.data ?? [])
-        setBowling(wRes.data ?? [])
-        setFielding(fRes.data ?? [])
+    // The views are per (player, team_category); the category filter is applied here, so read every page.
+    async function all<T extends { team_category: string | null }>(fetchPage: (page: number) => Promise<T[]>): Promise<T[]> {
+      const out: T[] = []
+      for (let page = 0; page < 50; page++) {
+        const rows = await fetchPage(page)
+        out.push(...rows)
+        if (rows.length < PAGE_SIZE) break
       }
-      setLoading(false)
+      return out.filter(r => r.team_category === category)
+    }
+    async function load() {
+      try {
+        const db = createBrowserDb()
+        let b: unknown[], w: unknown[], f: unknown[]
+        if (selectedCompId) {
+          const o = (page: number) => ({ competitionId: selectedCompId, page })
+          ;[b, w, f] = await Promise.all([
+            all(p => competitionBatting(db, o(p))), all(p => competitionBowling(db, o(p))), all(p => competitionFielding(db, o(p))),
+          ])
+        } else if (selectedSeasonId === 'career') {
+          ;[b, w, f] = await Promise.all([
+            all(p => careerBatting(db, { page: p })), all(p => careerBowling(db, { page: p })), all(p => careerFielding(db, { page: p })),
+          ])
+        } else {
+          const o = (page: number) => ({ seasonId: selectedSeasonId, page })
+          ;[b, w, f] = await Promise.all([
+            all(p => seasonBatting(db, o(p))), all(p => seasonBowling(db, o(p))), all(p => seasonFielding(db, o(p))),
+          ])
+        }
+        if (cancelled) return
+        setBatting(b)
+        setBowling(w)
+        setFielding(f)
+      } catch {
+        if (!cancelled) { setBatting([]); setBowling([]); setFielding([]) }
+      }
+      if (!cancelled) setLoading(false)
     }
     load()
+    return () => { cancelled = true }
   }, [selectedSeasonId, selectedCompId, category])
 
   const visibleComps = useMemo(() => {

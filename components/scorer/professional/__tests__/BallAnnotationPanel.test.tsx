@@ -1,34 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-// ── Hoist mock variables so they are available inside vi.mock() factories ──────
+// BallAnnotationPanel has no I/O of its own: it hands the annotation to onPersist (ScorerShell decides between
+// the queued ball payload and correct_ball). These tests cover the panel's UI and that hand-off.
 
-const { mockFrom, mockUpdate, mockEq } = vi.hoisted(() => {
-  const mockEq = vi.fn().mockReturnValue(Promise.resolve({ error: null }))
-  const mockUpdate = vi.fn().mockReturnValue({ eq: mockEq })
-  const mockFrom = vi.fn().mockReturnValue({ update: mockUpdate })
-  return { mockFrom, mockUpdate, mockEq }
-})
-
-// ── Module mocks ───────────────────────────────────────────────────────────────
-
-vi.mock('@/lib/offline/queue', () => ({
-  isInBallQueue: vi.fn().mockResolvedValue(false),
-  mergeAnnotationIntoBallQueue: vi.fn().mockResolvedValue(true),
-  queueAnnotation: vi.fn().mockResolvedValue(undefined),
-  flushAnnotations: vi.fn().mockResolvedValue({ flushed: 0, errors: 0 }),
-  clearQueue: vi.fn().mockResolvedValue(undefined),
-}))
-
-vi.mock('@/lib/supabase/client', () => ({
-  supabase: { from: mockFrom },
-}))
-
-// ── Import mocked module for assertions ───────────────────────────────────────
-
-import * as queueModule from '@/lib/offline/queue'
 import BallAnnotationPanel from '../BallAnnotationPanel'
+
+type PanelProps = ComponentProps<typeof BallAnnotationPanel>
+
+const mockPersist = vi.fn()
 
 // ── Default props ──────────────────────────────────────────────────────────────
 
@@ -36,29 +18,24 @@ function makeProps(overrides: Partial<{
   ballId: string
   knownBowlingType: import('@/lib/cricket/types').BowlingType | null
   knownBatterHandedness: 'right' | 'left' | null
-  onAnnotated: ReturnType<typeof vi.fn>
-  onSkip: ReturnType<typeof vi.fn>
+  onPersist: (ballId: string, a: import('@/lib/cricket/types').BallAnnotation) => Promise<void>
+  onAnnotated: Mock<PanelProps['onAnnotated']>
+  onSkip: Mock<PanelProps['onSkip']>
 }> = {}) {
   return {
     ballId: 'ball-test-1',
     knownBowlingType: null as import('@/lib/cricket/types').BowlingType | null,
     knownBatterHandedness: null as 'right' | 'left' | null,
-    onAnnotated: vi.fn(),
-    onSkip: vi.fn(),
+    onPersist: mockPersist as (ballId: string, a: import('@/lib/cricket/types').BallAnnotation) => Promise<void>,
+    onAnnotated: vi.fn<PanelProps['onAnnotated']>(),
+    onSkip: vi.fn<PanelProps['onSkip']>(),
     ...overrides,
   }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // Restore resolved values cleared by clearAllMocks
-  vi.mocked(queueModule.isInBallQueue).mockResolvedValue(false)
-  vi.mocked(queueModule.mergeAnnotationIntoBallQueue).mockResolvedValue(true)
-  vi.mocked(queueModule.queueAnnotation).mockResolvedValue(undefined)
-  // Fix: mutate mockEq directly so the outer variable stays in sync with assertions
-  mockEq.mockReturnValue(Promise.resolve({ error: null }))
-  mockUpdate.mockReturnValue({ eq: mockEq })
-  mockFrom.mockReturnValue({ update: mockUpdate })
+  mockPersist.mockResolvedValue(undefined)
 })
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -116,8 +93,8 @@ describe('BallAnnotationPanel — renders all pickers', () => {
 describe('BallAnnotationPanel — Skip button calls onSkip without calling onAnnotated', () => {
   it('footer Skip button calls onSkip and not onAnnotated', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
-    const onAnnotated = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, onAnnotated })} />)
 
     // Footer skip button has class "btn btn-ghost"
@@ -133,7 +110,7 @@ describe('BallAnnotationPanel — Skip button calls onSkip without calling onAnn
 
   it('Skip button calls onSkip with current handedness (default right)', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, knownBatterHandedness: null })} />)
 
     const allSkipButtons = screen.getAllByRole('button', { name: /^skip$/i })
@@ -144,8 +121,8 @@ describe('BallAnnotationPanel — Skip button calls onSkip without calling onAnn
 
   it('header "Skip →" button also calls onSkip without onAnnotated', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
-    const onAnnotated = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, onAnnotated })} />)
 
     const headerSkip = screen.getByRole('button', { name: /skip →/i })
@@ -173,7 +150,7 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 
   it('calls onAnnotated once with annotation containing shot_type after save', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^drive$/i }))
@@ -187,14 +164,14 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 
   it('annotation object has all expected keys with correct values', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^cut$/i }))
     await user.click(screen.getByRole('button', { name: /save annotation/i }))
 
     await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-    const [annotation] = onAnnotated.mock.calls[0] as [Record<string, unknown>]
+    const [annotation] = onAnnotated.mock.calls[0]
     // wagon wheel was not tapped — coordinates should be null
     expect(annotation).toHaveProperty('wagon_x', null)
     expect(annotation).toHaveProperty('wagon_y', null)
@@ -209,20 +186,20 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
 
   it('calls onAnnotated with execution_quality when quality picker is selected', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^excellent$/i }))
     await user.click(screen.getByRole('button', { name: /save annotation/i }))
 
     await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-    const [annotation] = onAnnotated.mock.calls[0] as [Record<string, unknown>]
+    const [annotation] = onAnnotated.mock.calls[0]
     expect(annotation.execution_quality).toBe('excellent')
   })
 
   it('passes the correct handedness to onAnnotated when LHB is selected', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
 
     // Switch to LHB
@@ -236,102 +213,24 @@ describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotati
     expect(handedness).toBe('left')
   })
 
-  it('calls Supabase update with correct table and ballId when online and ball not queued', async () => {
+  it('hands the annotation to onPersist with the ballId before calling onAnnotated', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
-    // isInBallQueue returns false (default from beforeEach) — ball is not in offline queue
-    // navigator.onLine is true in jsdom by default
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ ballId: 'ball-abc-123', onAnnotated })} />)
 
     await user.click(screen.getByRole('button', { name: /^cut$/i }))
     await user.click(screen.getByRole('button', { name: /save annotation/i }))
 
     await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-
-    expect(mockFrom).toHaveBeenCalledWith('ball_events')
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ shot_type: 'cut' })
-    )
-    expect(mockEq).toHaveBeenCalledWith('id', 'ball-abc-123')
-  })
-
-  it('calls mergeAnnotationIntoBallQueue when ball is still in the offline queue', async () => {
-    const user = userEvent.setup()
-    const onAnnotated = vi.fn()
-    // Override for this test: ball IS in the queue
-    vi.mocked(queueModule.isInBallQueue).mockResolvedValueOnce(true)
-
-    render(<BallAnnotationPanel {...makeProps({ ballId: 'ball-queued-1', onAnnotated })} />)
-
-    await user.click(screen.getByRole('button', { name: /^drive$/i }))
-    await user.click(screen.getByRole('button', { name: /save annotation/i }))
-
-    await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-
-    expect(queueModule.mergeAnnotationIntoBallQueue).toHaveBeenCalledWith(
-      'ball-queued-1',
-      expect.objectContaining({ shot_type: 'drive' })
-    )
-    // Supabase should NOT have been called since the offline queue path was taken
-    expect(mockFrom).not.toHaveBeenCalled()
-    expect(mockUpdate).not.toHaveBeenCalled()
+    expect(mockPersist).toHaveBeenCalledWith('ball-abc-123', expect.objectContaining({ shot_type: 'cut' }))
   })
 })
 
-describe('BallAnnotationPanel — race condition: ball flushed between isInBallQueue check and merge', () => {
-  it('falls back to a direct Supabase update when mergeAnnotationIntoBallQueue reports the ball was not found', async () => {
+describe('BallAnnotationPanel — persistence failure never blocks the scorer', () => {
+  it('still calls onAnnotated when onPersist rejects', async () => {
     const user = userEvent.setup()
-    const onAnnotated = vi.fn()
-    // isInBallQueue said "still queued", but by the time merge runs, flushQueue()
-    // has already removed it (and synced it) — merge reports "not found".
-    vi.mocked(queueModule.isInBallQueue).mockResolvedValueOnce(true)
-    vi.mocked(queueModule.mergeAnnotationIntoBallQueue).mockResolvedValueOnce(false)
-
-    render(<BallAnnotationPanel {...makeProps({ ballId: 'ball-race-1', onAnnotated })} />)
-
-    await user.click(screen.getByRole('button', { name: /^drive$/i }))
-    await user.click(screen.getByRole('button', { name: /save annotation/i }))
-
-    await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-
-    expect(queueModule.mergeAnnotationIntoBallQueue).toHaveBeenCalledWith(
-      'ball-race-1',
-      expect.objectContaining({ shot_type: 'drive' })
-    )
-    // The annotation must not be lost — it should have been applied via a
-    // direct Supabase update since the ball is (by now) already synced.
-    expect(mockFrom).toHaveBeenCalledWith('ball_events')
-    expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ shot_type: 'drive' }))
-    expect(mockEq).toHaveBeenCalledWith('id', 'ball-race-1')
-  })
-})
-
-describe('BallAnnotationPanel — online update failure falls back to queueAnnotation', () => {
-  it('queues the annotation for later retry when the direct Supabase update returns an error', async () => {
-    const user = userEvent.setup()
-    const onAnnotated = vi.fn()
-    mockEq.mockReturnValueOnce(Promise.resolve({ error: { message: 'network error' } }))
-
-    render(<BallAnnotationPanel {...makeProps({ ballId: 'ball-fail-1', onAnnotated })} />)
-
-    await user.click(screen.getByRole('button', { name: /^drive$/i }))
-    await user.click(screen.getByRole('button', { name: /save annotation/i }))
-
-    await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-
-    expect(queueModule.queueAnnotation).toHaveBeenCalledWith(
-      'ball-fail-1',
-      expect.objectContaining({ shot_type: 'drive' })
-    )
-  })
-
-  it('queues the annotation for later retry when the direct Supabase update throws', async () => {
-    const user = userEvent.setup()
-    const onAnnotated = vi.fn()
-    // Use a lazy implementation (rather than a pre-built rejected Promise) so the
-    // rejection is only created once the component awaits it — avoids a spurious
-    // "unhandled rejection" warning from the promise existing before anything awaits it.
-    mockEq.mockImplementationOnce(() => Promise.reject(new Error('network down')))
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
+    mockPersist.mockImplementationOnce(() => Promise.reject(new Error('network down')))
 
     render(<BallAnnotationPanel {...makeProps({ ballId: 'ball-fail-2', onAnnotated })} />)
 
@@ -339,18 +238,14 @@ describe('BallAnnotationPanel — online update failure falls back to queueAnnot
     await user.click(screen.getByRole('button', { name: /save annotation/i }))
 
     await waitFor(() => expect(onAnnotated).toHaveBeenCalledTimes(1))
-
-    expect(queueModule.queueAnnotation).toHaveBeenCalledWith(
-      'ball-fail-2',
-      expect.objectContaining({ shot_type: 'drive' })
-    )
+    expect(mockPersist).toHaveBeenCalledWith('ball-fail-2', expect.objectContaining({ shot_type: 'drive' }))
   })
 })
 
 describe('BallAnnotationPanel — panel does not auto-submit on render', () => {
   it('neither onSkip nor onAnnotated is called on initial render', () => {
-    const onSkip = vi.fn()
-    const onAnnotated = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
     render(<BallAnnotationPanel {...makeProps({ onSkip, onAnnotated })} />)
     expect(onSkip).not.toHaveBeenCalled()
     expect(onAnnotated).not.toHaveBeenCalled()
@@ -388,7 +283,7 @@ describe('BallAnnotationPanel — knownBowlingType prop pre-fills the bowling ty
 
   it('initialises handedness to left when knownBatterHandedness is left', async () => {
     const user = userEvent.setup()
-    const onSkip = vi.fn()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
     render(<BallAnnotationPanel {...makeProps({ knownBatterHandedness: 'left', onSkip })} />)
 
     const allSkipButtons = screen.getAllByRole('button', { name: /^skip$/i })

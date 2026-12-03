@@ -1,10 +1,22 @@
-// lib/onboarding.ts
+// lib/onboarding.ts — the new-club checklist (P3-6), driven by real setup state.
+
+/** Who can act on a step: admin steps link to admin-only sections, coach steps to coach sections. */
+export type SetupAudience = 'admin' | 'coach'
+
 export interface SetupCheckData {
-  clubName: string
   playerCount: number
   seasonCount: number
   matchCount: number
   windowCount: number
+  /** Admin-only facts; undefined when the viewer can't read them (the steps are then not shown). */
+  admin?: {
+    logoSet: boolean
+    contactSet: boolean
+    /** Role grants beyond the first admin (coaches, scorers, shop staff, other admins). */
+    staffGrants: number
+    shopOn: boolean
+    bankSet: boolean
+  }
 }
 
 export interface SetupStep {
@@ -13,46 +25,41 @@ export interface SetupStep {
   desc: string
   href: string
   done: boolean
+  audience: SetupAudience
 }
 
-export function getSetupSteps(data: SetupCheckData): SetupStep[] {
-  return [
-    {
-      key: 'branding',
-      label: 'Configure club branding',
-      desc: 'Set your club name, short name, colours, and logo.',
-      href: '/admin/settings',
-      done: data.clubName !== 'Cricket Club' && data.clubName.trim().length > 0,
-    },
-    {
-      key: 'players',
-      label: 'Add players',
-      desc: 'You need at least 11 players before you can select an XI.',
-      href: '/admin/players',
-      done: data.playerCount >= 11,
-    },
-    {
-      key: 'season',
-      label: 'Create a season',
-      desc: 'Seasons group matches and power career statistics.',
-      href: '/admin/seasons',
-      done: data.seasonCount > 0,
-    },
-    {
-      key: 'fixture',
-      label: 'Create your first fixture',
-      desc: 'Schedule a match to start using scoring and availability.',
-      href: '/admin/matches/new',
-      done: data.matchCount > 0,
-    },
-    {
-      key: 'availability',
-      label: 'Set up an availability window',
-      desc: 'Collect player availability before selecting your XI.',
-      href: '/admin/availability',
-      done: data.windowCount > 0,
-    },
-  ]
+export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; coach: boolean } = { admin: true, coach: true }): SetupStep[] {
+  const a = data.admin
+  const steps: SetupStep[] = []
+  if (viewer.admin && a) {
+    steps.push(
+      { key: 'branding', label: 'Add your logo and colours', desc: 'Upload a logo and set club colours in settings.',
+        href: '/admin/settings', done: a.logoSet, audience: 'admin' },
+      { key: 'contact', label: 'Add a contact email', desc: 'Shown on the contact page and used for enquiries.',
+        href: '/admin/settings', done: a.contactSet, audience: 'admin' },
+      { key: 'staff', label: 'Invite coaches and scorers', desc: 'Give your coaches, scorers and shop staff their access.',
+        href: '/admin/users', done: a.staffGrants > 0, audience: 'admin' },
+    )
+    if (a.shopOn) {
+      steps.push({ key: 'bank', label: 'Add bank details for EFT', desc: 'Shop and membership orders show these for payment.',
+        href: '/admin/settings', done: a.bankSet, audience: 'admin' })
+    }
+  }
+  if (viewer.admin) {
+    steps.push({ key: 'season', label: 'Create a season', desc: 'Seasons group matches and power career statistics.',
+      href: '/admin/seasons', done: data.seasonCount > 0, audience: 'admin' })
+  }
+  if (viewer.coach || viewer.admin) {
+    steps.push(
+      { key: 'players', label: 'Add players', desc: 'Add your squad (at least 11 for a full XI).',
+        href: '/admin/players', done: data.playerCount >= 11, audience: 'coach' },
+      { key: 'fixture', label: 'Create your first fixture', desc: 'Schedule a match to start using scoring and availability.',
+        href: '/admin/matches/new', done: data.matchCount > 0, audience: 'coach' },
+      { key: 'availability', label: 'Open an availability window', desc: 'Collect player availability before selecting your XI.',
+        href: '/admin/availability', done: data.windowCount > 0, audience: 'coach' },
+    )
+  }
+  return steps
 }
 
 export function isOnboarded(steps: SetupStep[]): boolean {

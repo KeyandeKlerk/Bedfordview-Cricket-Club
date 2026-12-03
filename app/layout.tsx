@@ -1,16 +1,30 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import Nav from '@/components/layout/Nav'
-import DemoBanner from '@/components/DemoBanner'
-import { getClubConfig, hexToRgb } from '@/lib/club-config'
+import SessionProvider from '@/components/layout/SessionProvider'
+import { createServerDb } from '@/lib/supabase/server'
+import { getSession } from '@/lib/db/session'
+import { getEntitlements } from '@/lib/db/club'
+import { getClubBranding } from '@/lib/club-branding'
+import { clubStatusFrom } from '@/lib/club-status'
+import ClubStatusBanner from '@/components/layout/ClubStatusBanner'
+import DemoBanner from '@/components/layout/DemoBanner'
+import { hexToRgb } from '@/lib/club-colour'
 
+// Every page renders per request: this layout reads the session (and the proxy sets a per-request CSP nonce).
+// Kept explicit because getSession(...).catch() would otherwise swallow Next's dynamic-usage signal and let a
+// page prerender without a session. Club branding is cached across requests instead (lib/club-branding.ts, P2-18).
 export const dynamic = 'force-dynamic'
 
+const FALLBACK_NAME = 'Cricket Club'
+const HIGHLIGHT = '#38bdf8'
+const BG = '#050c1a'
+
 export async function generateMetadata(): Promise<Metadata> {
-  const config = await getClubConfig()
+  const name = (await getClubBranding())?.name ?? FALLBACK_NAME
   return {
-    title: config.club_name,
-    description: `Official home of ${config.club_name} — fixtures, results, stats and live scoring.`,
+    title: name,
+    description: `Official home of ${name} — fixtures, results, stats and live scoring.`,
   }
 }
 
@@ -21,22 +35,34 @@ export const viewport: Viewport = {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const config = await getClubConfig()
-  const primaryRgb = hexToRgb(config.primary_color)
-  const highlightRgb = hexToRgb(config.highlight_color)
-  const bgRgb = hexToRgb(config.bg_color)
+  const db = await createServerDb()
+  const [settings, session] = await Promise.all([
+    getClubBranding(),
+    getSession(db).catch(() => ({ userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] })),
+  ])
+  const ent = session.userId ? await getEntitlements(db).catch(() => null) : null
+  const clubStatus = clubStatusFrom(!!session.userId, ent)
+  const primary = settings?.primary_colour ?? '#2563eb'
+  const highlight = HIGHLIGHT // secondary_colour is a brand accent (default yellow), not the UI sky highlight
+  const club = {
+    name: settings?.name ?? FALLBACK_NAME,
+    shortName: settings?.short_name ?? 'CC',
+    logoUrl: settings?.logo_url ?? null,
+  }
+  const primaryRgb = hexToRgb(primary)
+  const highlightRgb = hexToRgb(highlight)
 
   // Inject all colour CSS variables derived from config
   const cssVars: Record<string, string> = {
-    '--blue':       config.primary_color,
-    '--blue-mid':   config.primary_color,
+    '--blue':       primary,
+    '--blue-mid':   primary,
     '--blue-dim':   `rgba(${primaryRgb},0.15)`,
     '--blue-glow':  `rgba(${primaryRgb},0.35)`,
-    '--sky':        config.highlight_color,
+    '--sky':        highlight,
     '--sky-dim':    `rgba(${highlightRgb},0.15)`,
-    '--black':      config.bg_color,
-    '--deep':       config.bg_color,
-    '--bg':         config.bg_color,
+    '--black':      BG,
+    '--deep':       BG,
+    '--bg':         BG,
   }
 
   // The mesh grid uses rgba() in a CSS background-image — CSS vars don't work
@@ -52,12 +78,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" style={cssVars as React.CSSProperties}>
       <head>
         <style dangerouslySetInnerHTML={{ __html: gridStyle }} />
-        {config.favicon_url && <link rel="icon" href={config.favicon_url} />}
+        {settings?.favicon_url && <link rel="icon" href={settings.favicon_url} />}
       </head>
       <body>
-        <Nav config={config} />
-        {children}
-        {config.is_demo && <DemoBanner />}
+        <SessionProvider session={session} club={club} clubStatus={clubStatus}>
+          <Nav club={club} />
+          <ClubStatusBanner />
+          {process.env.DEPLOYMENT_KIND === 'demo' && <DemoBanner />}
+          {children}
+        </SessionProvider>
       </body>
     </html>
   )

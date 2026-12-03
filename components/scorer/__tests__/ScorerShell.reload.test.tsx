@@ -13,43 +13,19 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { resetScorerMocks } from './scorerMocks'
 import { render, screen, act } from '@testing-library/react'
 import ScorerShell from '../ScorerShell'
 import type { BallEvent } from '@/lib/cricket/types'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
+// Pure UI behaviour: scoring RPCs, the offline queue, ball reads/realtime and the browser client are stubbed.
 
-vi.mock('@/lib/supabase/client', () => ({
-  supabase: {
-    auth: {
-      onAuthStateChange: vi.fn(() => ({
-        data: { subscription: { unsubscribe: vi.fn() } },
-      })),
-    },
-    from: vi.fn(() => ({
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      gt: vi.fn().mockReturnThis(),
-      order: vi.fn(() => Promise.resolve({ data: [] })),
-    })),
-    channel: vi.fn(() => ({
-      on: vi.fn().mockReturnThis(),
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-    })),
-  },
-}))
-
-vi.mock('@/lib/supabase/realtime', () => ({
-  subscribeBallEvents: vi.fn(() => ({ unsubscribe: vi.fn() })),
-}))
-
-vi.mock('@/lib/offline/queue', () => ({
-  getQueueCount: vi.fn(() => Promise.resolve(0)),
-  getQueueMaxSequence: vi.fn(() => Promise.resolve(0)),
-  flushQueue: vi.fn(() => Promise.resolve()),
-  queueBall: vi.fn(),
-}))
+vi.mock('@/lib/db/scoring', async () => (await import('./scorerMocks')).scoring)
+vi.mock('@/lib/offline/queue', async () => (await import('./scorerMocks')).queue)
+vi.mock('@/lib/db/cricket', async () => (await import('./scorerMocks')).cricket)
+vi.mock('@/lib/supabase/browser', async () => (await import('./scorerMocks')).browser)
+vi.mock('@/components/layout/SessionProvider', async () => (await import('./scorerMocks')).sessionProvider)
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -67,6 +43,9 @@ const MATCH = {
   opponentName: 'Edenvale CC',
   initialTossWonBy: 'home' as const,
   initialTossDecision: 'bat' as const,
+  scoring_mode: 'club' as const,
+  status: 'in_progress',
+  xi_size: 11,
 }
 
 const INNINGS = {
@@ -121,6 +100,7 @@ const WICKET_BALL: BallEvent = makeBall(7, 1, 0, {
 // ── Test helper ───────────────────────────────────────────────────────────────
 
 async function renderShell(balls: BallEvent[]) {
+  resetScorerMocks()
   await act(async () => {
     render(
       <ScorerShell

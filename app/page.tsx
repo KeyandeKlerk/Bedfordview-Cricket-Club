@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import { getMatches } from '@/lib/queries'
-import { anonSupabase as supabase } from '@/lib/supabase/server'
-import { getClubConfig } from '@/lib/club-config'
+import { createServerDb } from '@/lib/supabase/server'
+import { getClubSettings, listSeasons } from '@/lib/db/club'
+import { countCompleted, countWins, listFixtures, listResults, type MatchWithRefs } from '@/lib/db/cricket'
 
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString('en-ZA', {
@@ -9,30 +9,45 @@ function formatDate(dateStr: string) {
   })
 }
 
+type Row = { id: string; home_team: string; away_team: string; date: string; venue: string | null; overs: number | null; result: string | null }
+
 export default async function HomePage() {
-  const config = await getClubConfig()
-  let upcoming: any[] = []
-  let recent: any[] = []
+  const db = await createServerDb()
+  const config = await getClubSettings(db).catch(() => null)
+  const clubName = config?.name ?? 'Cricket Club'
+  const clubShort = config?.short_name ?? 'CC'
+  let upcoming: Row[] = []
+  let recent: Row[] = []
   let heroStats = [
-    { num: '50', label: 'Over Format' },
-    { num: 'Easterns', label: 'League' },
+    { num: '0', label: 'Wins' },
+    { num: '0', label: 'Matches' },
     { num: new Date().getFullYear().toString(), label: 'Season' },
   ]
 
+  const toRow = (m: MatchWithRefs): Row => ({
+    id: m.id,
+    home_team: m.our_team_side === 'home' ? clubShort : m.opponent?.canonical_name ?? 'Unknown',
+    away_team: m.our_team_side === 'away' ? clubShort : m.opponent?.canonical_name ?? 'Unknown',
+    date: m.match_date,
+    venue: m.ground?.name ?? null,
+    overs: m.overs_per_innings,
+    result: m.result_text,
+  })
+
   try {
-    const [u, r, seasonData, totalMatchesRes, winsRes] = await Promise.all([
-      getMatches('upcoming'),
-      getMatches('completed'),
-      supabase.from('seasons').select('name').eq('is_active', true).single(),
-      supabase.from('matches').select('*', { count: 'exact', head: true }).eq('status', 'completed'),
-      supabase.from('matches').select('*', { count: 'exact', head: true }).eq('status', 'completed').ilike('result_text', '%won%'),
+    const [u, r, seasons, wins, total] = await Promise.all([
+      listFixtures(db),
+      listResults(db),
+      listSeasons(db),
+      countWins(db),
+      countCompleted(db),
     ])
-    upcoming = u.slice(0, 3)
-    recent = r.slice(0, 3)
+    upcoming = u.slice(0, 3).map(toRow)
+    recent = r.slice(0, 3).map(toRow)
     heroStats = [
-      { num: String(winsRes.count ?? 0), label: 'Wins' },
-      { num: String(totalMatchesRes.count ?? 0), label: 'Matches' },
-      { num: seasonData.data?.name ?? new Date().getFullYear().toString(), label: 'Season' },
+      { num: String(wins), label: 'Wins' },
+      { num: String(total), label: 'Matches' },
+      { num: seasons.find(s => s.is_active)?.name ?? new Date().getFullYear().toString(), label: 'Season' },
     ]
   } catch (_) {}
 
@@ -468,13 +483,13 @@ export default async function HomePage() {
         <div className="hero-content">
           <div className="hero-eyebrow fade-up fade-up-1">
             <div className="hero-eyebrow-line" />
-            <span className="hero-eyebrow-text">Officially the best 50-over club in South Africa</span>
+            <span className="hero-eyebrow-text">Welcome to the club</span>
           </div>
           <div className="hero-title fade-up fade-up-1">
-            {config.club_name}
+            {clubName}
           </div>
           <p className="hero-sub fade-up fade-up-2">
-            Competitive cricket in the heart of Bedfordview, Gauteng — proudly competing in the Easterns Cricket League.
+            Fixtures, results, stats and live scoring — everything happening at {clubName}.
           </p>
           <div className="hero-actions fade-up fade-up-3">
             <Link href="/register" className="btn btn-primary">Join the Club</Link>
@@ -494,29 +509,26 @@ export default async function HomePage() {
       {/* ABOUT */}
       <section className="section about-section">
         <div className="container">
-          <div className="section-label">About {config.club_short_name}</div>
+          <div className="section-label">About {clubShort}</div>
           <h2>More Than Just Cricket</h2>
           <p className="about-lead">
-            {config.club_name} is a competitive club based in Bedfordview, Gauteng,
-            proudly competing in the Easterns Cricket League. We've established ourselves
-            as South Africa's premier 50-over cricket club — a team that plays hard,
-            wins together, and welcomes anyone who shares a passion for the game.
+            {clubName} is a competitive cricket club that plays hard, wins together, and welcomes anyone who shares a passion for the game. Follow every match live, browse the stats, and get involved.
           </p>
           <div className="grid-3" style={{ marginTop: 40 }}>
             <div className="card about-card">
-              <div className="about-card-icon">📍</div>
-              <div className="about-card-label">Where We Play</div>
-              <div className="about-card-text">Van Buuren Rd, Bedfordview Extensions, Gauteng</div>
+              <div className="about-card-icon">📅</div>
+              <div className="about-card-label">Fixtures</div>
+              <div className="about-card-text">See who we play next, where and when.</div>
             </div>
             <div className="card about-card">
               <div className="about-card-icon">🏆</div>
-              <div className="about-card-label">Our League</div>
-              <div className="about-card-text">Easterns Cricket League — South Africa</div>
+              <div className="about-card-label">Results</div>
+              <div className="about-card-text">Full scorecards and reports from every completed match.</div>
             </div>
             <div className="card about-card">
               <div className="about-card-icon">🏏</div>
-              <div className="about-card-label">Our Format</div>
-              <div className="about-card-text">50-over cricket — officially the best in South Africa</div>
+              <div className="about-card-label">Live scores</div>
+              <div className="about-card-text">Follow matches ball by ball as they happen.</div>
             </div>
           </div>
         </div>
@@ -543,7 +555,7 @@ export default async function HomePage() {
                         <div className="match-vs">{m.home_team} vs {m.away_team}</div>
                         <div className="match-meta">{formatDate(m.date)}{m.venue ? ` · ${m.venue}` : ''}</div>
                       </div>
-                      <span className="match-badge">{m.overs === 20 ? 'T20' : `${m.overs}ov`}</span>
+                      <span className="match-badge">{m.overs === 20 ? 'T20' : `${m.overs ?? '?'}ov`}</span>
                     </div>
                   </div>
                 ))}
@@ -582,7 +594,7 @@ export default async function HomePage() {
         <div className="cta-inner">
           <div className="cta-eyebrow">Get involved</div>
           <div className="cta-title">Ready to Join the Best?</div>
-          <p className="cta-sub">Register today and become part of South Africa's finest 50-over club.</p>
+          <p className="cta-sub">Register today and become part of {clubName}.</p>
           <Link href="/register" className="btn btn-primary">
             Register Now
           </Link>
@@ -594,14 +606,14 @@ export default async function HomePage() {
         <div className="footer-inner">
           <div className="footer-logo">
             <div className="footer-logo-dot" />
-            {config.club_name}
+            {clubName}
           </div>
           <ul className="footer-links">
-            {['Fixtures', 'Results', 'Stats', 'Gallery', 'Contact'].map(l => (
+            {['Fixtures', 'Results', 'Stats', 'Gallery', 'Contact', 'Privacy'].map(l => (
               <li key={l}><Link href={`/${l.toLowerCase()}`}>{l}</Link></li>
             ))}
           </ul>
-          <div className="footer-copy">© {new Date().getFullYear()} {config.club_name}. All rights reserved.</div>
+          <div className="footer-copy">© {new Date().getFullYear()} {clubName}. All rights reserved.</div>
         </div>
       </footer>
     </>

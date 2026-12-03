@@ -28,7 +28,7 @@ export interface InningsInfo {
  * @param matchPlayers  - all match_players rows for this match
  * @param innings       - the active innings row (null if none created yet)
  * @param ballCount     - number of ball_events in the active innings
- * @param ourSide       - which side is BCC ('home' | 'away')
+ * @param ourSide       - which side is our club ('home' | 'away')
  */
 export function detectPhase(
   matchPlayers: MatchPlayer[],

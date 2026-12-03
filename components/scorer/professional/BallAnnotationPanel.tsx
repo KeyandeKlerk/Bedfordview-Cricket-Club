@@ -1,8 +1,6 @@
 'use client'
 import { useState } from 'react'
 import type { BallAnnotation, BowlingType, PitchLength, PitchLine, ShotType } from '@/lib/cricket/types'
-import { isInBallQueue, mergeAnnotationIntoBallQueue, queueAnnotation } from '@/lib/offline/queue'
-import { supabase } from '@/lib/supabase/client'
 import WagonWheelPicker from './WagonWheelPicker'
 import PitchMapPicker from './PitchMapPicker'
 import ShotTypePicker from './ShotTypePicker'
@@ -24,11 +22,16 @@ interface Props {
   ballId: string
   knownBowlingType: BowlingType | null
   knownBatterHandedness: 'right' | 'left' | null
+  /**
+   * Stores the annotation (ScorerShell): in the queued ball's payload when it has not been sent yet, else via
+   * correct_ball once the ball is on the server. Must not throw; annotations never block the scorer.
+   */
+  onPersist: (ballId: string, annotation: BallAnnotation) => Promise<void>
   onAnnotated: (annotation: BallAnnotation, handedness: 'right' | 'left') => void
   onSkip: (handedness: 'right' | 'left') => void
 }
 
-export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBatterHandedness, onAnnotated, onSkip }: Props) {
+export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBatterHandedness, onPersist, onAnnotated, onSkip }: Props) {
   const [wagX, setWagX] = useState<number | null>(null)
   const [wagY, setWagY] = useState<number | null>(null)
   const [pitchLength, setPitchLength] = useState<PitchLength | null>(null)
@@ -57,26 +60,7 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
     }
 
     try {
-      const queued = await isInBallQueue(ballId)
-      // mergeAnnotationIntoBallQueue can report "not found" even when queued was
-      // true a moment ago — flushQueue() may have synced + removed the ball in
-      // the window between the check above and this call. Treat that as "not
-      // merged" and fall through to the online/offline paths below so the
-      // annotation is never silently dropped.
-      const merged = queued ? await mergeAnnotationIntoBallQueue(ballId, annotation) : false
-
-      if (!merged) {
-        if (typeof navigator !== 'undefined' && navigator.onLine) {
-          try {
-            const { error } = await supabase.from('ball_events').update(annotation).eq('id', ballId)
-            if (error) await queueAnnotation(ballId, annotation)
-          } catch {
-            await queueAnnotation(ballId, annotation)
-          }
-        } else {
-          await queueAnnotation(ballId, annotation)
-        }
-      }
+      await onPersist(ballId, annotation)
     } catch {
       // Annotation is non-critical — never block the scorer on failure
     }

@@ -1,81 +1,51 @@
 # Demo Script — Riverside Cricket Club
 
-Use this walkthrough to demonstrate the platform to prospects.
+A 15–20 minute walkthrough of a demo deployment (see DEPLOYMENT.md §3). The data resets every night to the same
+starting point: 14 players (2 juniors), one completed T20 against Northfield CC scored ball by ball, an upcoming
+fixture against Hillcrest CC with an open availability window, and two shop products.
 
-**Total time:** 15–20 minutes
-
-Log in as admin at your demo instance URL.
-
----
-
-## 1. Live Scoring (3 min)
-
-**Navigate to `/live`**
-- Real-time score card updating as balls are bowled
-- "Any supporter with the link can follow the game live"
-
-**Navigate to `/admin/matches` → open the in-progress match → Score**
-- Show: tap a run, a four, a wicket
-- In Pro mode: show the annotation panel (wagon wheel tap, pitch map tap)
-- "Every ball is recorded with optional professional-grade data"
+Logins (password `Password123!`, also shown in the demo banner): `admin@local.test`, `coach@local.test`,
+`scorer@local.test`, `player@local.test`, `guardian@local.test`, `shop@local.test`.
 
 ---
 
-## 2. Match Analytics (3 min)
+## 1. Results and the public site (3 min) — no login
 
-**Navigate to `/results` → click any completed match → View Analytics**
-- Show: run rate chart, fall of wickets timeline
-- Scroll to Pro charts: wagon wheel, pitch map heat, shot type breakdown
-- "Coaches can replay the full innings ball by ball"
+- `/results` → open the completed match: full scorecard, fall of wickets, extras.
+- `/stats` → batting and bowling tables → click a player for their profile.
+- `/squad` — juniors appear as first name + initial (a club setting).
+- "Supporters see all of this without an account."
 
----
+## 2. Availability and selection (4 min) — `coach@local.test`
 
-## 3. Career Statistics (2 min)
+- `/admin/availability` → open "Next fixture availability" for the Hillcrest CC fixture.
+- In a second browser as `player@local.test`: `/dashboard` → respond Available.
+- Back as coach: `/admin/matches/<fixture>/select` → pick the XI → **Announce**.
+- As the player: the notification bell lights up → confirm the place on `/selection/<match>`.
 
-**Navigate to `/stats`**
-- Point out the standout player at the top of the batting table
-- Click through to their player page
-- Show: Batting, Bowling, Fielding tabs
-- Switch to Matchups tab: "How does this batter perform against specific bowlers?"
+## 3. Live scoring (5 min) — `scorer@local.test`
 
----
+- `/admin/matches` → the Hillcrest CC fixture → **Score**: the announced XI is pre-filled; enter the opposition,
+  captain/keeper, toss and openers.
+- Score a few balls: runs, a four, a wide, a wicket (the new-batter prompt follows).
+- Open `/live` or `/matches/<id>` on a phone: the scorecard updates in real time.
+- Mention: works offline (balls queue and sync), one scorer at a time with handover, undo and ball corrections.
 
-## 4. Availability & Selection Workflow (4 min)
+## 4. Club admin (3 min) — `admin@local.test`
 
-**Navigate to `/admin/availability`**
-- Open the active window
-- Show: 18 players, 14 available, 2 tentative, 2 unavailable
-- Click "Select XI →" for the upcoming match
+- `/admin/setup` — the new-club checklist, driven by what is actually set up.
+- `/admin/settings` — change the club name or primary colour and save: the whole site rebrands.
+  The **Plan** section lists the features this club has.
+- `/admin/users` — roles are capabilities (admin, coach, scorer, shop). Invites are turned off on the demo.
 
-**On the selection page:**
-- Show: player pool pre-filtered by availability
-- Tap to select 11, reorder
-- Click "Announce Selection" — triggers notifications to selected players
+## 5. Shop and membership (2 min) — `player@local.test`, then `shop@local.test`
 
-**On a player's device (or `/notifications`):**
-- Show: "You've been selected for Saturday vs Northfield CC — confirm your place"
-- Tap Confirm
-
----
-
-## 5. Dashboard & Admin (2 min)
-
-**Navigate to `/dashboard`**
-- Show: upcoming fixtures, recent results, live match widget
-- Show: admin panel with all management sections
-- "Everything a club needs — in one place"
-
----
-
-## 6. White-Label Branding (1 min)
-
-**Navigate to `/admin/settings`**
-- Change the club name and primary colour live
-- Show the preview panel update in real time
-- "Every club gets their own branded instance"
+- `/shop` → order the senior membership; the order page shows the club's EFT details.
+- As shop: `/admin/orders` → mark it paid → the membership becomes active.
 
 ---
 
 ## Closing
 
-> "We've just seen the full lifecycle: availability collected, XI selected, match scored ball by ball, results and analytics visible immediately. All of it happens in one system, on any device."
+> "Availability collected, XI selected, match scored ball by ball, results and stats visible immediately — on any
+> device, in the club's own colours."

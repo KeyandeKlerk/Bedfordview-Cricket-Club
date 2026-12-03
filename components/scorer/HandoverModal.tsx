@@ -1,6 +1,9 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { toDbError } from '@/lib/db/errors'
+import { listScorers, requestHandover } from '@/lib/db/scoring'
 
 interface ScorerUser {
   user_id: string
@@ -9,13 +12,19 @@ interface ScorerUser {
 
 interface Props {
   matchId: string
-  sessionId: string
   currentUserId: string
   onInitiated: (recipientId: string, recipientDisplay: string) => void
+  /** request_handover refused because this device no longer holds the lock. */
+  onLockLost?: () => void
   onClose: () => void
 }
 
-export default function HandoverModal({ matchId, sessionId, currentUserId, onInitiated, onClose }: Props) {
+/**
+ * The lock holder offers scoring to another scorer (request_handover); they take it over from their device
+ * with "Accept handover" (accept_handover) within 5 minutes. Candidates come from list_scorers (scorer/admin users).
+ */
+export default function HandoverModal({ matchId, currentUserId, onInitiated, onLockLost, onClose }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [scorers, setScorers]     = useState<ScorerUser[]>([])
   const [selected, setSelected]   = useState<string | null>(null)
   const [loading, setLoading]     = useState(true)
@@ -23,40 +32,33 @@ export default function HandoverModal({ matchId, sessionId, currentUserId, onIni
   const [error, setError]         = useState<string | null>(null)
 
   useEffect(() => {
-    async function fetchScorers() {
-      // Get all users with scorer or admin role, excluding the current user
-      const { data } = await supabase
-        .from('user_roles')
-        .select('user_id, role')
-        .in('role', ['scorer', 'admin'])
-        .neq('user_id', currentUserId)
-
-      if (!data) { setLoading(false); return }
-
-      // Deduplicate by user_id
-      const unique = Array.from(new Map(data.map((r: any) => [r.user_id, r])).values())
-      setScorers(unique.map((r: any) => ({
-        user_id: r.user_id,
-        display: `Scorer ${r.user_id.slice(0, 8)}`,
-      })))
-      setLoading(false)
-    }
-    fetchScorers()
+    let cancelled = false
+    listScorers(createBrowserDb())
+      .then((rows) => {
+        if (cancelled) return
+        const others = rows.filter((r) => r.user_id !== currentUserId)
+        // Unlinked users are all called "Scorer": tell same-named entries apart by an id prefix.
+        const dup = (name: string) => others.filter((o) => o.display_name === name).length > 1
+        setScorers(others.map((r) => ({ user_id: r.user_id, display: dup(r.display_name) ? `${r.display_name} (${r.user_id.slice(0, 4)})` : r.display_name })))
+      })
+      .catch((e) => { if (!cancelled) setError(toDbError(e).message) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [currentUserId])
 
   async function handleConfirm() {
     if (!selected) return
     setSubmitting(true)
     setError(null)
-
-    const { initiateHandover } = await import('@/lib/scoring-lock')
-    const ok = await initiateHandover(supabase, matchId, sessionId, selected)
-    if (!ok) {
-      setError('Failed to initiate handover. Do you still hold the lock?')
+    try {
+      await requestHandover(createBrowserDb(), matchId, selected)
+    } catch (raw) {
+      const e = toDbError(raw)
+      if (e.code === 'NOT_LOCK_HOLDER') onLockLost?.()
+      setError(e.message)
       setSubmitting(false)
       return
     }
-
     const recipient = scorers.find(s => s.user_id === selected)
     onInitiated(selected, recipient?.display ?? 'them')
   }
@@ -80,7 +82,7 @@ export default function HandoverModal({ matchId, sessionId, currentUserId, onIni
           width: '100%',
           maxWidth: 400,
         }}
-        onClick={e => e.stopPropagation()}
+        ref={dialogRef} role="dialog" aria-modal="true" aria-label="Hand over scoring" tabIndex={-1} onClick={e => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>
@@ -90,7 +92,7 @@ export default function HandoverModal({ matchId, sessionId, currentUserId, onIni
         </div>
 
         <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 20, lineHeight: 1.6 }}>
-          Select a scorer to hand control to. They will see an "Accept Hand Over" prompt on their device.
+          Select a scorer to hand control to. Within 5 minutes they tap &quot;Accept handover&quot; on their device to take over.
         </p>
 
         {loading ? (

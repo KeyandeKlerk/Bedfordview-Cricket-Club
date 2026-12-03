@@ -22,7 +22,7 @@ function ProbeEditor({ onReady }: { onReady: (editor: any) => void }) {
   })
   React.useEffect(() => {
     if (editor) onReady(editor)
-  }, [editor])
+  }, [editor, onReady])
   return null
 }
 
@@ -50,7 +50,7 @@ describe('ArticleEditor extension dedupe (Finding 1)', () => {
       })
       React.useEffect(() => {
         if (editor) onReady(editor)
-      }, [editor])
+      }, [editor, onReady])
       return null
     }
     render(<BuggyProbe onReady={(e) => (captured = e)} />)
@@ -71,7 +71,6 @@ describe('ArticleEditor controlled value resync (Finding 2)', () => {
         onChange={() => {
           onChangeCalls++
         }}
-        userId="test-user-id"
       />
     )
     await act(async () => {})
@@ -88,7 +87,6 @@ describe('ArticleEditor controlled value resync (Finding 2)', () => {
         onChange={() => {
           onChangeCalls++
         }}
-        userId="test-user-id"
       />
     )
     await act(async () => {})
@@ -100,7 +98,6 @@ describe('ArticleEditor controlled value resync (Finding 2)', () => {
         onChange={() => {
           onChangeCalls++
         }}
-        userId="test-user-id"
       />
     )
     await act(async () => {})
@@ -108,5 +105,17 @@ describe('ArticleEditor controlled value resync (Finding 2)', () => {
     expect(screen.getByText('Loaded from server')).toBeTruthy()
     // setContent with emitUpdate:false must NOT trigger onUpdate -> onChange loop
     expect(onChangeCalls).toBe(0)
+  })
+})
+
+describe('ArticleEditor read-only', () => {
+  it('locks the text when readOnly and unlocks when it flips', async () => {
+    const { container, rerender } = render(<ArticleEditor value="<p>Hi</p>" onChange={() => {}} readOnly />)
+    await act(async () => {})
+    const pm = () => container.querySelector('.ProseMirror')!
+    expect(pm().getAttribute('contenteditable')).toBe('false')
+    rerender(<ArticleEditor value="<p>Hi</p>" onChange={() => {}} readOnly={false} />)
+    await act(async () => {})
+    expect(pm().getAttribute('contenteditable')).toBe('true')
   })
 })

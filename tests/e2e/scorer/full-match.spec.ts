@@ -1,0 +1,65 @@
+import { test, expect } from '@playwright/test'
+import { createMatch } from '../helpers/cricket'
+import { ANON_STATE } from '../helpers/personas'
+import { ball, openScorer, setUpTwoASide } from '../helpers/scorer-ui'
+
+/**
+ * scorer_full_match: the scorer sets up a fresh 2-a-side, 1-over fixture (XIs, captain/keeper, toss, openers),
+ * scores innings 1, ends it, sets up innings 2 against the server's target, chases it down and completes the
+ * match. An anonymous viewer's /matches/[id] scorecard follows along (Realtime/poll), and /results/[id] shows
+ * the result.
+ */
+test('setup → balls → end innings → chase → complete; public scorecard follows', async ({ page, browser }) => {
+  const match = await createMatch({ xiSize: 2, overs: 1 })
+
+  const viewerCtx = await browser.newContext({ storageState: ANON_STATE })
+  const viewer = await viewerCtx.newPage()
+  await viewer.goto(`/matches/${match.id}`)
+
+  await openScorer(page, match.id)
+  await setUpTwoASide(page, ['Pat Player', 'Alex Adams'], ['Opp One', 'Opp Two'], 'Opp Two')
+
+  // Innings 1: 4 · 6 1 · · → 11/0 off the over.
+  await ball(page, '4', '4/0', '0.1')
+  await ball(page, '0', '4/0', '0.2')
+  await ball(page, '6', '10/0', '0.3')
+  await ball(page, '1', '11/0', '0.4')
+  await ball(page, '0', '11/0', '0.5')
+  await ball(page, '0', '11/0', '1.0')
+
+  // The public scorecard picks the balls up without a reload.
+  await expect(viewer.locator('body')).toContainText('11/0', { timeout: 30_000 })
+  await expect(viewer.locator('body')).toContainText('Pat Player')
+
+  await expect(page.getByRole('heading', { name: 'Innings Over?' })).toBeVisible()
+  await page.getByRole('button', { name: 'End Innings', exact: true }).click()
+
+  // Innings break: the server's chase target (11 + 1), then openers + bowler for innings 2.
+  await expect(page.getByText('Target to win')).toBeVisible()
+  await expect(page.locator('body')).toContainText('12')
+  await page.getByRole('button', { name: 'Set Up Innings 2 →' }).click()
+  for (const [label, name] of [['Select Opening Batter 1…', 'Opp One'], ['Select Opening Batter 2…', 'Opp Two'], ['Select Opening Bowler…', 'Alex Adams']]) {
+    await page.getByRole('button', { name: label }).click()
+    await page.getByRole('button', { name: new RegExp(name) }).last().click()
+  }
+  await page.getByRole('button', { name: 'Start Scoring →' }).click()
+  const header = page.getByTestId('score-header')
+  await expect(header).toContainText('0/0')
+
+  // Chase: 6, 6 → 12/0 reaches the target.
+  await ball(page, '6', '6/0', '0.1')
+  await ball(page, '6', '12/0', '0.2')
+  await expect(viewer.locator('body')).toContainText('12/0', { timeout: 30_000 })
+
+  // Target reached → "End Match" closes innings 2 and completes the match (complete_match).
+  await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
+  await expect(page.locator('body')).toContainText('Target of 12 reached')
+  await page.getByRole('button', { name: 'End Match' }).click()
+  await expect(page.getByText('Match Complete')).toBeVisible()
+
+  await page.goto(`/results/${match.id}`)
+  await expect(page.locator('body')).toContainText(/won/i)
+  await expect(page.locator('body')).toContainText('Pat Player')
+  await expect(page.locator('body')).toContainText('Opp One')
+  await viewerCtx.close()
+})

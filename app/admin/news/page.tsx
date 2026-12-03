@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
+import { toDbError } from '@/lib/db/errors'
+import { deleteArticle as removeArticle, listArticlesAdmin, upsertArticle } from '@/lib/db/content'
 import { categoryLabel } from '@/lib/content/categories'
 
 type Article = {
@@ -16,31 +21,34 @@ type Article = {
 }
 
 export default function AdminNewsPage() {
+  const [confirmDialog, confirm] = useConfirm()
   const [articles, setArticles] = useState<Article[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const { readOnly } = useClubStatus()
+  const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
 
   useEffect(() => {
-    supabase
-      .from('articles')
-      .select('id, title, slug, published_at, created_at, match_id, category')
-      .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        setArticles(data ?? [])
-        setLoading(false)
-      })
+    listArticlesAdmin(createBrowserDb())
+      .then(setArticles)
+      .catch(e => setError(toDbError(e).message))
+      .finally(() => setLoading(false))
   }, [])
 
   async function deleteArticle(id: string) {
-    if (!confirm('Delete this article? This cannot be undone.')) return
-    await supabase.from('articles').delete().eq('id', id)
-    setArticles(a => a.filter(x => x.id !== id))
+    if (!(await confirm({ message: 'Delete this article? This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return
+    try {
+      await removeArticle(createBrowserDb(), id)
+      setArticles(a => a.filter(x => x.id !== id))
+    } catch (e) { setError(toDbError(e).message) }
   }
 
   async function togglePublish(article: Article) {
-    const now = new Date().toISOString()
-    const newVal = article.published_at ? null : now
-    await supabase.from('articles').update({ published_at: newVal }).eq('id', article.id)
-    setArticles(a => a.map(x => x.id === article.id ? { ...x, published_at: newVal } : x))
+    const newVal = article.published_at ? null : new Date().toISOString()
+    try {
+      await upsertArticle(createBrowserDb(), { id: article.id, published_at: newVal } as Parameters<typeof upsertArticle>[1])
+      setArticles(a => a.map(x => x.id === article.id ? { ...x, published_at: newVal } : x))
+    } catch (e) { setError(toDbError(e).message) }
   }
 
   function articleStatus(article: Article): 'draft' | 'scheduled' | 'published' {
@@ -50,6 +58,7 @@ export default function AdminNewsPage() {
 
   return (
     <>
+      {confirmDialog}
       <style>{`
         .news-admin { padding-top: calc(var(--nav-h) + 32px); padding-bottom: 80px; }
         .news-admin-header {
@@ -135,11 +144,12 @@ export default function AdminNewsPage() {
         <div className="container">
           <div className="news-admin-header">
             <div className="news-admin-title">News & Match Reports</div>
-            <Link href="/admin/news/new" className="btn btn-primary" style={{ fontSize: 13 }}>
+            <Link href="/admin/news/new" className="btn btn-primary" style={{ fontSize: 13, ...(readOnly ? { pointerEvents: 'none', opacity: 0.5 } : {}) }} aria-disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
               + New Article
             </Link>
           </div>
 
+          {error && <div role="alert" style={{ color: 'var(--red)', border: '1px solid var(--red)', borderRadius: 4, padding: '10px 14px', marginBottom: 16, fontSize: 13 }}>{error}</div>}
           {loading ? (
             <div className="empty-state">Loading…</div>
           ) : articles.length === 0 ? (
@@ -172,6 +182,7 @@ export default function AdminNewsPage() {
                         articleStatus(a) === 'scheduled' ? 'btn-sm-sky' : 'btn-sm-green'
                       }`}
                       onClick={() => togglePublish(a)}
+                      {...ro}
                     >
                       {articleStatus(a) === 'published' ? 'Unpublish' :
                         articleStatus(a) === 'scheduled' ? 'Cancel Schedule' : 'Publish'}
@@ -179,7 +190,7 @@ export default function AdminNewsPage() {
                     {articleStatus(a) === 'published' && (
                       <Link href={`/news/${a.slug}`} className="btn-sm" target="_blank">View</Link>
                     )}
-                    <button className="btn-sm btn-sm-red" onClick={() => deleteArticle(a.id)}>Delete</button>
+                    <button className="btn-sm btn-sm-red" onClick={() => deleteArticle(a.id)} {...ro}>Delete</button>
                   </div>
                 </div>
               ))}

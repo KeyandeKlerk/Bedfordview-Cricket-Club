@@ -3,47 +3,49 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
-import type { User } from '@supabase/supabase-js'
-import type { ClubConfig } from '@/lib/club-config'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { listLiveMatches } from '@/lib/db/cricket'
+import { useSession } from '@/components/layout/SessionProvider'
 
 const NAV_LINKS = [
   { href: '/fixtures', label: 'Fixtures' },
   { href: '/results',  label: 'Results' },
+  { href: '/squad',    label: 'Squad' },
   { href: '/stats',    label: 'Stats' },
   { href: '/records',  label: 'Records' },
   { href: '/news',     label: 'News' },
   { href: '/shop',     label: 'Shop' },
+  { href: '/contact',  label: 'Contact' },
 ]
 
-interface NavProps {
-  config: ClubConfig
+export interface NavClub {
+  name: string
+  shortName: string
+  logoUrl: string | null
 }
 
-export default function Nav({ config }: NavProps) {
+interface NavProps {
+  club: NavClub
+}
+
+export default function Nav({ club }: NavProps) {
   const pathname = usePathname()
-  const [user, setUser] = useState<User | null>(null)
+  const session = useSession()
+  const user = session.userId ? { email: session.email } : null
+  const hasAnyCapability = session.capabilities.length > 0
+  const displayName = session.email?.split('@')[0] ?? ''
+  const firstName = displayName.split(/[\s._-]/)[0]
+  const userInitials = displayName.slice(0, 2).toUpperCase()
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [isLive, setIsLive] = useState(false)
-  const [userInitials, setUserInitials] = useState('')
-  const [firstName, setFirstName] = useState('')
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
-      setUser(session?.user ?? null)
-      const name = session?.user?.user_metadata?.full_name ?? session?.user?.email?.split('@')[0] ?? ''
-      setFirstName(name.split(' ')[0])
-      const initials = name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
-      setUserInitials(initials || name.slice(0, 2).toUpperCase())
-    })
-    return () => subscription.unsubscribe()
-  }, [])
-
-  useEffect(() => {
-    supabase.from('innings').select('id', { count: 'exact', head: true })
-      .eq('status', 'in_progress')
-      .then(({ count }) => setIsLive((count ?? 0) > 0))
+    let cancelled = false
+    listLiveMatches(createBrowserDb())
+      .then((m) => { if (!cancelled) setIsLive(m.length > 0) })
+      .catch(() => { if (!cancelled) setIsLive(false) })
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export default function Nav({ config }: NavProps) {
   }, [menuOpen])
 
   async function handleSignOut() {
-    await supabase.auth.signOut()
+    await createBrowserDb().auth.signOut()
     window.location.href = '/'
   }
 
@@ -401,7 +403,7 @@ export default function Nav({ config }: NavProps) {
           padding: 12px 8px 4px;
         }
 
-        @media (max-width: 1100px) {
+        @media (max-width: 1240px) {
           .nav-links, .nav-right { display: none; }
           .nav-hamburger { display: flex; }
           .nav-inner { padding: 0 16px; gap: 12px; }
@@ -478,13 +480,13 @@ export default function Nav({ config }: NavProps) {
       <nav className={`nav${scrolled ? ' scrolled' : ''}`}>
         <div className="nav-inner">
           <Link href="/" className="nav-logo">
-            {config.logo_url
-              ? <Image src={config.logo_url} alt={`${config.club_name} logo`} width={36} height={36} className="nav-logo-img" priority />
+            {club.logoUrl
+              ? <Image src={club.logoUrl} alt={`${club.name} logo`} width={36} height={36} className="nav-logo-img" priority />
               : null
             }
             <div className="nav-logo-text">
-              {config.club_short_name}
-              <span>{config.club_name}</span>
+              {club.shortName}
+              <span>{club.name}</span>
             </div>
           </Link>
 
@@ -516,6 +518,7 @@ export default function Nav({ config }: NavProps) {
                 {userInitials && <span className="nav-avatar">{userInitials}</span>}
                 {firstName && <span className="nav-user">{firstName}</span>}
                 <Link href="/dashboard" className="nav-btn nav-btn-ghost">Dashboard</Link>
+                {hasAnyCapability && <Link href="/admin" className="nav-btn nav-btn-ghost">Admin</Link>}
                 <button onClick={handleSignOut} className="nav-btn nav-btn-ghost">Sign Out</button>
               </>
             ) : (
@@ -543,7 +546,7 @@ export default function Nav({ config }: NavProps) {
         {user && (
           <div className="mobile-user-row">
             {userInitials && <span className="mobile-avatar">{userInitials}</span>}
-            <span className="mobile-user-name">{firstName || user.email?.split('@')[0]}</span>
+            <span className="mobile-user-name">{firstName || displayName}</span>
           </div>
         )}
         {NAV_LINKS.map(l => (
@@ -552,6 +555,7 @@ export default function Nav({ config }: NavProps) {
         {user ? (
           <>
             <Link href="/dashboard" onClick={() => setMenuOpen(false)}>Dashboard</Link>
+            {hasAnyCapability && <Link href="/admin" onClick={() => setMenuOpen(false)}>Admin</Link>}
             <button onClick={handleSignOut}>Sign Out</button>
           </>
         ) : (

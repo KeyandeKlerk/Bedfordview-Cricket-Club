@@ -1,36 +1,37 @@
 import { describe, it, expect } from 'vitest'
-import { getSetupSteps, isOnboarded } from '../onboarding'
+import { getSetupSteps, isOnboarded, type SetupCheckData } from '../onboarding'
 
-const base = { clubName: 'Cricket Club', playerCount: 0, seasonCount: 0, matchCount: 0, windowCount: 0 }
+const admin = { logoSet: false, contactSet: false, staffGrants: 0, shopOn: true, bankSet: false }
+const base: SetupCheckData = { playerCount: 0, seasonCount: 0, matchCount: 0, windowCount: 0, admin }
+const keys = (d: SetupCheckData, v?: { admin: boolean; coach: boolean }) => getSetupSteps(d, v).map(s => s.key)
 
-describe('getSetupSteps', () => {
-  it('returns 5 steps', () => {
-    expect(getSetupSteps(base)).toHaveLength(5)
+describe('getSetupSteps (P3-6)', () => {
+  it('admins see every step, admin steps first', () => {
+    expect(keys(base)).toEqual(['branding', 'contact', 'staff', 'bank', 'season', 'players', 'fixture', 'availability'])
   })
 
-  it('branding step is incomplete when club_name is default', () => {
-    const steps = getSetupSteps({ ...base, clubName: 'Cricket Club' })
-    expect(steps.find(s => s.key === 'branding')!.done).toBe(false)
+  it('bank details only when the shop is on', () => {
+    expect(keys({ ...base, admin: { ...admin, shopOn: false } })).not.toContain('bank')
   })
 
-  it('branding step is complete when club_name is changed', () => {
-    const steps = getSetupSteps({ ...base, clubName: 'Riverside CC' })
-    expect(steps.find(s => s.key === 'branding')!.done).toBe(true)
+  it('coaches see only the steps they can act on', () => {
+    expect(keys({ ...base, admin: undefined }, { admin: false, coach: true })).toEqual(['players', 'fixture', 'availability'])
   })
 
-  it('players step requires 11+ players', () => {
+  it('done flags follow real state', () => {
+    const steps = getSetupSteps({
+      playerCount: 11, seasonCount: 1, matchCount: 1, windowCount: 0,
+      admin: { logoSet: true, contactSet: true, staffGrants: 1, shopOn: true, bankSet: true },
+    })
+    expect(steps.filter(s => !s.done).map(s => s.key)).toEqual(['availability'])
     expect(getSetupSteps({ ...base, playerCount: 10 }).find(s => s.key === 'players')!.done).toBe(false)
-    expect(getSetupSteps({ ...base, playerCount: 11 }).find(s => s.key === 'players')!.done).toBe(true)
   })
-})
 
-describe('isOnboarded', () => {
-  it('returns false when any step incomplete', () => {
+  it('isOnboarded when every visible step is done', () => {
     expect(isOnboarded(getSetupSteps(base))).toBe(false)
-  })
-
-  it('returns true when all steps done', () => {
-    const full = { clubName: 'Riverside CC', playerCount: 11, seasonCount: 1, matchCount: 1, windowCount: 1 }
-    expect(isOnboarded(getSetupSteps(full))).toBe(true)
+    expect(isOnboarded(getSetupSteps({
+      playerCount: 11, seasonCount: 1, matchCount: 1, windowCount: 1,
+      admin: { logoSet: true, contactSet: true, staffGrants: 2, shopOn: false, bankSet: false },
+    }))).toBe(true)
   })
 })

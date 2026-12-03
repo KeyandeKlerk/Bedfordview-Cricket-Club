@@ -1,63 +1,49 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { serverSupabase } from '@/lib/supabase/server'
-import { formatCsvRow } from '@/lib/csv'
+import { createServerDb } from '@/lib/supabase/server'
+import { requireCapability } from '@/lib/db/session'
+import { isDbError, toDbError } from '@/lib/db/errors'
+import { ordersCsvRows, validateExportRange } from '@/lib/db/commerce'
+import { formatCsvRow, withCsvBom } from '@/lib/csv'
 
+export const dynamic = 'force-dynamic'
+
+const HEADERS = ['Reference', 'Created', 'Status', 'Customer', 'Email', 'Phone', 'Shipping address', 'Total', 'Payment ref', 'Items']
+
+/** Shop/admin orders CSV for `created_at` between `from` and `to` (inclusive dates, YYYY-MM-DD). Runs as the signed-in user. */
 export async function GET(req: NextRequest) {
-  const authHeader = req.headers.get('authorization')
-  if (!authHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const token = authHeader.replace('Bearer ', '')
-  const { data: { user }, error: authError } = await serverSupabase.auth.getUser(token)
-  if (authError || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const { data: roles } = await serverSupabase
-    .from('user_roles')
-    .select('role')
-    .eq('user_id', user.id)
-    .in('role', ['admin', 'shop'])
-    .limit(1)
-  if (!roles || roles.length === 0) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-
-  const { searchParams } = new URL(req.url)
-  const status = searchParams.get('status')
-  const type = searchParams.get('type')
-  const from = searchParams.get('from')
-  const to = searchParams.get('to')
-
-  let query = serverSupabase.from('orders').select('*').order('created_at', { ascending: false }).limit(10000)
-  if (status && status !== 'all') query = query.eq('status', status)
-  if (type && type !== 'all') query = query.eq('order_type', type)
-  if (from) query = query.gte('created_at', from)
-  if (to) query = query.lte('created_at', to + 'T23:59:59')
-
-  const { data, error } = await query
-  if (error) {
-    console.error('Orders export failed:', error)
+  const db = await createServerDb()
+  try {
+    await requireCapability(db, 'shop')
+  } catch (e) {
+    if (isDbError(e, 'NOT_AUTHENTICATED')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (isDbError(e, 'FORBIDDEN')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    console.error('orders export auth failed', e)
     return NextResponse.json({ error: 'An internal error occurred.' }, { status: 500 })
   }
 
-  const rows = (data || []).map((o) => {
-    const items = (o.line_items as Array<{ name?: string; size?: string; qty: number; unitPrice: number }> || [])
-      .map((li) => `${li.name || ''} ${li.size ? `(${li.size})` : ''} x${li.qty}`)
-      .join('; ')
-    return formatCsvRow([
-      o.reference,
-      o.order_type,
-      o.customer_name || '',
-      o.customer_email || '',
-      items,
-      `R${((o.amount_total || 0) / 100).toFixed(2)}`,
-      o.status,
-      o.created_at ? new Date(o.created_at).toLocaleDateString('en-ZA') : '',
-      o.paid_at ? new Date(o.paid_at).toLocaleDateString('en-ZA') : '',
-    ])
-  })
+  const params = new URL(req.url).searchParams
+  const from = params.get('from') || '1970-01-01'
+  const to = params.get('to') || new Date().toISOString().slice(0, 10)
+  const invalid = validateExportRange(from, to)
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
 
-  const csv = ['Reference,Type,Customer,Email,Items,Total,Status,Date,Paid At', ...rows].join('\n')
-
-  return new NextResponse(csv, {
-    headers: {
-      'Content-Type': 'text/csv',
-      'Content-Disposition': `attachment; filename="bcc-orders-${new Date().toISOString().slice(0, 10)}.csv"`,
-    },
-  })
+  try {
+    const rows = await ordersCsvRows(db, { from, to })
+    const csv = [
+      formatCsvRow(HEADERS),
+      ...rows.map((r) => formatCsvRow([
+        r.reference, r.created, r.status, r.customer, r.email, r.phone, r.shipping_address, r.total, r.payment_ref, r.items,
+      ])),
+    ].join('\n')
+    return new NextResponse(withCsvBom(csv), {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="orders-${from}-to-${to}.csv"`,
+        'Cache-Control': 'no-store',
+      },
+    })
+  } catch (e) {
+    console.error('orders export failed', e)
+    return NextResponse.json({ error: toDbError(e).message }, { status: 500 })
+  }
 }

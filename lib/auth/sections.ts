@@ -1,0 +1,104 @@
+import type { Capability } from '@/lib/db/types'
+
+export type AdminSection = {
+  key: string
+  label: string
+  href: string
+  /** Capability that grants the section (admin implies all). */
+  capability: Capability
+  /** Path prefixes that belong to the section; longest match wins. */
+  prefixes: string[]
+  /** Extra capabilities allowed on the section's own `href` page only (not its sub-paths). */
+  listCapabilities?: Capability[]
+}
+
+const s = (key: string, label: string, capability: Capability, href = `/admin/${key}`, prefixes = [href]): AdminSection =>
+  ({ key, label, href, capability, prefixes })
+
+export const ADMIN_SECTIONS: AdminSection[] = [
+  s('users', 'Accounts', 'admin'),
+  s('settings', 'Settings', 'admin'),
+  s('setup', 'Setup', 'admin'),
+  s('seasons', 'Seasons', 'admin'),
+  s('grounds', 'Grounds', 'admin'),
+  s('opponents', 'Opponents', 'admin'),
+  s('news', 'News', 'admin'),
+  s('audit', 'Audit log', 'admin'),
+  s('enquiries', 'Enquiries', 'admin'),
+  s('competitions', 'Competitions', 'coach'),
+  s('players', 'Players', 'coach'),
+  s('availability', 'Availability', 'coach'),
+  // Selection lives under /admin/matches/[id]/select; it has no nav entry of its own.
+  { key: 'selection', label: 'Selection', href: '/admin/matches', capability: 'coach', prefixes: ['/admin/matches/*/select'] },
+  // Scorers may open the matches list itself (their entry point to scoring), but not /new or /select.
+  { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'] },
+  // Scoring shares the matches list as its entry point.
+  { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
+  s('orders', 'Orders', 'shop'),
+  s('products', 'Products', 'shop'),
+  s('memberships', 'Memberships', 'shop'),
+]
+
+export function hasCap(caps: readonly Capability[], c: Capability): boolean {
+  return caps.includes('admin') || caps.includes(c)
+}
+
+export function sectionsFor(caps: readonly Capability[]): AdminSection[] {
+  return ADMIN_SECTIONS.filter((x) => hasCap(caps, x.capability))
+}
+
+/** Sections to show in the nav: permitted ones, one entry per href (scorers see "Scoring" for /admin/matches). */
+export function navSectionsFor(caps: readonly Capability[]): AdminSection[] {
+  const seen = new Set<string>()
+  return sectionsFor(caps).filter((x) => x.key !== 'selection').filter((x) => {
+    if (seen.has(x.href)) return false
+    seen.add(x.href)
+    return true
+  })
+}
+
+function matches(prefix: string, path: string): boolean {
+  const re = new RegExp('^' + prefix.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+') + '(/|$)')
+  return re.test(path)
+}
+
+function strip(path: string): string {
+  return path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/'
+}
+
+/** The section a path belongs to (most specific prefix), or null for /admin and /admin/mfa etc. */
+export function sectionForPath(pathname: string): AdminSection | null {
+  const path = strip(pathname)
+  let best: { sec: AdminSection; len: number } | null = null
+  for (const sec of ADMIN_SECTIONS) {
+    for (const p of sec.prefixes) {
+      if (matches(p, path) && (!best || p.length > best.len)) best = { sec, len: p.length }
+    }
+  }
+  return best?.sec ?? null
+}
+
+/** Whether the caps may open this path. Unmapped admin paths (hub, /admin/mfa, profile) are open to any signed-in user. */
+export function canAccessPath(caps: readonly Capability[], pathname: string): boolean {
+  const sec = sectionForPath(pathname)
+  if (!sec || hasCap(caps, sec.capability)) return true
+  return strip(pathname) === sec.href && (sec.listCapabilities ?? []).some((c) => hasCap(caps, c))
+}
+
+/**
+ * True when the user holds a raw admin/shop role, the club requires MFA, the session is below aal2 and the
+ * path is an admin/shop-gated page. The hub counts for admins and for shop-only users (not for shop + coach/scorer,
+ * who can use it at aal1). /admin/mfa itself is always allowed.
+ */
+export function mfaRedirectNeeded(a: { roles: readonly string[]; path: string; requireMfa: boolean; aal: string | null }): boolean {
+  if (!a.requireMfa || a.aal === 'aal2') return false
+  const path = strip(a.path)
+  if (path === '/admin/mfa' || path.startsWith('/admin/mfa/')) return false
+  if (a.roles.includes('admin')) return true
+  if (!a.roles.includes('shop')) return false
+  const sec = sectionForPath(path)
+  if (sec) return sec.capability === 'shop'
+  // The hub: a shop user who also holds a capability that works at aal1 (coach/scorer) can use the hub as is,
+  // so MFA is not forced there (the shop sections themselves still redirect through guardSection).
+  return path === '/admin' && !a.roles.some((r) => r === 'coach' || r === 'scorer')
+}

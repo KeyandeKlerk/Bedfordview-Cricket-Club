@@ -1,7 +1,8 @@
 import { ImageResponse } from 'next/og'
-import { anonSupabase as supabase } from '@/lib/supabase/server'
-import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
-import type { BallEvent } from '@/lib/cricket/types'
+import { createServerDb } from '@/lib/supabase/server'
+import { getInningsStates, getMatch } from '@/lib/db/cricket'
+import { getClubSettings } from '@/lib/db/club'
+import { deriveResultText } from '@/lib/cricket/engine'
 
 export const runtime = 'nodejs'
 export const revalidate = 60
@@ -9,41 +10,37 @@ export const revalidate = 60
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
+function overs(balls: number) {
+  return `${Math.floor(balls / 6)}.${balls % 6}`
+}
+
 export default async function OGImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const db = await createServerDb()
 
-  const [matchRes, inningsRes, playersRes] = await Promise.all([
-    supabase.from('matches').select('*, opponent:opponents(canonical_name), competition:competitions(name)').eq('id', id).single(),
-    supabase.from('innings').select('*').eq('match_id', id).order('innings_number'),
-    supabase.from('match_players').select('*').eq('match_id', id),
+  const [matchRes, statesRes, settingsRes] = await Promise.allSettled([
+    getMatch(db, id), getInningsStates(db, id), getClubSettings(db),
   ])
+  const match = matchRes.status === 'fulfilled' ? matchRes.value : null
+  const states = statesRes.status === 'fulfilled' ? statesRes.value : []
+  const clubName = settingsRes.status === 'fulfilled' ? settingsRes.value.name : 'Cricket Club'
+  const clubShort = settingsRes.status === 'fulfilled' ? settingsRes.value.short_name : 'CC'
 
-  const match = matchRes.data
   const opponent = match?.opponent?.canonical_name ?? 'Opposition'
   const competition = match?.competition?.name ?? ''
   const date = match?.match_date ? new Date(match.match_date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 
-  const allPlayers = playersRes.data ?? []
-  const playerNameMap = new Map(allPlayers.map((p: any) => [p.id, p.opposition_name ?? p.id]))
-
   let score1 = '', score2 = '', resultText = match?.result_text ?? ''
 
-  for (const inn of (inningsRes.data ?? [])) {
-    const { data: balls } = await supabase.from('ball_events').select('*').eq('innings_id', inn.id).order('sequence_number')
-    const state = computeInningsState((balls ?? []) as BallEvent[], playerNameMap)
-    const label = inn.innings_number === 1 ? score1 : score2
-    const scoreStr = `${state.totalRuns}/${state.wickets} (${state.oversDisplay})`
-    if (inn.innings_number === 1) score1 = scoreStr
-    else score2 = scoreStr
+  for (const st of states) {
+    const scoreStr = `${st.total_runs ?? 0}/${st.wickets ?? 0} (${overs(st.legal_balls ?? 0)})`
+    if (st.innings_number === 1) score1 = scoreStr
+    else if (st.innings_number === 2) score2 = scoreStr
   }
 
-  if (!resultText && inningsRes.data?.length === 2) {
-    const s1 = inningsRes.data[0], s2 = inningsRes.data[1]
-    const { data: b1 } = await supabase.from('ball_events').select('*').eq('innings_id', s1.id).order('sequence_number')
-    const { data: b2 } = await supabase.from('ball_events').select('*').eq('innings_id', s2.id).order('sequence_number')
-    const st1 = computeInningsState((b1 ?? []) as BallEvent[], playerNameMap)
-    const st2 = computeInningsState((b2 ?? []) as BallEvent[], playerNameMap)
-    resultText = deriveResultText(st1.totalRuns, st2.totalRuns, st2.wickets, s2.batting_side === match?.our_team_side)
+  if (!resultText && states.length === 2) {
+    const [s1, s2] = states
+    resultText = deriveResultText(s1.total_runs ?? 0, s2.total_runs ?? 0, s2.wickets ?? 0, s2.batting_side === match?.our_team_side, clubShort)
   }
 
   return new ImageResponse(
@@ -59,7 +56,7 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
       {/* Top bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 48 }}>
         <div style={{ fontSize: 18, fontWeight: 700, color: '#38bdf8', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-          Bedfordview Cricket Club
+          {clubName}
         </div>
         {competition && (
           <div style={{ fontSize: 14, color: 'rgba(147,197,253,0.5)', letterSpacing: '0.1em' }}>{competition}</div>
@@ -68,7 +65,7 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
 
       {/* Main matchup */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginBottom: 32 }}>
-        <div style={{ fontSize: 64, fontWeight: 900, color: '#f0f8ff', letterSpacing: '-0.03em', lineHeight: 1 }}>BCC</div>
+        <div style={{ fontSize: 64, fontWeight: 900, color: '#f0f8ff', letterSpacing: '-0.03em', lineHeight: 1 }}>{clubShort}</div>
         <div style={{ fontSize: 28, fontWeight: 700, color: '#38bdf8', padding: '6px 18px', borderRadius: 8, background: 'rgba(56,189,248,0.1)', border: '1px solid rgba(56,189,248,0.25)' }}>vs</div>
         <div style={{ fontSize: 64, fontWeight: 900, color: '#f0f8ff', letterSpacing: '-0.03em', lineHeight: 1 }}>{opponent}</div>
       </div>
@@ -77,13 +74,13 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
       {(score1 || score2) && (
         <div style={{ display: 'flex', gap: 24, marginBottom: 36 }}>
           {score1 && (
-            <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: '14px 24px' }}>
+            <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: '14px 24px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ fontSize: 12, color: 'rgba(147,197,253,0.5)', marginBottom: 4, letterSpacing: '0.12em', textTransform: 'uppercase' }}>1st Innings</div>
               <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa', letterSpacing: '-0.02em' }}>{score1}</div>
             </div>
           )}
           {score2 && (
-            <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: '14px 24px' }}>
+            <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: '14px 24px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ fontSize: 12, color: 'rgba(147,197,253,0.5)', marginBottom: 4, letterSpacing: '0.12em', textTransform: 'uppercase' }}>2nd Innings</div>
               <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa', letterSpacing: '-0.02em' }}>{score2}</div>
             </div>

@@ -1,35 +1,12 @@
-// Shared types for stats pages and chart components
+// Shared types for stats pages and chart components, aligned to the generated view types.
+import type { Database } from '@/lib/database.types'
 
-export interface BattingInning {
-  runs: number | null
-  balls_faced: number | null
-  fours: number | null
-  sixes: number | null
-  strike_rate: number | null
-  dismissal_type: string | null
-  actual_batting_position: number | null
-  opposition_name: string | null
-  match_id: string | null
-  match_date?: string | null
-}
+type Views = Database['public']['Views']
 
-export interface SeasonBatting {
-  player_id: string
-  player_name: string
-  matches: number
-  innings: number
-  not_outs: number
-  total_runs: number
-  highest_score: number | null
-  fifties: number
-  hundreds: number
-  ducks: number
-  fours: number
-  sixes: number
-  balls_faced: number
-  dismissals: number
-  average: number | null
-  strike_rate: number | null
-  season_id: string
-  seasons: { name: string } | null
-}
+/** One row of `season_batting_stats` (a player's season line per team category). */
+export type SeasonBatting = Views['season_batting_stats']['Row'] & { seasons?: { name: string } | null }
+
+/** One innings line from `batting_scorecard`; `match_date` is joined in by the caller when available. */
+export type BattingInning = Pick<Views['batting_scorecard']['Row'],
+  'runs' | 'balls_faced' | 'fours' | 'sixes' | 'strike_rate' | 'dismissal_type' | 'actual_batting_position' | 'opposition_name' | 'match_id'
+> & { match_date?: string | null }

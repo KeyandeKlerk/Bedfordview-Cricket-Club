@@ -192,10 +192,10 @@ describe('Test 7 — end-of-over + even runs', () => {
   })
 })
 
-// ── Test 8: Maiden detection — bye breaks a maiden ────────────────────────────
+// ── Test 8: Maiden detection — byes do not break a maiden (MCC Laws, P2-36) ────
 
 describe('Test 8 — maiden detection', () => {
-  it('bye breaks a maiden (0 maiden when over has a bye)', () => {
+  it('a bye does not break a maiden (byes are not charged to the bowler)', () => {
     // Over of 6 balls, one of which is a bye
     const balls = Array.from({ length: 6 }, (_, i) =>
       makeBall({
@@ -206,7 +206,7 @@ describe('Test 8 — maiden detection', () => {
       })
     )
     const state = computeInningsState(balls, NAMES)
-    expect(state.bowlerStats['mp-3'].maidens).toBe(0)
+    expect(state.bowlerStats['mp-3'].maidens).toBe(1)
   })
 
   it('pure dot over is a maiden', () => {

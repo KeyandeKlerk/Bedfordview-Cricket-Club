@@ -1,19 +1,25 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 import type { ExtrasType } from '@/lib/cricket/types'
 
+export type NoBallRunsType = 'bat' | 'bye' | 'leg_bye'
+
 interface Props {
   extrasType: ExtrasType
-  onConfirm: (extrasRuns: number, batRuns: number) => void
+  /** For a no-ball, `noballRunsType` says what the runs were: off the bat, or byes / leg-byes (extrasRuns = 1 + byes). */
+  onConfirm: (extrasRuns: number, batRuns: number, noballRunsType?: NoBallRunsType) => void
   onClose: () => void
 }
 
 export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const isWide   = extrasType === 'wide'
   const isNoBall = extrasType === 'no_ball'
 
   const [extraRuns, setExtraRuns] = useState(1)
   const [batRuns, setBatRuns]     = useState(0)
+  const [nbRunsType, setNbRunsType] = useState<NoBallRunsType>('bat')
 
   const title: Record<ExtrasType, string> = {
     wide:    'Wide',
@@ -27,7 +33,9 @@ export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props
     if (isWide) {
       onConfirm(extraRuns, 0)
     } else if (isNoBall) {
-      onConfirm(1, batRuns)
+      // Byes / leg-byes off a no-ball are extras: 1 (no-ball) + the runs; nothing to the batter.
+      if (nbRunsType === 'bat') onConfirm(1, batRuns, 'bat')
+      else onConfirm(1 + batRuns, 0, nbRunsType)
     } else {
       onConfirm(extraRuns, 0)
     }
@@ -61,7 +69,7 @@ export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props
         }
       `}</style>
       <div className="extras-overlay" onClick={onClose}>
-        <div className="extras-sheet" onClick={e => e.stopPropagation()}>
+        <div className="extras-sheet" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Extra runs" tabIndex={-1} onClick={e => e.stopPropagation()}>
           {/* Drag handle */}
           <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgba(147,197,253,0.2)', margin: '0 auto 16px' }} />
 
@@ -110,10 +118,22 @@ export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props
             )}
           </div>
 
-          {/* No-ball: bat runs batter scored */}
+          {/* No-ball: what the runs were, then how many */}
           {isNoBall && (
             <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>Bat runs scored</div>
+              <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>Runs were</div>
+              <div role="group" aria-label="Runs were" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
+                {([['bat', 'Off the bat'], ['bye', 'Byes'], ['leg_bye', 'Leg-byes']] as const).map(([t, label]) => (
+                  <button key={t} type="button" aria-pressed={nbRunsType === t} onClick={() => setNbRunsType(t)}
+                    className={nbRunsType === t ? 'btn btn-primary' : 'btn btn-ghost'}
+                    style={{ minHeight: 44, fontSize: 14, justifyContent: 'center', padding: '0 6px' }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+                {nbRunsType === 'bat' ? 'Bat runs scored' : nbRunsType === 'bye' ? 'Byes run' : 'Leg-byes run'}
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 8 }}>
                 {[0, 1, 2, 3].map(n => (
                   <button

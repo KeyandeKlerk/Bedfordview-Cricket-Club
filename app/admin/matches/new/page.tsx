@@ -1,14 +1,25 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { READ_ONLY_HINT } from '@/lib/club-status'
+import { toDbError } from '@/lib/db/errors'
+import { hasCapability } from '@/lib/db/session'
+import { createFixture } from '@/lib/db/cricket'
+import { createOpponent, getClubSettings, getEntitlements, hasFeature, listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib/db/club'
+import type { Competition, Ground, Opponent, Season } from '@/lib/db/club'
+import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 export default function NewMatchPage() {
   const router = useRouter()
-  const [seasons, setSeasons]           = useState<any[]>([])
-  const [competitions, setCompetitions] = useState<any[]>([])
-  const [opponents, setOpponents]       = useState<any[]>([])
-  const [grounds, setGrounds]           = useState<any[]>([])
+  const session = useSession()
+  const { readOnly } = useClubStatus()
+  const isAdmin = hasCapability(session, 'admin')
+  const [seasons, setSeasons]           = useState<Season[]>([])
+  const [competitions, setCompetitions] = useState<Competition[]>([])
+  const [opponents, setOpponents]       = useState<Opponent[]>([])
+  const [grounds, setGrounds]           = useState<Ground[]>([])
   const [seasonId, setSeasonId]           = useState('')
   const [competitionId, setCompetitionId] = useState('')
   const [opponentId, setOpponentId]       = useState('')
@@ -18,6 +29,7 @@ export default function NewMatchPage() {
   const [ourTeamSide, setOurTeamSide]     = useState<'home' | 'away'>('home')
   const [freeHit, setFreeHit]             = useState(true)
   const [scoringMode, setScoringMode]     = useState<'club' | 'professional'>('club')
+  const [proOn, setProOn]                 = useState(true)
   const [newOpponentName, setNewOpponentName] = useState('')
   const [addingOpponent, setAddingOpponent]   = useState(false)
 
@@ -26,60 +38,63 @@ export default function NewMatchPage() {
 
   useEffect(() => {
     async function load() {
-      const [seasonsRes, opponentsRes, groundsRes, configRes] = await Promise.all([
-        supabase.from('seasons').select('*').order('start_date', { ascending: false }),
-        supabase.from('opponents').select('*').order('canonical_name'),
-        supabase.from('grounds').select('*').order('name'),
-        supabase.from('club_config').select('default_scoring_mode').limit(1).maybeSingle(),
-      ])
-      if (seasonsRes.data) {
-        setSeasons(seasonsRes.data)
-        const active = seasonsRes.data.find((s: any) => s.is_active)
+      try {
+        const db = createBrowserDb()
+        const [seasonRows, opponentRows, groundRows, settings, ent] = await Promise.all([
+          listSeasons(db), listOpponents(db), listGrounds(db), getClubSettings(db), getEntitlements(db).catch(() => null),
+        ])
+        const pro = !ent || hasFeature(ent, 'professional_scoring')
+        setProOn(pro)
+        setSeasons(seasonRows)
+        const active = seasonRows.find(x => x.is_active)
         if (active) setSeasonId(active.id)
-      }
-      if (opponentsRes.data) setOpponents(opponentsRes.data)
-      if (groundsRes.data)   setGrounds(groundsRes.data)
-      if (configRes.data?.default_scoring_mode) setScoringMode(configRes.data.default_scoring_mode)
+        setOpponents(opponentRows)
+        setGrounds(groundRows)
+        if (settings.default_scoring_mode === 'club' || (settings.default_scoring_mode === 'professional' && pro)) {
+          setScoringMode(settings.default_scoring_mode)
+        }
+      } catch (e) { setError(toDbError(e).message) }
     }
     load()
   }, [])
 
   useEffect(() => {
     if (!seasonId) return
-    supabase.from('competitions').select('*')
-      .eq('season_id', seasonId)
-      .eq('is_active', true)
-      .order('name')
-      .then(({ data }) => { if (data) setCompetitions(data) })
+    listCompetitions(createBrowserDb(), { seasonId })
+      .then(rows => setCompetitions(rows.filter(c => c.is_active)))
+      .catch(e => setError(toDbError(e).message))
   }, [seasonId])
 
-  // Auto-set team category when competition is selected
+  // The competition decides the team category; the toggle narrows the list.
   function handleCompetitionChange(id: string) {
     setCompetitionId(id)
-    const comp = competitions.find((c: any) => c.id === id)
-    if (comp?.category) setTeamCategory(comp.category)
+    const comp = competitions.find(c => c.id === id)
+    if (comp?.category === 'senior' || comp?.category === 'junior') setTeamCategory(comp.category)
   }
 
-  const activeSeason = seasons.find(s => s.id === seasonId)
+  function handleCategoryChange(cat: 'senior' | 'junior') {
+    setTeamCategory(cat)
+    if (selectedComp && selectedComp.category !== cat) setCompetitionId('')
+  }
+
+  const activeSeason = seasons.find(x => x.id === seasonId)
   const selectedComp = competitions.find(c => c.id === competitionId)
+  const visibleCompetitions = competitions.filter(c => c.category === teamCategory)
 
   async function addNewOpponent() {
     if (!newOpponentName.trim()) return
-    const { data, error } = await supabase
-      .from('opponents')
-      .insert({ canonical_name: newOpponentName.trim() })
-      .select()
-      .single()
-    if (error) { setError(error.message); return }
-    setOpponents(prev => [...prev, data])
-    setOpponentId(data.id)
-    setAddingOpponent(false)
-    setNewOpponentName('')
+    try {
+      const data = await createOpponent(createBrowserDb(), { canonical_name: newOpponentName.trim() })
+      setOpponents(prev => [...prev, data])
+      setOpponentId(data.id)
+      setAddingOpponent(false)
+      setNewOpponentName('')
+    } catch (e) { setError(toDbError(e).message) }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!seasonId || !competitionId || !opponentId || !matchDate) {
+    if (!seasonId || !selectedComp || !opponentId || !matchDate) {
       setError('All required fields must be filled.')
       return
     }
@@ -88,36 +103,24 @@ export default function NewMatchPage() {
     setError(null)
 
     try {
-      const { data, error } = await supabase
-        .from('matches')
-        .insert({
-          season_id: seasonId,
-          competition_id: competitionId,
-          opponent_id: opponentId,
-          ground_id: groundId || null,
-          match_date: matchDate,
-          our_team_side: ourTeamSide,
-          free_hit_on_no_ball: freeHit,
-          match_format: selectedComp?.match_format ?? 'club',
-          overs_per_innings: selectedComp?.overs_per_innings ?? 20,
-          scoring_mode: scoringMode,
-          status: 'upcoming',
-        })
-        .select('id')
-        .single()
-
-      if (error) throw error
-
-      await supabase.from('audit_log').insert({
-        action: 'match_created',
-        entity_type: 'matches',
-        entity_id: data.id,
-        new_data: { match_date: matchDate, opponent_id: opponentId },
+      await createFixture(createBrowserDb(), {
+        season_id: seasonId,
+        competition_id: selectedComp.id,
+        opponent_id: opponentId,
+        ground_id: groundId || null,
+        match_date: new Date(matchDate).toISOString(),
+        our_team_side: ourTeamSide,
+        free_hit_on_no_ball: freeHit,
+        match_format: selectedComp.match_format,
+        overs_per_innings: selectedComp.overs_per_innings,
+        xi_size: selectedComp.xi_size,
+        last_man_stands: selectedComp.last_man_stands,
+        max_overs_per_bowler: selectedComp.max_overs_per_bowler,
+        scoring_mode: scoringMode,
       })
-
-      router.push('/dashboard')
-    } catch (e: any) {
-      setError(e.message)
+      router.push('/admin/matches')
+    } catch (e) {
+      setError(toDbError(e).message)
     } finally {
       setSaving(false)
     }
@@ -157,7 +160,7 @@ export default function NewMatchPage() {
               ) : (
                 <select className="form-select" value={seasonId} onChange={e => setSeasonId(e.target.value)}>
                   <option value="">Select season...</option>
-                  {seasons.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  {seasons.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
               )}
               {!activeSeason && <p style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>No active season found. Create one first.</p>}
@@ -173,7 +176,7 @@ export default function NewMatchPage() {
                 required
               >
                 <option value="">Select competition...</option>
-                {competitions.map((c: any) => (
+                {visibleCompetitions.map(c => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.overs_per_innings} ov · {c.category ?? 'senior'})
                   </option>
@@ -195,7 +198,7 @@ export default function NewMatchPage() {
                     key={cat}
                     type="button"
                     className={teamCategory === cat ? 'btn btn-primary' : 'btn btn-ghost'}
-                    onClick={() => setTeamCategory(cat)}
+                    onClick={() => handleCategoryChange(cat)}
                     style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
                   >
                     {cat === 'senior' ? 'Senior XI' : 'Junior XI'}
@@ -215,7 +218,7 @@ export default function NewMatchPage() {
                     value={newOpponentName}
                     onChange={e => setNewOpponentName(e.target.value)}
                   />
-                  <button type="button" className="btn btn-primary" onClick={addNewOpponent}>Add</button>
+                  <button type="button" className="btn btn-primary" onClick={addNewOpponent} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>Add</button>
                   <button type="button" className="btn btn-ghost" onClick={() => setAddingOpponent(false)}>Cancel</button>
                 </div>
               ) : (
@@ -224,9 +227,11 @@ export default function NewMatchPage() {
                     <option value="">Select opponent...</option>
                     {opponents.map(o => <option key={o.id} value={o.id}>{o.canonical_name}</option>)}
                   </select>
-                  <button type="button" className="btn btn-ghost" onClick={() => setAddingOpponent(true)} style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
-                    + New
-                  </button>
+                  {isAdmin && (
+                    <button type="button" className="btn btn-ghost" onClick={() => setAddingOpponent(true)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
+                      + New
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -292,12 +297,14 @@ export default function NewMatchPage() {
                     type="button"
                     className={scoringMode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
                     onClick={() => setScoringMode(mode)}
+                    disabled={mode === 'professional' && !proOn}
                     style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
                   >
                     {mode === 'club' ? 'Club' : 'Professional'}
                   </button>
                 ))}
               </div>
+              {!proOn && <div style={{ marginTop: 8 }}><FeatureUnavailable feature="professional_scoring" /></div>}
               {scoringMode === 'professional' && (
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
                   After each ball the scorer can optionally record wagon wheel, pitch map, shot type, and bowling type.
@@ -312,7 +319,8 @@ export default function NewMatchPage() {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={saving || !activeSeason}
+              disabled={saving || !activeSeason || readOnly}
+              title={readOnly ? READ_ONLY_HINT : undefined}
               style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16 }}
             >
               {saving ? 'Creating...' : 'Create Match'}

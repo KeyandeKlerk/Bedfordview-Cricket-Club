@@ -1,11 +1,15 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 
 interface Props {
   battingTeamName: string
   fieldingTeamName: string
+  /** To the fielding side → award_penalty_runs (needs a connection); to the batting side → a penalty ball. */
   onConfirm: (reason: string, toFielding: boolean) => void
   onClose: () => void
+  /** Why runs cannot be awarded to the fielding side right now (e.g. offline); null when they can. */
+  fieldingDisabledReason?: string | null
 }
 
 const BATTING_REASONS = [
@@ -34,7 +38,8 @@ const FIELDING_REASONS = [
   'Player conduct Level 4 — assaulting umpire or physical assault (Law 42)',
 ]
 
-export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConfirm, onClose }: Props) {
+export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConfirm, onClose, fieldingDisabledReason }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [toFielding, setToFielding] = useState(false)
   const [selectedReason, setSelectedReason] = useState<string | null>(null)
 
@@ -77,7 +82,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
         }
       `}</style>
       <div className="penalty-overlay" onClick={onClose}>
-        <div className="penalty-panel" onClick={e => e.stopPropagation()}>
+        <div className="penalty-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Award penalty runs" tabIndex={-1} onClick={e => e.stopPropagation()}>
           <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(184,240,0,0.2)', margin: '0 auto 16px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
@@ -110,8 +115,11 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
             </button>
             <button
               onClick={() => handleToggleSide(true)}
+              disabled={!!fieldingDisabledReason}
+              title={fieldingDisabledReason ?? undefined}
               style={{
-                flex: 1, padding: '12px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                flex: 1, padding: '12px 14px', borderRadius: 8, cursor: fieldingDisabledReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700,
+                opacity: fieldingDisabledReason ? 0.45 : 1,
                 background: toFielding ? 'rgba(184,240,0,0.12)' : 'var(--surface)',
                 border: toFielding ? '2px solid var(--lime)' : '1px solid var(--border)',
                 color: toFielding ? 'var(--lime)' : 'var(--muted)',
@@ -121,6 +129,10 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
               {fieldingTeamName}
             </button>
           </div>
+
+          {fieldingDisabledReason && (
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: -10, marginBottom: 14 }}>{fieldingDisabledReason}</div>
+          )}
 
           {/* Reason list */}
           <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>

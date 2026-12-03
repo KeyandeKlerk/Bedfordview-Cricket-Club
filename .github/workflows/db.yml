@@ -1,0 +1,26 @@
+name: db
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  db:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - run: supabase start
+      # Tests assume an empty club, so they run against an unseeded reset; seed.sql is verified afterwards.
+      - run: supabase db reset --no-seed
+      - run: supabase test db
+      - name: Dev seed applies cleanly
+        run: supabase db reset
+      - run: npm ci
+      - run: npm run db:lint
+      - name: Types are up to date
+        run: |
+          supabase gen types typescript --local > /tmp/t.ts
+          diff -u lib/database.types.ts /tmp/t.ts

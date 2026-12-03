@@ -1,0 +1,88 @@
+import { test, expect } from '@playwright/test'
+import { anonDb, signInAs, tag } from '../helpers/db'
+import { watchDbFailures } from '../helpers/guards'
+import { listFixtures, listResults } from '@/lib/db/cricket'
+import { listSquad } from '@/lib/db/people'
+import { deleteArticle, upsertArticle } from '@/lib/db/content'
+
+/**
+ * public_routes_as_anon (Review Focus 1): every public route renders for an anonymous visitor with its key
+ * content, and no Supabase REST/RPC call fails (a `select('*')` on a column-granted table would be 42501).
+ */
+test.describe.configure({ mode: 'serial' })
+
+let completedId = ''
+let upcomingId = ''
+let patId = ''
+let articleId = ''
+const slug = `e2e-news-${tag()}`
+
+test.beforeAll(async () => {
+  const anon = anonDb()
+  const [results, fixtures, squad] = await Promise.all([listResults(anon), listFixtures(anon), listSquad(anon)])
+  completedId = results.find((m) => m.opponent.canonical_name === 'Riverside CC')!.id
+  upcomingId = fixtures.find((m) => m.opponent.canonical_name === 'Hillcrest CC')!.id
+  patId = squad.find((p) => p.display_name?.startsWith('Pat'))!.id!
+  const article = await upsertArticle(await signInAs('admin'), {
+    slug, title: 'E2E Season Launch', excerpt: 'Season launch evening', content_html: '<p>Join us for the season launch.</p>',
+    category: 'club_news', published_at: new Date(Date.now() - 60_000).toISOString(),
+  })
+  articleId = article.id
+})
+
+test.afterAll(async () => {
+  if (articleId) await deleteArticle(await signInAs('admin'), articleId)
+})
+
+type Route = { name: string; path: () => string; expect: (string | RegExp)[]; finalPath?: RegExp }
+
+const routes: Route[] = [
+  { name: '/', path: () => '/', expect: ['Riverside', 'Hillcrest'] },
+  { name: '/fixtures', path: () => '/fixtures', expect: ['Fixtures', 'Hillcrest'] },
+  { name: '/results', path: () => '/results', expect: ['Results', 'Riverside'] },
+  { name: '/results/:completed', path: () => `/results/${completedId}`, expect: ['Riverside', 'Pat'] },
+  { name: '/matches/:completed', path: () => `/matches/${completedId}`, expect: [/ v Riverside CC/] },
+  { name: '/matches/:upcoming', path: () => `/matches/${upcomingId}`, expect: [/upcoming/i, 'Batting'] },
+  { name: '/stats', path: () => '/stats', expect: ['Stats', 'Pat'] },
+  { name: '/stats/:pat', path: () => `/stats/${patId}`, expect: ['Pat Player'] },
+  { name: '/players/:pat', path: () => `/players/${patId}`, expect: ['Pat Player'] },
+  { name: '/squad', path: () => '/squad', expect: ['Squad', 'Pat Player', 'Jamie L.'] },
+  { name: '/live', path: () => '/live', expect: [/live/i] },
+  { name: '/news', path: () => '/news', expect: ['E2E Season Launch'] },
+  { name: '/news/:slug', path: () => `/news/${slug}`, expect: ['E2E Season Launch', 'Join us for the season launch.'] },
+  { name: '/shop', path: () => '/shop', expect: ['Club Playing Shirt', 'Senior Membership'] },
+  { name: '/membership', path: () => '/membership', expect: ['Senior Membership'], finalPath: /\/shop/ },
+  { name: '/contact', path: () => '/contact', expect: ['Contact Us', '12 Example Road'] },
+  { name: '/privacy', path: () => '/privacy', expect: ['Privacy notice', 'Local Dev Cricket Club', 'Information Regulator'] },
+  { name: '/gallery', path: () => '/gallery', expect: ['Gallery'] },
+  { name: '/records', path: () => '/records', expect: ['Club Records', 'Pat'] },
+  { name: '/analytics', path: () => '/analytics', expect: ['Analytics'] },
+  { name: '/analytics/match/:completed', path: () => `/analytics/match/${completedId}`, expect: ['Riverside CC'] },
+  { name: '/junior/fixtures', path: () => '/junior/fixtures', expect: ['Fixtures'], finalPath: /\/fixtures\?category=junior/ },
+  { name: '/junior/results', path: () => '/junior/results', expect: ['Results'], finalPath: /\/results/ },
+  { name: '/junior/stats', path: () => '/junior/stats', expect: ['Stats'], finalPath: /\/stats/ },
+  { name: '/login', path: () => '/login', expect: ['Sign In'] },
+  { name: '/register', path: () => '/register', expect: ['Join the Club'] },
+  { name: '/forgot-password', path: () => '/forgot-password', expect: ['Reset Password'] },
+]
+
+for (const r of routes) {
+  test(`anon renders ${r.name}`, async ({ page }) => {
+    const watch = watchDbFailures(page)
+    const res = await page.goto(r.path())
+    expect(res?.status(), 'HTTP status').toBe(200)
+    if (r.finalPath) await expect(page).toHaveURL(r.finalPath)
+    for (const text of r.expect) await expect(page.locator('body')).toContainText(text)
+    await expect(page.locator('body')).not.toContainText(/Application error|permission denied|42501/i)
+    await page.waitForLoadState('networkidle')
+    expect(watch.failures, 'failed Supabase REST/RPC calls').toEqual([])
+    expect(watch.pageErrors, 'uncaught page errors').toEqual([])
+  })
+}
+
+test('protected routes send anon to /login with a safe next', async ({ page }) => {
+  for (const path of ['/dashboard', '/admin', '/notifications', '/claim-profile']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}`))
+  }
+})

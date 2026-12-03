@@ -1,4 +1,5 @@
 'use client'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState } from 'react'
 import type { DismissalType, MatchPlayer } from '@/lib/cricket/types'
 
@@ -20,9 +21,12 @@ interface Props {
   onClose: () => void
 }
 
-type Step = 'type' | 'fielder' | 'fielder2'
+type Step = 'type' | 'fielder' | 'fielder2' | 'confirm'
 
-const ALL_DISMISSAL_TYPES: { type: DismissalType; label: string; needsFielder: boolean; noNullBowler: boolean }[] = [
+/** Dismissals recorded without a ball that are easy to tap by mistake: confirmed first. */
+const CONFIRM_FIRST: DismissalType[] = ['retired_hurt', 'retired_out', 'timed_out']
+
+export const ALL_DISMISSAL_TYPES: { type: DismissalType; label: string; needsFielder: boolean; noNullBowler: boolean }[] = [
   { type: 'bowled',            label: 'Bowled',           needsFielder: false, noNullBowler: true  },
   { type: 'caught',            label: 'Caught',           needsFielder: true,  noNullBowler: true  },
   { type: 'lbw',               label: 'LBW',              needsFielder: false, noNullBowler: true  },
@@ -46,6 +50,7 @@ export default function WicketModal({
   onConfirm,
   onClose,
 }: Props) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const [step, setStep] = useState<Step>('type')
   const [selectedType, setSelectedType] = useState<DismissalType | null>(null)
   const [isNonStrikerOut, setIsNonStrikerOut] = useState(false)
@@ -75,6 +80,9 @@ export default function WicketModal({
       // Pre-select keeper for stumped
       if (type === 'stumped' && keeperId) setFielderId(keeperId)
       setStep('fielder')
+    } else if (CONFIRM_FIRST.includes(type)) {
+      // Retirements / timed out end an innings slot without a ball: ask before recording (P2-19).
+      setStep('confirm')
     } else {
       // Confirm immediately
       onConfirm({
@@ -119,6 +127,19 @@ export default function WicketModal({
     onClose()
   }
 
+  function confirmNoFielder() {
+    if (!selectedType) return
+    onConfirm({
+      dismissalType: selectedType,
+      dismissedPlayerId: dismissedId,
+      fielderId: null,
+      fielderSubstituteName: null,
+      fielder2Id: null,
+      fielder2SubstituteName: null,
+    })
+    onClose()
+  }
+
   return (
     <>
       <style>{`
@@ -149,7 +170,7 @@ export default function WicketModal({
         }
       `}</style>
       <div className="wicket-overlay" onClick={onClose}>
-      <div className="wicket-panel" onClick={e => e.stopPropagation()}>
+      <div className="wicket-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Record a wicket" tabIndex={-1} onClick={e => e.stopPropagation()}>
         {/* Drag handle — mobile bottom sheet affordance */}
         <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(224,60,46,0.3)', margin: '0 auto 16px' }} />
         {isFreeHit && (
@@ -221,6 +242,28 @@ export default function WicketModal({
             >
               Cancel
             </button>
+          </>
+        )}
+
+        {step === 'confirm' && selectedType && (
+          <>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', color: 'var(--red)', margin: '0 0 10px' }}>
+              {ALL_DISMISSAL_TYPES.find(d => d.type === selectedType)?.label}?
+            </h3>
+            <p style={{ fontSize: 14, color: 'var(--muted)', margin: '0 0 18px', lineHeight: 1.5 }}>
+              Record <strong style={{ color: 'var(--text)' }}>{playerName(dismissedId)}</strong> as {ALL_DISMISSAL_TYPES.find(d => d.type === selectedType)?.label.toLowerCase()}.
+              {selectedType === 'retired_hurt' ? ' Not a wicket; they may resume their innings later.' : ' This counts as a wicket.'} No ball is bowled.
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => { setStep('type'); setSelectedType(null) }}
+                style={{ flex: 1, minHeight: 48, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14 }}>
+                Back
+              </button>
+              <button onClick={confirmNoFielder}
+                style={{ flex: 2, minHeight: 48, borderRadius: 8, background: 'rgba(224,60,46,0.15)', border: '1px solid var(--red)', color: 'var(--red)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}>
+                Confirm
+              </button>
+            </div>
           </>
         )}
 

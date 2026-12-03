@@ -1,92 +1,49 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase'
-import { useRouter } from 'next/navigation'
+import { AuthLogo } from '@/components/auth/AuthShell'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { toDbError, userMessage } from '@/lib/db/errors'
+import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 
-const BATTING_STYLES = ['Right-hand bat', 'Left-hand bat']
-const BOWLING_STYLES = ['Right-arm fast', 'Right-arm medium', 'Right-arm off-spin', 'Right-arm leg-spin',
-  'Left-arm fast', 'Left-arm medium', 'Left-arm orthodox', 'Left-arm wrist-spin', 'Does not bowl']
-
-type Screen = 'choose' | 'self' | 'child'
+const MIN_PASSWORD = 10
 
 export default function RegisterPage() {
-  const router = useRouter()
-  const [screen, setScreen] = useState<Screen>('choose')
-  const [form, setForm] = useState({
-    full_name: '', email: '', password: '', confirm_password: '',
-    batting_style: '', bowling_style: '',
-  })
-  const [parentAlsoPlays, setParentAlsoPlays] = useState(false)
-  const [child, setChild] = useState({ firstName: '', lastName: '', dateOfBirth: '' })
+  const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm_password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false)
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
-  const setChildField = (k: string, v: string) => setChild(c => ({ ...c, [k]: v }))
 
   async function handleSubmit() {
     setError('')
     if (!form.full_name || !form.email || !form.password) { setError('Please fill in all required fields.'); return }
     if (form.password !== form.confirm_password) { setError('Passwords do not match.'); return }
-    if (form.password.length < 8) { setError('Password must be at least 8 characters.'); return }
-
-    if (screen === 'child') {
-      if (!child.firstName || !child.lastName || !child.dateOfBirth) {
-        setError("Please fill in your child's name and date of birth."); return
-      }
-      if (new Date(child.dateOfBirth) > new Date()) {
-        setError('Date of birth cannot be in the future.'); return
-      }
-    }
+    if (form.password.length < MIN_PASSWORD) { setError(`Password must be at least ${MIN_PASSWORD} characters.`); return }
+    if (!acceptPrivacy) { setError('Please confirm you have read the privacy notice.'); return }
 
     setLoading(true)
     try {
-      // Create user + player record(s) + role via server route (uses service
-      // role, so email is auto-confirmed and sign-in works immediately after)
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: screen,
-          email: form.email,
-          password: form.password,
-          full_name: form.full_name,
-          ...(screen === 'self' ? {
-            batting_style: form.batting_style || undefined,
-            bowling_style: form.bowling_style || undefined,
-          } : {
-            child: {
-              firstName: child.firstName,
-              lastName: child.lastName,
-              dateOfBirth: child.dateOfBirth,
-            },
-            ...(parentAlsoPlays ? {
-              parentAlsoPlays: {
-                battingStyle: form.batting_style || undefined,
-                bowlingStyle: form.bowling_style || undefined,
-              },
-            } : {}),
-          }),
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) { setError(data.error || 'Registration failed. Please try again.'); return }
-
-      // Auto sign-in so the user lands on their dashboard immediately
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: form.email,
+      const { error: signUpError } = await createBrowserDb().auth.signUp({
+        email: form.email.trim(),
         password: form.password,
+        options: {
+          data: { full_name: form.full_name.trim(), privacy_notice_version: PRIVACY_NOTICE_VERSION },
+          emailRedirectTo: `${window.location.origin}/auth/confirm?next=/dashboard`,
+        },
       })
-      if (signInError) {
-        // Account created but sign-in failed — send to login
-        setSuccess(true)
+      if (signUpError) {
+        const msg = signUpError.message.toLowerCase()
+        if (msg.includes('password')) setError(signUpError.message)
+        else setError(userMessage(toDbError(signUpError).code))
         return
       }
-      router.push(screen === 'child' ? '/dashboard/family' : '/dashboard')
-    } catch {
-      setError('Registration failed. Please try again.')
+      // Email confirmation is on: no session until the link is clicked.
+      setSuccess(true)
+    } catch (err) {
+      setError(userMessage(toDbError(err).code))
     } finally {
       setLoading(false)
     }
@@ -338,67 +295,29 @@ export default function RegisterPage() {
 
       <div className="auth-page">
         <div className="auth-wrap">
-          <Link href="/" className="auth-logo">
-            {/* TODO: use config.club_short_name */}
-            <div className="auth-logo-icon">BCC</div>
-            {/* TODO: use config.club_name */}
-            <div className="auth-logo-text">Bedfordview CC</div>
-          </Link>
+          <AuthLogo />
 
           <div className="auth-card">
             {success ? (
               <div className="success-card">
                 <div className="success-icon">🏏</div>
-                {/* TODO: use config.club_short_name */}
-                <div className="success-title">Welcome to BCC!</div>
+                <div className="success-title">Check your email</div>
                 <p className="success-sub">
-                  Your account has been created. Sign in to access your dashboard.
+                  We sent a confirmation link to <strong>{form.email}</strong>. Click it to activate your account.
+                  Once confirmed, you can create your player profile or register your child from your dashboard.
                 </p>
                 <Link href="/login" className="btn btn-primary" style={{ display: 'inline-flex' }}>
                   Sign In
                 </Link>
               </div>
-            ) : screen === 'choose' ? (
+            ) : (
               <>
                 <div className="auth-title">Join the Club</div>
                 <div className="auth-sub">
                   Already a member? <Link href="/login">Sign in →</Link>
                 </div>
 
-                <div className="choose-cards">
-                  <button type="button" className="choose-card" onClick={() => setScreen('self')}>
-                    <span className="choose-card-icon">🏏</span>
-                    <span>
-                      <div className="choose-card-label">Register Myself</div>
-                      <div className="choose-card-sub">I want to create my own player account.</div>
-                    </span>
-                  </button>
-                  <button type="button" className="choose-card" onClick={() => setScreen('child')}>
-                    <span className="choose-card-icon">👨‍👩‍👧</span>
-                    <span>
-                      <div className="choose-card-label">Register My Child</div>
-                      <div className="choose-card-sub">I'm a parent/guardian signing up a junior player.</div>
-                    </span>
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <button type="button" className="back-link" onClick={() => setScreen('choose')}>← Back</button>
-                <div className="auth-title">{screen === 'child' ? 'Register Your Child' : 'Join the Club'}</div>
-                <div className="auth-sub">
-                  Already a member? <Link href="/login">Sign in →</Link>
-                </div>
-
                 {error && <div className="error-box">{error}</div>}
-
-                {screen === 'child' && (
-                  <div className="section-divider" style={{ marginTop: 0 }}>
-                    <div className="section-divider-line" />
-                    <span className="section-divider-text">Your Details (Parent/Guardian)</span>
-                    <div className="section-divider-line" />
-                  </div>
-                )}
 
                 <div className="auth-field">
                   <label className="auth-label">Full Name *</label>
@@ -417,82 +336,21 @@ export default function RegisterPage() {
                     <label className="auth-label">Password *</label>
                     <input className="auth-input" type="password" value={form.password}
                       onChange={e => set('password', e.target.value)}
-                      placeholder="Min 8 characters" />
+                      placeholder={`Min ${MIN_PASSWORD} characters`} />
                   </div>
                   <div className="auth-field">
                     <label className="auth-label">Confirm *</label>
                     <input className="auth-input" type="password" value={form.confirm_password}
                       onChange={e => set('confirm_password', e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleSubmit()}
                       placeholder="Repeat password" />
                   </div>
                 </div>
 
-                {screen === 'child' && (
-                  <label className="checkbox-row">
-                    <input type="checkbox" checked={parentAlsoPlays}
-                      onChange={e => setParentAlsoPlays(e.target.checked)} />
-                    <span>I also play for the club</span>
-                  </label>
-                )}
-
-                {(screen === 'self' || parentAlsoPlays) && (
-                  <>
-                    <div className="section-divider">
-                      <div className="section-divider-line" />
-                      <span className="section-divider-text">Cricket Profile (optional)</span>
-                      <div className="section-divider-line" />
-                    </div>
-
-                    <div className="field-row">
-                      <div className="auth-field">
-                        <label className="auth-label">Batting Style</label>
-                        <select className="auth-select" value={form.batting_style}
-                          onChange={e => set('batting_style', e.target.value)}>
-                          <option value="">Select…</option>
-                          {BATTING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </div>
-                      <div className="auth-field">
-                        <label className="auth-label">Bowling Style</label>
-                        <select className="auth-select" value={form.bowling_style}
-                          onChange={e => set('bowling_style', e.target.value)}>
-                          <option value="">Select…</option>
-                          {BOWLING_STYLES.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {screen === 'child' && (
-                  <>
-                    <div className="section-divider">
-                      <div className="section-divider-line" />
-                      <span className="section-divider-text">Your Child's Details</span>
-                      <div className="section-divider-line" />
-                    </div>
-
-                    <div className="field-row">
-                      <div className="auth-field">
-                        <label className="auth-label">First Name *</label>
-                        <input className="auth-input" value={child.firstName}
-                          onChange={e => setChildField('firstName', e.target.value)}
-                          placeholder="Child's first name" />
-                      </div>
-                      <div className="auth-field">
-                        <label className="auth-label">Last Name *</label>
-                        <input className="auth-input" value={child.lastName}
-                          onChange={e => setChildField('lastName', e.target.value)}
-                          placeholder="Child's last name" />
-                      </div>
-                    </div>
-                    <div className="auth-field">
-                      <label className="auth-label">Date of Birth *</label>
-                      <input className="auth-input" type="date" value={child.dateOfBirth}
-                        onChange={e => setChildField('dateOfBirth', e.target.value)} />
-                    </div>
-                  </>
-                )}
+                <label className="checkbox-row">
+                  <input type="checkbox" checked={acceptPrivacy} onChange={e => setAcceptPrivacy(e.target.checked)} />
+                  <span>I have read the <Link href="/privacy" target="_blank" style={{ color: '#60a5fa' }}>privacy notice</Link>.</span>
+                </label>
 
                 <button className="btn btn-primary btn-submit" onClick={handleSubmit} disabled={loading}>
                   {loading ? 'Creating Account…' : 'Create Account'}

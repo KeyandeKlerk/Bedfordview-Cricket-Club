@@ -1,21 +1,11 @@
 'use client'
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase'
+import { AuthLogo } from '@/components/auth/AuthShell'
+import { createBrowserDb } from '@/lib/supabase/browser'
+import { safeNext } from '@/lib/auth/safe-next'
+import { toDbError, userMessage } from '@/lib/db/errors'
 import { useRouter, useSearchParams } from 'next/navigation'
-
-/**
- * Only allow same-origin, relative redirect targets (e.g. "/admin/matches/12/score").
- * Rejects absolute URLs, protocol-relative URLs ("//evil.com"), and other
- * schemes so a crafted `?next=` value can't send users off-site (open redirect).
- */
-function isSafeNextPath(next: string | null): next is string {
-  if (!next) return false
-  if (!next.startsWith('/')) return false
-  if (next.startsWith('//')) return false
-  if (next.startsWith('/\\')) return false
-  return true
-}
 
 function LoginForm() {
   const router = useRouter()
@@ -23,23 +13,27 @@ function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(
+    searchParams.get('error') === 'confirm_failed' ? 'That confirmation link is invalid or has expired. Please sign in, or request a new link.' : '',
+  )
 
   async function handleLogin() {
     setError('')
     if (!email || !password) { setError('Please enter your email and password.'); return }
     setLoading(true)
     try {
-      const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
+      const { error: authError } = await createBrowserDb().auth.signInWithPassword({ email, password })
       if (authError) throw authError
-      const next = searchParams.get('next')
-      router.push(isSafeNextPath(next) ? next : '/dashboard')
-    } catch (err: any) {
-      const msg: string = err?.message ?? ''
+      router.push(safeNext(searchParams.get('next'), window.location.origin))
+      router.refresh()
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : ''
       if (msg.toLowerCase().includes('email not confirmed')) {
         setError('Please confirm your email address before signing in.')
-      } else {
+      } else if (msg.toLowerCase().includes('invalid login credentials')) {
         setError('Invalid email or password.')
+      } else {
+        setError(userMessage(toDbError(err).code))
       }
     } finally {
       setLoading(false)
@@ -191,12 +185,7 @@ function LoginForm() {
 
       <div className="auth-page">
         <div className="auth-wrap">
-          <Link href="/" className="auth-logo">
-            {/* TODO: use config.club_short_name */}
-            <div className="auth-logo-icon">BCC</div>
-            {/* TODO: use config.club_name */}
-            <div className="auth-logo-text">Bedfordview CC</div>
-          </Link>
+          <AuthLogo />
 
           <div className="auth-card">
             <div className="auth-title">Sign In</div>
@@ -227,6 +216,10 @@ function LoginForm() {
                 onKeyDown={e => e.key === 'Enter' && handleLogin()}
                 placeholder="Your password"
               />
+            </div>
+
+            <div className="auth-sub" style={{ marginBottom: 12, marginTop: -6 }}>
+              <Link href="/forgot-password">Forgot your password?</Link>
             </div>
 
             <button className="btn btn-primary btn-submit" onClick={handleLogin} disabled={loading}>

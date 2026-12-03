@@ -35,7 +35,7 @@ describe('PitchMapPicker', () => {
     // svgX for col=1 centre: PAD_L + 1.5 * CELL_W = 40 + 60 = 100 → clientX=100
     // svgY for row=2 centre: PAD_T + 2.5 * CELL_H = 24 + (2.5 * 280/6) ≈ 24 + 116.67 ≈ 140.67 → clientY≈141
     const allRects = Array.from(container.querySelectorAll('rect'))
-    const cellRects = allRects.filter(r => (r as HTMLElement).style.cursor === 'pointer')
+    const cellRects = allRects.filter(r => (r as SVGElement).style.cursor === 'pointer')
     expect(cellRects.length).toBe(18) // 6 lengths × 3 lines
 
     // Cell rects are rendered row-major: index = row*3 + col
@@ -61,7 +61,7 @@ describe('PitchMapPicker', () => {
     } as DOMRect)
 
     const allRects = Array.from(container.querySelectorAll('rect'))
-    const cellRects = allRects.filter(r => (r as HTMLElement).style.cursor === 'pointer')
+    const cellRects = allRects.filter(r => (r as SVGElement).style.cursor === 'pointer')
 
     // Row 0 (bouncer), col 0 (outside_off) → index 0
     // svgX centre: PAD_L + 0.5*CELL_W = 40+20=60 → clientX=60
@@ -81,7 +81,7 @@ describe('PitchMapPicker', () => {
       <PitchMapPicker length="good_length" line="middle" onSelect={() => {}} />
     )
     const allRects = Array.from(container.querySelectorAll('rect'))
-    const cellRects = allRects.filter(r => (r as HTMLElement).style.cursor === 'pointer')
+    const cellRects = allRects.filter(r => (r as SVGElement).style.cursor === 'pointer')
 
     // The selected cell has stroke="#38bdf8"; all other cells have stroke="#334155"
     const highlightedCells = cellRects.filter(r => r.getAttribute('stroke') === '#38bdf8')
