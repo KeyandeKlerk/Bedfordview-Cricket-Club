@@ -8,7 +8,7 @@ import {
 } from '@/lib/db/cricket'
 import type { BallEvent } from '@/lib/cricket/types'
 import { computeInningsState } from '@/lib/cricket/engine'
-import { publicBallText } from '@/lib/cricket/commentary'
+import { ballLabels, publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
 import { useClub } from '@/components/layout/SessionProvider'
 
@@ -77,6 +77,7 @@ export default function PublicMatchPage() {
   // Switching innings tab refetches that innings' balls.
   const pickInnings = (id: string | null) => { selectedRef.current = id; setSelectedId(id); void refetch() }
 
+  const labels = useMemo(() => ballLabels(balls), [balls])
   const playerNameMap = useMemo(
     () => new Map((card?.players ?? []).map(p => [p.id as string, (p.display_name ?? 'Player') as string])),
     [card],
@@ -396,7 +397,7 @@ export default function PublicMatchPage() {
               <div className="sc-block-header">Ball by Ball</div>
               <div style={{ padding: '4px 0' }}>
                 {[...balls].reverse().slice(0, 10).map(b => {
-                  const overLabel = `${b.over_number}.${b.ball_in_over + 1}`
+                  const overLabel = labels.get(b.id) ?? ''
                   const isWicket = !!b.dismissal_type
                   const isBoundary = b.is_boundary_four || b.is_boundary_six
                   return (

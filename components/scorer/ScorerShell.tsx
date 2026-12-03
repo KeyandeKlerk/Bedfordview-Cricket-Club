@@ -1533,6 +1533,8 @@ function ScorerShellInner({
         fielder_substitute_name: updated.fielder_substitute_name,
         fielder2_id:       updated.fielder2_id ?? null,
         fielder2_substitute_name: updated.fielder2_substitute_name ?? null,
+        // The stored text was written for the original ball; rewrite it so it matches the correction.
+        commentary:        generateCommentary(updated, null, playerName),
       }, sid)
       for (const c of cascades) {
         await correctBallRpc(db, c.id, { batter_id: c.batter_id, non_striker_id: c.non_striker_id }, sid)

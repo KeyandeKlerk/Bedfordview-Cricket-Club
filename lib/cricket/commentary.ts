@@ -1,5 +1,6 @@
 import type { BallPublic } from '@/lib/db/cricket'
 import type { BallEvent, InningsState } from './types'
+import { isLegalDelivery } from './engine'
 
 /**
  * Generates a commentary string for a ball at submission time.
@@ -18,7 +19,7 @@ export function generateCommentary(
   const bowler  = playerName(ball.bowler_id)
   const fielder = ball.fielder_id ? playerName(ball.fielder_id) : (ball.fielder_substitute_name ?? null)
 
-  let text = buildBase(ball, batter, bowler, fielder)
+  let text = buildBase(ball, batter, bowler, fielder, playerName)
 
   // Milestone detection: batter's runs before this ball + runs_off_bat
   const batterBefore = stateBefore?.batterStats[ball.batter_id]?.runs ?? 0
@@ -39,12 +40,12 @@ function buildBase(
   batter: string,
   bowler: string,
   fielder: string | null,
+  playerName: (id: string) => string,
 ): string {
   // Dismissals
   if (ball.dismissal_type) {
-    const dismissed = ball.dismissed_player_id
-      ? batter  // batter_id IS the striker; dismissed_player_id may differ for run-outs
-      : batter
+    // A run out (or obstructing / retirement) can dismiss the non-striker: name the player actually out.
+    const dismissed = ball.dismissed_player_id ? playerName(ball.dismissed_player_id) : batter
     switch (ball.dismissal_type) {
       case 'bowled':
         return `OUT! ${dismissed} is bowled by ${bowler}!`
@@ -140,4 +141,19 @@ export function publicBallText(ball: BallPublic, playerName: (id: string) => str
     null,
     playerName,
   )
+}
+
+/**
+ * Over.ball labels for a list of deliveries in innings order, from legal deliveries (like the scorer header and the
+ * server's legal_balls / 6) — never the stored over_number / ball_in_over, which count wides and no-balls and are
+ * placeholders on queued balls. An extra (or non-delivery) carries the label of the next legal ball: 0.3, 0.3, 0.4.
+ */
+export function ballLabels(balls: readonly BallPublic[]): Map<string, string> {
+  const out = new Map<string, string>()
+  let legal = 0
+  for (const b of balls) {
+    out.set(b.id, `${Math.floor(legal / 6)}.${(legal % 6) + 1}`)
+    if (isLegalDelivery(b as unknown as BallEvent)) legal++
+  }
+  return out
 }
