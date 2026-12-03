@@ -27,6 +27,8 @@ import {
   ANNOTATION_KEYS, isNetworkError, naturalEndReason, queuedToBall, remapId, rowToBall, toBallInput, toScorerPlayer, xiFor,
 } from './scorerIo'
 import Link from 'next/link'
+import ScorerTopBar from './ScorerTopBar'
+import { chaseLine } from '@/lib/cricket/chase'
 import ScorerErrorBoundary from './ScorerErrorBoundary'
 import RunButtons from './RunButtons'
 import ExtrasRow from './ExtrasRow'
@@ -299,6 +301,8 @@ function ScorerShellInner({
   const [showNewBatter, setShowNewBatter]           = useState(false)
   const [showChangeBowler, setShowChangeBowler]     = useState(false)
   const [changeBowlerPending, setChangeBowlerPending] = useState(false)
+  // Rendered by the scorecard panel (Task 5); the top bar's Scorecard button sets it.
+  const [showScorecard, setShowScorecard] = useState(false)
   const [matchOptionsSheet, setMatchOptionsSheet]   = useState<null | 'menu' | 'end_innings'>(null)
   const [endEarlyReason, setEndEarlyReason]               = useState('')
   const [endEarlyOtherText, setEndEarlyOtherText]         = useState('')
@@ -1820,44 +1824,20 @@ function ScorerShellInner({
 
 
       <div className="scorer-info">
-        {/* Compact score strip — replaces full header bar */}
-        <div data-testid="score-header" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 'var(--sf-row-pad) 16px' }}>
-          <Link href="/admin/matches" style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-stat)', lineHeight: 1, flexShrink: 0, padding: '2px 4px 2px 0' }}>←</Link>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
-            <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-score)', fontWeight: 900, lineHeight: 1, flexShrink: 0 }}>
-              <span style={{ color: 'var(--lime)' }}>{state.totalRuns}</span>
-              <span style={{ color: 'var(--muted)', fontSize: 'var(--sf-score-wkt)' }}>/{state.wickets}</span>
-            </span>
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--text)', fontSize: 'var(--sf-body)' }}>{state.oversDisplay} ov</span>
-            {state.legalBalls > 0 && (
-              <span style={{ color: 'var(--dim)', fontSize: 'var(--sf-small)' }}>RR <strong style={{ color: 'var(--text)' }}>{((state.totalRuns / state.legalBalls) * 6).toFixed(2)}</strong></span>
-            )}
-            {(() => {
-              const remaining = oversPerInnings * 6 - state.legalBalls
-              if (remaining <= 0 || remaining > 6) return null
-              return <span style={{ color: 'var(--red)', fontWeight: 600, fontSize: 'var(--sf-small)' }}>Last over</span>
-            })()}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <span style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Inn {innings.innings_number}</span>
-            {innings.target ? (
-              state.totalRuns >= innings.target ? (
-                <div style={{ background: 'rgba(184,240,0,0.12)', border: '1px solid var(--lime)', borderRadius: 7, padding: '3px 7px', textAlign: 'center' }}>
-                  {innings.is_dls && <div title="DLS Standard Edition (approximate)" style={{ fontSize: 'var(--sf-label)', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--sky)', marginBottom: 1 }}>DLS</div>}
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, color: 'var(--lime)', fontSize: 'var(--sf-body)' }}>Target!</div>
-                </div>
-              ) : (
-                <div style={{ background: 'rgba(255,200,0,0.1)', border: '1px solid rgba(255,200,0,0.35)', borderRadius: 7, padding: '3px 7px', textAlign: 'center' }}>
-                  {innings.is_dls && <div title="DLS Standard Edition (approximate)" style={{ fontSize: 'var(--sf-label)', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--sky)', marginBottom: 1 }}>DLS</div>}
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, color: 'var(--gold)', fontSize: 'var(--sf-stat)', lineHeight: 1 }}>
-                    {innings.target - state.totalRuns}
-                  </div>
-                  <div style={{ color: 'var(--muted)', fontSize: 'var(--sf-label)', marginTop: 1 }}>to win</div>
-                </div>
-              )
-            ) : null}
-          </div>
-        </div>
+        <ScorerTopBar
+          runs={state.totalRuns}
+          wickets={state.wickets}
+          oversDisplay={state.oversDisplay}
+          runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
+          chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
+          backHref="/admin/matches"
+          onScorecard={() => setShowScorecard(true)}
+          onOptions={() => setMatchOptionsSheet('menu')}
+          optionsDisabled={!canWrite}
+          inningsNumber={innings.innings_number}
+          isDls={!!innings.is_dls}
+          lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
+        />
 
         {/* Batters */}
         <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 0, borderLeft: 'none', borderRight: 'none', overflow: 'hidden' }}>
