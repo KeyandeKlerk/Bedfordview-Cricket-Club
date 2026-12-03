@@ -11,4 +11,8 @@ update public.club_settings set
   address = '1 Riverside Lane, Sampletown',
   bank_account_name = 'Riverside Cricket Club';
 
+-- The dev seed's opponent "Riverside CC" would clash with the demo club's own name.
+update public.opponents set canonical_name = 'Northfield CC', short_name = 'Northfield'
+ where canonical_name = 'Riverside CC';
+
 commit;
