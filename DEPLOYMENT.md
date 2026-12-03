@@ -49,7 +49,7 @@ what is left (logo, contact email, staff, bank details, season, players, fixture
 
 ## 2. Roll out updates across the fleet
 
-Pushing to `main` deploys nothing to the fleet. Migrations and app builds roll out with
+Pushing to `main` deploys nothing to the fleet. `main` is protected: changes land through pull requests that pass the `Unit tests`, `Lint and typecheck`, `Integration tests`, `E2E tests (Chromium)` and `db` checks, with no force pushes or deletion. Migrations and app builds roll out with
 `.github/workflows/fleet-rollout.yml` (manual; dry run unless **apply** is ticked; secrets in the `fleet`
 environment — add required reviewers there):
 
