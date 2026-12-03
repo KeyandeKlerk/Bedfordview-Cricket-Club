@@ -369,3 +369,24 @@ describe('last man stands: the lone batter keeps strike', () => {
     expect(r.effectiveNonStrikerId).toBe('mp2')
   })
 })
+
+describe('openers never refill a slot once balls are bowled', () => {
+  it('a dismissed opener is not shown at the crease while the next batter is chosen (reload with openers known)', () => {
+    // Opener 2 (mp2) was bowled earlier; the latest wicket emptied the non-striker slot.
+    const r = deriveEffectivePositions(makeInputs({
+      state: { currentStrikerId: 'mp3', currentNonStrikerId: null, currentBowlerId: 'mp11', legalBalls: 6 },
+      ballCount: 9,
+      opener1: 'mp1',
+      opener2: 'mp2',
+    }))
+    expect(r.effectiveNonStrikerId).toBeNull()
+    expect(r.needsNewBatter).toBe(true)
+  })
+  it('same for the striker slot', () => {
+    const r = deriveEffectivePositions(makeInputs({
+      state: { currentStrikerId: null, currentNonStrikerId: 'mp3', currentBowlerId: 'mp11', legalBalls: 4 },
+      ballCount: 4,
+    }))
+    expect(r.effectiveStrikerId).toBeNull()
+  })
+})
