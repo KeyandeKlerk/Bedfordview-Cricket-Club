@@ -55,7 +55,7 @@ export async function getMatchReportArticle(db: Db, matchId: string): Promise<Ar
 export async function upsertArticle(db: Db, input: ArticleInput): Promise<Article> {
   const { id, ...rest } = input
   const row = rest.content_html === undefined ? rest : { ...rest, content_html: sanitizeArticleHtml(rest.content_html) }
-  if (id) return firstRow(unwrap(await db.from('articles').update(row).eq('id', id).select('*')), 'NOT_FOUND')
+  if (id) return firstRow(unwrap(await db.from('articles').update(row).eq('id', id).select('*')))
   return unwrap(await db.from('articles').insert(row).select('*').single())
 }
 
@@ -166,7 +166,7 @@ export async function listEnquiries(db: Db, opts?: PageOpts & { status?: Enquiry
 
 /** handled_by is set by a DB trigger. */
 export async function updateEnquiryStatus(db: Db, id: string, status: EnquiryStatus): Promise<Enquiry> {
-  return firstRow(unwrap(await db.from('enquiries').update({ status }).eq('id', id).select('*')), 'NOT_FOUND')
+  return firstRow(unwrap(await db.from('enquiries').update({ status }).eq('id', id).select('*')))
 }
 
 // ── storage ─────────────────────────────────────────────────────────────────
@@ -179,11 +179,13 @@ const EXT_BY_TYPE: Record<string, string> = {
 
 /** Uploads to a public bucket under the caller's user id; returns the public URL. */
 export async function uploadImage(db: Db, bucket: ImageBucket, file: Blob | File): Promise<string> {
+  // The extension comes from the blob's MIME type only; a user-chosen file name is never trusted.
+  const ext = EXT_BY_TYPE[file.type]
+  if (!ext) throw new DbError('INVALID_INPUT', 'Unsupported image type')
   const { data: { user }, error: userError } = await db.auth.getUser()
   if (userError || !user) throw toDbError(userError ?? new DbError('NOT_AUTHENTICATED'))
-  const ext = EXT_BY_TYPE[file.type] ?? (file instanceof File ? file.name.split('.').pop() : undefined) ?? 'jpg'
   const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-  const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type || undefined })
+  const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type })
   if (error) throw toDbError(error)
   return db.storage.from(bucket).getPublicUrl(path).data.publicUrl
 }

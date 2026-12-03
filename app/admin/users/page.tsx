@@ -4,7 +4,8 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
-import { grantRole, listClaims, listPlayersAdmin, reviewClaim, revokeRole, type Player, type PlayerClaim } from '@/lib/db/people'
+import { allPages } from '@/lib/db/paging'
+import { grantRole, listClaims, listPlayersByIds, reviewClaim, revokeRole, type Player, type PlayerClaim } from '@/lib/db/people'
 import type { Account } from '@/lib/db/admin/accounts'
 import type { Capability } from '@/lib/db/types'
 import { deleteAccountAction, inviteUserAction, listAccountsAction } from './actions'
@@ -37,11 +38,12 @@ export default function AdminUsersPage() {
     setLoading(true)
     setError(null)
     const db = createBrowserDb()
-    const [acc, c, p] = await Promise.all([
+    const [acc, c] = await Promise.all([
       listAccountsAction(),
-      listClaims(db, { status: 'pending' }).catch((e) => { setError(toDbError(e).message); return [] as PlayerClaim[] }),
-      listPlayersAdmin(db).catch(() => [] as Player[]),
+      allPages((page) => listClaims(db, { status: 'pending', page })).catch((e) => { setError(toDbError(e).message); return [] as PlayerClaim[] }),
     ])
+    // Name only the players the pending claims are about (a capped squad list would leave later claims unnamed).
+    const p = await listPlayersByIds(db, c.map((x) => x.player_id)).catch(() => [] as Player[])
     if (acc.ok) setAccounts(acc.data); else setError(acc.error)
     setClaims(c)
     setPlayers(new Map(p.map((x) => [x.id, x])))

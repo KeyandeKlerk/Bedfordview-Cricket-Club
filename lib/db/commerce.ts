@@ -1,6 +1,6 @@
 import type { Database } from '@/lib/database.types'
 import { DbError, toDbError, unwrap } from './errors'
-import { firstRow, pageRange, type PageOpts } from './paging'
+import { allPages, firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
 
 type Tables = Database['public']['Tables']
@@ -43,7 +43,10 @@ const CSV_PAGE = 500
 
 /** Active products (what anon sees; RLS also hides inactive ones from non-staff). */
 export async function listProducts(db: Db): Promise<Product[]> {
-  return unwrap(await db.from('products').select(PRODUCT_COLUMNS).eq('is_active', true).order('category').order('name').order('id').range(0, 99)) as unknown as Product[]
+  return allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.from('products').select(PRODUCT_COLUMNS).eq('is_active', true).order('category').order('name').order('id').range(a, b)) as unknown as Product[]
+  })
 }
 
 export async function listProductsAdmin(db: Db, opts?: PageOpts): Promise<Product[]> {
@@ -54,7 +57,7 @@ export async function listProductsAdmin(db: Db, opts?: PageOpts): Promise<Produc
 export async function upsertProduct(db: Db, input: ProductInput): Promise<Product> {
   const { id, ...fields } = input
   if (id) {
-    return firstRow(unwrap(await db.from('products').update(fields).eq('id', id).select(PRODUCT_COLUMNS)), 'NOT_FOUND') as unknown as Product
+    return firstRow(unwrap(await db.from('products').update(fields).eq('id', id).select(PRODUCT_COLUMNS))) as unknown as Product
   }
   return unwrap(await db.from('products').insert(fields).select(PRODUCT_COLUMNS).single()) as unknown as Product
 }
@@ -86,11 +89,15 @@ export async function getMyOrder(db: Db, id: string): Promise<OrderWithItems> {
   return row as unknown as OrderWithItems
 }
 
-export async function listMyOrders(db: Db, opts?: PageOpts): Promise<Order[]> {
+/** Orders the member placed, plus orders for `playerIds` (own player + dependants; RLS grants guardians read access to those). */
+export async function listMyOrders(db: Db, opts?: PageOpts & { playerIds?: string[] }): Promise<Order[]> {
   const { data: { user }, error } = await db.auth.getUser()
   if (error || !user) throw toDbError(error ?? new DbError('NOT_AUTHENTICATED'))
   const [a, b] = pageRange(opts)
-  return unwrap(await db.from('orders').select(ORDER_COLUMNS).eq('user_id', user.id).order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as Order[]
+  const ids = (opts?.playerIds ?? []).filter((id) => /^[0-9a-f-]{36}$/i.test(id))
+  const q = db.from('orders').select(ORDER_COLUMNS)
+  const scoped = ids.length ? q.or(`user_id.eq.${user.id},player_id.in.(${ids.join(',')})`) : q.eq('user_id', user.id)
+  return unwrap(await scoped.order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as Order[]
 }
 
 // ── orders (shop) ───────────────────────────────────────────────────────────

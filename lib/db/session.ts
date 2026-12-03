@@ -12,11 +12,10 @@ export type Session = {
 const EMPTY: Session = { userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] }
 
 export async function getSession(db: Db): Promise<Session> {
-  const { data: { session } } = await db.auth.getSession()
-  if (!session) return { ...EMPTY }
-  // Verify the token with the auth server rather than trusting the cookie.
+  // One auth call: getUser() verifies the token with the auth server (never trust the cookie) and, with no
+  // stored session, returns AuthSessionMissingError locally without a network round trip.
   const { data: userData, error: userError } = await db.auth.getUser()
-  const user = userData.user
+  const user = userData?.user
   if (userError || !user) return { ...EMPTY }
 
   const [caps, player, deps] = await Promise.all([

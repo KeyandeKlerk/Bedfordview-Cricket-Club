@@ -1,6 +1,6 @@
 import type { Database } from '@/lib/database.types'
-import { DbError, unwrap } from './errors'
-import { firstRow, pageRange, type PageOpts } from './paging'
+import { DbError, unwrap, unwrapCount } from './errors'
+import { allPages, firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
 import type { Competition, Ground, Opponent } from './club'
 
@@ -78,9 +78,12 @@ export async function getMatch(db: Db, id: string): Promise<MatchWithRefs> {
 }
 
 export async function listLiveMatches(db: Db): Promise<LiveMatch[]> {
-  const matches = unwrap(
-    await db.from('matches').select(MATCH_SELECT).in('status', LIVE_STATUSES).order('match_date').order('id').range(0, 99),
-  ) as unknown as MatchWithRefs[]
+  const matches = (await allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(
+      await db.from('matches').select(MATCH_SELECT).in('status', LIVE_STATUSES).order('match_date').order('id').range(a, b),
+    ) as unknown as MatchWithRefs[]
+  }))
   if (matches.length === 0) return []
   const ids = matches.map((m) => m.id)
   const [statesRes, rowsRes] = await Promise.all([
@@ -199,17 +202,13 @@ export async function deleteFixture(db: Db, id: string): Promise<void> {
 export async function countWins(db: Db, seasonId?: string): Promise<number> {
   let q = db.from('matches').select('id', { count: 'exact', head: true }).eq('result_type', 'win')
   if (seasonId) q = q.eq('season_id', seasonId)
-  const r = await q
-  unwrap({ data: null, error: r.error })
-  return r.count ?? 0
+  return unwrapCount(await q)
 }
 
 export async function countCompleted(db: Db, seasonId?: string): Promise<number> {
   let q = db.from('matches').select('id', { count: 'exact', head: true }).eq('status', 'completed')
   if (seasonId) q = q.eq('season_id', seasonId)
-  const r = await q
-  unwrap({ data: null, error: r.error })
-  return r.count ?? 0
+  return unwrapCount(await q)
 }
 
 // ── realtime ────────────────────────────────────────────────────────────────

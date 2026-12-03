@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { toDbError, userMessage, isDbError, DB_ERROR_CODES } from '../errors'
+import { toDbError, userMessage, isDbError, DB_ERROR_CODES, unwrap, unwrapMaybe } from '../errors'
 
 describe('db errors', () => {
   it('every_code_has_message', () => {
@@ -33,5 +33,22 @@ describe('db errors', () => {
     const e = toDbError(new Error('boom'))
     expect(e.code).toBe('UNKNOWN')
     expect(userMessage(e.code)).toMatch(/went wrong/i)
+  })
+  it('pgrst116_zero_rows_is_not_found_multiple_is_unknown', () => {
+    const msg = 'JSON object requested, multiple (or no) rows returned'
+    expect(toDbError({ code: 'PGRST116', message: msg, details: 'The result contains 0 rows' }).code).toBe('NOT_FOUND')
+    expect(toDbError({ code: 'PGRST116', message: msg, details: 'The result contains 3 rows' }).code).toBe('UNKNOWN')
+  })
+  it('23505_never_surfaces_raw_detail', () => {
+    const e = toDbError({ code: '23505', message: 'duplicate key', details: 'Key (email)=(a@b.c) already exists.' })
+    expect(e.code).toBe('INVALID_INPUT')
+    expect(e.detail).toBe('already exists')
+    expect(e.message).not.toContain('a@b.c')
+  })
+  it('unwrap_throws_on_error_and_unwrapMaybe_makes_null_explicit', () => {
+    expect(() => unwrap({ data: null, error: { code: '42501', message: 'x' } })).toThrow()
+    expect(unwrap({ data: [1], error: null })).toEqual([1])
+    expect(unwrapMaybe({ data: null as { a: number } | null, error: null })).toBeNull()
+    expect(() => unwrapMaybe({ data: null, error: { message: 'x' } })).toThrow()
   })
 })

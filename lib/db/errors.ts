@@ -65,8 +65,13 @@ export function toDbError(e: unknown): DbError {
     const message = typeof o.message === 'string' ? o.message.trim() : ''
     if (o.code === 'P0001' && KNOWN.has(message)) return new DbError(message as DbErrorCode, detail)
     if (o.code === '42501') return new DbError('FORBIDDEN', detail ?? (message || undefined))
-    if (o.code === 'PGRST116') return new DbError('NOT_FOUND', detail)
-    if (o.code === '23505') return new DbError('INVALID_INPUT', detail ?? 'already exists')
+    // PGRST116: `.single()` matched zero rows (NOT_FOUND) or more than one (a data/query bug, not "missing").
+    if (o.code === 'PGRST116') {
+      const n = Number(/contains (\d+) rows?/i.exec(detail ?? '')?.[1] ?? 0)
+      return n > 1 ? new DbError('UNKNOWN', 'multiple rows returned') : new DbError('NOT_FOUND', detail)
+    }
+    // 23505: the Postgres detail is `Key (col)=(value) already exists.` and must never reach the user.
+    if (o.code === '23505') return new DbError('INVALID_INPUT', 'already exists')
     if (o.code === '23503') return new DbError('IN_USE', detail ?? (message || undefined))
     if (o.code === '23514' || o.code === '22P02' || o.code === '23502') return new DbError('INVALID_INPUT', detail ?? (message || undefined))
     if (o.status === 401 || o.name === 'AuthSessionMissingError') return new DbError('NOT_AUTHENTICATED', message || undefined)
@@ -75,7 +80,25 @@ export function toDbError(e: unknown): DbError {
   return new DbError('UNKNOWN', typeof e === 'string' ? e : undefined)
 }
 
-export function unwrap<T>(r: { data: T | null; error: unknown }): T {
+type AnyResult = { data: unknown; error: unknown }
+
+/**
+ * Throws a DbError on failure; otherwise returns the success branch's `data` exactly as typed
+ * (`Row | null` for `maybeSingle()`, nothing for void RPCs; never a silently-cast null).
+ */
+export function unwrap<R extends AnyResult>(r: R): Extract<R, { error: null }>['data'] {
   if (r.error) throw toDbError(r.error)
-  return r.data as T
+  return r.data as Extract<R, { error: null }>['data']
+}
+
+/** For reads that may legitimately find nothing (`maybeSingle()`, nullable RPC results): `null` is explicit in the type. */
+export function unwrapMaybe<R extends AnyResult>(r: R): NonNullable<Extract<R, { error: null }>['data']> | null {
+  if (r.error) throw toDbError(r.error)
+  return (r.data ?? null) as NonNullable<Extract<R, { error: null }>['data']> | null
+}
+
+/** For `select(..., { count: 'exact', head: true })` queries: throws on error, otherwise the count (0 when absent). */
+export function unwrapCount(r: { count: number | null; error: unknown }): number {
+  if (r.error) throw toDbError(r.error)
+  return r.count ?? 0
 }

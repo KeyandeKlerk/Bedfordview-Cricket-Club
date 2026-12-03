@@ -1,7 +1,7 @@
 import type { Database } from '@/lib/database.types'
 import type { Json } from '@/lib/database.types'
 import type { ConsentKind } from '@/lib/privacy'
-import { DbError, toDbError, unwrap } from './errors'
+import { DbError, toDbError, unwrap, unwrapCount } from './errors'
 import { firstRow, pageRange, type PageOpts } from './paging'
 import type { Capability, Db } from './types'
 
@@ -43,12 +43,27 @@ export async function listPlayersAdmin(db: Db, opts?: PageOpts & { status?: Play
   return unwrap(await q.order('last_name').order('first_name').order('id').range(a, b)) as unknown as Player[]
 }
 
+/** Count of players awaiting activation (a count query, so it is exact beyond one page). */
+export async function countPendingPlayers(db: Db): Promise<number> {
+  return unwrapCount(await db.from('players').select('id', { count: 'exact', head: true }).eq('is_active', false).is('archived_at', null))
+}
+
+/** Players by id (any page size; used to label claims etc.). RLS decides which rows come back. */
+export async function listPlayersByIds(db: Db, ids: string[]): Promise<Player[]> {
+  const out: Player[] = []
+  const unique = [...new Set(ids)]
+  for (let i = 0; i < unique.length; i += 100) {
+    out.push(...(unwrap(await db.from('players').select(PLAYER_COLUMNS).in('id', unique.slice(i, i + 100)).range(0, 99)) as unknown as Player[]))
+  }
+  return out
+}
+
 export async function createPlayer(db: Db, input: PlayerInput): Promise<Player> {
   return unwrap(await db.from('players').insert(input).select(PLAYER_COLUMNS).single()) as unknown as Player
 }
 
 export async function updatePlayer(db: Db, id: string, patch: PlayerPatch): Promise<Player> {
-  return firstRow(unwrap(await db.from('players').update(patch).eq('id', id).select(PLAYER_COLUMNS)), 'NOT_FOUND') as unknown as Player
+  return firstRow(unwrap(await db.from('players').update(patch).eq('id', id).select(PLAYER_COLUMNS))) as unknown as Player
 }
 
 export function setPlayerActive(db: Db, id: string, active: boolean): Promise<Player> {
@@ -127,9 +142,10 @@ export async function cancelClaim(db: Db, id: string): Promise<void> {
 }
 
 /** Admin: every claim (RLS limits non-admins to their own). */
-export async function listClaims(db: Db, opts?: PageOpts & { status?: string }): Promise<PlayerClaim[]> {
+export async function listClaims(db: Db, opts?: PageOpts & { status?: string; userId?: string }): Promise<PlayerClaim[]> {
   const [a, b] = pageRange(opts)
   let q = db.from('player_claims').select('*')
+  if (opts?.userId) q = q.eq('user_id', opts.userId)
   if (opts?.status) q = q.eq('status', opts.status)
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b))
 }
