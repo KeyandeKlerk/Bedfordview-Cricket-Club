@@ -520,11 +520,12 @@ describe('revise innings', () => {
 // ── Setup: short side ─────────────────────────────────────────────────────────
 
 describe('setup', () => {
-  it('a short side is sent as {short_side: true, players}; a full side as a plain array', async () => {
+  /** Walks setup to Start Scoring: our XI short (8), opposition 11, captains/keepers, toss (us, bat), openers. */
+  async function walkSetup(opts: { freeHitRule?: boolean; toggleFreeHit?: boolean } = {}) {
     const roster = Array.from({ length: 12 }, (_, i) => ({ id: `pl${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
     await act(async () => {
       render(
-        <ScorerShell match={{ ...MATCH, status: 'upcoming', initialTossWonBy: null, initialTossDecision: null }}
+        <ScorerShell match={{ ...MATCH, status: 'upcoming', initialTossWonBy: null, initialTossDecision: null, free_hit_on_no_ball: opts.freeHitRule ?? true }}
           innings={null} initialBalls={[]} allPlayers={[]} availablePlayers={roster} />
       )
     })
@@ -545,6 +546,9 @@ describe('setup', () => {
     // Toss
     fireEvent.click(screen.getByRole('button', { name: 'TCC (us)' }))
     fireEvent.click(screen.getByRole('button', { name: 'bat' }))
+    const freeHitBox = screen.getByRole('checkbox', { name: /Free hit after no-ball/ })
+    expect(freeHitBox).toHaveProperty('checked', opts.freeHitRule ?? true)
+    if (opts.toggleFreeHit) fireEvent.click(freeHitBox)
     fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
     // Openers
     const pickers = screen.getAllByRole('button', { name: /Select player/ })
@@ -554,7 +558,11 @@ describe('setup', () => {
       fireEvent.click(options[i === 1 ? 1 : 0])
     }
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
+  }
 
+  it('a short side is sent as {short_side: true, players}; a full side as a plain array', async () => {
+    await walkSetup()
+    expect(scoring.setMatchFreeHit).not.toHaveBeenCalled() // the fixture's rule was kept
     expect(scoring.startMatch).toHaveBeenCalledTimes(1)
     const [, , home, away, toss, decision] = scoring.startMatch.mock.calls[0] as unknown as [unknown, string, { short_side: boolean; players: unknown[] }, unknown[], string, string]
     expect(home).toEqual(expect.objectContaining({ short_side: true }))
@@ -562,6 +570,15 @@ describe('setup', () => {
     expect(Array.isArray(away)).toBe(true)
     expect(away).toHaveLength(11)
     expect([toss, decision]).toEqual(['home', 'bat'])
+  })
+
+  it('the free-hit rule starts from the fixture and a change at the toss is saved before the first innings', async () => {
+    await walkSetup({ freeHitRule: false, toggleFreeHit: true })
+    expect(scoring.setMatchFreeHit).toHaveBeenCalledWith(fakeDb, 'match-1', true, 'session-1')
+    const order = (fn: { mock: { invocationCallOrder: number[] } }) => fn.mock.invocationCallOrder[0]
+    expect(order(scoring.startMatch)).toBeLessThan(order(scoring.setMatchFreeHit))
+    // …and before the openers step reloads the setup (then start_innings).
+    expect(order(scoring.setMatchFreeHit)).toBeLessThan(order(scoring.getScoringSetup))
   })
 })
 

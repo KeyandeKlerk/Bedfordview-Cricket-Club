@@ -14,7 +14,7 @@ import { isDbError, toDbError, userMessage, type DbError } from '@/lib/db/errors
 import { getAllMatchBalls, getInningsStates, subscribeMatch } from '@/lib/db/cricket'
 import {
   abandonMatch, amendMatchSetup, awardPenaltyRuns, completeMatch, correctBall as correctBallRpc, declareInnings,
-  endInnings, getScoringSetup, myPendingHandover, recordBall, reviseInnings, startInnings, startMatch, undoLastBall as undoLastBallRpc,
+  endInnings, getScoringSetup, myPendingHandover, recordBall, reviseInnings, setMatchFreeHit, startInnings, startMatch, undoLastBall as undoLastBallRpc,
   type BallPatch, type BallRow, type ScorerInnings,
 } from '@/lib/db/scoring'
 import { clearQueue, enqueueBall, flushQueue, listQueued, pendingCount, resequenceQueue } from '@/lib/offline/queue'
@@ -111,6 +111,7 @@ interface Props {
 /** The server state a page keeps on the device (lib/offline/snapshot) to reopen offline from. */
 type ShellState = {
   matchStatus: string
+  freeHitRule?: boolean
   tossWonBy: 'home' | 'away' | null
   tossDecision: 'bat' | 'field' | null
   innings: InningsData | null
@@ -126,7 +127,10 @@ function withSnapshot(props: Props, snap: ScorerSnapshot<ShellState> | null): Pr
   const s = snap.state
   return {
     ...props,
-    match: { ...props.match, status: s.matchStatus, initialTossWonBy: s.tossWonBy, initialTossDecision: s.tossDecision },
+    match: {
+      ...props.match, status: s.matchStatus, initialTossWonBy: s.tossWonBy, initialTossDecision: s.tossDecision,
+      free_hit_on_no_ball: s.freeHitRule ?? props.match.free_hit_on_no_ball,
+    },
     innings: s.innings,
     nextInnings: s.nextInnings,
     initialBalls: s.balls,
@@ -333,6 +337,9 @@ function ScorerShellInner({
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
   const [tossWonBy, setTossWonBy]     = useState<'home' | 'away' | null>(match.initialTossWonBy ?? null)
   const [tossDecision, setTossDecision] = useState<'bat' | 'field' | null>(match.initialTossDecision ?? null)
+  // Playing condition from the fixture (competition default); the scorer may change it until the first ball.
+  const [freeHitRule, setFreeHitRule] = useState(match.free_hit_on_no_ball)
+  const savedFreeHitRef = useRef(match.free_hit_on_no_ball)
   const [matchResultText, setMatchResultText] = useState<string | null>(match.resultText ?? null)
   const [opener1, setOpener1]         = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_striker_id ?? null : null)
   const [opener2, setOpener2]         = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_non_striker_id ?? null : null)
@@ -642,7 +649,7 @@ function ScorerShellInner({
   // shell's cached copy. Unsynced balls stay out: the offline queue holds them.
   useEffect(() => {
     const state: ShellState = {
-      matchStatus, tossWonBy, tossDecision, innings, nextInnings, matchPlayers,
+      matchStatus, freeHitRule: savedFreeHitRef.current, tossWonBy, tossDecision, innings, nextInnings, matchPlayers,
       playerNames: serverNames, balls: balls.filter(b => !unsyncedRef.current.has(b.id)),
     }
     void saveSnapshot<ShellState>({ matchId: match.id, savedAt: Date.now(), state }).catch(() => undefined)
@@ -1007,6 +1014,12 @@ function ScorerShellInner({
           </div>
         </div>
 
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, marginBottom: 20, minHeight: 44, cursor: 'pointer' }}>
+          <input type="checkbox" checked={freeHitRule} onChange={e => setFreeHitRule(e.target.checked)} />
+          Free hit after no-ball
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>(from the fixture; can change until the first ball)</span>
+        </label>
+
         {/* Summary pill — confirms the selection before proceeding */}
         {tossWonBy && tossDecision && (
           <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 20, fontSize: 14, color: 'var(--text)' }}>
@@ -1053,6 +1066,12 @@ function ScorerShellInner({
         setMatchStarted(true)
         setSetupDirty(false)
         setMatchStatus('in_progress')
+      }
+      if (freeHitRule !== savedFreeHitRef.current) {
+        const rule = freeHitRule
+        const r = await runWrite(() => setMatchFreeHit(db, match.id, rule, lock.sessionId()))
+        if (!r.ok) return
+        savedFreeHitRef.current = rule
       }
       const setup = await getScoringSetup(db, match.id)
       const fresh = setup.players.map(toScorerPlayer)
@@ -1317,7 +1336,7 @@ function ScorerShellInner({
     return <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>Waiting for innings setup...</div>
   }
 
-  const freeHit = state.nextBallIsFreeHit && match.free_hit_on_no_ball
+  const freeHit = state.nextBallIsFreeHit && freeHitRule
   // Everyone fielding (substitutes may take a catch or effect a run out) …
   const fieldingPlayers = matchPlayers.filter(p => p.side !== innings.batting_side)
   // … but substitutes may not bowl.
@@ -1373,7 +1392,7 @@ function ScorerShellInner({
 
     const validation = validateBall(partialBall, state, {
       overs_per_innings: oversPerInnings,
-      free_hit_on_no_ball: match.free_hit_on_no_ball,
+      free_hit_on_no_ball: freeHitRule,
     })
     if (!validation.valid) { setError(validation.error); return }
     setError(null)
