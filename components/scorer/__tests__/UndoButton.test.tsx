@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import UndoButton from '../UndoButton'
 import type { BallEvent } from '@/lib/cricket/types'
 
@@ -34,11 +34,48 @@ describe('UndoButton compact', () => {
     expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeTruthy()
   })
 
-  it('shows the disabled reason and does not open the confirm', () => {
-    render(<UndoButton {...base} lastBall={ball()} variant="compact" disabled disabledReason="Offline" />)
+  it('tapping with a disabledReason shows the reason as text and does not open the confirm', () => {
+    const onUndo = vi.fn()
+    render(<UndoButton {...base} onUndo={onUndo} lastBall={ball()} variant="compact" disabledReason="Offline" />)
     const b = screen.getByRole('button', { name: 'Undo last ball' }) as HTMLButtonElement
     expect(b.title).toBe('Offline')
+    expect(b.getAttribute('aria-disabled')).toBe('true')
+    expect(b.disabled).toBe(false)
     fireEvent.click(b)
+    expect(screen.getByText('Offline')).toBeTruthy()
     expect(screen.queryByText(/Undo the 4\?/)).toBeNull()
+    expect(onUndo).not.toHaveBeenCalled()
+  })
+
+  it('reason text auto-hides', () => {
+    vi.useFakeTimers()
+    render(<UndoButton {...base} lastBall={ball()} variant="compact" disabledReason="Offline" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    expect(screen.getByText('Offline')).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(3100) })
+    expect(screen.queryByText('Offline')).toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('plain disabled (no reason) is a real disabled button', () => {
+    render(<UndoButton {...base} lastBall={ball()} variant="compact" disabled />)
+    expect((screen.getByRole('button', { name: 'Undo last ball' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('Yes, undo does nothing if disabled flips on while confirming', () => {
+    const onUndo = vi.fn()
+    const { rerender } = render(<UndoButton {...base} onUndo={onUndo} lastBall={ball()} variant="compact" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    rerender(<UndoButton {...base} onUndo={onUndo} lastBall={ball()} variant="compact" disabled />)
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, undo' }))
+    expect(onUndo).not.toHaveBeenCalled()
+  })
+
+  it('focus goes to Keep on open and back to the pill on close', () => {
+    render(<UndoButton {...base} lastBall={ball()} variant="compact" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo last ball' }))
   })
 })

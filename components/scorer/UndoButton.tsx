@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { BallEvent } from '@/lib/cricket/types'
 import { totalBallRuns, isLegalDelivery } from '@/lib/cricket/engine'
 import { describeBall } from './OverDots'
@@ -31,24 +31,46 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
     setConfirming(false)
   }
 
+  const [reasonShown, setReasonShown] = useState(false)
+  const pillRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const wasConfirming = useRef(false)
+
+  // Focus: "Keep" when the confirm opens (safe default), back to the pill when it closes.
+  useEffect(() => {
+    if (variant !== 'compact') return
+    if (confirming) keepRef.current?.focus()
+    else if (wasConfirming.current) pillRef.current?.focus()
+    wasConfirming.current = confirming
+  }, [confirming, variant])
+
+  // A touch has no hover: the reason shows as text for a moment after tapping the pill.
+  useEffect(() => {
+    if (!reasonShown) return
+    const t = setTimeout(() => setReasonShown(false), 3000)
+    return () => clearTimeout(t)
+  }, [reasonShown])
+
   if (!lastBall) return null
 
   if (variant === 'compact') {
     if (confirming && !disabledReason) {
       return (
-        <div role="group" aria-label="Confirm undo" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <span style={{ fontSize: 'var(--sf-small)', color: 'var(--text)' }}>Undo {ballPhrase(lastBall)}?</span>
+        <div role="group" aria-label="Confirm undo" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 }}>
+          <span style={{ fontSize: 'var(--sf-small)', color: 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Undo {ballPhrase(lastBall)}?</span>
           <button
             className="btn btn-outline"
-            onClick={() => { onUndo(lastBall.id); setConfirming(false) }}
-            style={{ minHeight: 44, minWidth: 44, padding: '0 10px', fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'var(--red)', justifyContent: 'center' }}
+            disabled={disabled}
+            onClick={() => { if (disabled) return; onUndo(lastBall.id); setConfirming(false) }}
+            style={{ flexShrink: 0, minHeight: 44, minWidth: 44, padding: '0 10px', fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'var(--red)', justifyContent: 'center' }}
           >
             Yes, undo
           </button>
           <button
+            ref={keepRef}
             className="btn btn-ghost"
             onClick={() => setConfirming(false)}
-            style={{ minHeight: 44, minWidth: 44, padding: '0 10px', fontSize: 'var(--sf-small)', justifyContent: 'center' }}
+            style={{ flexShrink: 0, minHeight: 44, minWidth: 44, padding: '0 10px', fontSize: 'var(--sf-small)', justifyContent: 'center' }}
           >
             Keep
           </button>
@@ -56,20 +78,33 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
       )
     }
     return (
-      <button
-        className="btn btn-ghost"
-        aria-label="Undo last ball"
-        disabled={disabled || !!disabledReason}
-        title={disabledReason ?? undefined}
-        onClick={() => setConfirming(true)}
-        style={{
-          minHeight: 44, minWidth: 44, padding: '0 10px', flexShrink: 0, justifyContent: 'center',
-          fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'rgba(224,60,46,0.4)',
-          WebkitTapHighlightColor: 'transparent',
-        }}
-      >
-        ↶ Undo
-      </button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        {reasonShown && disabledReason && (
+          <span role="status" style={{ fontSize: 'var(--sf-label)', color: 'var(--muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {disabledReason}
+          </span>
+        )}
+        <button
+          ref={pillRef}
+          className="btn btn-ghost"
+          aria-label="Undo last ball"
+          disabled={disabled && !disabledReason}
+          aria-disabled={disabledReason ? true : undefined}
+          title={disabledReason ?? undefined}
+          onClick={() => {
+            if (disabledReason) { setReasonShown(v => !v); return }
+            setConfirming(true)
+          }}
+          style={{
+            minHeight: 44, minWidth: 44, padding: '0 10px', flexShrink: 0, justifyContent: 'center',
+            fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'rgba(224,60,46,0.4)',
+            opacity: disabledReason ? 0.5 : 1,
+            WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          ↶ Undo
+        </button>
+      </div>
     )
   }
 

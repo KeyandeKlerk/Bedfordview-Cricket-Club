@@ -365,8 +365,11 @@ describe('online-only actions', () => {
     setOnline(false)
     await renderShell()
     const undo = screen.getByRole('button', { name: /undo last ball/i })
-    expect(undo).toBeDisabled()
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
     expect(undo).toHaveAttribute('title', 'Needs a connection — reconnect and try again.')
+    fireEvent.click(undo)
+    expect(screen.getByText('Needs a connection — reconnect and try again.')).toBeInTheDocument()
+    expect(scoring.undoLastBall).not.toHaveBeenCalled()
   })
 
   it('undo calls undo_last_ball online', async () => {
@@ -380,8 +383,11 @@ describe('online-only actions', () => {
     queue.pendingCount.mockResolvedValue(2)
     await renderShell()
     const undo = screen.getByRole('button', { name: /undo last ball/i })
-    expect(undo).toBeDisabled()
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
     expect(undo).toHaveAttribute('title', 'Sync the 2 unsynced balls first.')
+    fireEvent.click(undo)
+    expect(screen.getByText('Sync the 2 unsynced balls first.')).toBeInTheDocument()
+    expect(scoring.undoLastBall).not.toHaveBeenCalled()
   })
 })
 
