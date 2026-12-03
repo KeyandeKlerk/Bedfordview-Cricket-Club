@@ -8,6 +8,7 @@ import { getMyAvailability, listWindows, membershipStatus } from '@/lib/db/avail
 import { getClubSettings, getEntitlements, hasFeature, listSeasons } from '@/lib/db/club'
 import { listOrdersAdmin } from '@/lib/db/commerce'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
+import { getSetupAdminFacts } from '@/lib/db/setup'
 import { profileCardState } from '@/lib/profile-state'
 import CreateProfileCard from '@/components/dashboard/CreateProfileCard'
 
@@ -67,16 +68,19 @@ export default async function DashboardPage() {
   const pro = !!ent && hasFeature(ent, 'analytics')
 
   // Only fetch setup data for roles that see the setup card
-  const [players, seasons] = isCoachRole
-    ? await Promise.all([listPlayersAdmin(db, { status: 'active' }), listSeasons(db)])
-    : [[], []]
+  const [players, seasons, adminFacts] = isCoachRole
+    ? await Promise.all([
+        listPlayersAdmin(db, { status: 'active' }), listSeasons(db),
+        isAdminRole ? getSetupAdminFacts(db).catch(() => undefined) : Promise.resolve(undefined),
+      ])
+    : [[], [], undefined]
   const setupSteps = getSetupSteps({
-    clubName: settings.name,
     playerCount: players.length,
     seasonCount: seasons.length,
     matchCount: upcomingAll.length + recentAll.length + liveMatches.length,
     windowCount: allWindows.length,
-  })
+    admin: adminFacts,
+  }, { admin: isAdminRole, coach: isCoachRole })
   const setupDone = setupSteps.filter(s => s.done).length
   const allSetupDone = isOnboarded(setupSteps)
 

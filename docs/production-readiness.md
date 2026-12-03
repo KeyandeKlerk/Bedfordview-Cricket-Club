@@ -100,7 +100,7 @@ Found during P1 and deferred. P2/P3/P4 items to schedule:
 - Consider a separate `matches.abandon_reason` column revoked from anon, so `result_text` never carries scorer free text.
 
 **P3 (from P1 final review)**
-- Allowlist the feature names accepted in `bootstrap_club` `settings.entitlements.features` (a typo is silently ignored today).
+- **Done** (`20261203000100_p3_entitlements`) — Allowlist the feature names accepted in `bootstrap_club` `settings.entitlements.features`.
 - Run one `supabase db push` + `bootstrap_club` against a throwaway hosted project to confirm the event trigger, pg_cron, Realtime publication, storage and `cf-connecting-ip` header behave as they do locally.
 - Per-user rate-limit keys mean bots can create accounts to get fresh budgets (bounded by Supabase Auth signup limits) — consider Turnstile on signup.
 
@@ -207,9 +207,9 @@ Found during the P2a app switch-over (plan `docs/superpowers/plans/2026-12-02-ap
 | P3-1 | High | Hard-coded Bedfordview / "BCC-" references across ~20 files (login, contact, orders, OG images, report generator, CSV). | Every club-specific string from club settings; lint rule / test that greps for "Bedfordview". | In progress | P2a: club name, colours, contact, bank details and order prefix come from `club_settings`; `lib/__tests__/no-hardcoded-club.test.ts` fails on "Bedfordview"/"BCC-" in `app/`, `components/`, `lib/` (`eaf14fc`). Task 16 review: remaining "BCC" labels (dashboard, availability, selection, scorer, result text) now use `club_settings.short_name`, and the guard test matches `\bBCC\b`. Remaining P3 scope: provisioning-time branding defaults. |
 | P3-2 | High | Provisioning is manual / old script assumes dashboard steps. | `scripts/provision-club` (Supabase Management API + Vercel API): project, secrets, Vault, migrations, first admin, domain. Idempotent. | Open | |
 | P3-3 | High | No fleet rollout of migrations/app updates. | GitHub Action: migrate each club project (from a fleet manifest), staged (canary club first), halt on failure. | Open | |
-| P3-4 | Medium | Entitlements (feature tiers) need operator-only control. | `club_entitlements` (P1) + `hasFeature()` server helper; UI shows upgrade prompt. | Open | |
+| P3-4 | Medium | Entitlements (feature tiers) need operator-only control. | `club_entitlements` (P1) + `hasFeature()` server helper; UI shows upgrade prompt. | Done | `lib/features.ts` + `FeatureUnavailable`: staff see "isn't on your club's plan" (admins get `NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL` as a mailto), members a neutral line; gated `/analytics`, `/shop`, `/admin/products`, add-child, professional mode at match creation (a professional fixture used to be unstartable without the feature); `/admin/settings` Plan section lists each feature with "Ask to add". Feature names allowlisted (`20261203000100_p3_entitlements`, trigger → `INVALID_INPUT`, parity-tested with `FEATURES`). e2e `admin/plan-gating`. |
 | P3-5 | Medium | Demo: nightly destructive reset guarded only by a DB flag. | Separate demo deployment; reset requires env `DEPLOYMENT_KIND=demo` **and** entitlement flag; seed via script. | Open | |
-| P3-6 | Medium | Onboarding checklist for new club admin. | Keep `/admin/setup` concept, driven by real setup state. | Open | |
+| P3-6 | Medium | Onboarding checklist for new club admin. | Keep `/admin/setup` concept, driven by real setup state. | Done | `/admin/setup` from real state (`lib/db/setup.ts`): logo, contact email, staff grants, bank details (shop on), season, players, fixture, availability; steps filtered by who can act (coach dashboard card shows coach steps); admin hub banner until done. e2e `admin/setup-checklist`. |
 | P3-7 | Medium | Observability: no error tracking, uptime, or log drain per club. | Sentry (per-club tag), Vercel log drain, uptime checks, Supabase usage alerts. | Open | |
 | P3-8 | Medium | Backups/DR: rely on Supabase defaults. | PITR on paid plan; nightly logical dump to operator storage; tested restore runbook. | Open | |
 | P3-9 | Medium | Legal: operator agreement (POPIA s21 operator contract), terms, SLA. | Templates in `docs/legal/`. | Open | |

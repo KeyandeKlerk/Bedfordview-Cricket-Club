@@ -38,6 +38,7 @@ Copy `.env.local.example` to `.env.local` and fill in (locally: values from `npx
 - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; read only by `lib/supabase/admin.ts`)
 - `NEXT_PUBLIC_SITE_URL` (e.g. `http://localhost:3000`; used for invite / reset links)
 - `CSP_REPORT_ONLY` (optional; `1` = CSP report-only instead of enforced)
+- `NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL` (optional; operator contact in admin upgrade prompts)
 
 Local auth redirects for `http://localhost:3000` and `:3100` (e2e) are allow-listed in `supabase/config.jsonc`; confirmation and reset emails land in Mailpit (URL from `npx supabase status`).
 
@@ -62,6 +63,7 @@ Migrations (`supabase/migrations/`, one per domain, in order):
 - `…000800_content_comms` — articles, notifications, enquiries, storage buckets
 - `…000900_audit` — append-only trigger-based audit log
 - `…001000_stats_views` — security-invoker stats and scorecard views
+- P3 (`20261203…`): `000100_p3_entitlements` (`private.known_features()`; a trigger refuses unknown `club_entitlements.features` names with `INVALID_INPUT`, so a typo in `bootstrap_club` fails loudly)
 - P2a app switch-over (`20261202…`): `000100_app_switchover` (`create_my_player`, `award_penalty_runs` + `penalty_awards`, `list_audit_events`, anon opener columns), `000200_stats_extras` (over scoring, wicket breakdown, over consistency, fielding impact views), `000300_club_contact` (`club_settings.address`, `social_links`), `000400_article_meta` (`cover_image_alt`, `meta_description`), `000500_scoring_extras` (`revise_innings`, `list_scorers`, `my_pending_handover`, scorer read of players)
 
 `supabase/seed.sql` is local/dev only (never used by provisioning). It creates confirmed users `admin@`, `coach@`, `scorer@`, `shop@`, `player@`, `guardian@` `local.test` (password `Password123!`), 14 players (2 juniors), a season, competition, ground, two opponents, one completed match scored through the real RPCs, one upcoming fixture with an open availability window, and two products.
@@ -98,6 +100,8 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 **Other key lib files:**
 - `lib/cricket/types.ts` — BallEvent, MatchPlayer, InningsState etc. · `engine.ts` — computeInningsState, computeStrikeAfterBall, totalBallRuns, bowlerRuns · `validators.ts` — validateBall (client-side; authoritative validation is `record_ball`) · `phases.ts` — detectPhase · `commentary.ts` — ball text from structured fields (anon never reads `commentary`) · `reportGenerator.ts` · `partnerships.ts` · `dls.ts`
 - `lib/offline/queue.ts` — offline ball queue (Dexie IndexedDB, memory fallback): `enqueueBall`, `flushQueue(db, matchId, sessionId, hooks)` (replays `record_ball`, idempotent on ball id; hooks `onRecorded` / `onConflict` / `onLockLost` / `onError`; pauses on `NOT_LOCK_HOLDER`), `pendingCount`, `listQueued`, `resequenceQueue` (only after `onConflict`), `clearQueue`. Annotations travel in the ball payload; annotating a ball that already synced uses `correctBall` (online only).
+- `lib/features.ts` (`FEATURES` — mirrors `private.known_features()`, parity-tested — labels, neutral copy, `upgradeMailto`) + `components/FeatureUnavailable.tsx`: a plan feature that is off shows staff "isn't on your club's plan" (admins also get the operator mailto) and members/visitors a neutral line with no plan language. Gated: `/analytics`, `/shop`, `/admin/products`, `/dashboard/family` (add child), `/admin/matches/new` (professional mode). The database still enforces every feature (`FEATURE_DISABLED`)
+- `lib/onboarding.ts` + `lib/db/setup.ts` (`getSetupCheckData`, `getSetupAdminFacts`): the new-club checklist on `/admin/setup`, the admin hub banner and the coach dashboard card, from real state (logo, contact email, staff grants, bank details when the shop is on, season, players, fixture, availability window); steps are filtered to what the viewer can act on
 - `lib/club-branding.ts` — `getClubBranding()` (name, colours, logo, favicon for the root layout) cached across requests with `unstable_cache` (tag `club-branding`, 5 min); `/admin/settings` save calls the `refreshClubBranding` server action (`updateTag`). Rendering stays per request (session + CSP nonce); the root layout keeps `force-dynamic` so a swallowed `cookies()` error can never prerender a page without a session
 - `lib/club-status.ts` (banner + read-only state), `lib/club-colour.ts`, `lib/csv.ts` (formula-injection guard + BOM), `lib/content/sanitize.ts`, `lib/stats/formatters.ts`, `lib/stats/types.ts`
 
