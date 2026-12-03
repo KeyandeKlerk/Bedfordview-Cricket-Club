@@ -30,7 +30,7 @@ jobs:
     environment: fleet
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - uses: supabase/setup-cli@v1
@@ -47,7 +47,7 @@ jobs:
     environment: fleet
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - uses: supabase/setup-cli@v1
