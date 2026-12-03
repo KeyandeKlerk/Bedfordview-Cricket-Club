@@ -211,6 +211,8 @@ Matches have a `scoring_mode` column (`'club' | 'professional'`). Set per match 
 - `ShotTypePicker`, `BowlingTypePicker`, `QualityPicker`
 - RHB/LHB toggle — mirrors wagon wheel off-side shading and pitch column order for left-handed batters
 
+The panel is a `DialogFrame`: Escape (like the overlay and both Skip buttons) = Skip. Save closes it at once; the annotation is applied locally and persisted in the background (a slow `correct_ball` never holds the panel or acts on a later ball).
+
 **Persistence:** bowling type and batter handedness are remembered per player for the match session (`bowlerTypeMap`, `batterHandednessMap` in ScorerShell, keyed by match_player_id).
 
 **End-of-over:** in professional mode the change-bowler prompt is deferred until after the annotation panel is dismissed (via `changeBowlerPending` flag).
@@ -226,8 +228,8 @@ Phase state machine driven by `lib/cricket/phases.ts`:
 
 **Setup and scoring go through RPCs** (`start_match` with both XIs + toss, `amend_match_setup` before the first ball, `start_innings`, `record_ball`, `end_innings`, `complete_match`, `revise_innings` for DLS/overs) under the `scorer` capability and the scoring lock. The lock lifecycle lives in `components/scorer/useScorerLock.ts`: acquire on mount, heartbeat (~30s), release on `pagehide`, revive a lapsed lock, read-only `lock-banner` when another session holds it (with "Accept handover" when one is offered via `my_pending_handover`). A refused write (`NOT_LOCK_HOLDER`) pauses the offline queue and drops to read-only (no retry loop). The `sync-chip` shows unsynced balls (retry/discard when attention is needed).
 
-**Responsive layout** (pure UI; recording handlers, lock, queue and validators unchanged): `ScorerTopBar` (score, chase line from `lib/cricket/chase.ts`, Scorecard and `⚙ Match options` buttons) · `ScoringLayout` (upright = one column; two columns when `TWO_COLUMN_QUERY` = width ≥ 640px and aspect ≥ 6/5; Match | Scorecard tabs only when `TABLET_SIDEWAYS_QUERY` adds width ≥ 900 and height ≥ 600) · `MatchPanel` (left column, may scroll internally) · `ScoringPad` (box size depends only on the viewport, banners never move it; never scrolls) · `RunsPickerSheet` (the 5+ button: 5, 6 all run, 7) · Penalty sits on the pad's bottom row. No page scroll on 320×568 up to 1024×768; 100dvh.
-- Compact `UndoButton` (beside This over) confirms first (`useConfirm`); tests that undo add one confirm click.
+**Responsive layout** (pure UI; recording handlers, lock, queue and validators unchanged): `ScorerTopBar` (score, chase line from `lib/cricket/chase.ts`, Scorecard and ⚙ `Options` buttons; `⚙ Match options` is the pad's bottom row) · `ScoringLayout` (upright = one column; two columns when `TWO_COLUMN_QUERY` = width ≥ 640px and aspect ≥ 6/5; Match | Scorecard tabs, and their tab/tabpanel roles, only while `TABLET_SIDEWAYS_QUERY` (width ≥ 900 and height ≥ 600) matches) · `MatchPanel` (left column, may scroll internally) · `ScoringPad` (box size depends only on the viewport, banners never move it; never scrolls) · `RunsPickerSheet` (the 5+ button: 5, 6 all run, 7) · Penalty sits on the pad's bottom row. No page scroll on 320×568 up to 1024×768; 100dvh.
+- Compact `UndoButton` (beside This over) confirms first with its own inline "Yes, undo" / "Keep" group (dropped while undo is unavailable, e.g. offline); tests that undo add one confirm click.
 - `ScorecardPanel`: a dialog on phones (swipe down closes), a tab on tablets sideways; built from the local state (`lib/cricket/localScorecard.ts`) so it works offline, with an offline line for other innings.
 - `WicketModal` shows `TOP_DISMISSALS` (bowled, caught, lbw, run out) first; the rest behind `More…`.
 - E2E: `tests/e2e/scorer/scorer-layout.spec.ts` (layouts, no scroll, tabs) and `scorer-screens-fit.spec.ts` (setup, innings break, dialogs fit 320px).

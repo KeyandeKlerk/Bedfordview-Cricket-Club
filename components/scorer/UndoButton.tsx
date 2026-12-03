@@ -30,6 +30,8 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
     setSeenBallId(lastBall?.id)
     setConfirming(false)
   }
+  // Undo is unavailable (e.g. offline): drop the confirm, so reconnecting never brings it back without a new tap.
+  if (confirming && disabledReason) setConfirming(false)
 
   const [reasonShown, setReasonShown] = useState(false)
   const pillRef = useRef<HTMLButtonElement>(null)

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createMatch } from '../helpers/cricket'
+import { serviceDb } from '../helpers/db'
 import { ball, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
 
 /**
@@ -58,8 +59,9 @@ test('the pad fits with no page scroll at every supported size', async ({ page }
   // A full first over, a change of bowler and one ball of over 2, so the tablet's previous over shows.
   await ball(page, '4', '4/0', '0.1')
   for (const overs of ['0.2', '0.3', '0.4', '0.5', '1.0']) await ball(page, '0', '4/0', overs)
+  // Club mode: the bowler picker opens on its own after the over's last legal ball.
   const choose = page.getByRole('dialog', { name: 'Select Bowler' })
-  if (!(await choose.isVisible())) await page.getByRole('button', { name: /Choose bowler/ }).click()
+  await expect(choose).toBeVisible()
   await choose.getByRole('button', { name: /Opp Two/ }).click()
   await ball(page, '1', '5/0', '1.1')
   await expect(page.getByTestId('batter-name').first()).toBeVisible()
@@ -86,6 +88,27 @@ test('the pad fits with no page scroll at every supported size', async ({ page }
   await expectNoPageScroll(page)
   await expectPadInside(page)
   await page.getByRole('button', { name: 'Keep' }).click()
+})
+
+test('undo asks first, then removes the ball on the server', async ({ page }) => {
+  const match = await createMatch({ xiSize: 2, overs: 2 })
+  await openScorer(page, match.id)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
+  await ball(page, '1', '1/0', '0.1')
+
+  await page.getByRole('button', { name: 'Undo last ball' }).click()
+  await page.getByRole('button', { name: 'Yes, undo' }).click()
+  const header = page.getByTestId('score-header')
+  await expect(header).toContainText('0/0')
+  await expect(header).toContainText('0.0 ov')
+  await expect(page.getByRole('button', { name: 'Undo last ball' })).toHaveCount(0)
+  await expect.poll(async () => {
+    const { count } = await serviceDb().from('ball_events').select('id', { count: 'exact', head: true }).eq('match_id', match.id)
+    return count
+  }, { message: 'the ball is gone from the server' }).toBe(0)
+
+  await ball(page, '2', '2/0', '0.1')
 })
 
 test('free hit and offline banners never move the pad', async ({ page, context }) => {

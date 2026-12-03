@@ -25,7 +25,8 @@ interface Props {
   knownBatterHandedness: 'right' | 'left' | null
   /**
    * Stores the annotation (ScorerShell): in the queued ball's payload when it has not been sent yet, else via
-   * correct_ball once the ball is on the server. Must not throw; annotations never block the scorer.
+   * correct_ball once the ball is on the server. Not awaited: the panel closes at once and the save finishes in
+   * the background (a rejection is ignored here); annotations never block the scorer.
    */
   onPersist: (ballId: string, annotation: BallAnnotation) => Promise<void>
   onAnnotated: (annotation: BallAnnotation, handedness: 'right' | 'left') => void
@@ -43,12 +44,10 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
   const [handedness, setHandedness]   = useState<'right' | 'left'>(knownBatterHandedness ?? 'right')
   const [execQuality, setExecQuality] = useState<string | null>(null)
   const [decQuality, setDecQuality]   = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
 
   const hasAny = wagX != null || pitchLength != null || shotType != null || bowlingType != null || execQuality != null || decQuality != null
 
-  async function handleSave() {
-    setSaving(true)
+  function handleSave() {
     const annotation: BallAnnotation = {
       wagon_x:           wagX,
       wagon_y:           wagY,
@@ -60,14 +59,12 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
       decision_quality:  decQuality as BallAnnotation['decision_quality'],
     }
 
-    try {
-      await onPersist(ballId, annotation)
-    } catch {
-      // Annotation is non-critical — never block the scorer on failure
-    }
-
+    // Close straight away: the annotation is applied locally before onPersist's first await, and the save
+    // (possibly a slow correct_ball) finishes in the background. Waiting for it here would let a late
+    // return act on a later ball's state. Annotation failures never block the scorer; onPersist reports
+    // its own errors.
+    void onPersist(ballId, annotation).catch(() => undefined)
     onAnnotated(annotation, handedness)
-    setSaving(false)
   }
 
   return (
@@ -211,11 +208,11 @@ export default function BallAnnotationPanel({ ballId, knownBowlingType, knownBat
           <button
             type="button"
             className="btn btn-primary"
-            disabled={saving || !hasAny}
+            disabled={!hasAny}
             onClick={handleSave}
             style={{ flex: 2, justifyContent: 'center' }}
           >
-            {saving ? 'Saving…' : 'Save Annotation'}
+            Save Annotation
           </button>
         </div>
       </DialogFrame>

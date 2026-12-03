@@ -34,6 +34,26 @@ describe('UndoButton compact', () => {
     expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeTruthy()
   })
 
+  it('going offline while confirming cancels the confirm; reconnecting does not bring it back', () => {
+    const { rerender } = render(<UndoButton {...base} lastBall={ball()} variant="compact" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    expect(screen.getByText(/Undo the 4\?/)).toBeTruthy()
+    rerender(<UndoButton {...base} lastBall={ball()} variant="compact" disabledReason="Offline" />)
+    expect(screen.queryByText(/Undo the 4\?/)).toBeNull()
+    rerender(<UndoButton {...base} lastBall={ball()} variant="compact" />)
+    expect(screen.queryByText(/Undo the 4\?/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeTruthy()
+  })
+
+  it('full variant: going offline while confirming cancels the confirm', () => {
+    const { rerender } = render(<UndoButton {...base} lastBall={ball()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    expect(screen.getByRole('button', { name: 'Confirm Undo' })).toBeTruthy()
+    rerender(<UndoButton {...base} lastBall={ball()} disabledReason="Offline" />)
+    rerender(<UndoButton {...base} lastBall={ball()} />)
+    expect(screen.queryByRole('button', { name: 'Confirm Undo' })).toBeNull()
+  })
+
   it('tapping with a disabledReason shows the reason as text and does not open the confirm', () => {
     const onUndo = vi.fn()
     render(<UndoButton {...base} onUndo={onUndo} lastBall={ball()} variant="compact" disabledReason="Offline" />)

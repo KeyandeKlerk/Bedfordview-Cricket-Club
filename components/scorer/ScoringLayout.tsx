@@ -1,5 +1,5 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 
 interface Props {
   /** Status banners (lock, sync, offline, free hit, errors). Never above the pad column when sideways. */
@@ -8,9 +8,9 @@ interface Props {
   match: ReactNode
   pad: ReactNode
   /**
-   * Render Match | Scorecard tabs above the match panel. CSS shows them on a tablet sideways only
-   * (TABLET_SIDEWAYS_QUERY); elsewhere they and the scorecard panel are hidden (the scorecard opens as a dialog
-   * there) and the match panel always shows.
+   * Offer Match | Scorecard tabs above the match panel. They render (with their tab/tabpanel roles) only while
+   * TABLET_SIDEWAYS_QUERY matches; elsewhere there are no tabs (the scorecard opens as a dialog there) and the
+   * match panel always shows.
    */
   scorecardTabs?: boolean
   /** The Scorecard tab's content (needed only while that tab is selected). */
@@ -26,8 +26,22 @@ export const TWO_COLUMN_QUERY = '(min-width: 640px) and (min-aspect-ratio: 6/5)'
 /** A tablet sideways: two columns on a large screen. Only here does the scorecard live in a tab (spec goal 3). */
 export const TABLET_SIDEWAYS_QUERY = `${TWO_COLUMN_QUERY} and (min-width: 900px) and (min-height: 600px)`
 
+function subscribeTabletSideways(onChange: () => void): () => void {
+  const mql = typeof window !== 'undefined' ? window.matchMedia?.(TABLET_SIDEWAYS_QUERY) : undefined
+  if (!mql) return () => undefined
+  mql.addEventListener('change', onChange)
+  return () => mql.removeEventListener('change', onChange)
+}
+const isTabletSideways = () => typeof window !== 'undefined' && !!window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches
+
+/** True while the screen is a tablet sideways (false on the server and where matchMedia is missing). */
+function useTabletSideways(): boolean {
+  return useSyncExternalStore(subscribeTabletSideways, isTabletSideways, () => false)
+}
+
 /**
- * The scoring screen's frame, decided by CSS only (rotating never unmounts anything, so open pop-ups survive).
+ * The scoring screen's frame, decided by CSS (rotating never unmounts the match panel, pad or pop-ups, so they
+ * survive; only the tablet's tab strip and scorecard tab come and go with TABLET_SIDEWAYS_QUERY).
  * - Upright: one column of banners, top bar, match, pad. The pad is pinned to the bottom (thumb zone) at a size
  *   set by the viewport alone (46dvh, clamped), so banners or errors never move its keys. The match row absorbs
  *   all variation and scrolls inside itself when it must; banners cap at 35dvh and scroll too.
@@ -35,7 +49,8 @@ export const TABLET_SIDEWAYS_QUERY = `${TWO_COLUMN_QUERY} and (min-width: 900px)
  *   pad fills the right column and never scrolls. On a tablet (≥ 900×600) Match | Scorecard tabs switch the left.
  */
 export default function ScoringLayout({ banners, top, match, pad, scorecardTabs = false, scorecardTab, tab = 'match', onTab }: Props) {
-  const tabs = scorecardTabs
+  // The tabs only exist where they are shown: elsewhere a hidden tab would label the match panel as a tabpanel.
+  const tabs = useTabletSideways() && scorecardTabs
   const showScorecard = tabs && tab === 'scorecard'
   return (
     <>

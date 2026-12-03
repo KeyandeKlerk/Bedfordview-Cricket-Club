@@ -470,6 +470,42 @@ describe('professional annotations', () => {
     }))
     expect(scoring.correctBall).not.toHaveBeenCalled()
   })
+
+  it('a slow annotation save never reopens the change-bowler picker in the next over', async () => {
+    // Five legal balls: the next one ends the over, so the bowler prompt waits for the annotation panel.
+    const fiveBalls = [0, 1, 2, 3, 4].map(i => makeBall(i + 1, i))
+    let resolvePersist: (v: object) => void = () => undefined
+    scoring.correctBall.mockImplementationOnce(() => new Promise(r => { resolvePersist = r }))
+    // The run pad ignores taps within 400 ms of each other: step the clock between taps.
+    let t = Date.now()
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000))
+    onTestFinished(() => now.mockRestore())
+    await renderShell(fiveBalls, PRO)
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    fireEvent.click(screen.getByRole('button', { name: /^drive$/i }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /save annotation/i })) })
+    expect(scoring.correctBall).toHaveBeenCalledTimes(1) // in flight, never resolves until we say so
+
+    // The scorer moves on (Skip, if the panel is still up) and picks the next over's bowler.
+    const skip = screen.queryAllByRole('button', { name: /^skip$/i })[0]
+    if (skip) await act(async () => { fireEvent.click(skip) })
+    const picker = await screen.findByRole('dialog', { name: 'Select Bowler' })
+    await act(async () => {
+      fireEvent.click([...picker.querySelectorAll('button')].find(b => b.textContent?.includes('Opp 2'))!)
+    })
+    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+
+    // First ball of the next over: its annotation panel opens.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    expect(scoring.recordBall).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
+
+    // The old save finally returns.
+    await act(async () => { resolvePersist({}) })
+    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
+  })
 })
 
 // ── Match options: overs / DLS revision ───────────────────────────────────────
