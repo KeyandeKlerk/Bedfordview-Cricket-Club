@@ -182,7 +182,7 @@ describe('apply (fake APIs)', () => {
     const run = vi.fn(async () => {})
     const env = { SUPABASE_ACCESS_TOKEN: 'sbp_x' }
     const { results } = await P.apply(club(), { http, run, env, sleep: async () => {}, log: () => {}, until: 'supabase.bootstrap' })
-    expect(results.at(-1).id).toBe('supabase.bootstrap')
+    expect(results.at(-1)?.id).toBe('supabase.bootstrap')
     await expect(P.apply(club(), { http, run, env, sleep: async () => {}, log: () => {} })).rejects.toThrow(/VERCEL_TOKEN/)
     await expect(P.apply(club(), { http, run, env: {}, sleep: async () => {}, log: () => {}, until: 'supabase.auth' })).rejects.toThrow(/SUPABASE_ACCESS_TOKEN/)
   })
