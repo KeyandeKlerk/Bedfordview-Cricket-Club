@@ -35,6 +35,9 @@ The steps, each idempotent (re-running resumes after a failure):
 3. Auth settings derived from `supabase/config.jsonc` (email confirmation, password rules, MFA, token rotation),
    site URL and redirect allow-list for the club's domain, and the auth email sender: the manifest's `smtp` block
    (password from `SMTP_PASS_<SLUG>`), or, with only an `email` block, Resend's SMTP relay with `RESEND_API_KEY_<SLUG>`.
+   The auth email templates (`supabase/templates/`, e.g. the invite link to `/auth/confirm?token_hash=…`) go with the
+   SMTP settings: hosted projects refuse custom templates on Supabase's default mailer. **A real club needs SMTP:**
+   without it the admin invite link cannot be completed (and the default mailer sends about 2 emails an hour).
 4. `supabase link` + `supabase db push` (migrations only — never the seed).
 5. First admin: found, or invited by email (they set a password from the link).
 6. `private.bootstrap_club`: club settings, the admin role, plan/features (`billing_status` `trial`).

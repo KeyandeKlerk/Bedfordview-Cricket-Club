@@ -29,8 +29,11 @@ describe('validateManifest', () => {
 })
 
 describe('derived config', () => {
-  it('auth config carries the invite template, which links to /auth/confirm with a token_hash', () => {
-    const cfg = P.authConfigFor(club()) as Record<string, unknown>
+  it('auth config carries the invite template (with SMTP), which links to /auth/confirm with a token_hash', () => {
+    // Hosted projects refuse custom templates on the default mailer, so they only travel with SMTP.
+    expect(P.authConfigFor(club())).not.toHaveProperty('mailer_templates_invite_content')
+    const m = club({ smtp: { host: 'smtp.x.example', port: 587, user: 'u', senderName: 'RCC', adminEmail: 'noreply@riverside.example' } })
+    const cfg = P.authConfigFor(m, { env: { SMTP_PASS_RIVERSIDE: 'p' } }) as Record<string, unknown>
     expect(cfg.mailer_subjects_invite).toBe('You have been invited')
     expect(cfg.mailer_templates_invite_content).toContain('/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite')
     expect(cfg.mailer_templates_invite_content).not.toContain('ConfirmationURL')
