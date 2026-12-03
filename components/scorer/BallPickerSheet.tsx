@@ -46,7 +46,7 @@ export default function BallPickerSheet({ balls, playerName, onPick, onClose }: 
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>
               Over {o.over + 1} · {playerName(o.balls[0].bowler_id)}
             </div>
-            <OverDots balls={o.balls} onBallTap={onPick} />
+            <OverDots balls={o.balls} onBallTap={onPick} overNumber={o.over + 1} />
           </div>
         ))}
       </div>

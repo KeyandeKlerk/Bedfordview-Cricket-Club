@@ -31,6 +31,7 @@ import ExtrasRow from './ExtrasRow'
 import WicketModal from './WicketModal'
 import PlayerSelectModal from './PlayerSelectModal'
 import OverDots from './OverDots'
+import { groupByOver } from './BallPickerSheet'
 import UndoButton from './UndoButton'
 import InningsBreakFlow from './InningsBreakFlow'
 import CaptainKeeperSetup from './CaptainKeeperSetup'
@@ -1862,7 +1863,7 @@ function ScorerShellInner({
             <div style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 4 }}>
               This over{state.currentOverBalls.length > 0 && <span style={{ color: 'rgba(147,197,253,0.25)', textTransform: 'none', letterSpacing: 0 }}>·tap</span>}
             </div>
-            <OverDots balls={state.currentOverBalls} onBallTap={setCorrectingBall} compact />
+            <OverDots balls={state.currentOverBalls} onBallTap={setCorrectingBall} compact overNumber={(groupByOver(balls).at(-1)?.over ?? 0) + 1} />
           </div>
         </div>
       </div>
@@ -2417,8 +2418,12 @@ function ScorerShellInner({
 
       {endInningsBallId && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 32, textAlign: 'center' }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>🏏</div>
+          <DialogFrame
+            label={innings.innings_number >= 2 ? 'Match over' : 'Innings over'}
+            onClose={() => setEndInningsBallId(null)}
+            style={{ maxWidth: 400, width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 16, padding: 32, textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 40, marginBottom: 12 }} aria-hidden="true">🏏</div>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22, color: 'var(--text)', marginBottom: 8 }}>
               {innings.innings_number >= 2 ? 'Match Over?' : 'Innings Over?'}
             </h2>
@@ -2464,7 +2469,7 @@ function ScorerShellInner({
                 Not yet
               </button>
             </div>
-          </div>
+          </DialogFrame>
         </div>
       )}
 
