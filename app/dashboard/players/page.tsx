@@ -311,7 +311,7 @@ export default function PlayersPage() {
             <div className="pl-hero-row">
               <div>
                 <div className="pl-title">Manage Squad</div>
-                <div className="pl-subtitle">{players.length} player{players.length !== 1 ? 's' : ''}{players.some(p => !p.is_active && !p.archived_at) ? ` · ${players.filter(p => !p.is_active && !p.archived_at).length} awaiting approval` : ''}</div>
+                <div className="pl-subtitle">{players.length} player{players.length !== 1 ? 's' : ''}{players.some(p => !p.is_active && !p.archived_at) ? ` · ${players.filter(p => !p.is_active && !p.archived_at).length} inactive` : ''}</div>
               </div>
               {!showForm && (
                 <button className="btn btn-primary" onClick={openForm} disabled={readOnly} {...roProps} style={{ flexShrink: 0 }}>
@@ -429,9 +429,9 @@ export default function PlayersPage() {
                           disabled={saving === p.id || readOnly}
                           {...roProps}
                           onClick={() => toggleActive(p)}
-                          title={p.is_active ? 'Deactivate' : 'Approve and activate'}
+                          title={p.is_active ? 'Deactivate' : 'Activate'}
                         >
-                          {p.is_active ? 'Active' : 'Awaiting approval · Activate'}
+                          {p.is_active ? 'Active' : 'Inactive · Activate'}
                         </button>
                       )}
                     </td>

@@ -11,7 +11,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
         <div className="ap-stats" role="tablist">
           <button role="tab" aria-selected={tab === 'active'} className={`ap-toggle${tab === 'active' ? ' active' : ''}`} onClick={() => setTab('active')}>Active</button>
           <button role="tab" aria-selected={tab === 'pending'} className={`ap-toggle${tab === 'pending' ? ' active' : ''}`} onClick={() => setTab('pending')}>
-            Pending approval{pendingCount > 0 ? ` (${pendingCount})` : ''}
+            Inactive{pendingCount > 0 ? ` (${pendingCount})` : ''}
           </button>
         </div>
 
@@ -34,7 +34,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
           <>{[...Array(5)].map((_, i) => <PlayerSkeleton key={i} />)}</>
         ) : visiblePlayers.length === 0 ? (
           <div className="ap-empty">
-            {tab === 'pending' ? <>No players awaiting approval.</>
+            {tab === 'pending' ? <>No inactive players.</>
               : search
               ? <>No players match &ldquo;{search}&rdquo;.</>
               : <><button onClick={openNew} {...ro} style={{ color: 'var(--blue-mid)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Add the first player →</button></>
