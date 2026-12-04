@@ -104,7 +104,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
             <button
               onClick={() => handleToggleSide(false)}
               style={{
-                flex: 1, padding: '12px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                flex: 1, padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700,
                 background: !toFielding ? 'rgba(184,240,0,0.12)' : 'var(--surface)',
                 border: !toFielding ? '2px solid var(--lime)' : '1px solid var(--border)',
                 color: !toFielding ? 'var(--lime)' : 'var(--muted)',
@@ -118,7 +118,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
               disabled={!!fieldingDisabledReason}
               title={fieldingDisabledReason ?? undefined}
               style={{
-                flex: 1, padding: '12px 14px', borderRadius: 8, cursor: fieldingDisabledReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700,
+                flex: 1, padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: fieldingDisabledReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700,
                 opacity: fieldingDisabledReason ? 0.45 : 1,
                 background: toFielding ? 'rgba(184,240,0,0.12)' : 'var(--surface)',
                 border: toFielding ? '2px solid var(--lime)' : '1px solid var(--border)',
@@ -146,7 +146,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
                   key={reason}
                   onClick={() => setSelectedReason(reason)}
                   style={{
-                    padding: '11px 14px', borderRadius: 8, cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: selected ? 600 : 400,
+                    padding: '11px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: selected ? 600 : 400,
                     background: selected ? 'rgba(184,240,0,0.1)' : 'var(--surface)',
                     border: selected ? '2px solid var(--lime)' : '1px solid var(--border)',
                     color: selected ? 'var(--lime)' : 'var(--text)',
@@ -164,7 +164,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
           <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             <button
               onClick={onClose}
-              style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+              style={{ flex: 1, padding: '12px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
             >
               Cancel
             </button>
@@ -172,7 +172,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
               disabled={!selectedReason}
               onClick={() => selectedReason && onConfirm(selectedReason, toFielding)}
               style={{
-                flex: 2, padding: '12px', borderRadius: 8, fontSize: 14, fontWeight: 700,
+                flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700,
                 cursor: selectedReason ? 'pointer' : 'not-allowed',
                 background: selectedReason ? 'rgba(184,240,0,0.15)' : 'transparent',
                 border: '1px solid var(--lime)', color: 'var(--lime)',

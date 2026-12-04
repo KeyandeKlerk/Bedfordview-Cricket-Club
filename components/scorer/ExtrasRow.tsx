@@ -5,11 +5,10 @@ import ExtraRunsModal, { type NoBallRunsType } from './ExtraRunsModal'
 
 interface Props {
   onExtra: (type: ExtrasType, extrasRuns: number, batRuns: number, noballRunsType?: NoBallRunsType) => void
-  onPenalty?: () => void
   disabled?: boolean
 }
 
-export default function ExtrasRow({ onExtra, onPenalty, disabled }: Props) {
+export default function ExtrasRow({ onExtra, disabled }: Props) {
   const [open, setOpen] = useState<ExtrasType | null>(null)
 
   const btnBase: React.CSSProperties = {
@@ -50,15 +49,6 @@ export default function ExtrasRow({ onExtra, onPenalty, disabled }: Props) {
           Leg Bye
         </button>
       </div>
-
-      {/* Penalty: full width, minimal — rarely used */}
-      <button
-        disabled={disabled}
-        onClick={() => !disabled && onPenalty?.()}
-        style={{ ...btnBase, width: '100%', fontSize: 'clamp(10px, 1.5dvh, 13px)' as any, opacity: disabled ? 0.4 : 0.5, height: 44, minHeight: 44 }}
-      >
-        Penalty
-      </button>
 
       {open && (
         <ExtraRunsModal
