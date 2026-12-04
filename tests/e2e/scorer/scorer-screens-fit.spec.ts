@@ -86,9 +86,9 @@ async function tapWicket(page: Page) {
   await page.getByRole('button', { name: /WICKET/ }).click()
 }
 
-/** Each pad pop-up (extras, Penalty, 5+): open it, check it, close it with Escape. */
+/** Each pad pop-up (extras, 5+): open it, check it, close it with Escape. */
 async function checkPadPopups(page: Page) {
-  for (const name of ['Wide', 'No Ball', 'Bye', 'Leg Bye', 'Penalty', '5+']) {
+  for (const name of ['Wide', 'No Ball', 'Bye', 'Leg Bye', '5+']) {
     await tap(page, name)
     await expect(page.getByRole('dialog')).toBeVisible()
     await expectFits(page, `pad ${name}`)
@@ -128,7 +128,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await ball(page, '1', '1/0', '0.1')
   await checkPadPopups(page)
   await checkMatchOptions(page, [
-    'End innings early →', 'Declare', 'Abandon', 'Edit overs', 'Correct bowler', 'Bowler injured', 'Edit last ball',
+    'Penalty runs (5) →', 'End innings early →', 'Declare', 'Abandon', 'Edit overs', 'Correct bowler', 'Bowler injured', 'Edit last ball',
     'Correct a ball', 'Hand over scoring',
   ])
 

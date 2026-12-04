@@ -11,9 +11,30 @@ import { ball, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
  * (upright or sideways) and as a tab beside the pad on a tablet sideways, without any lock or write call.
  */
 
+/**
+ * iPhones upright, SE to 17 Pro Max: the full screen (Safari's bars hidden, or the home-screen app) and the visible
+ * area with Safari's bars showing (the tight case: an iPhone 15 Pro in Safari has 393×659, not 393×852).
+ * Safari's bars take ~193px on Face ID iPhones and ~119px on the SE.
+ */
+const IPHONES = [
+  { name: 'SE 2nd/3rd gen', width: 375, height: 667, bars: 119 },
+  { name: 'X, XS, 11 Pro, 12 mini, 13 mini', width: 375, height: 812, bars: 193 },
+  { name: 'XR, XS Max, 11, 11 Pro Max', width: 414, height: 896, bars: 193 },
+  { name: '12, 12 Pro, 13, 13 Pro, 14, 16e', width: 390, height: 844, bars: 193 },
+  { name: '12 Pro Max, 13 Pro Max, 14 Plus', width: 428, height: 926, bars: 193 },
+  { name: '14 Pro, 15, 15 Pro, 16', width: 393, height: 852, bars: 193 },
+  { name: '14 Pro Max, 15 Plus, 15 Pro Max, 16 Plus', width: 430, height: 932, bars: 193 },
+  { name: '16 Pro, 17, 17 Pro', width: 402, height: 874, bars: 193 },
+  { name: '16 Pro Max, 17 Pro Max', width: 440, height: 956, bars: 193 },
+]
+const IPHONE_SIZES = IPHONES.flatMap(p => [
+  { width: p.width, height: p.height },
+  { width: p.width, height: p.height - p.bars },
+])
+
 const SIZES = [
   { width: 320, height: 568 },
-  { width: 390, height: 844 },
+  ...IPHONE_SIZES,
   { width: 844, height: 390 },
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
@@ -111,11 +132,11 @@ test('undo asks first, then removes the ball on the server', async ({ page }) =>
   await ball(page, '2', '2/0', '0.1')
 })
 
-test('free hit and offline banners never move the pad', async ({ page, context }) => {
+test('free hit, offline and unsynced-ball banners never move the pad', async ({ page, context }) => {
   const match = await createMatch({ xiSize: 2, overs: 2 })
   await openScorer(page, match.id)
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
-  const upright = [SIZES[0], SIZES[1]]
+  const upright = [SIZES[0], ...IPHONE_SIZES]
   const padBoxes = async () => ({
     pad: await page.getByTestId('scoring-pad').boundingBox(),
     zero: await page.getByRole('button', { name: '0', exact: true }).boundingBox(),
@@ -124,7 +145,7 @@ test('free hit and offline banners never move the pad', async ({ page, context }
   const before: Record<string, Awaited<ReturnType<typeof padBoxes>>> = {}
   for (const size of upright) {
     await page.setViewportSize(size)
-    before[size.width] = await padBoxes()
+    before[`${size.width}x${size.height}`] = await padBoxes()
   }
 
   await tap(page, 'No Ball')
@@ -132,13 +153,24 @@ test('free hit and offline banners never move the pad', async ({ page, context }
   await expect(page.getByTestId('score-header')).toContainText('1/0')
   await expect(page.getByText('⚡ FREE HIT')).toBeVisible()
   await context.setOffline(true)
-  await expect(page.getByText('OFFLINE — balls are being saved locally')).toBeVisible()
+  await expect(page.getByTestId('offline-banner')).toContainText('OFFLINE')
+  // Scoring on while offline queues the balls: the unsynced chip joins the banners (reported on an iPhone).
+  await tap(page, '2')
+  await expect(page.getByTestId('sync-chip')).toContainText('1 unsynced')
+  await tap(page, '0')
+  await expect(page.getByTestId('sync-chip')).toContainText('2 unsynced')
 
   for (const size of upright) {
     await page.setViewportSize(size)
-    expect(await padBoxes(), `pad at ${size.width}×${size.height}`).toEqual(before[size.width])
+    expect(await padBoxes(), `pad at ${size.width}×${size.height}`).toEqual(before[`${size.width}x${size.height}`])
     await expectPadInside(page)
     await expectNoPageScroll(page)
+    // On every iPhone the match panel (batters, bowler, this over and Undo) shows whole too: no scrolling inside it.
+    if (size.width !== 320) {
+      const m = await page.locator('.sl-match').evaluate(el => ({ sh: el.scrollHeight, ch: el.clientHeight }))
+      expect(m.sh, `match panel fits at ${size.width}×${size.height}: ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.ch + 1)
+      await expect(page.getByRole('button', { name: /Undo/ })).toBeInViewport({ ratio: 1 })
+    }
     await shot(page, `scorer-${size.width}x${size.height}-banners`)
   }
   await context.setOffline(false)
