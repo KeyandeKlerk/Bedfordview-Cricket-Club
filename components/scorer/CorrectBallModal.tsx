@@ -125,11 +125,12 @@ export default function CorrectBallModal({
           padding: '28px 24px',
           width: '100%',
           maxWidth: 420,
+          maxHeight: '100%', overflowY: 'auto',
         }}
         ref={dialogRef} role="dialog" aria-modal="true" aria-label="Correct this ball" tabIndex={-1} onClick={e => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>
               Correct Ball
             </div>
@@ -137,7 +138,7 @@ export default function CorrectBallModal({
               {overLabel} · {playerName(ball.bowler_id)} to {playerName(ball.batter_id)}
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>×</button>
+          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1, minWidth: 44, minHeight: 44, flexShrink: 0 }}>×</button>
         </div>
 
         {/* Players */}
@@ -216,7 +217,7 @@ export default function CorrectBallModal({
                 key={e}
                 onClick={() => { setExtrasType(e); if (e) setRunsOffBat(0) }}
                 style={{
-                  padding: '5px 12px',
+                  padding: '5px 12px', minHeight: 44,
                   borderRadius: 6,
                   border: `1px solid ${extrasType === e ? 'rgba(59,130,246,0.6)' : 'rgba(59,130,246,0.15)'}`,
                   background: extrasType === e ? 'rgba(37,99,235,0.2)' : 'transparent',
@@ -236,13 +237,13 @@ export default function CorrectBallModal({
             <label style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 6 }}>
               Extras Runs
             </label>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {[0, 1, 2, 3, 4, 5].map(n => (
                 <button
                   key={n}
                   onClick={() => setExtrasRuns(n)}
                   style={{
-                    width: 38, height: 38,
+                    width: 44, height: 44,
                     borderRadius: 6,
                     border: `1px solid ${extrasRuns === n ? 'rgba(59,130,246,0.6)' : 'rgba(59,130,246,0.15)'}`,
                     background: extrasRuns === n ? 'rgba(37,99,235,0.2)' : 'transparent',
@@ -264,13 +265,13 @@ export default function CorrectBallModal({
             <label style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 6 }}>
               Runs off Bat
             </label>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {[0, 1, 2, 3, 4, 5, 6].map(n => (
                 <button
                   key={n}
                   onClick={() => { setRunsOffBat(n); if (n !== 4) setIsFour(false); if (n !== 6) setIsSix(false) }}
                   style={{
-                    width: 38, height: 38,
+                    width: 44, height: 44,
                     borderRadius: 6,
                     border: `1px solid ${runsOffBat === n ? 'rgba(59,130,246,0.6)' : 'rgba(59,130,246,0.15)'}`,
                     background: runsOffBat === n ? 'rgba(37,99,235,0.2)' : 'transparent',
@@ -288,7 +289,7 @@ export default function CorrectBallModal({
 
         {/* Boundary flags */}
         {!extrasNoRuns && extrasType !== 'penalty' && (
-          <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--text)' }}>
               <input
                 type="checkbox"
@@ -317,7 +318,7 @@ export default function CorrectBallModal({
         <div style={{ display: 'flex', gap: 10 }}>
           <button
             onClick={onClose}
-            style={{ flex: 1, padding: '11px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+            style={{ flex: 1, padding: '11px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
           >
             Cancel
           </button>
@@ -325,7 +326,7 @@ export default function CorrectBallModal({
             onClick={handleSave}
             disabled={saving || !!disabledReason}
             title={disabledReason ?? undefined}
-            style={{ flex: 2, padding: '11px', borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: saving || disabledReason ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: saving || disabledReason ? 0.5 : 1 }}
+            style={{ flex: 2, padding: '11px', minHeight: 44, borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: saving || disabledReason ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: saving || disabledReason ? 0.5 : 1 }}
           >
             {saving ? 'Saving…' : 'Save Correction'}
           </button>
@@ -337,9 +338,10 @@ export default function CorrectBallModal({
 
 const labelStyle: React.CSSProperties = {
   fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'flex', flexDirection: 'column', gap: 6,
+  minWidth: 0,
 }
 const selectStyle: React.CSSProperties = {
-  minHeight: 44, borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(59,130,246,0.25)', color: 'var(--text)',
+  width: '100%', minWidth: 0, minHeight: 44, borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(59,130,246,0.25)', color: 'var(--text)',
   fontSize: 14, padding: '0 10px', textTransform: 'none', letterSpacing: 0,
 }
 function chipStyle(selected: boolean): React.CSSProperties {

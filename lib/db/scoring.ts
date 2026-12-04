@@ -116,6 +116,11 @@ export async function startMatch(
   }))
 }
 
+/** Playing condition, lock holder only: free hit after a no-ball, before the first ball (MATCH_STARTED after). */
+export async function setMatchFreeHit(db: Db, matchId: string, freeHit: boolean, sessionId: string): Promise<void> {
+  unwrap(await db.rpc('set_match_free_hit', { match_id: matchId, free_hit: freeHit, session_id: sessionId }))
+}
+
 /** Before the first ball only (MATCH_STARTED after); removes a started innings' openers. */
 export async function amendMatchSetup(db: Db, matchId: string, homeXi: XiInput, awayXi: XiInput): Promise<void> {
   unwrap(await db.rpc('amend_match_setup', { match_id: matchId, home_xi: homeXi as unknown as Json, away_xi: awayXi as unknown as Json }))
