@@ -151,6 +151,25 @@ const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
 const SUPERSEDED_HINT =
   'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
 
+/**
+ * ⇅ Swap: the key of the last ball (or `start:<innings>` before the first ball) when the scorer swapped the strike. It applies while that is still the
+ * last ball, so exactly the next ball records it; kept on the device so a reload (online or offline) keeps it.
+ */
+/** The swap key: the last ball's id, or `start:<innings>` before the first ball (so it never carries to the next innings). */
+export function swapKeyFor(balls: readonly Pick<BallEvent, 'id'>[], inningsId: string): string {
+  return balls.length > 0 ? balls[balls.length - 1].id : `start:${inningsId}`
+}
+const SWAP_KEY = (matchId: string) => `bcc-scorer-swap:${matchId}`
+function readSwap(matchId: string): string | null {
+  try { return localStorage.getItem(SWAP_KEY(matchId)) } catch { return null }
+}
+function writeSwap(matchId: string, key: string | null): void {
+  try {
+    if (key) localStorage.setItem(SWAP_KEY(matchId), key)
+    else localStorage.removeItem(SWAP_KEY(matchId))
+  } catch { /* storage unavailable */ }
+}
+
 const SUPERSEDED_KEY = (matchId: string) => `bcc-scorer-superseded:${matchId}`
 function markSuperseded(matchId: string, on: boolean): void {
   try {
@@ -346,6 +365,8 @@ function ScorerShellInner({
   // Pending selections: hold chosen player until the next ball is submitted
   const [pendingNewBatterId, setPendingNewBatterId] = useState<string | null>(null)
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
+  const [strikeSwap, setStrikeSwap] = useState<string | null>(() => readSwap(match.id))
+  useEffect(() => { writeSwap(match.id, strikeSwap) }, [match.id, strikeSwap])
   const [tossWonBy, setTossWonBy]     = useState<'home' | 'away' | null>(match.initialTossWonBy ?? null)
   const [tossDecision, setTossDecision] = useState<'bat' | 'field' | null>(match.initialTossDecision ?? null)
   // Playing condition from the fixture (competition default); the scorer may change it until the first ball.
@@ -1295,8 +1316,8 @@ function ScorerShellInner({
   }
 
   const {
-    effectiveStrikerId,
-    effectiveNonStrikerId,
+    effectiveStrikerId: derivedStrikerId,
+    effectiveNonStrikerId: derivedNonStrikerId,
     effectiveBowlerId,
     needsNewBatter: wantsNewBatter,
     needsNewBowler,
@@ -1312,6 +1333,14 @@ function ScorerShellInner({
     loneBatter: loneBatter(state, inningsRules),
   })
 
+  // ⇅ Swap applies while the ball it was tapped after is still the last one (so to exactly the next ball).
+  const swapKey = swapKeyFor(balls, innings.id)
+  const lone = loneBatter(state, inningsRules)
+  const canSwap = !!derivedStrikerId && !!derivedNonStrikerId && derivedStrikerId !== derivedNonStrikerId && !lone
+  const swapped = canSwap && strikeSwap === swapKey
+  const effectiveStrikerId = swapped ? derivedNonStrikerId : derivedStrikerId
+  const effectiveNonStrikerId = swapped ? derivedStrikerId : derivedNonStrikerId
+
   // Who can come in: batting-side players (not substitutes) not at the crease who have not batted yet, or who
   // retired hurt and may resume (P2-9).
   const newBatterCandidates = matchPlayers.filter(p => {
@@ -1320,6 +1349,10 @@ function ScorerShellInner({
     const st = state.batterStats[p.id]
     return !st || (st.dismissalType === 'retired_hurt' && !st.isOut)
   })
+  // Suggest the next in the batting order who has not batted (a retired-hurt batter resuming is never suggested).
+  const suggestedBatterId = newBatterCandidates
+    .filter(p => !state.batterStats[p.id] && p.batting_position != null)
+    .sort((a, b) => a.batting_position! - b.batting_position!)[0]?.id ?? null
   // Nobody left to come in (e.g. the rest retired hurt): never trap the scorer in the picker — offer End Innings.
   // Only once the batting side is known: an empty list on reload (players not loaded yet) is not "nobody left".
   const noBatterAvailable = wantsNewBatter && battingSideSize > 0 && newBatterCandidates.length === 0
@@ -1355,6 +1388,25 @@ function ScorerShellInner({
   const prevBowlerId = state.legalBalls >= 6
     ? state.completedOvers[Math.floor(state.legalBalls / 6) - 1]?.[0]?.bowler_id
     : undefined
+  // End of over N (N ≥ 2): suggest the bowler of over N − 1 (the one bowling from this end), when they may bowl.
+  const oversDone = Math.floor(state.legalBalls / 6)
+  // That over must have had one bowler: after a mid-over injury nobody is suggested (the injured bowler may not be fit).
+  const endOver = oversDone >= 2 ? state.completedOvers[oversDone - 2] ?? [] : []
+  const endBowlerId = endOver.length > 0 && endOver.every(b => b.bowler_id === endOver[0].bowler_id) ? endOver[0].bowler_id : null
+  const suggestedBowlerId = endBowlerId && endBowlerId !== prevBowlerId && !bowlerBlocked[endBowlerId]
+    && bowlingCandidates.some(p => p.id === endBowlerId) ? endBowlerId : null
+  // Under each bowler: figures (once they have bowled) and, with a per-bowler limit, the overs left.
+  const bowlerDetails: Record<string, string> = {}
+  for (const p of bowlingCandidates) {
+    const bs = state.bowlerStats[p.id]
+    const parts: string[] = []
+    if (bs) parts.push(`${bs.overs.replace(/\.0$/, '')}-${bs.maidens}-${bs.runs}-${bs.wickets}`)
+    if (maxOvers != null) {
+      const left = Math.max(0, maxOvers * 6 - (bs?.legalBalls ?? 0))
+      parts.push(`${Math.floor(left / 6)}${left % 6 ? `.${left % 6}` : ''} left`)
+    }
+    if (parts.length) bowlerDetails[p.id] = parts.join(' · ')
+  }
   // Undo / correct / end / declare / complete / abandon / penalty-to-fielding are online-only and need the
   // queue empty (they act on the server's balls, not on balls still waiting to sync).
   const onlineOnlyReason: string | null = readOnlyReason
@@ -1489,12 +1541,14 @@ function ScorerShellInner({
       if (!recorded) {
         const { warned, blocked } = await enqueueBall({ matchId: match.id, inningsId: innings.id, ball: input, expectedSequence: expected })
         if (blocked) { dropOptimistic(); setError('Offline queue full (300 balls). Connect to sync.'); return }
+        if (strikeSwap) setStrikeSwap(null) // the swap is in the queued ball; strike follows the log from here
         if (warned) setError('Warning: 250+ balls in offline queue.')
         else if (networkFailed) setError('Save failed — ball queued for retry when connection restores.')
         await refreshPending()
         if (online && !networkFailed) flush()
-      } else if ((await pendingCount(match.id).catch(() => 0)) > 0) {
-        flush()
+      } else {
+        if (strikeSwap) setStrikeSwap(null) // the swap is in the recorded ball; strike follows the log from here
+        if ((await pendingCount(match.id).catch(() => 0)) > 0) flush()
       }
 
       // Professional mode: show annotation panel for this ball (always skippable)
@@ -1569,6 +1623,7 @@ function ScorerShellInner({
 
       const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
       if (r.ok) {
+        setStrikeSwap(null) // never bring a swap back: strike is as the log has it
         serverMaxRef.current = maxSeq(balls.filter(b => b.id !== ballId))
         if (r.value !== ballId) await reloadBalls() // the server's last ball was another one
       } else {
@@ -1634,6 +1689,7 @@ function ScorerShellInner({
       return c ? { ...b, batter_id: c.batter_id, non_striker_id: c.non_striker_id } : b
     }))
     setCorrectingBall(null)
+    setStrikeSwap(null)
     // A pending batter/bowler was chosen for the old version of the innings: re-derive and re-prompt (as undo does).
     setShowNewBatter(false)
     setPendingNewBatterId(null)
@@ -1754,10 +1810,17 @@ function ScorerShellInner({
     if (!r.ok) return
     lock.stop() // abandon_match releases the lock
     setShowAbandonFlow(false)
-    window.location.href = '/admin/matches'
+    window.location.assign('/admin/matches')
   }
 
   const lastBall = balls.length > 0 ? balls[balls.length - 1] : null
+  // The event line: the last ball's wicket, else a bowler who has not bowled yet in this innings coming on.
+  const lastWicketOut = lastBall?.dismissal_type && lastBall.dismissed_player_id ? lastBall.dismissed_player_id : null
+  const eventLine = lastWicketOut && lastBall
+    ? `${playerName(lastWicketOut)} ${dismissalShortText(lastBall, playerName)} ${state.batterStats[lastWicketOut]?.runs ?? 0} (${state.batterStats[lastWicketOut]?.balls ?? 0})`
+    : effectiveBowlerId && !needsNewBowler && !state.bowlerStats[effectiveBowlerId]
+      ? `${playerName(effectiveBowlerId)} comes into the attack.`
+      : null
   const undoControl = (
     <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
   )
@@ -1801,16 +1864,24 @@ function ScorerShellInner({
       .scorer-wicket-btn {
         width: 100%; padding: 0; border-radius: 10px;
         background: rgba(224,60,46,0.18); border: 1px solid var(--red);
-        color: var(--red); font-family: var(--font-display); font-weight: 900;
-        font-size: clamp(15px, 2.3dvh, 20px); cursor: pointer; letter-spacing: 0.08em; text-transform: uppercase;
+        color: var(--red); font-family: var(--font-body); font-weight: 800;
+        font-size: clamp(11px, min(2.2dvh, 1.6vw), 17px); cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase;
         display: flex; align-items: center; justify-content: center; gap: 8px;
         min-height: 44px; touch-action: manipulation; overflow: hidden; line-height: 1.1; text-align: center;
         box-shadow: 0 0 0 1px rgba(224,60,46,0.3), 0 4px 16px rgba(224,60,46,0.12);
       }
-      /* Upright the button is under half the screen width: size the label to fit it (it wraps on a free hit). */
+      /* Upright the button is a quarter of the screen width: size the label to fit it (it wraps on a free hit). */
       @media not all and (min-width: 640px) and (min-aspect-ratio: 6/5) {
-        .scorer-wicket-btn { font-size: clamp(12px, min(2.3dvh, 4vw), 20px); letter-spacing: 0.04em; gap: 6px; padding: 0 6px; }
+        .scorer-wicket-btn { font-size: clamp(11px, min(2.2dvh, 3.6vw), 17px); letter-spacing: 0.02em; gap: 4px; padding: 0 3px; }
       }
+      .scorer-undo-key {
+        width: 100%; min-height: 44px; border-radius: 10px; background: transparent;
+        border: 1px solid rgba(224,60,46,0.4); color: var(--red); font-family: var(--font-body); font-weight: 600;
+        font-size: clamp(11px, 1.8dvh, 14px); display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+      }
+      .scorer-undo-key > span:first-child { font-size: clamp(16px, 2.6dvh, 22px); }
+      .scorer-undo-key:disabled { opacity: 0.35; cursor: not-allowed; }
       .scorer-wicket-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
       .scorer-block-btn {
         width: 100%; justify-content: center; min-height: 64px;
@@ -1831,11 +1902,6 @@ function ScorerShellInner({
               Session expired — please refresh and log in again
             </div>
           )}
-          {freeHit && (
-            <div style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.25), rgba(251,191,36,0.2))', borderBottom: '2px solid #f59e0b', padding: '6px 20px', textAlign: 'center', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 15, color: '#fbbf24', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-              ⚡ FREE HIT
-            </div>
-          )}
           {error && (
             <div style={{ margin: '4px 16px', background: 'rgba(224,60,46,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               <span style={{ flex: 1, lineHeight: 1.5 }}>{error}</span>
@@ -1851,14 +1917,20 @@ function ScorerShellInner({
         </>}
         top={
           <ScorerTopBar
+            backHref="/admin/matches"
+            syncText={!online ? null : queueCount > 0 ? `${queueCount} to sync` : 'all saved'}
+            competition={match.competitionName}
+            oversLimit={oversPerInnings}
+            battingName={sideName(innings.batting_side)}
+            bowlingName={sideName(innings.batting_side === 'home' ? 'away' : 'home')}
             runs={state.totalRuns}
             wickets={state.wickets}
             oversDisplay={state.oversDisplay}
-            runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
-            chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
-            backHref="/admin/matches"
-            onScorecard={openScorecard}
             inningsNumber={innings.innings_number}
+            target={innings.target ?? null}
+            chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
+            runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
+            freeHit={freeHit}
             isDls={!!innings.is_dls}
             lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
           />
@@ -1874,9 +1946,9 @@ function ScorerShellInner({
             nonStrikerId={effectiveNonStrikerId}
             bowlerId={effectiveBowlerId}
             matchPlayers={matchPlayers}
-            undo={!needsNewBatter && !needsNewBowler && !showEndInnings && (
-              <UndoButton variant="compact" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
-            )}
+            onSwap={() => setStrikeSwap(strikeSwap === swapKey ? null : swapKey)}
+            swapDisabled={!canSwap || !canWrite || submitting || needsNewBatter || needsNewBowler || showEndInnings}
+            event={eventLine}
           />
         }
         pad={<>
@@ -1890,6 +1962,10 @@ function ScorerShellInner({
             })}
             onOptions={() => setMatchOptionsSheet('menu')}
             optionsDisabled={!canWrite}
+            onScorecard={openScorecard}
+            onEditBall={() => setShowBallPicker(true)}
+            editDisabled={balls.length === 0 || !canWrite || submitting}
+            undo={<UndoButton variant="key" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting || !canWrite} disabledReason={onlineOnlyReason} />}
             disabled={submitting || !canWrite}
             wicketDisabled={submitting || !canWrite}
             wicketLabel={freeHit ? 'WICKET (RO only)' : 'WICKET'}
@@ -2257,6 +2333,7 @@ function ScorerShellInner({
           isFreeHit={freeHit}
           playerName={playerName}
           getBallsFaced={(id) => state.batterStats[id]?.balls ?? 0}
+          bowlerId={effectiveBowlerId ?? ''}
           onConfirm={async (args) => {
             await submitBall({
               ...args.ballFields,
@@ -2278,6 +2355,9 @@ function ScorerShellInner({
           purpose="new_batter"
           players={newBatterCandidates}
           playerName={playerName}
+          preselectedId={suggestedBatterId}
+          subtitle="Next in the order first"
+          confirmLabel={name => `Send in ${name}`}
           footer={undoControl}
           excludeIds={[state.currentStrikerId, state.currentNonStrikerId].filter(Boolean) as string[]}
           onSelect={(id) => { setPendingNewBatterId(id); setShowNewBatter(false) }}
@@ -2299,6 +2379,9 @@ function ScorerShellInner({
           previousBowlerId={prevBowlerId}
           blocked={bowlerBlocked}
           excludeIds={[]}
+          preselectedId={suggestedBowlerId}
+          details={bowlerDetails}
+          confirmLabel={name => `${name} to bowl`}
           footer={undoControl}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowChangeBowler(false) }}
           onClose={() => setShowChangeBowler(false)}
@@ -2313,6 +2396,8 @@ function ScorerShellInner({
           previousBowlerId={prevBowlerId}
           blocked={bowlerBlocked}
           excludeIds={state.currentBowlerId ? [state.currentBowlerId] : []}
+          details={bowlerDetails}
+          confirmLabel={name => `${name} to bowl`}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowInjuryBowler(false) }}
           onClose={() => setShowInjuryBowler(false)}
         />

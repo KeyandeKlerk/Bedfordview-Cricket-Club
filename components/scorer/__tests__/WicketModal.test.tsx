@@ -17,6 +17,7 @@ const NAME_MAP: Record<string, string> = {
   f1: 'Keeper Brown',
   f2: 'Captain Smith',
   f3: 'Extra Fielder',
+  bw: 'Bowler Adams',
 }
 
 const openMore = () => fireEvent.click(screen.getByRole('button', { name: 'More…' }))
@@ -37,6 +38,7 @@ function renderModal(overrides: Partial<React.ComponentProps<typeof WicketModal>
       isFreeHit={false}
       playerName={playerName}
       getBallsFaced={getBallsFaced}
+      bowlerId="bw"
       onConfirm={onConfirm}
       onClose={onClose}
       {...overrides}
@@ -238,7 +240,7 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
   it('Confirm Wicket is disabled before a fielder is selected', () => {
     renderModal()
     fireEvent.click(screen.getByRole('button', { name: 'Caught' }))
-    const confirm = screen.getByRole('button', { name: 'Confirm Wicket' })
+    const confirm = screen.getByRole('button', { name: 'Choose the fielder' })
     expect(confirm).toBeDisabled()
   })
 
@@ -246,7 +248,7 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
     renderModal()
     fireEvent.click(screen.getByRole('button', { name: 'Caught' }))
     fireEvent.click(screen.getByText('Extra Fielder'))
-    const confirm = screen.getByRole('button', { name: 'Confirm Wicket' })
+    const confirm = screen.getByRole('button', { name: /^Out — / })
     expect(confirm).not.toBeDisabled()
   })
 
@@ -254,7 +256,7 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
     const { onConfirm } = renderModal()
     fireEvent.click(screen.getByRole('button', { name: 'Caught' }))
     fireEvent.click(screen.getByText('Extra Fielder'))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Wicket' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Out — / }))
     expect(onConfirm).toHaveBeenCalledWith({
       dismissalType: 'caught',
       dismissedPlayerId: 'mp1',
@@ -266,12 +268,28 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
     })
   })
 
+  it('the confirm button reads the dismissal back', () => {
+    renderModal()
+    fireEvent.click(screen.getByRole('button', { name: 'Caught' }))
+    fireEvent.click(screen.getByText('Extra Fielder'))
+    expect(screen.getByRole('button', { name: 'Out — c Extra Fielder b Bowler Adams' })).toBeEnabled()
+  })
+
+  it('run out reads back both fielders once the second is chosen', () => {
+    renderModal()
+    fireEvent.click(screen.getByRole('button', { name: 'Run Out' }))
+    fireEvent.click(screen.getByText('Extra Fielder'))
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    fireEvent.click(screen.getByText('Keeper Brown'))
+    expect(screen.getByRole('button', { name: 'Out — run out (Extra Fielder/Keeper Brown)' })).toBeEnabled()
+  })
+
   it('Stumped: pre-selects the keeper (fielderId set to keeper id)', () => {
     const { onConfirm } = renderModal()
     openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Stumped' }))
     // Keeper should be pre-selected: Confirm Wicket is enabled immediately
-    const confirm = screen.getByRole('button', { name: 'Confirm Wicket' })
+    const confirm = screen.getByRole('button', { name: /^Out — / })
     expect(confirm).not.toBeDisabled()
     // Confirming without selecting another fielder uses the keeper
     fireEvent.click(confirm)
@@ -295,7 +313,7 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     fireEvent.click(screen.getByRole('button', { name: 'Caught' }))
     // fielderId was cleared by Back — confirm should be disabled again
-    expect(screen.getByRole('button', { name: 'Confirm Wicket' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Choose the fielder' })).toBeDisabled()
   })
 })
 
@@ -316,7 +334,7 @@ describe('Substitute fielder mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Caught' }))
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.change(screen.getByPlaceholderText('Substitute fielder name'), { target: { value: 'John Sub' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Wicket' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Out — / }))
     expect(onConfirm).toHaveBeenCalledWith({
       dismissalType: 'caught',
       dismissedPlayerId: 'mp1',
@@ -333,7 +351,7 @@ describe('Substitute fielder mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Caught' }))
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.change(screen.getByPlaceholderText('Substitute fielder name'), { target: { value: '   ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Wicket' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Out — / }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ fielderSubstituteName: null }))
   })
 })
@@ -438,7 +456,7 @@ describe('wicket off a wide / no-ball, and runs completed on a run out', () => {
     const { onConfirm } = renderModal()
     pick('Wide')
     pick('Stumped')
-    pick('Confirm Wicket') // keeper pre-selected
+    fireEvent.click(screen.getByRole('button', { name: /^Out — / })) // keeper pre-selected
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
       dismissalType: 'stumped', fielderId: 'f1', ballFields: { runs_off_bat: 0, extras_type: 'wide', extras_runs: 1 },
     }))

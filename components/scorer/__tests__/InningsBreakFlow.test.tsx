@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import InningsBreakFlow from '../InningsBreakFlow'
 import type { InningsState, MatchPlayer } from '@/lib/cricket/types'
 import { dlsTarget } from '@/lib/cricket/dls'
+import { pickPlayer } from './pickPlayer'
 
 // InningsBreakFlow has no I/O of its own: ScorerShell's onStartInnings2 calls start_innings. The chase target
 // is set by the server when innings 1 closes (end_innings) and passed in as `target`.
@@ -68,13 +69,13 @@ async function pickOpenersAndBowler() {
   fireEvent.click(screen.getByText('Set Up Innings 2 →'))
   fireEvent.click(screen.getByText('Select Opening Batter 1…'))
   await waitFor(() => screen.getByText('Batter One'))
-  fireEvent.click(screen.getByText('Batter One'))
+  pickPlayer(screen.getByRole('dialog', { name: 'Select Next Batter' }), 'Batter One')
   fireEvent.click(screen.getByText('Select Opening Batter 2…'))
   await waitFor(() => screen.getByText('Batter Two'))
-  fireEvent.click(screen.getByText('Batter Two'))
+  pickPlayer(screen.getByRole('dialog', { name: 'Select Next Batter' }), 'Batter Two')
   fireEvent.click(screen.getByText('Select Opening Bowler…'))
   await waitFor(() => screen.getByText('Bowler One'))
-  fireEvent.click(screen.getByText('Bowler One'))
+  pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Bowler One')
 }
 
 // ── Target display ────────────────────────────────────────────────────────────

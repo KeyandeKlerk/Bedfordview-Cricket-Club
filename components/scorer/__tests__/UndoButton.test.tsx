@@ -99,3 +99,21 @@ describe('UndoButton compact', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo last ball' }))
   })
 })
+
+describe('UndoButton key (pad)', () => {
+  it('is a disabled key when there is no ball yet, so the pad keeps its shape', () => {
+    render(<UndoButton {...base} lastBall={null} variant="key" />)
+    expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeDisabled()
+  })
+
+  it('keeps the inline confirm: asks first, undoes only on Yes, undo', () => {
+    const onUndo = vi.fn()
+    render(<UndoButton {...base} onUndo={onUndo} lastBall={ball()} variant="key" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    expect(onUndo).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'Confirm undo' })).toHaveTextContent('Undo the 4?')
+    expect(screen.getByRole('button', { name: 'Keep' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, undo' }))
+    expect(onUndo).toHaveBeenCalledWith('b1')
+  })
+})

@@ -9,6 +9,13 @@ interface Props {
   onWicket: () => void
   onExtra: React.ComponentProps<typeof ExtrasRow>['onExtra']
   onOptions: () => void
+  onScorecard: () => void
+  /** Opens the ball picker to correct a recorded ball. */
+  onEditBall: () => void
+  /** No balls yet, or no write access. */
+  editDisabled?: boolean
+  /** The compact Undo control, top of the right column. */
+  undo?: React.ReactNode
   disabled: boolean
   wicketDisabled: boolean
   /** A pending choice (next batter / bowler / end innings): replaces the run grid and extras. */
@@ -27,23 +34,22 @@ const bottomBtn: React.CSSProperties = {
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, touchAction: 'manipulation',
 }
 
-export default function ScoringPad({ onRun, onWicket, onExtra, onOptions, disabled, wicketDisabled, prompt, wicketLabel = 'WICKET', saving, optionsDisabled = false }: Props) {
+export default function ScoringPad({ onRun, onWicket, onExtra, onOptions, onScorecard, onEditBall, editDisabled = false, undo, disabled, wicketDisabled, prompt, wicketLabel = 'WICKET', saving, optionsDisabled = false }: Props) {
   const [morePicker, setMorePicker] = useState(false)
-  const ballOff = disabled || !!prompt // no ball can be recorded while a choice is pending
   const cur = (off: boolean) => (off ? 'not-allowed' : 'pointer')
   return (
     <div className="scorer-pad" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflowY: prompt ? 'auto' : 'hidden' }}>
         {prompt ?? (
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', opacity: saving ? 0.3 : 1, pointerEvents: saving ? 'none' : 'auto' }}>
-            <ExtrasRow onExtra={onExtra} disabled={disabled} />
+            <ExtrasRow onExtra={onExtra} disabled={disabled} onMore={() => setMorePicker(true)} />
             <RunButtons
               onRun={onRun}
               disabled={disabled}
               fill
+              undo={undo}
               wicket={
-                <button onClick={onWicket} disabled={wicketDisabled} className="scorer-wicket-btn" style={{ marginBottom: 0, height: '100%' }}>
-                  <span style={{ fontSize: 22, fontWeight: 900 }}>W</span>
+                <button onClick={onWicket} disabled={wicketDisabled} className="scorer-wicket-btn" style={{ marginBottom: 0, height: '100%', width: '100%', minWidth: 0 }}>
                   {wicketLabel}
                 </button>
               }
@@ -51,11 +57,12 @@ export default function ScoringPad({ onRun, onWicket, onExtra, onOptions, disabl
           </div>
         )}
       </div>
-      <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, paddingTop: 8 }}>
-        <button disabled={ballOff} onClick={() => setMorePicker(true)} style={{ ...bottomBtn, opacity: ballOff ? 0.4 : 1, cursor: cur(ballOff) }}>5+</button>
+      <div role="group" aria-label="More" style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, paddingTop: 8 }}>
+        <button onClick={onScorecard} style={{ ...bottomBtn, cursor: 'pointer' }}>Scorecard</button>
+        <button disabled={editDisabled} onClick={onEditBall} style={{ ...bottomBtn, opacity: editDisabled ? 0.45 : 1, cursor: cur(editDisabled) }}>Edit ball</button>
         <button disabled={optionsDisabled} onClick={onOptions} style={{ ...bottomBtn, opacity: optionsDisabled ? 0.45 : 1, cursor: cur(optionsDisabled) }}>
           <span style={{ fontSize: 16, lineHeight: 1 }}>⚙</span>
-          Match options
+          <span style={{ whiteSpace: 'nowrap' }}>Match options</span>
         </button>
       </div>
       {morePicker && (

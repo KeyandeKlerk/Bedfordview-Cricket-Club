@@ -1,16 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RunButtons, { DEBOUNCE_MS } from '../RunButtons'
 
-describe('RunButtons debounce', () => {
+describe('RunButtons', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
-  it('accepts one tap per window and shows it: tapped button highlighted, others dimmed, then cleared', () => {
+  it('keys are labelled 0 Dot … 6 Six and keep the 400ms debounce', () => {
     const onRun = vi.fn()
     render(<RunButtons onRun={onRun} />)
-    const one = screen.getByRole('button', { name: '1' })
-    const four = screen.getByRole('button', { name: '4' })
+    for (const n of ['0 Dot', '1 Single', '2 Two', '3 Three', '4 Four', '6 Six']) expect(screen.getByRole('button', { name: n })).toBeTruthy()
+    const one = screen.getByRole('button', { name: '1 Single' })
+    const four = screen.getByRole('button', { name: '4 Four' })
 
     fireEvent.click(one)
     expect(onRun).toHaveBeenCalledTimes(1)
@@ -26,5 +27,17 @@ describe('RunButtons debounce', () => {
 
     fireEvent.click(four)
     expect(onRun).toHaveBeenLastCalledWith(4, true, false)
+    act(() => { vi.advanceTimersByTime(DEBOUNCE_MS) })
+    fireEvent.click(screen.getByRole('button', { name: '6 Six' }))
+    expect(onRun).toHaveBeenLastCalledWith(6, false, true)
+  })
+
+  it('undo and wicket fill the right column', () => {
+    render(<RunButtons onRun={vi.fn()} undo={<button>Undo</button>} wicket={<button>WICKET</button>} />)
+    const [top, bottom] = screen.getAllByRole('group')
+    expect(within(top).getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent))
+      .toEqual(['0 Dot', '1 Single', '2 Two', 'Undo'])
+    expect(within(bottom).getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent))
+      .toEqual(['3 Three', '4 Four', '6 Six', 'WICKET'])
   })
 })

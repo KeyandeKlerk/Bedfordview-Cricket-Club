@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { createMatch } from '../helpers/cricket'
 import { ANON_STATE } from '../helpers/personas'
-import { ball, openScorer, setUpTwoASide } from '../helpers/scorer-ui'
+import { ball, openScorer, setUpTwoASide, choosePlayer } from '../helpers/scorer-ui'
 
 /**
  * scorer_full_match: the scorer sets up a fresh 2-a-side, 1-over fixture (XIs, captain/keeper, toss, openers),
@@ -38,9 +38,9 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await expect(page.getByText('Target to win')).toBeVisible()
   await expect(page.locator('body')).toContainText('12')
   await page.getByRole('button', { name: 'Set Up Innings 2 →' }).click()
-  for (const [label, name] of [['Select Opening Batter 1…', 'Opp One'], ['Select Opening Batter 2…', 'Opp Two'], ['Select Opening Bowler…', 'Alex Adams']]) {
+  for (const [label, dialog, name] of [['Select Opening Batter 1…', 'Select Next Batter', 'Opp One'], ['Select Opening Batter 2…', 'Select Next Batter', 'Opp Two'], ['Select Opening Bowler…', 'Select Bowler', 'Alex Adams']]) {
     await page.getByRole('button', { name: label }).click()
-    await page.getByRole('button', { name: new RegExp(name) }).last().click()
+    await choosePlayer(page, dialog, name)
   }
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   const header = page.getByTestId('score-header')

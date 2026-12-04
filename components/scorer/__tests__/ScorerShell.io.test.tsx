@@ -12,6 +12,8 @@ import { DbError } from '@/lib/db/errors'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { FlushHooks } from '@/lib/offline/queue'
 import { club, cricket, fakeDb, queue, resetScorerMocks, scoring } from './scorerMocks'
+import { RUN_WORDS } from '../RunButtons'
+import { pickPlayer } from './pickPlayer'
 
 vi.mock('@/lib/db/scoring', async () => (await import('./scorerMocks')).scoring)
 vi.mock('@/lib/offline/queue', async () => (await import('./scorerMocks')).queue)
@@ -85,9 +87,9 @@ async function renderShell(balls: BallEvent[] = BALLS, match: typeof MATCH | (Om
   return result!
 }
 
-/** A run button ("1") in the run pad. */
+/** A run key ("1 Single") in the run pad. */
 function runButton(n: number) {
-  return screen.getAllByRole('button').find(b => b.textContent?.trim() === String(n))!
+  return screen.getByRole('button', { name: `${n} ${RUN_WORDS[n]}` })
 }
 
 beforeEach(() => {
@@ -484,7 +486,7 @@ describe('professional annotations', () => {
     onTestFinished(() => now.mockRestore())
     await renderShell(fiveBalls, PRO)
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
     fireEvent.click(screen.getByRole('button', { name: /^drive$/i }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /save annotation/i })) })
     expect(scoring.correctBall).toHaveBeenCalledTimes(1) // in flight, never resolves until we say so
@@ -493,13 +495,12 @@ describe('professional annotations', () => {
     const skip = screen.queryAllByRole('button', { name: /^skip$/i })[0]
     if (skip) await act(async () => { fireEvent.click(skip) })
     const picker = await screen.findByRole('dialog', { name: 'Select Bowler' })
-    await act(async () => {
-      fireEvent.click([...picker.querySelectorAll('button')].find(b => b.textContent?.includes('Opp 2'))!)
-    })
+    pickPlayer(picker, 'Opp 2') // outside act: the confirm reads the tapped row's state
+    await act(async () => {})
     expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
 
     // First ball of the next over: its annotation panel opens.
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
     expect(scoring.recordBall).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
 
@@ -516,7 +517,7 @@ describe('professional annotations', () => {
     const header = screen.getByTestId('score-header')
     expect(header).toHaveTextContent('0.3 ov')
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
     const recorded = await scoring.recordBall.mock.results[0].value as Record<string, unknown>
     expect(header).toHaveTextContent('1/0')
     expect(header).toHaveTextContent('0.4 ov')
@@ -777,10 +778,9 @@ describe('review fixes', () => {
         initialBalls={BALLS} allPlayers={PLAYERS} availablePlayers={[]} />)
     })
     fireEvent.click(screen.getByText('Set Up Innings 2 →'))
-    for (const [label, title, pick] of [['Select Opening Batter 1…', 'Select Next Batter', 0], ['Select Opening Batter 2…', 'Select Next Batter', 0], ['Select Opening Bowler…', 'Select Bowler', 0]] as const) {
+    for (const [label, title] of [['Select Opening Batter 1…', 'Select Next Batter'], ['Select Opening Batter 2…', 'Select Next Batter'], ['Select Opening Bowler…', 'Select Bowler']] as const) {
       fireEvent.click(screen.getByText(label))
-      const panel = screen.getByText(title).parentElement!
-      fireEvent.click(Array.from(panel.querySelectorAll('button')).filter(b => !b.disabled && b.textContent !== 'Cancel')[pick])
+      pickPlayer(screen.getByRole('dialog', { name: title }))
     }
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
     await act(async () => { fireEvent.click(runButton(1)) })
