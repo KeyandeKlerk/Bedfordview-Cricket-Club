@@ -22,7 +22,7 @@ export type BallPatch = Partial<Pick<BallRow,
   'pitch_length' | 'pitch_line' | 'shot_type' | 'bowling_type' | 'execution_quality' | 'decision_quality'>>
 
 /** One XI entry: club players by player_id, opposition by name. */
-export type XiEntry = { player_id?: string; name?: string; is_captain?: boolean; is_keeper?: boolean; batting_order?: number | null }
+export type XiEntry = { player_id?: string; name?: string; first_name?: string; last_name?: string; opposition_player_id?: string; is_captain?: boolean; is_keeper?: boolean; batting_order?: number | null }
 /** A side's XI: a bare array (= full side) or `{short_side, players}` (short_side allows fewer than xi_size, min 2). */
 export type XiInput = XiEntry[] | { short_side: boolean; players: XiEntry[] }
 
@@ -214,14 +214,20 @@ export type ScorerInnings = Pick<Tables['innings']['Row'],
   'total_overs_override' | 'opening_striker_id' | 'opening_non_striker_id' | 'opening_bowler_id'>
 /** A match_players row (real player_id, for amend_match_setup) with its public display name. */
 export type ScorerMatchPlayer = Pick<Tables['match_players']['Row'],
-  'id' | 'match_id' | 'side' | 'player_id' | 'display_name' | 'batting_order' | 'actual_batting_position' |
-  'is_captain' | 'is_keeper' | 'is_substitute'> & { name: string }
+  'id' | 'match_id' | 'side' | 'player_id' | 'opposition_player_id' | 'display_name' | 'batting_order' |
+  'actual_batting_position' | 'is_captain' | 'is_keeper' | 'is_substitute'> & {
+    name: string
+    /** The opposition list entry's names (staff read), so an amend re-sends them exactly. */
+    opposition_first_name?: string | null
+    opposition_last_name?: string | null
+  }
 
 const SCORER_INNINGS_COLUMNS =
   'id, match_id, innings_number, batting_side, status, target, bonus_runs, is_dls, total_overs_override, ' +
   'opening_striker_id, opening_non_striker_id, opening_bowler_id'
 const SCORER_PLAYER_COLUMNS =
-  'id, match_id, side, player_id, display_name, batting_order, actual_batting_position, is_captain, is_keeper, is_substitute'
+  'id, match_id, side, player_id, opposition_player_id, display_name, batting_order, actual_batting_position, ' +
+  'is_captain, is_keeper, is_substitute, opposition_players(first_name, last_name)'
 
 /** Scorer/staff read of one match's innings and XIs (names follow the public junior display rule). */
 export async function getScoringSetup(db: Db, matchId: string): Promise<{ innings: ScorerInnings[]; players: ScorerMatchPlayer[] }> {
@@ -231,8 +237,11 @@ export async function getScoringSetup(db: Db, matchId: string): Promise<{ inning
     db.from('public_match_players').select('id, display_name').eq('match_id', matchId).range(0, 99),
   ])
   const nameById = new Map((unwrap(names) as { id: string | null; display_name: string | null }[]).map((n) => [n.id, n.display_name]))
-  const players = (unwrap(mp) as unknown as Omit<ScorerMatchPlayer, 'name'>[]).map((p) => ({
+  type Row = Omit<ScorerMatchPlayer, 'name' | 'opposition_first_name' | 'opposition_last_name'>
+    & { opposition_players: { first_name: string; last_name: string } | null }
+  const players = (unwrap(mp) as unknown as Row[]).map(({ opposition_players: entry, ...p }) => ({
     ...p, name: nameById.get(p.id) ?? p.display_name ?? 'Player',
+    opposition_first_name: entry?.first_name ?? null, opposition_last_name: entry?.last_name ?? null,
   }))
   return { innings: unwrap(inn) as unknown as ScorerInnings[], players }
 }

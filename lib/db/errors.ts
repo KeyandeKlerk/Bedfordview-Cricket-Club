@@ -3,7 +3,7 @@ export const DB_ERROR_CODES = [
   'NOT_FOUND', 'INVALID_INPUT', 'LAST_ADMIN', 'INVALID_TRANSITION', 'DEADLINE_PASSED',
   'NOT_LOCK_HOLDER', 'LOCK_HELD', 'SEQUENCE_CONFLICT', 'INNINGS_NOT_IN_PROGRESS',
   'INVALID_BALL', 'MATCH_STARTED', 'MATCH_COMPLETED', 'MEMBERSHIP_REQUIRED', 'CLAIM_EXISTS',
-  'IN_USE', 'UNKNOWN',
+  'IN_USE', 'DUPLICATE_NAME', 'UNKNOWN',
 ] as const
 
 export type DbErrorCode = (typeof DB_ERROR_CODES)[number]
@@ -32,6 +32,7 @@ const MESSAGES: Record<DbErrorCode, string> = {
   MEMBERSHIP_REQUIRED: 'An active club membership is required.',
   CLAIM_EXISTS: 'This player profile has already been claimed.',
   IN_USE: "This item is still in use and can't be removed.",
+  DUPLICATE_NAME: 'There is already a player with that name on this list.',
   UNKNOWN: 'Something went wrong. Please try again.',
 }
 

@@ -1,14 +1,29 @@
 'use client'
-import { useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { MatchPlayer } from '@/lib/cricket/types'
+import type { OppositionPlayerOption } from '@/lib/db/cricket'
+
+/** A player already in this side's draft XI (re-entering setup). */
+export type OppositionPick = { opposition_player_id: string | null; firstName: string; lastName: string }
+/** A typed row; `id` keeps a saved player's list entry (re-entering after the match started) until the names change. */
+type NewRow = { first: string; last: string; id?: string | null }
+
+/** 'Mary Ann Smith' → first 'Mary Ann', surname 'Smith' (a saved row only has the full name). */
+export function splitName(full: string): { firstName: string; lastName: string } {
+  const parts = full.trim().split(/\s+/)
+  const lastName = parts.pop() ?? ''
+  return { firstName: parts.join(' '), lastName }
+}
 
 interface Props {
   matchId: string
   oppSide: 'home' | 'away'
   /** Players per side (matches.xi_size); the server requires exactly this many. */
   xiSize?: number
-  /** Current names (batting order) when re-entering setup. */
-  initialNames?: string[]
+  /** The opponent's player list from earlier matches (empty the first time we play them). */
+  list: OppositionPlayerOption[]
+  /** Current XI (batting order) when re-entering setup. */
+  initialPicks?: OppositionPick[]
   /** Setup is client-side: the XI is sent with the toss by start_match (or amend_match_setup) at the end. */
   /** shortSide: the side plays with fewer than xi_size (start_match {short_side: true}). */
   onComplete: (drafts: MatchPlayer[], shortSide: boolean) => void
@@ -16,32 +31,73 @@ interface Props {
   initialShortSide?: boolean
 }
 
-export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames, initialShortSide = false, onComplete }: Props) {
-  const [names, setNames] = useState<string[]>(() =>
-    initialNames?.length ? initialNames : Array.from({ length: xiSize }, () => ''))
-  const [error, setError]   = useState<string | null>(null)
+const SEARCH_FROM = 15
+const key = (first: string, last: string) => `${first.trim().toLowerCase()}|${last.trim().toLowerCase()}`
+const blank = (): NewRow => ({ first: '', last: '' })
+
+export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initialPicks, initialShortSide = false, onComplete }: Props) {
+  const listIds = useMemo(() => new Set(list.map(p => p.id)), [list])
+  const [picked, setPicked] = useState<string[]>(() =>
+    (initialPicks ?? []).flatMap(p => (p.opposition_player_id && listIds.has(p.opposition_player_id) ? [p.opposition_player_id] : [])))
+  const [rows, setRows] = useState<NewRow[]>(() => {
+    // A pick whose entry is not on this device's list is kept as typed names (the server matches it by name).
+    const typed = (initialPicks ?? []).filter(p => !p.opposition_player_id || !listIds.has(p.opposition_player_id))
+      .map(p => ({ first: p.firstName, last: p.lastName, id: p.opposition_player_id }))
+    if (typed.length) return typed
+    if (initialPicks?.length) return list.length ? [blank()] : []
+    return list.length ? [blank()] : Array.from({ length: xiSize }, blank)
+  })
+  const [search, setSearch] = useState('')
+  const [error, setError] = useState<string | null>(null)
   const [shortSide, setShortSide] = useState(initialShortSide)
 
-  const filled = names.filter(n => n.trim())
+  // The XI: ticked players in tick order, then typed players (first name and surname both needed). A typed player on
+  // the list counts as that player; someone already in the XI is not counted twice (the server would refuse it).
+  const xi = useMemo(() => {
+    const asPick = (p: OppositionPlayerOption): OppositionPick => ({ opposition_player_id: p.id, firstName: p.firstName, lastName: p.lastName })
+    const byKey = new Map(list.map(p => [key(p.firstName, p.lastName), p]))
+    const byId = new Map(list.map(p => [p.id, p]))
+    const out: OppositionPick[] = picked.flatMap(id => (byId.has(id) ? [asPick(byId.get(id)!)] : []))
+    const seen = new Set(out.map(p => key(p.firstName, p.lastName)))
+    const dupes = new Set<number>()
+    rows.forEach((r, i) => {
+      if (!r.first.trim() || !r.last.trim()) return
+      const k = key(r.first, r.last)
+      if (seen.has(k)) { dupes.add(i); return }
+      seen.add(k)
+      const hit = byKey.get(k)
+      out.push(hit ? asPick(hit) : { opposition_player_id: r.id ?? null, firstName: r.first.trim(), lastName: r.last.trim() })
+    })
+    return { picks: out, dupes }
+  }, [list, picked, rows])
+
+  const count = xi.picks.length
   // A full side is exactly xi_size; a short side 2 to xi_size (never more).
-  const countOk = shortSide ? filled.length >= 2 && filled.length <= xiSize : filled.length === xiSize
+  const countOk = shortSide ? count >= 2 && count <= xiSize : count === xiSize
+  const q = search.trim().toLowerCase()
+  const shown = q ? list.filter(p => p.name.toLowerCase().includes(q)) : list
 
-  function updateName(i: number, val: string) {
-    setNames(prev => prev.map((n, idx) => idx === i ? val : n))
+  function toggle(id: string) {
+    setPicked(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
+    setError(null)
   }
-
-  function addRow() { setNames(prev => [...prev, '']) }
-  function removeRow(i: number) { setNames(prev => prev.filter((_, idx) => idx !== i)) }
+  // Changing a saved player's names makes them a typed player again (matched by name on the server).
+  function updateRow(i: number, patch: Partial<NewRow>) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, ...patch, id: null } : r)) }
+  function addRow() { setRows(prev => [...prev, blank()]) }
+  function removeRow(i: number) { setRows(prev => prev.filter((_, idx) => idx !== i)) }
 
   function handleConfirm() {
-    if (!countOk) { setError(shortSide ? `Enter 2 to ${xiSize} player names (${filled.length} entered).` : `Enter exactly ${xiSize} player names (${filled.length} entered).`); return }
-    if (filled.some(n => n.trim().length > 100)) { setError('Names can be at most 100 characters.'); return }
+    if (!countOk) { setError(shortSide ? `Pick 2 to ${xiSize} players (${count} so far).` : `Pick exactly ${xiSize} players (${count} so far).`); return }
+    if (xi.picks.some(p => p.firstName.length > 50 || p.lastName.length > 50)) { setError('First names and surnames can be at most 50 characters.'); return }
     setError(null)
-    onComplete(filled.map((name, i) => ({
+    onComplete(xi.picks.map((p, i) => ({
       id: `draft-${oppSide}-${i + 1}`,
       match_id: matchId,
       player_id: null,
-      opposition_name: name.trim(),
+      opposition_name: `${p.firstName} ${p.lastName}`,
+      opposition_first_name: p.firstName,
+      opposition_last_name: p.lastName,
+      opposition_player_id: p.opposition_player_id,
       side: oppSide,
       batting_position: i + 1,
       actual_batting_position: null,
@@ -50,29 +106,62 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames
     })), shortSide)
   }
 
+  const sectionLabel = { fontSize: 12, color: 'var(--muted)', textTransform: 'uppercase' as const, letterSpacing: '0.06em', margin: '4px 0 8px' }
+
   return (
     <div style={{ paddingTop: 'var(--nav-h)', maxWidth: 480, margin: '0 auto', padding: '60px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginBottom: 20 }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(22px, 7.5vw, 28px)', fontWeight: 900, textTransform: 'uppercase', margin: 0, overflowWrap: 'anywhere' }}>
           Opposition XI
         </h2>
-        {filled.length > 0 && (
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--lime)' }}>{filled.length}/{xiSize}</span>
+        {count > 0 && (
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--lime)' }}>{count}/{xiSize}</span>
         )}
       </div>
 
+      {list.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <p style={sectionLabel}>From previous matches</p>
+          {list.length > SEARCH_FROM && (
+            <input className="input" style={{ width: '100%', padding: '10px 12px', marginBottom: 8 }}
+              placeholder="Search opposition..." aria-label="Search opposition players"
+              value={search} onChange={e => setSearch(e.target.value)} />
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {shown.map(p => (
+              <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', fontSize: 15 }}>
+                <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)}
+                  style={{ accentColor: 'var(--lime)', width: 18, height: 18, flexShrink: 0 }} />
+                <span style={{ overflowWrap: 'anywhere' }}>{p.name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {list.length > 0 && <p style={sectionLabel}>New players</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-        {names.map((name, i) => (
-          <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        {rows.map((r, i) => (
+          <Fragment key={i}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <span style={{ color: 'var(--dim)', fontSize: 13, width: 22, textAlign: 'right', flexShrink: 0 }}>{i + 1}.</span>
             <input
               className="input"
-              style={{ flex: 1, padding: '11px 12px' }}
-              aria-label={`Opponent player ${i + 1}`} placeholder={`Player ${i + 1}`}
-              value={name}
-              onChange={e => updateName(i, e.target.value)}
+              style={{ flex: 1, minWidth: 0, padding: '11px 10px' }}
+              aria-label={`First name of new player ${i + 1}`} placeholder="First name"
+              autoCapitalize="words" autoComplete="off"
+              value={r.first}
+              onChange={e => updateRow(i, { first: e.target.value })}
             />
-            {names.length > 1 && (
+            <input
+              className="input"
+              style={{ flex: 1, minWidth: 0, padding: '11px 10px' }}
+              aria-label={`Surname of new player ${i + 1}`} placeholder="Surname"
+              autoCapitalize="words" autoComplete="off"
+              value={r.last}
+              onChange={e => updateRow(i, { last: e.target.value })}
+            />
+            {rows.length > 1 && (
               <button
                 onClick={() => removeRow(i)}
                 style={{ background: 'none', border: 'none', color: 'var(--dim)', cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: '0', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: 8 }}
@@ -82,6 +171,10 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames
               </button>
             )}
           </div>
+          {xi.dupes.has(i) && (
+            <p style={{ color: 'var(--muted)', fontSize: 12, margin: '0 0 0 28px' }}>{r.first.trim()} {r.last.trim()} is already in the XI.</p>
+          )}
+          </Fragment>
         ))}
       </div>
 
@@ -97,7 +190,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, initialNames
       <button className="btn btn-primary" disabled={!countOk}
         style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16 }}
         onClick={handleConfirm}>
-        {`Confirm (${filled.length}/${xiSize}) →`}
+        {`Confirm (${count}/${xiSize}) →`}
       </button>
     </div>
   )

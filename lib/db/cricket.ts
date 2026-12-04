@@ -248,3 +248,63 @@ export function subscribeMatch(
     .subscribe(onStatus ? (status) => onStatus(status) : undefined)
   return () => { void db.removeChannel(channel) }
 }
+
+// ── Opposition player lists (staff only: scorer, coach, admin) ──────────────────────────────────────
+
+/** One entry of an opponent's player list ('First Surname' in `name`), with when they last played and how often. */
+export type OppositionPlayerOption = {
+  id: string; firstName: string; lastName: string; name: string; lastPlayed: string | null; matches: number
+}
+
+const OPPOSITION_LIST_MAX = 500
+
+/**
+ * An opponent's player list (removed entries only with `includeArchived`), most recently played first, then
+ * never-played entries by name. Members and visitors get an empty list (RLS).
+ */
+export async function listOppositionPlayers(
+  db: Db, opponentId: string, opts?: { includeArchived?: boolean },
+): Promise<(OppositionPlayerOption & { archived: boolean })[]> {
+  let q = db.from('opposition_players').select('id, first_name, last_name, name, archived_at').eq('opponent_id', opponentId)
+  if (!opts?.includeArchived) q = q.is('archived_at', null)
+  const entries = unwrap(await q.order('last_name').order('first_name').range(0, OPPOSITION_LIST_MAX - 1))
+  if (!entries.length) return []
+  const played = unwrap(await db.from('match_players')
+    .select('opposition_player_id, matches!inner(match_date)')
+    .in('opposition_player_id', entries.map((e) => e.id))
+    .range(0, OPPOSITION_LIST_MAX * 20 - 1)) as unknown as { opposition_player_id: string; matches: { match_date: string } }[]
+  const stats = new Map<string, { last: string; n: number }>()
+  for (const r of played) {
+    const s = stats.get(r.opposition_player_id)
+    const d = r.matches.match_date
+    stats.set(r.opposition_player_id, { last: !s || d > s.last ? d : s.last, n: (s?.n ?? 0) + 1 })
+  }
+  return entries
+    .map((e) => ({
+      id: e.id, firstName: e.first_name, lastName: e.last_name, name: e.name ?? `${e.first_name} ${e.last_name}`,
+      archived: e.archived_at !== null,
+      lastPlayed: stats.get(e.id)?.last ?? null, matches: stats.get(e.id)?.n ?? 0,
+    }))
+    .sort((a, b) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '')
+      || a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
+}
+
+/** Active list entries per opponent id (opponents with none are absent). */
+export async function countOppositionPlayers(db: Db): Promise<Record<string, number>> {
+  const rows = await allPages(async (page) => unwrap(await db.from('opposition_players').select('opponent_id')
+    .is('archived_at', null).order('id').range(...pageRange({ page }))))
+  const out: Record<string, number> = {}
+  for (const r of rows) out[r.opponent_id] = (out[r.opponent_id] ?? 0) + 1
+  return out
+}
+
+/** Admin: rename a list entry (past scorecards keep their per-match name). DUPLICATE_NAME on a clash. */
+export async function renameOppositionPlayer(db: Db, id: string, firstName: string, lastName: string): Promise<void> {
+  unwrap(await db.rpc('rename_opposition_player', { opposition_player_id: id, first_name: firstName, last_name: lastName }))
+}
+
+/** Admin: remove (archive) or restore a list entry. */
+export async function setOppositionPlayerArchived(db: Db, id: string, archived: boolean): Promise<void> {
+  firstRow(unwrap(await db.from('opposition_players')
+    .update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id')))
+}

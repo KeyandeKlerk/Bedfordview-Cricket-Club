@@ -5,6 +5,7 @@ import { listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib
 import {
   listFixtures, listResults, getMatch, getScorecard, getMatchBalls, listLiveMatches,
   createFixture, updateFixture, deleteFixture, countWins, subscribeMatch,
+  listOppositionPlayers, renameOppositionPlayer, setOppositionPlayerArchived, countOppositionPlayers,
 } from '@/lib/db/cricket'
 
 async function fixtureInput() {
@@ -146,5 +147,69 @@ describe('cricket', () => {
     expect(db.removeChannel).not.toHaveBeenCalledWith(channels[1])
     off2()
     expect(db.removeChannel).toHaveBeenCalledWith(channels[1])
+  })
+})
+
+describe('opposition player lists', () => {
+  /** A fresh opponent with two entries (service role), so the seeded list is never touched. */
+  async function freshList() {
+    const svc = serviceDb()
+    const tag = Math.random().toString(36).slice(2, 8)
+    const { data: opp } = await svc.from('opponents').insert({ canonical_name: `Opp ${tag}` }).select('id').single()
+    const { data: rows } = await svc.from('opposition_players')
+      .insert([{ opponent_id: opp!.id, first_name: 'Ann', last_name: 'Lee' }, { opponent_id: opp!.id, first_name: 'Bob', last_name: 'Ray' }]).select('id, name')
+    return { opponentId: opp!.id as string, ann: rows!.find((r) => r.name === 'Ann Lee')!.id as string, bob: rows!.find((r) => r.name === 'Bob Ray')!.id as string }
+  }
+
+  it('lists the seeded opponent players for a scorer, newest first', async () => {
+    const scorer = await signInAs('scorer')
+    const riverside = (await listOpponents(anonDb())).find((o) => o.canonical_name === 'Riverside CC')!
+    const list = await listOppositionPlayers(scorer, riverside.id)
+    expect(list.length).toBe(11)
+    expect(list[0].matches).toBe(1)
+    expect(list[0].lastPlayed).toBeTruthy()
+    expect(list.every((p) => !p.archived)).toBe(true)
+  })
+
+  it('gives a player persona an empty list', async () => {
+    const riverside = (await listOpponents(anonDb())).find((o) => o.canonical_name === 'Riverside CC')!
+    expect(await listOppositionPlayers(await signInAs('player'), riverside.id)).toEqual([])
+  })
+
+  it('sorts never-played entries by name', async () => {
+    const { opponentId } = await freshList()
+    const list = await listOppositionPlayers(await signInAs('coach'), opponentId)
+    expect(list.map((p) => p.name)).toEqual(['Ann Lee', 'Bob Ray'])
+    expect(list[0]).toMatchObject({ firstName: 'Ann', lastName: 'Lee', lastPlayed: null, matches: 0 })
+  })
+
+  it('admin renames; a duplicate rename is DUPLICATE_NAME', async () => {
+    const { opponentId, ann } = await freshList()
+    const admin = await signInAs('admin')
+    await renameOppositionPlayer(admin, ann, 'Anne', 'Lee')
+    expect((await listOppositionPlayers(admin, opponentId)).map((p) => p.name)).toContain('Anne Lee')
+    const err = await renameOppositionPlayer(admin, ann, 'bob', 'RAY').catch((e) => e)
+    expect(isDbError(err, 'DUPLICATE_NAME')).toBe(true)
+  })
+
+  it('counts active list entries per opponent', async () => {
+    const { opponentId, bob } = await freshList()
+    const admin = await signInAs('admin')
+    expect((await countOppositionPlayers(admin))[opponentId]).toBe(2)
+    await setOppositionPlayerArchived(admin, bob, true)
+    expect((await countOppositionPlayers(admin))[opponentId]).toBe(1)
+  })
+
+  it('admin archives then the list omits it; includeArchived shows it; coach cannot archive', async () => {
+    const { opponentId, bob } = await freshList()
+    const admin = await signInAs('admin')
+    await setOppositionPlayerArchived(admin, bob, true)
+    expect((await listOppositionPlayers(admin, opponentId)).map((p) => p.name)).toEqual(['Ann Lee'])
+    const all = await listOppositionPlayers(admin, opponentId, { includeArchived: true })
+    expect(all.find((p) => p.id === bob)?.archived).toBe(true)
+    await setOppositionPlayerArchived(admin, bob, false)
+    expect((await listOppositionPlayers(admin, opponentId)).length).toBe(2)
+    const err = await setOppositionPlayerArchived(await signInAs('coach'), bob, true).catch((e) => e)
+    expect(isDbError(err)).toBe(true)
   })
 })
