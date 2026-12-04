@@ -143,7 +143,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
                   {p.first_name} {p.last_name}
                 </span>
                 {isSelected && marks[p.id] && <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{marks[p.id]}</span>}
-                {isSelected && <span style={{ marginLeft: 'auto', color: 'var(--lime)', fontSize: 16, flexShrink: 0 }}>✓</span>}
+                {isSelected && <span aria-hidden style={{ marginLeft: 'auto', color: 'var(--lime)', fontSize: 16, flexShrink: 0 }}>✓</span>}
               </label>
             )
           })
