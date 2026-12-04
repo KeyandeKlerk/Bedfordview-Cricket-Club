@@ -146,7 +146,7 @@ function withSnapshot(props: Props, snap: ScorerSnapshot<ShellState> | null): Pr
   }
 }
 
-const SETUP_PHASES: Phase[] = ['setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
+const SETUP_PHASES: Phase[] = ['setup_teams', 'setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
 const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
 const SUPERSEDED_HINT =
   'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
@@ -181,7 +181,7 @@ function detectPhase(
     }
     return balls.length > 0 ? 'scoring' : 'select_openers'
   }
-  return phase
+  return phase === 'setup_teams' ? 'setup_bcc_xi' : phase // until the team setup screen replaces the three steps
 }
 
 function toInningsData(i: ScorerInnings): InningsData {
