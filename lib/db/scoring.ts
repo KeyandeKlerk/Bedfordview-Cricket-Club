@@ -214,14 +214,15 @@ export type ScorerInnings = Pick<Tables['innings']['Row'],
   'total_overs_override' | 'opening_striker_id' | 'opening_non_striker_id' | 'opening_bowler_id'>
 /** A match_players row (real player_id, for amend_match_setup) with its public display name. */
 export type ScorerMatchPlayer = Pick<Tables['match_players']['Row'],
-  'id' | 'match_id' | 'side' | 'player_id' | 'display_name' | 'batting_order' | 'actual_batting_position' |
-  'is_captain' | 'is_keeper' | 'is_substitute'> & { name: string }
+  'id' | 'match_id' | 'side' | 'player_id' | 'opposition_player_id' | 'display_name' | 'batting_order' |
+  'actual_batting_position' | 'is_captain' | 'is_keeper' | 'is_substitute'> & { name: string }
 
 const SCORER_INNINGS_COLUMNS =
   'id, match_id, innings_number, batting_side, status, target, bonus_runs, is_dls, total_overs_override, ' +
   'opening_striker_id, opening_non_striker_id, opening_bowler_id'
 const SCORER_PLAYER_COLUMNS =
-  'id, match_id, side, player_id, display_name, batting_order, actual_batting_position, is_captain, is_keeper, is_substitute'
+  'id, match_id, side, player_id, opposition_player_id, display_name, batting_order, actual_batting_position, ' +
+  'is_captain, is_keeper, is_substitute'
 
 /** Scorer/staff read of one match's innings and XIs (names follow the public junior display rule). */
 export async function getScoringSetup(db: Db, matchId: string): Promise<{ innings: ScorerInnings[]; players: ScorerMatchPlayer[] }> {
