@@ -50,3 +50,26 @@ describe('mfa re-enrolment', () => {
     expect(enrolFriendlyName(now)).not.toBe('')
   })
 })
+
+import { mfaPathAfterLogin, needsMfaAfterLogin } from '../mfa'
+
+describe('needsMfaAfterLogin', () => {
+  const pending = { currentLevel: 'aal1', nextLevel: 'aal2' }
+  it('admin_or_shop_with_unused_verified_factor_goes_to_code_screen', () => {
+    expect(needsMfaAfterLogin(pending, ['admin'])).toBe(true)
+    expect(needsMfaAfterLogin(pending, ['shop', 'coach'])).toBe(true)
+  })
+  it('no_factor_or_already_aal2_goes_straight_on', () => {
+    expect(needsMfaAfterLogin({ currentLevel: 'aal1', nextLevel: 'aal1' }, ['admin'])).toBe(false)
+    expect(needsMfaAfterLogin({ currentLevel: 'aal2', nextLevel: 'aal2' }, ['admin'])).toBe(false)
+  })
+  it('a_factor_left_on_a_user_without_admin_or_shop_never_blocks_login', () => {
+    // /admin/mfa 404s for them, so login must not send them there.
+    expect(needsMfaAfterLogin(pending, [])).toBe(false)
+    expect(needsMfaAfterLogin(pending, ['coach', 'scorer'])).toBe(false)
+  })
+  it('carries_only_an_explicit_next', () => {
+    expect(mfaPathAfterLogin(null)).toBe('/admin/mfa')
+    expect(mfaPathAfterLogin('/admin/orders?x=1')).toBe('/admin/mfa?next=%2Fadmin%2Forders%3Fx%3D1')
+  })
+})

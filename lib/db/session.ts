@@ -5,11 +5,13 @@ export type Session = {
   userId: string | null
   email: string | null
   capabilities: Capability[]
+  /** Raw user_roles rows: unlike capabilities, still lists admin/shop before the MFA code (for the Admin link). */
+  roles: Capability[]
   playerId: string | null
   dependantIds: string[]
 }
 
-const EMPTY: Session = { userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] }
+const EMPTY: Session = { userId: null, email: null, capabilities: [], roles: [], playerId: null, dependantIds: [] }
 
 export async function getSession(db: Db): Promise<Session> {
   // One auth call: getUser() verifies the token with the auth server (never trust the cookie) and, with no
@@ -18,12 +20,14 @@ export async function getSession(db: Db): Promise<Session> {
   const user = userData?.user
   if (userError || !user) return { ...EMPTY }
 
-  const [caps, player, deps] = await Promise.all([
+  const [caps, roles, player, deps] = await Promise.all([
     db.rpc('my_capabilities'),
+    db.from('user_roles').select('role').eq('user_id', user.id),
     db.from('players').select('id').eq('user_id', user.id).maybeSingle(),
     db.from('player_guardians').select('player_id').eq('guardian_user_id', user.id),
   ])
   if (caps.error) throw toDbError(caps.error)
+  if (roles.error) throw toDbError(roles.error)
   if (player.error) throw toDbError(player.error)
   if (deps.error) throw toDbError(deps.error)
 
@@ -31,6 +35,7 @@ export async function getSession(db: Db): Promise<Session> {
     userId: user.id,
     email: user.email ?? null,
     capabilities: caps.data ?? [],
+    roles: (roles.data ?? []).map((r) => r.role),
     playerId: player.data?.id ?? null,
     dependantIds: (deps.data ?? []).map((r) => r.player_id),
   }
