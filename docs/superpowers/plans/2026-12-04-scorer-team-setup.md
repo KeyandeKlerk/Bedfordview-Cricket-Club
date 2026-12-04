@@ -8,13 +8,14 @@
 
 **Tech Stack:** Next.js 16 / React 19 client components, vitest + Testing Library (dom project), Playwright e2e.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-scorer-team-setup-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-04-scorer-team-setup-design.md`, superseded where they differ by `docs/superpowers/specs/2026-12-04-scoring-flow-redesign-design.md` (pick lists alphabetical by first name)
 
 ## Global Constraints
 
 - Methodology: ease of use and clarity while keeping full functionality: nothing setup does today is dropped.
 - Server payloads unchanged: `start_match` / `amend_match_setup` receive the same XIs, flags, short sides and toss.
 - Captain and keeper required for both sides (as today).
+- Every name list on the screen (our list, the opposition list, captain/keeper options) is alphabetical by first name, then surname (case-insensitive, `localeCompare`). Batting order is still tick order (coach's order first) — display order never changes it.
 - Fits 320 px wide: no sideways scroll, every button ≥ 44×44 (`scorer-screens-fit.spec.ts`).
 - Read-only (lock elsewhere / suspended) shows the existing read-only setup notice.
 - Copy: tab = `<side name> <n>/<xi>` (+ ` ✓` when complete); button `Continue to toss →`; missing line per side `<side name>: <parts joined by ", ">`, parts `N more player(s)` / `pick a captain` / `pick a keeper`, sides joined by ` · `.
@@ -54,9 +55,10 @@
 **Interfaces:**
 - Produces, both components: prop `onChange: (state: { drafts: MatchPlayer[]; shortSide: boolean }) => void` called after every change and once on mount (from a `useEffect` on the computed drafts). `onComplete` and the Confirm button are removed; heading, page padding and wrapper width are removed (the parent lays out). The count, short-side toggle, search, list, typed rows and duplicate note stay. Drafts are built exactly as `handleConfirm` builds them today (batting order rules unchanged; `SetupBccXi` keeps "current XI / coach's order first, then added in pick order").
 - Both components take `marks?: Record<string, string>` keyed by `pickKey` (Task 3; define `pickKey` in `components/scorer/pickKey.ts` here so both tasks share it) and render the mark after a ticked player's name (`(C)`, `(†)` or `(C) (†)`).
+- Both lists render alphabetically by first name, then surname (`SetupOppXi` no longer relies on the list's last-played order).
 - `SetupOppXi` length > 50 check moves to the parent's validity: export `oppDraftsValid(drafts: MatchPlayer[]): boolean` (each first/last ≤ 50).
 
-- [ ] **Step 1:** Rewrite SetupOppXi tests to read `const last = (fn) => fn.mock.calls.at(-1)[0]` instead of clicking Confirm; every existing case keeps its assertion on the drafts. New SetupBccXi tests: `'reports the coach's selection on mount in the coach's order'`, `'a player ticked later bats after the coach's picks'`, `'short side is reported'`, and in both files `'a ticked player shows their mark'` (marks `{ [key]: '(C)' }` → text `Pat Player (C)` / `Ann Lee (C)`).
+- [ ] **Step 1:** Rewrite SetupOppXi tests to read `const last = (fn) => fn.mock.calls.at(-1)[0]` instead of clicking Confirm; every existing case keeps its assertion on the drafts. New SetupBccXi tests: `'reports the coach's selection on mount in the coach's order'`, `'a player ticked later bats after the coach's picks'`, `'short side is reported'`, `'the list is alphabetical by first name but batting order is tick order'` (both files: rows render `Ann…, Bob…, Cal…` for an unsorted input; ticking Cal then Ann gives drafts Cal 1, Ann 2), and in both files `'a ticked player shows their mark'` (marks `{ [key]: '(C)' }` → text `Pat Player (C)` / `Ann Lee (C)`).
 - [ ] **Step 2:** Run both files → FAIL (no `onChange`).
 - [ ] **Step 3:** Implement. Use `useEffect(() => onChange({ drafts, shortSide }), [drafts, shortSide])` with `drafts` memoised (callback held in a ref so a new parent function does not loop).
 - [ ] **Step 4:** Both files pass.
@@ -90,7 +92,7 @@ interface TeamSetupProps {
   - `'a tab per side with counts, ours first'` — tabs `/^LDCC 0\/2/`, `/^Reiger Park 0\/2/`; first `aria-selected="true"`.
   - `'opens on the opposition tab when our XI is already full'` — `initialOurIds` of 2 with xiSize 2 → Reiger Park tab selected.
   - `'switching tabs keeps ticks, typed names and short side'` — tick two on ours, switch, type a name, switch back: both still checked; switch again: typed value present.
-  - `'captain and keeper list only that side's ticked players'` — options of `LDCC captain` = `['Select…', 'Pat Player', 'Alex Adams']`.
+  - `'captain and keeper list only that side's ticked players, alphabetically'` — ticking Pat Player then Alex Adams gives options of `LDCC captain` = `['Select…', 'Alex Adams', 'Pat Player']`.
   - `'unticking the captain clears the captain'` and `'editing a typed captain's name clears the captain'`.
   - `'Continue is disabled and says what is missing per side'` — text `LDCC: pick a captain, pick a keeper · Reiger Park: 2 more players, pick a captain, pick a keeper`.
   - `'Continue sends both XIs with flags and short sides'` — `onComplete` players: ours with exactly one `is_captain` / `is_keeper` on the chosen ids, theirs likewise; `shortSides` as toggled.
