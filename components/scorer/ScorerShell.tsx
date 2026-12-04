@@ -1218,6 +1218,25 @@ function ScorerShellInner({
     } catch { /* target falls back to runs + 1 */ }
   }
 
+  const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
+  // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
+  const openScorecard = () => {
+    if (typeof window !== 'undefined' && window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches) setLeftTab('scorecard')
+    else setShowScorecard(true)
+  }
+  const scorecardPanel = (variant: 'dialog' | 'tab') => innings && (
+    <ScorecardPanel
+      matchId={match.id}
+      currentInningsId={innings.id}
+      current={localScorecard(state, playerName, b => dismissalShortText(b, playerName), balls)}
+      currentLabel={`Innings ${innings.innings_number} · ${sideName(innings.batting_side)}`}
+      online={online}
+      variant={variant}
+      onClose={variant === 'dialog' ? () => setShowScorecard(false) : undefined}
+      sideName={sideName}
+    />
+  )
+
   // ── PHASE: innings_break ──────────────────────────────────────
   if (phase === 'innings_break' && innings) {
     const bowlingSide = innings.batting_side === 'home' ? 'away' : 'home'
@@ -1232,6 +1251,9 @@ function ScorerShellInner({
         battingPlayers={matchPlayers.filter(p => p.side === bowlingSide && !p.is_substitute)}
         bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
         playerName={playerName}
+        battingName={sideName(innings.batting_side)}
+        chasingName={sideName(bowlingSide)}
+        onScorecard={() => setShowScorecard(true)}
         disabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}
         onStartInnings2={async (op1, op2, bowler, dls) => {
           const inningsNo = innings.innings_number + 1
@@ -1273,6 +1295,7 @@ function ScorerShellInner({
           return null
         }}
       />
+      {showScorecard && scorecardPanel('dialog')}
       </>
     )
   }
@@ -1828,24 +1851,6 @@ function ScorerShellInner({
   const overs = groupByOver(balls)
   const completedOvers = overs.slice(0, -1).map(o => o.balls)
 
-  const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
-  // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
-  const openScorecard = () => {
-    if (typeof window !== 'undefined' && window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches) setLeftTab('scorecard')
-    else setShowScorecard(true)
-  }
-  const scorecardPanel = (variant: 'dialog' | 'tab') => (
-    <ScorecardPanel
-      matchId={match.id}
-      currentInningsId={innings.id}
-      current={localScorecard(state, playerName, b => dismissalShortText(b, playerName), balls)}
-      currentLabel={`Innings ${innings.innings_number} · ${sideName(innings.batting_side)}`}
-      online={online}
-      variant={variant}
-      onClose={variant === 'dialog' ? () => setShowScorecard(false) : undefined}
-      sideName={sideName}
-    />
-  )
 
   return (
     <>

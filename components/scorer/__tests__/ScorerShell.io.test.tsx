@@ -777,7 +777,7 @@ describe('review fixes', () => {
         nextInnings={{ id: 'innings-2', innings_number: 2, batting_side: 'away', status: 'pending', target: 5, bonus_runs: 0, is_dls: false }}
         initialBalls={BALLS} allPlayers={PLAYERS} availablePlayers={[]} />)
     })
-    fireEvent.click(screen.getByText('Set Up Innings 2 →'))
+    fireEvent.click(screen.getByRole('button', { name: /^Start .*'s innings →$/ }))
     for (const [label, title] of [['Select Opening Batter 1…', 'Select Next Batter'], ['Select Opening Batter 2…', 'Select Next Batter'], ['Select Opening Bowler…', 'Select Bowler']] as const) {
       fireEvent.click(screen.getByText(label))
       pickPlayer(screen.getByRole('dialog', { name: title }))
