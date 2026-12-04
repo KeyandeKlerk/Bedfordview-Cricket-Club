@@ -48,6 +48,7 @@ import HandoverModal from './HandoverModal'
 import PenaltyModal from './PenaltyModal'
 import SetupBccXi from './SetupBccXi'
 import SetupOppXi from './SetupOppXi'
+import type { OppositionPlayerOption } from '@/lib/db/cricket'
 import SearchSelect from './SearchSelect'
 import BallAnnotationPanel from './professional/BallAnnotationPanel'
 
@@ -108,6 +109,8 @@ interface Props {
   /** match_players.id → display name (server names; club players follow the junior display rule). */
   playerNames?: Record<string, string>
   availablePlayers: AvailablePlayer[]
+  /** The opponent's player list from earlier matches (staff only); rides in the page, so the offline shell has it. */
+  oppositionList?: OppositionPlayerOption[]
   /** auth user id (handover excludes self). */
   currentUserId?: string | null
 }
@@ -258,6 +261,7 @@ function ScorerShellInner({
   allPlayers: initialMatchPlayers,
   playerNames: initialPlayerNames = {},
   availablePlayers,
+  oppositionList = [],
   currentUserId = null,
   queueCount,
   onQueueCount,
@@ -971,14 +975,16 @@ function ScorerShellInner({
           matchId={match.id}
           oppSide={oppSide}
           xiSize={match.xi_size ?? 11}
-          initialNames={[...oppPlayers]
+          list={oppositionList}
+          initialPicks={[...oppPlayers]
             .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
-            .map(p => p.opposition_name ?? '')}
+            .map(p => ({ opposition_player_id: p.opposition_player_id ?? null, name: p.opposition_name ?? '' }))}
           initialShortSide={shortSides[oppSide]}
           onComplete={(drafts, short) => {
             setShortSides(prev => ({ ...prev, [oppSide]: short }))
             const kept = drafts.map(d => {
-              const prev = oppPlayers.find(p => p.opposition_name === d.opposition_name)
+              const prev = oppPlayers.find(p => (d.opposition_player_id && p.opposition_player_id === d.opposition_player_id)
+                || p.opposition_name === d.opposition_name)
               return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
             })
             setMatchPlayers(prev => [...prev.filter(p => p.side !== oppSide), ...kept])

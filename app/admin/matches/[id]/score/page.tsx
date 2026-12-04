@@ -4,7 +4,7 @@ import ScorerShell from '@/components/scorer/ScorerShell'
 import { toScorerPlayer } from '@/components/scorer/scorerIo'
 import { isDbError } from '@/lib/db/errors'
 import { getSession } from '@/lib/db/session'
-import { getAllMatchBalls, getMatch, type MatchWithRefs } from '@/lib/db/cricket'
+import { getAllMatchBalls, getMatch, listOppositionPlayers, type MatchWithRefs } from '@/lib/db/cricket'
 import { getEntitlements, hasFeature } from '@/lib/db/club'
 import { getSelection } from '@/lib/db/availability'
 import { listPlayersAdmin, listSquad } from '@/lib/db/people'
@@ -66,12 +66,13 @@ export default async function ScorerPage({ params }: { params: Promise<{ id: str
     throw e
   }
 
-  const [session, setup, entitlements, roster, selection] = await Promise.all([
+  const [session, setup, entitlements, roster, selection, oppositionList] = await Promise.all([
     getSession(db),
     getScoringSetup(db, matchId),
     getEntitlements(db).catch(() => null),
     loadRoster(db),
     getSelection(db, matchId).catch(() => []),
+    listOppositionPlayers(db, match.opponent_id).catch(() => []),
   ])
 
   // Pre-populate the XI from the coach's (announced) selection; else the full active roster.
@@ -111,6 +112,7 @@ export default async function ScorerPage({ params }: { params: Promise<{ id: str
         max_overs_per_bowler: match.max_overs_per_bowler,
         resultText: match.result_text,
       }}
+      oppositionList={oppositionList.map(({ id, name, lastPlayed, matches }) => ({ id, name, lastPlayed, matches }))}
       innings={active ? toInnings(active) : null}
       nextInnings={!live && pending ? toInnings(pending) : null}
       initialBalls={initialBalls}

@@ -22,7 +22,7 @@ export type BallPatch = Partial<Pick<BallRow,
   'pitch_length' | 'pitch_line' | 'shot_type' | 'bowling_type' | 'execution_quality' | 'decision_quality'>>
 
 /** One XI entry: club players by player_id, opposition by name. */
-export type XiEntry = { player_id?: string; name?: string; is_captain?: boolean; is_keeper?: boolean; batting_order?: number | null }
+export type XiEntry = { player_id?: string; name?: string; opposition_player_id?: string; is_captain?: boolean; is_keeper?: boolean; batting_order?: number | null }
 /** A side's XI: a bare array (= full side) or `{short_side, players}` (short_side allows fewer than xi_size, min 2). */
 export type XiInput = XiEntry[] | { short_side: boolean; players: XiEntry[] }
 

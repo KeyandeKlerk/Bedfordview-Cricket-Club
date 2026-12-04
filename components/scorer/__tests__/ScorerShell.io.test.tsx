@@ -595,12 +595,12 @@ describe('revise innings', () => {
 
 describe('setup', () => {
   /** Walks setup to Start Scoring: our XI short (8), opposition 11, captains/keepers, toss (us, bat), openers. */
-  async function walkSetup(opts: { freeHitRule?: boolean; toggleFreeHit?: boolean } = {}) {
+  async function walkSetup(opts: { freeHitRule?: boolean; toggleFreeHit?: boolean; oppositionList?: { id: string; name: string; lastPlayed: string | null; matches: number }[] } = {}) {
     const roster = Array.from({ length: 12 }, (_, i) => ({ id: `pl${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
     await act(async () => {
       render(
         <ScorerShell match={{ ...MATCH, status: 'upcoming', initialTossWonBy: null, initialTossDecision: null, free_hit_on_no_ball: opts.freeHitRule ?? true }}
-          innings={null} initialBalls={[]} allPlayers={[]} availablePlayers={roster} />
+          innings={null} initialBalls={[]} allPlayers={[]} availablePlayers={roster} oppositionList={opts.oppositionList ?? []} />
       )
     })
     // Our XI: short side of 8
@@ -608,8 +608,13 @@ describe('setup', () => {
     const boxes = screen.getAllByRole('checkbox').filter(b => b.getAttribute('data-testid') !== 'short-side')
     for (const b of boxes.slice(0, 8)) fireEvent.click(b)
     fireEvent.click(screen.getByRole('button', { name: /Confirm Squad \(8\/11\)/ }))
-    // Opposition: full 11
-    for (let i = 1; i <= 11; i++) fireEvent.change(screen.getByPlaceholderText(`Player ${i}`), { target: { value: `Opp ${i}` } })
+    // Opposition: full 11 (list players ticked first, then new names)
+    const listed = opts.oppositionList ?? []
+    for (const p of listed) fireEvent.click(screen.getByRole('checkbox', { name: p.name }))
+    for (let i = 1; i <= 11 - listed.length; i++) {
+      if (!screen.queryByPlaceholderText(`Player ${i}`)) fireEvent.click(screen.getByRole('button', { name: '+ Add player' }))
+      fireEvent.change(screen.getByPlaceholderText(`Player ${i}`), { target: { value: `Opp ${i + listed.length}` } })
+    }
     fireEvent.click(screen.getByRole('button', { name: /Confirm \(11\/11\)/ }))
     // Captain & keeper
     for (let i = 0; i < 4; i++) {
@@ -644,6 +649,14 @@ describe('setup', () => {
     expect(Array.isArray(away)).toBe(true)
     expect(away).toHaveLength(11)
     expect([toss, decision]).toEqual(['home', 'bat'])
+  })
+
+  it('a player picked from the opposition list is sent with its id and name; new names by name only', async () => {
+    await walkSetup({ oppositionList: [{ id: 'op1', name: 'Opp 1', lastPlayed: '2026-11-01', matches: 1 }] })
+    const away = (scoring.startMatch.mock.calls[0] as unknown[])[3] as Record<string, unknown>[]
+    expect(away[0]).toEqual(expect.objectContaining({ name: 'Opp 1', opposition_player_id: 'op1', batting_order: 1 }))
+    expect(away[1]).toEqual(expect.objectContaining({ name: 'Opp 2', batting_order: 2 }))
+    expect(away[1]).not.toHaveProperty('opposition_player_id')
   })
 
   it('the free-hit rule starts from the fixture and a change at the toss is saved before the first innings', async () => {

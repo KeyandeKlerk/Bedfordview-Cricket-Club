@@ -100,6 +100,8 @@ export type MatchPlayer = {
   match_id: string
   player_id: string | null        // null for opposition players
   opposition_name: string | null  // null for registered players
+  /** The opponent's player-list entry (opposition only; null for a new name or before the XI is saved). */
+  opposition_player_id?: string | null
   side: TeamSide
   batting_position: number | null
   actual_batting_position: number | null
