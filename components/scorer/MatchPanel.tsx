@@ -68,18 +68,20 @@ export default function MatchPanel({
         .match-panel .mp-table tbody tr { border-top: 1px solid var(--border); }
         .match-panel .mp-num { width: 34px; }
         .match-panel .mp-rate { width: 46px; }
+        .match-panel .mp-table thead th { padding-top: 0; padding-bottom: 0; }
         .match-panel .mp-swap {
-          position: relative; margin-left: 8px; min-height: 30px; padding: 0 10px; border-radius: 999px; flex-shrink: 0;
+          margin-left: 6px; min-height: 44px; min-width: max-content; padding: 0 10px; border-radius: 10px; flex: none;
           background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.35); color: var(--sky);
           font-size: var(--sf-small); font-weight: 700; cursor: pointer; touch-action: manipulation; white-space: nowrap;
         }
-        /* A 44px tall hit area without a taller header row. */
-        .match-panel .mp-swap::before { content: ''; position: absolute; inset: -7px -4px; }
         .match-panel .mp-swap:disabled { opacity: 0.4; cursor: not-allowed; }
         .match-panel .mp-section { border-top: 1px solid var(--border); padding: var(--sf-row-pad) 16px; }
         @media (max-width: 400px) {
           .match-panel .mp-num { width: 28px; }
           .match-panel .mp-rate { width: 42px; }
+        }
+        @media (max-height: 760px) {
+          .match-panel .mp-table td { padding-top: 2px; padding-bottom: 2px; }
         }
         /* The smallest phones: Econ and the event line make room for the pad. */
         @media (max-width: 359px), (max-height: 600px) {

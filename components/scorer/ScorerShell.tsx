@@ -1858,15 +1858,15 @@ function ScorerShellInner({
       .scorer-wicket-btn {
         width: 100%; padding: 0; border-radius: 10px;
         background: rgba(224,60,46,0.18); border: 1px solid var(--red);
-        color: var(--red); font-family: var(--font-display); font-weight: 900;
-        font-size: clamp(11px, min(2.2dvh, 1.5vw), 18px); cursor: pointer; letter-spacing: 0.03em; text-transform: uppercase;
+        color: var(--red); font-family: var(--font-body); font-weight: 800;
+        font-size: clamp(11px, min(2.2dvh, 1.6vw), 17px); cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase;
         display: flex; align-items: center; justify-content: center; gap: 8px;
         min-height: 44px; touch-action: manipulation; overflow: hidden; line-height: 1.1; text-align: center;
         box-shadow: 0 0 0 1px rgba(224,60,46,0.3), 0 4px 16px rgba(224,60,46,0.12);
       }
       /* Upright the button is a quarter of the screen width: size the label to fit it (it wraps on a free hit). */
       @media not all and (min-width: 640px) and (min-aspect-ratio: 6/5) {
-        .scorer-wicket-btn { font-size: clamp(11px, min(2.2dvh, 3.4vw), 18px); letter-spacing: 0.02em; gap: 4px; padding: 0 4px; }
+        .scorer-wicket-btn { font-size: clamp(11px, min(2.2dvh, 3.6vw), 17px); letter-spacing: 0.02em; gap: 4px; padding: 0 3px; }
       }
       .scorer-undo-key {
         width: 100%; min-height: 44px; border-radius: 10px; background: transparent;

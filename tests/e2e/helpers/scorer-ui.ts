@@ -77,10 +77,25 @@ export async function setUpTwoASide(
   await expect(page.getByTestId('score-header')).toContainText('0/0')
 }
 
-/** One tap on a scorer button after 500ms of simulated time (clears the tap debounce). */
+/** The run keys' accessible names ("4" → "4 Four"). */
+export const RUN_KEY: Record<string, string> = { 0: '0 Dot', 1: '1 Single', 2: '2 Two', 3: '3 Three', 4: '4 Four', 6: '6 Six' }
+
+/** One tap on a scorer button after 500ms of simulated time (clears the tap debounce). A run digit taps its key. */
 export async function tap(page: Page, name: string): Promise<void> {
   await page.clock.fastForward(500)
-  await page.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('button', { name: RUN_KEY[name] ?? name, exact: true }).click()
+}
+
+/**
+ * In a player picker (next batter, bowler, innings openers): tap the row by name, or keep the preselected pick
+ * when `name` is omitted, then the confirm button ("Send in …", "… to bowl", "… to open").
+ */
+export async function choosePlayer(page: Page, dialogName: string, name?: string): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: dialogName })
+  await expect(dialog).toBeVisible()
+  if (name) await dialog.getByRole('button', { name, exact: true }).click()
+  await dialog.locator('button.btn-primary').click()
+  await expect(dialog).toHaveCount(0)
 }
 
 /** Taps a run button and waits until the header shows `score` and `overs`. */

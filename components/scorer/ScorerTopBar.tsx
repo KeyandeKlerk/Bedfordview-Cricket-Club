@@ -28,8 +28,8 @@ const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellip
 
 /**
  * The status bar (back link, online status) and the match card: both teams with the batting side highlighted, then one
- * line with the chase or run rate, a coming free hit and the last over. On short screens the competition line and the
- * other team's row drop out (CSS), so the card is two lines.
+ * line with the chase or run rate, a coming free hit and the last over. On screens under 760px tall the bar row, the competition
+ * line and the other team's row drop out (CSS; the back arrow moves into the card), so the card is two lines.
  */
 export default function ScorerTopBar({
   backHref, syncText, competition, oversLimit, battingName, bowlingName, runs, wickets, oversDisplay, inningsNumber,
@@ -44,9 +44,15 @@ export default function ScorerTopBar({
   return (
     <div className="scorer-topbar" style={{ padding: '0 12px' }}>
       <style>{`
-        @media (max-height: 700px) { .scorer-topbar .tb-meta, .scorer-topbar .tb-other { display: none !important; } }
+        .scorer-topbar .tb-back-inline { display: none; }
+        /* Short screens: no bar row (the back arrow moves into the card) and no competition / other-team rows. */
+        @media (max-height: 760px) {
+          .scorer-topbar .tb-meta, .scorer-topbar .tb-other, .scorer-topbar .tb-bar { display: none !important; }
+          .scorer-topbar .tb-back-inline { display: inline-flex; }
+          .scorer-topbar .tb-card { margin-top: 4px; }
+        }
       `}</style>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 32 }}>
+      <div className="tb-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 32 }}>
         <Link href={backHref} style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-small)', fontWeight: 600, minHeight: 44, display: 'inline-flex', alignItems: 'center', marginLeft: -4, padding: '0 4px' }}>
           ← Matches
         </Link>
@@ -56,12 +62,14 @@ export default function ScorerTopBar({
           </span>
         )}
       </div>
-      <div data-testid="score-header" style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div data-testid="score-header" className="tb-card" style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
         <div className="tb-meta" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           <span style={ellipsis}>{competition ? `${competition} · ` : ''}{oversLimit} ov</span>
           <span style={{ color: 'var(--red)', fontWeight: 700, flexShrink: 0 }}>● Live</span>
         </div>
-        <div data-testid="batting-row" aria-current="true" style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+        <div data-testid="batting-row" aria-current="true" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <Link href={backHref} className="tb-back-inline" aria-label="Back to matches"
+            style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-stat)', minHeight: 44, minWidth: 44, margin: '-6px 0 -6px -10px', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>←</Link>
           <span style={{ fontWeight: 700, color: 'var(--text)', fontSize: 'var(--sf-body)', flex: 1, ...ellipsis }}>{battingName}</span>
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-score)', fontWeight: 900, lineHeight: 1, flexShrink: 0 }}>
             <span style={{ color: 'var(--lime)' }}>{runs}</span>

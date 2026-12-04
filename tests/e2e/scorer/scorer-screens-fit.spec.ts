@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createMatch } from '../helpers/cricket'
 import { authFile } from '../helpers/personas'
-import { ball, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
+import { ball, choosePlayer, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
 
 /**
  * scorer_screens_fit: every scorer screen other than the pad itself works on a 320×568 phone — the setup steps, the
@@ -88,7 +88,7 @@ async function tapWicket(page: Page) {
 
 /** Each pad pop-up (extras, 5+): open it, check it, close it with Escape. */
 async function checkPadPopups(page: Page) {
-  for (const name of ['Wide', 'No Ball', 'Bye', 'Leg Bye', '5+']) {
+  for (const name of ['Wide', 'No ball', 'Bye', 'Leg bye', '5+']) {
     await tap(page, name)
     await expect(page.getByRole('dialog')).toBeVisible()
     await expectFits(page, `pad ${name}`)
@@ -147,10 +147,10 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expectFits(page, 'innings break')
   await page.getByRole('button', { name: 'Set Up Innings 2 →' }).click()
   await expectFits(page, 'innings 2 openers')
-  for (const [label, name] of [['Select Opening Batter 1…', 'Opp One'], ['Select Opening Batter 2…', 'Opp Two'], ['Select Opening Bowler…', 'Alex Adams']]) {
+  for (const [label, dialog, name] of [['Select Opening Batter 1…', 'Select Next Batter', 'Opp One'], ['Select Opening Batter 2…', 'Select Next Batter', 'Opp Two'], ['Select Opening Bowler…', 'Select Bowler', 'Alex Adams']]) {
     await page.getByRole('button', { name: label }).click()
     await expectFits(page, `innings 2 pick ${label}`)
-    await page.getByRole('button', { name: new RegExp(name) }).last().click()
+    await choosePlayer(page, dialog, name)
   }
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
