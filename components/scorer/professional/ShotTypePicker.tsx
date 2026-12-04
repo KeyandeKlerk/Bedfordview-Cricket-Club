@@ -21,7 +21,7 @@ export default function ShotTypePicker({ selected, onChange }: Props) {
             type="button"
             onClick={() => onChange(selected === shot ? null : shot)}
             style={{
-              padding: '6px 10px', fontSize: 12, borderRadius: 6,
+              padding: '6px 10px', minWidth: 44, minHeight: 44, fontSize: 12, borderRadius: 6,
               border: '1px solid',
               borderColor: selected === shot ? 'var(--blue-mid)' : 'var(--border)',
               background: selected === shot ? 'rgba(37,99,235,0.18)' : 'var(--surface)',

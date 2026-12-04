@@ -20,7 +20,7 @@ export default function QualityPicker({ label, options, selected, onChange }: Pr
             type="button"
             onClick={() => onChange(selected === opt ? null : opt)}
             style={{
-              flex: 1, padding: '7px 4px', fontSize: 12, borderRadius: 6,
+              flex: 1, padding: '7px 4px', minWidth: 44, minHeight: 44, fontSize: 12, borderRadius: 6,
               border: '1px solid',
               borderColor: selected === opt ? 'var(--blue-mid)' : 'var(--border)',
               background: selected === opt ? 'rgba(37,99,235,0.18)' : 'var(--surface)',

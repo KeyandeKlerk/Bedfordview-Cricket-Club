@@ -18,9 +18,11 @@ export type Scorecard = { innings: InningsPublic[]; batting: BattingLine[]; bowl
 export type LiveMatch = { match: MatchWithRefs; innings: LiveInningsState[]; inningsRows: InningsPublic[] }
 
 /** Fixture metadata: the only matches columns authenticated may insert/update directly (status/result come from RPCs). */
+/** free_hit_on_no_ball may be left out: the database takes the competition's playing condition. */
 export type FixtureInput = Pick<Tables['matches']['Insert'],
   'season_id' | 'competition_id' | 'opponent_id' | 'ground_id' | 'match_date' | 'our_team_side' | 'match_format' |
-  'scoring_mode' | 'overs_per_innings' | 'xi_size' | 'last_man_stands' | 'max_overs_per_bowler' | 'free_hit_on_no_ball'>
+  'scoring_mode' | 'overs_per_innings' | 'xi_size' | 'last_man_stands' | 'max_overs_per_bowler'> &
+  Partial<Pick<Tables['matches']['Insert'], 'free_hit_on_no_ball'>>
 export type FixturePatch = Partial<FixtureInput>
 
 // Mirror the anon column-level grants on innings / ball_events; anon must never `select('*')` these.
@@ -192,7 +194,8 @@ export async function getPlayerBattingBalls(db: Db, playerId: string, matchIds: 
 // ── fixture writes (coach/admin; RLS limits to upcoming matches) ────────────
 
 export async function createFixture(db: Db, input: FixtureInput): Promise<Match> {
-  return unwrap(await db.from('matches').insert(input).select().single())
+  // A missing free_hit_on_no_ball is filled by the matches defaults trigger (the generated type cannot know that).
+  return unwrap(await db.from('matches').insert(input as Tables['matches']['Insert']).select().single())
 }
 
 export async function updateFixture(db: Db, id: string, patch: FixturePatch): Promise<Match> {

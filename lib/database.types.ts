@@ -155,14 +155,14 @@ isOneToOne: false
                   ]
                 },"competitions": {
                   Row: {
-                    "category": string,"created_at": string,"id": string,"is_active": boolean,"last_man_stands": boolean,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler": number | null,"name": string,"overs_per_innings": number,"season_id": string,"type": Database["public"]['Enums']["competition_type"],"updated_at": string,"xi_size": number
+                    "category": string,"created_at": string,"free_hit_on_no_ball": boolean,"id": string,"is_active": boolean,"last_man_stands": boolean,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler": number | null,"name": string,"overs_per_innings": number,"season_id": string,"type": Database["public"]['Enums']["competition_type"],"updated_at": string,"xi_size": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name": string,"overs_per_innings"?: number,"season_id": string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
+                    "category"?: string,"created_at"?: string,"free_hit_on_no_ball"?: boolean,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name": string,"overs_per_innings"?: number,"season_id": string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name"?: string,"overs_per_innings"?: number,"season_id"?: string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
+                    "category"?: string,"created_at"?: string,"free_hit_on_no_ball"?: boolean,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name"?: string,"overs_per_innings"?: number,"season_id"?: string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
                   }
                   Relationships: [
                     {
@@ -303,7 +303,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "availability_window_id"?: string | null,"competition_id": string,"created_at"?: string,"created_by"?: string | null,"free_hit_on_no_ball"?: boolean,"ground_id"?: string | null,"id"?: string,"last_man_stands": boolean,"margin_runs"?: number | null,"margin_wickets"?: number | null,"match_date": string,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"opponent_id": string,"our_team_side"?: Database["public"]['Enums']["team_side"],"overs_per_innings": number,"result_text"?: string | null,"result_type"?: Database["public"]['Enums']["match_result_type"] | null,"scoring_mode": string,"season_id": string,"status"?: Database["public"]['Enums']["match_status"],"toss_decision"?: Database["public"]['Enums']["toss_decision"] | null,"toss_won_by"?: Database["public"]['Enums']["team_side"] | null,"updated_at"?: string,"winning_side"?: Database["public"]['Enums']["team_side"] | null,"xi_size": number
+                    "availability_window_id"?: string | null,"competition_id": string,"created_at"?: string,"created_by"?: string | null,"free_hit_on_no_ball": boolean,"ground_id"?: string | null,"id"?: string,"last_man_stands": boolean,"margin_runs"?: number | null,"margin_wickets"?: number | null,"match_date": string,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"opponent_id": string,"our_team_side"?: Database["public"]['Enums']["team_side"],"overs_per_innings": number,"result_text"?: string | null,"result_type"?: Database["public"]['Enums']["match_result_type"] | null,"scoring_mode": string,"season_id": string,"status"?: Database["public"]['Enums']["match_status"],"toss_decision"?: Database["public"]['Enums']["toss_decision"] | null,"toss_won_by"?: Database["public"]['Enums']["team_side"] | null,"updated_at"?: string,"winning_side"?: Database["public"]['Enums']["team_side"] | null,"xi_size": number
                   }
                   Update: {
                     "availability_window_id"?: string | null,"competition_id"?: string,"created_at"?: string,"created_by"?: string | null,"free_hit_on_no_ball"?: boolean,"ground_id"?: string | null,"id"?: string,"last_man_stands"?: boolean,"margin_runs"?: number | null,"margin_wickets"?: number | null,"match_date"?: string,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"opponent_id"?: string,"our_team_side"?: Database["public"]['Enums']["team_side"],"overs_per_innings"?: number,"result_text"?: string | null,"result_type"?: Database["public"]['Enums']["match_result_type"] | null,"scoring_mode"?: string,"season_id"?: string,"status"?: Database["public"]['Enums']["match_status"],"toss_decision"?: Database["public"]['Enums']["toss_decision"] | null,"toss_won_by"?: Database["public"]['Enums']["team_side"] | null,"updated_at"?: string,"winning_side"?: Database["public"]['Enums']["team_side"] | null,"xi_size"?: number
@@ -1308,6 +1308,9 @@ isOneToOne: false
                            },
 "set_email_notifications":
 { Args: { "enabled": boolean }; Returns: undefined
+                           },
+"set_match_free_hit":
+{ Args: { "free_hit": boolean,"match_id": string,"session_id"?: string }; Returns: undefined
                            },
 "start_innings":
 { Args: { "bowler_id": string,"innings_no": number,"match_id": string,"non_striker_id": string,"striker_id": string }; Returns: string
