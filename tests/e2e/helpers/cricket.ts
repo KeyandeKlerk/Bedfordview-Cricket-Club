@@ -37,9 +37,9 @@ export async function createMatch(opts: { xiSize?: number; overs?: number; inDay
 
 /** A fresh junior competition in the seeded season (juniors may only be selected for junior competitions). */
 export async function createJuniorCompetition(name: string): Promise<string> {
-  const coach = await signInAs('coach')
-  const [season] = await listSeasons(coach)
-  const c = await createCompetition(coach, {
+  const admin = await signInAs('admin')
+  const [season] = await listSeasons(admin)
+  const c = await createCompetition(admin, {
     name, season_id: season.id, category: 'junior', xi_size: 2, overs_per_innings: 2, match_format: 't20',
   })
   return c.id

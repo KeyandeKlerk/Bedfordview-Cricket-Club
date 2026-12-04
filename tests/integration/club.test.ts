@@ -82,11 +82,13 @@ describe('club', () => {
     const tag = Date.now()
     const s1 = await createSeason(admin, { name: `Filter A ${tag}`, start_date: '2098-01-01', end_date: '2098-12-31', is_active: false })
     const s2 = await createSeason(admin, { name: `Filter B ${tag}`, start_date: '2097-01-01', end_date: '2097-12-31', is_active: false })
-    const c = await createCompetition(coach, { name: `Comp ${tag}`, season_id: s1.id })
-    expect((await listCompetitions(admin, { seasonId: s1.id })).map((x) => x.id)).toEqual([c.id])
+    // Competitions are admin-only (20261204001200); coaches read them but cannot write.
+    await expect(createCompetition(coach, { name: `Coach comp ${tag}`, season_id: s1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const c = await createCompetition(admin, { name: `Comp ${tag}`, season_id: s1.id })
+    expect((await listCompetitions(coach, { seasonId: s1.id })).map((x) => x.id)).toEqual([c.id])
     expect(await listCompetitions(admin, { seasonId: s2.id })).toEqual([])
-    expect((await updateCompetition(coach, c.id, { name: `Comp2 ${tag}` })).name).toBe(`Comp2 ${tag}`)
-    await deleteCompetition(coach, c.id)
+    expect((await updateCompetition(admin, c.id, { name: `Comp2 ${tag}` })).name).toBe(`Comp2 ${tag}`)
+    await deleteCompetition(admin, c.id)
     expect(await listCompetitions(admin, { seasonId: s1.id })).toEqual([])
   })
 

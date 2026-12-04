@@ -12,9 +12,9 @@ import { getMatch } from '@/lib/db/cricket'
  * database), and the scorer sees it at the toss and may change it before the first ball.
  */
 test('competition without free hits → fixture → scorer turns it back on at the toss', async ({ page }) => {
-  const coach = await signInAs('coach')
-  const [season] = await listSeasons(coach)
-  const comp = await createCompetition(coach, {
+  const admin = await signInAs('admin') // competitions are admin-only
+  const [season] = await listSeasons(admin)
+  const comp = await createCompetition(admin, {
     name: `No Free Hit ${randomUUID().slice(0, 8)}`, season_id: season.id, xi_size: 2, overs_per_innings: 2,
     match_format: 't20', free_hit_on_no_ball: false,
   })

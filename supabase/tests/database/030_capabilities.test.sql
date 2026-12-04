@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(34);
 
 select tests.make_persona('scorer');
 select tests.make_persona('coach');
@@ -91,9 +91,10 @@ select is((select count(*) from public.user_roles where user_id = tests.user_id(
 -- admin_writes_seasons
 select tests.authenticate_as_persona('admin');
 select lives_ok($$insert into public.seasons (name, start_date, end_date) values ('2026/27','2026-09-01','2027-04-30')$$, 'admin_writes_seasons');
--- coach_writes_competitions, coach_cannot_write_seasons
+select lives_ok($$insert into public.competitions (name, season_id) select 'League', id from public.seasons limit 1$$, 'admin_writes_competitions');
+-- coach_cannot_write_competitions, coach_cannot_write_seasons
 select tests.authenticate_as_persona('coach');
-select lives_ok($$insert into public.competitions (name, season_id) select 'League', id from public.seasons limit 1$$, 'coach_writes_competitions');
+select throws_ok($$insert into public.competitions (name, season_id) select 'League 2', id from public.seasons limit 1$$, '42501', null, 'coach_cannot_write_competitions');
 select throws_ok($$insert into public.seasons (name, start_date, end_date) values ('x','2027-09-01','2028-04-30')$$, '42501', null, 'coach_cannot_write_seasons');
 select tests.authenticate_as_persona('scorer');
 select throws_ok($$insert into public.grounds (name) values ('g')$$, '42501', null, 'scorer_cannot_write_grounds');

@@ -17,7 +17,7 @@ describe('admin sections', () => {
   })
 
   it('coach_sections', () => {
-    expect(keys(['coach'])).toEqual(['availability', 'competitions', 'matches', 'players', 'selection'])
+    expect(keys(['coach'])).toEqual(['availability', 'matches', 'players', 'selection'])
   })
 
   it('scorer_only_scoring', () => {
