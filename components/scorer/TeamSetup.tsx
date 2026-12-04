@@ -4,7 +4,7 @@ import type { MatchPlayer } from '@/lib/cricket/types'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
 import SetupBccXi from './SetupBccXi'
 import SetupOppXi, { oppDraftsValid, type OppositionPick } from './SetupOppXi'
-import { byFirstName, pickKey } from './pickKey'
+import { byFirstName, pickKey, type Mark } from './pickKey'
 
 type Side = 'home' | 'away'
 type SideState = { drafts: MatchPlayer[]; shortSide: boolean }
@@ -98,11 +98,11 @@ export default function TeamSetup({
   const complete = (side: Side) => missing(side).length === 0
   const missingLine = order.filter(s => !complete(s)).map(s => `${sideName(s)}: ${missing(s).join(', ')}`).join(' · ')
 
-  function marksFor(side: Side): Record<string, string> {
-    const out: Record<string, string> = {}
+  function marksFor(side: Side): Record<string, Mark> {
+    const out: Record<string, Mark> = {}
     const c = captain[side], k = keeper[side]
-    if (c) out[c] = '(C)'
-    if (k) out[k] = out[k] ? '(C) (†)' : '(†)'
+    if (c) out[c] = 'captain'
+    if (k) out[k] = out[k] ? 'both' : 'keeper'
     return out
   }
 

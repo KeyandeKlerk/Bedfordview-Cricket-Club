@@ -140,6 +140,9 @@ describe('TeamSetup', () => {
     pick('LDCC captain', 'Pat Player'); pick('LDCC keeper', 'Alex Adams')
     expect(screen.getByRole('checkbox', { name: 'Pat Player' }).closest('label')!.textContent).toContain('(C)')
     expect(screen.getByRole('checkbox', { name: 'Alex Adams' }).closest('label')!.textContent).toContain('(†)')
+    expect(screen.getByRole('checkbox', { name: 'Pat Player' })).toHaveAccessibleDescription('Captain')
+    pick('LDCC keeper', 'Pat Player')
+    expect(screen.getByRole('checkbox', { name: 'Pat Player' })).toHaveAccessibleDescription('Captain and keeper')
   })
 
   it('losing write access keeps everything (no Continue, controls off) and it all comes back with access', () => {

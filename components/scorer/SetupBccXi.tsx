@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { byFirstName } from './pickKey'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { byFirstName, MARK_SPOKEN, MARK_TEXT, type Mark } from './pickKey'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
 interface AvailablePlayer {
@@ -22,7 +22,7 @@ interface Props {
   /** The current XI (batting order) and short-side flag, after every change and once on mount. */
   onChange: (state: { drafts: MatchPlayer[]; shortSide: boolean }) => void
   /** Captain/keeper marks by player id, shown after a ticked player's name. */
-  marks?: Record<string, string>
+  marks?: Record<string, Mark>
   /** Re-entering setup for a side already sent as short. */
   initialShortSide?: boolean
 }
@@ -41,6 +41,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
 
   const [search, setSearch]     = useState('')
   const [selected, setSelected] = useState<Set<string>>(initialSelected)
+  const idBase = useId()
   const [shortSide, setShortSide] = useState(initialShortSide)
 
   const filtered = availablePlayers
@@ -114,11 +115,17 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
             const isSelected = selected.has(p.id)
             return (
               <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 16px', minHeight: 52, cursor: 'pointer', borderBottom: '1px solid var(--border)', background: isSelected ? 'rgba(59,130,246,0.08)' : 'transparent', touchAction: 'manipulation' }}>
-                <input type="checkbox" checked={isSelected} onChange={() => toggle(p.id)} style={{ accentColor: 'var(--lime)', width: 20, height: 20, flexShrink: 0 }} />
+                <input type="checkbox" checked={isSelected} onChange={() => toggle(p.id)} style={{ accentColor: 'var(--lime)', width: 20, height: 20, flexShrink: 0 }}
+                  aria-describedby={isSelected && marks[p.id] ? `${idBase}-mark-${p.id}` : undefined} />
                 <span style={{ fontWeight: isSelected ? 700 : 400, color: isSelected ? 'var(--text)' : 'var(--muted)', fontSize: 15 }}>
                   {p.first_name} {p.last_name}
                 </span>
-                {isSelected && marks[p.id] && <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{marks[p.id]}</span>}
+                {isSelected && marks[p.id] && (
+                  <>
+                    <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{MARK_TEXT[marks[p.id]]}</span>
+                    <span id={`${idBase}-mark-${p.id}`} hidden>{MARK_SPOKEN[marks[p.id]]}</span>
+                  </>
+                )}
                 {isSelected && <span aria-hidden style={{ marginLeft: 'auto', color: 'var(--lime)', fontSize: 16, flexShrink: 0 }}>✓</span>}
               </label>
             )

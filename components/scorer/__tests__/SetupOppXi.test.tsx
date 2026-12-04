@@ -116,9 +116,45 @@ describe('SetupOppXi', () => {
   })
 
   it('a ticked player shows their mark', () => {
-    render(<SetupOppXi {...base} xiSize={2} list={LIST} onChange={vi.fn()} marks={{ a: '(C)' }}
+    render(<SetupOppXi {...base} xiSize={2} list={LIST} onChange={vi.fn()} marks={{ a: 'captain' }}
       initialPicks={[{ opposition_player_id: 'a', firstName: 'Ann', lastName: 'Lee' }]} />)
     expect(screen.getByText('(C)')).toBeInTheDocument()
+  })
+
+  it('a mark is read out to screen readers as a description, not part of the name', () => {
+    render(<SetupOppXi {...base} xiSize={2} list={LIST} onChange={vi.fn()} marks={{ a: 'both' }}
+      initialPicks={[{ opposition_player_id: 'a', firstName: 'Ann', lastName: 'Lee' }]} />)
+    expect(screen.getByRole('checkbox', { name: 'Ann Lee' })).toHaveAccessibleDescription('Captain and keeper')
+  })
+
+  it('a typed player with a mark has it read out on their name boxes', () => {
+    render(<SetupOppXi {...base} xiSize={2} list={[]} onChange={vi.fn()} marks={{ 'n:dan poe': 'keeper' }}
+      initialPicks={[{ opposition_player_id: null, firstName: 'Dan', lastName: 'Poe' }]} />)
+    expect(screen.getByRole('textbox', { name: 'First name of new player 1' })).toHaveAccessibleDescription('Keeper')
+  })
+
+  it('double spaces are removed from names', () => {
+    const onChange = vi.fn()
+    render(<SetupOppXi {...base} xiSize={2} list={[]} onChange={onChange} />)
+    typeNew(1, ' Mary  Ann ', 'van  der Merwe')
+    const d = last(onChange).drafts[0]
+    expect([d.opposition_first_name, d.opposition_last_name, d.opposition_name]).toEqual(['Mary Ann', 'van der Merwe', 'Mary Ann van der Merwe'])
+  })
+
+  it('names that differ only in spacing or where the surname starts are the same person', () => {
+    const onChange = vi.fn()
+    render(<SetupOppXi {...base} xiSize={3} list={[]} onChange={onChange} />)
+    typeNew(1, 'Mary Ann', 'Smith')
+    typeNew(2, 'Mary', 'Ann  Smith')
+    expect(last(onChange).drafts).toHaveLength(1)
+    expect(screen.getByText(/already in the XI/)).toBeInTheDocument()
+  })
+
+  it('a typed name split differently from the list still picks that list player', () => {
+    const onChange = vi.fn()
+    render(<SetupOppXi {...base} xiSize={2} list={[opt('m', 'Mary Ann', 'Smith', null)]} onChange={onChange} />)
+    typeNew(1, 'Mary', 'Ann Smith')
+    expect(drafts(onChange)).toEqual([['m', 'Mary Ann Smith', 1]])
   })
 
   it('+ Add player adds another new-player row', () => {

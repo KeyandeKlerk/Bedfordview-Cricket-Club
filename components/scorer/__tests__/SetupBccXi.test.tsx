@@ -52,9 +52,11 @@ describe('SetupBccXi', () => {
     expect(last(onChange).shortSide).toBe(true)
   })
 
-  it('a ticked player shows their mark', () => {
-    render(<SetupBccXi {...base} xiSize={3} availablePlayers={ROSTER} onChange={vi.fn()} marks={{ z: '(C)', b: '(†)' }} />)
+  it('a ticked player shows their mark, read out as a description', () => {
+    render(<SetupBccXi {...base} xiSize={3} availablePlayers={ROSTER} onChange={vi.fn()} marks={{ z: 'captain', b: 'keeper' }} />)
     expect(screen.getByText('(C)')).toBeInTheDocument()
     expect(screen.getByText('(†)')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Zed Ali' })).toHaveAccessibleDescription('Captain')
+    expect(screen.getByRole('checkbox', { name: 'Bea Fox' })).toHaveAccessibleDescription('Keeper')
   })
 })

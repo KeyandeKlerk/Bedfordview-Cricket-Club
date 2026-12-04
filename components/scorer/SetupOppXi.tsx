@@ -1,6 +1,6 @@
 'use client'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { byFirstName, pickKey } from './pickKey'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { byFirstName, cleanName, MARK_SPOKEN, MARK_TEXT, pickKey, type Mark } from './pickKey'
 import type { MatchPlayer } from '@/lib/cricket/types'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
 
@@ -28,7 +28,7 @@ interface Props {
   /** The current XI (batting order) and short-side flag, after every change and once on mount. */
   onChange: (state: { drafts: MatchPlayer[]; shortSide: boolean }) => void
   /** Captain/keeper marks by pickKey, shown after a ticked player's name. */
-  marks?: Record<string, string>
+  marks?: Record<string, Mark>
   /** Re-entering setup for a side already sent as short. */
   initialShortSide?: boolean
 }
@@ -38,7 +38,8 @@ const SEARCH_FROM = 15
 export function oppDraftsValid(drafts: MatchPlayer[]): boolean {
   return drafts.every(d => (d.opposition_first_name ?? '').length <= 50 && (d.opposition_last_name ?? '').length <= 50)
 }
-const key = (first: string, last: string) => `${first.trim().toLowerCase()}|${last.trim().toLowerCase()}`
+// One person = one full name: spacing, case and where the surname starts don't matter ('Mary Ann|Smith' = 'Mary|Ann Smith').
+const key = (first: string, last: string) => cleanName(`${first} ${last}`).toLowerCase()
 const blank = (): NewRow => ({ first: '', last: '' })
 
 export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initialPicks, initialShortSide = false, onChange, marks = {} }: Props) {
@@ -54,6 +55,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
     return list.length ? [blank()] : Array.from({ length: xiSize }, blank)
   })
   const [search, setSearch] = useState('')
+  const idBase = useId()
   const [shortSide, setShortSide] = useState(initialShortSide)
 
   // The XI: ticked players in tick order, then typed players (first name and surname both needed). A typed player on
@@ -72,7 +74,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
       if (seen.has(k)) { dupes.add(i); return }
       seen.add(k)
       const hit = byKey.get(k)
-      const pick = hit ? asPick(hit) : { opposition_player_id: r.id ?? null, firstName: r.first.trim(), lastName: r.last.trim() }
+      const pick = hit ? asPick(hit) : { opposition_player_id: r.id ?? null, firstName: cleanName(r.first), lastName: cleanName(r.last) }
       out.push(pick)
       rowKeys.set(i, pickKey({ player_id: null, opposition_player_id: pick.opposition_player_id, opposition_name: `${pick.firstName} ${pick.lastName}` }))
     })
@@ -82,6 +84,8 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
   const q = search.trim().toLowerCase()
   const shown = (q ? list.filter(p => p.name.toLowerCase().includes(q)) : [...list])
     .sort((a, b) => byFirstName({ first: a.firstName, last: a.lastName }, { first: b.firstName, last: b.lastName }))
+
+  const rowMark = (i: number): Mark | undefined => (xi.rowKeys.has(i) ? marks[xi.rowKeys.get(i)!] : undefined)
 
   function toggle(id: string) {
     setPicked(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
@@ -126,9 +130,15 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
             {shown.map(p => (
               <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', fontSize: 15 }}>
                 <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)}
+                  aria-describedby={picked.includes(p.id) && marks[p.id] ? `${idBase}-mark-${p.id}` : undefined}
                   style={{ accentColor: 'var(--lime)', width: 18, height: 18, flexShrink: 0 }} />
                 <span style={{ overflowWrap: 'anywhere' }}>{p.name}</span>
-                {picked.includes(p.id) && marks[p.id] && <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{marks[p.id]}</span>}
+                {picked.includes(p.id) && marks[p.id] && (
+                  <>
+                    <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{MARK_TEXT[marks[p.id]]}</span>
+                    <span id={`${idBase}-mark-${p.id}`} hidden>{MARK_SPOKEN[marks[p.id]]}</span>
+                  </>
+                )}
               </label>
             ))}
           </div>
@@ -145,6 +155,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
               className="input"
               style={{ flex: 1, minWidth: 0, padding: '11px 10px' }}
               aria-label={`First name of new player ${i + 1}`} placeholder="First name"
+              aria-describedby={rowMark(i) ? `${idBase}-row-${i}` : undefined}
               autoCapitalize="words" autoComplete="off"
               value={r.first}
               onChange={e => updateRow(i, { first: e.target.value })}
@@ -153,12 +164,16 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
               className="input"
               style={{ flex: 1, minWidth: 0, padding: '11px 10px' }}
               aria-label={`Surname of new player ${i + 1}`} placeholder="Surname"
+              aria-describedby={rowMark(i) ? `${idBase}-row-${i}` : undefined}
               autoCapitalize="words" autoComplete="off"
               value={r.last}
               onChange={e => updateRow(i, { last: e.target.value })}
             />
-            {xi.rowKeys.has(i) && marks[xi.rowKeys.get(i)!] && (
-              <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{marks[xi.rowKeys.get(i)!]}</span>
+            {rowMark(i) && (
+              <>
+                <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{MARK_TEXT[rowMark(i)!]}</span>
+                <span id={`${idBase}-row-${i}`} hidden>{MARK_SPOKEN[rowMark(i)!]}</span>
+              </>
             )}
             {rows.length > 1 && (
               <button

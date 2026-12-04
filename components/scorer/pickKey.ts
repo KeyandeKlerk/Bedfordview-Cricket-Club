@@ -13,3 +13,13 @@ export function byFirstName(a: { first: string; last: string }, b: { first: stri
   return a.first.localeCompare(b.first, undefined, { sensitivity: 'base' })
     || a.last.localeCompare(b.last, undefined, { sensitivity: 'base' })
 }
+
+/** Trims and collapses inner whitespace ('Mary  Ann ' → 'Mary Ann'). */
+export function cleanName(s: string): string {
+  return s.trim().replace(/\s+/g, ' ')
+}
+
+/** Captain / keeper mark on a setup list row: shown as (C) / (†), read out to screen readers as words. */
+export type Mark = 'captain' | 'keeper' | 'both'
+export const MARK_TEXT: Record<Mark, string> = { captain: '(C)', keeper: '(†)', both: '(C) (†)' }
+export const MARK_SPOKEN: Record<Mark, string> = { captain: 'Captain', keeper: 'Keeper', both: 'Captain and keeper' }
