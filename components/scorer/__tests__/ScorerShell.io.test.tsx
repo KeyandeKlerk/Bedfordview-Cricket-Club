@@ -596,7 +596,7 @@ describe('revise innings', () => {
 
 describe('setup', () => {
   /** Walks setup to Start Scoring: our XI short (8), opposition 11, captains/keepers, toss (us, bat), openers. */
-  async function walkSetup(opts: { freeHitRule?: boolean; toggleFreeHit?: boolean; oppositionList?: { id: string; firstName: string; lastName: string; name: string; lastPlayed: string | null; matches: number }[] } = {}) {
+  async function walkSetup(opts: { stopAtOpeners?: boolean; freeHitRule?: boolean; toggleFreeHit?: boolean; oppositionList?: { id: string; firstName: string; lastName: string; name: string; lastPlayed: string | null; matches: number }[] } = {}) {
     const roster = Array.from({ length: 12 }, (_, i) => ({ id: `pl${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
     await act(async () => {
       render(
@@ -630,6 +630,7 @@ describe('setup', () => {
     expect(freeHitBox).toHaveProperty('checked', opts.freeHitRule ?? true)
     if (opts.toggleFreeHit) fireEvent.click(freeHitBox)
     fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
+    if (opts.stopAtOpeners) return
     // Openers: batting positions 1 and 2 are preselected; choose the bowler.
     fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
     pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 1')
@@ -664,6 +665,52 @@ describe('setup', () => {
     expect(shown('TCC keeper')).toBe('Club P2')
     fireEvent.click(screen.getByRole('button', { name: 'Continue to toss →' }))
     expect(screen.getByRole('button', { name: /Start Scoring/ })).toBeInTheDocument()
+  })
+
+  it('editing the XI drops a chosen opener and bowler instead of passing their slot to someone else', async () => {
+    await walkSetup({ stopAtOpeners: true })
+    fireEvent.click(screen.getByRole('button', { name: /^On strike/ }))
+    pickPlayer(screen.getByRole('dialog', { name: 'Choose Opener' }), 'Club P3')
+    fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
+    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 3')
+    expect(screen.getByRole('button', { name: 'On strike Club P3' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '← Back' })) // to the toss
+    fireEvent.click(screen.getByRole('button', { name: '← Back' })) // to the teams
+    fireEvent.click(screen.getByRole('tab', { name: /^TCC/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Club P2' }))  // P3 now bats 2nd, P4 3rd
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Club P9' }))
+    const keeper = screen.getByRole('combobox', { name: 'TCC keeper' }) as HTMLSelectElement // P2 was the keeper
+    fireEvent.change(keeper, { target: { value: [...keeper.options].find(o => o.text === 'Club P4')!.value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to toss →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
+    expect(screen.getByRole('button', { name: 'On strike Club P1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Non-striker Club P3' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Opening bowler Choose…' })).toBeInTheDocument()
+  })
+
+  it('a toss change leaves no opening bowler from the side now batting', async () => {
+    await walkSetup({ stopAtOpeners: true })
+    fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
+    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 3')
+    fireEvent.click(screen.getByRole('button', { name: '← Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'field' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
+    expect(screen.getByRole('button', { name: 'On strike Opp 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Opening bowler Choose…' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Start Scoring/ })).toBeDisabled()
+  })
+
+  it('Amend XI after the start drops a chosen bowler (the XI is re-sent)', async () => {
+    const roster = Array.from({ length: 11 }, (_, i) => ({ id: `p-mp${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
+    await act(async () => {
+      render(<ScorerShell match={MATCH} innings={{ ...INNINGS, status: 'in_progress' }} initialBalls={[]} allPlayers={PLAYERS}
+        availablePlayers={roster} oppositionList={[]} />)
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
+    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 1')
+    fireEvent.click(screen.getByRole('button', { name: '← Amend XI' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to toss →' }))
+    expect(screen.getByRole('button', { name: 'Opening bowler Choose…' })).toBeInTheDocument()
   })
 
   it('innings 1 openers are preselected from the batting order, the bowler is not', async () => {

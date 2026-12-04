@@ -988,6 +988,9 @@ function ScorerShellInner({
           onComplete={(players, short) => {
             setShortSides(short)
             setMatchPlayers(players)
+            // Draft ids are slots in the batting order, not people: a pick made before the XI changed could now name
+            // someone else. Start again from the batting order (the bowler is chosen again).
+            setOpener1(null); setOpener2(null); setOpeningBowler(null)
             setSetupDirty(true)
             setPhase(matchStarted ? 'select_openers' : 'toss')
           }}
@@ -1068,7 +1071,7 @@ function ScorerShellInner({
    * Final setup confirm: start_match (XI + toss) — or amend_match_setup when the XI was edited after the match
    * started (before its first ball) — then start_innings with the openers.
    */
-  async function confirmOpeners(battingSide: 'home' | 'away', opener1: string | null, opener2: string | null) {
+  async function confirmOpeners(battingSide: 'home' | 'away', opener1: string | null, opener2: string | null, openingBowler: string | null) {
     if (setupBusyRef.current || !opener1 || !opener2 || !openingBowler) return
     setupBusyRef.current = true
     setSetupBusy(true)
@@ -1135,6 +1138,8 @@ function ScorerShellInner({
     const canGoBack = !innings || innings.innings_number === 1
     // Batting positions 1 and 2 open unless the scorer changes them (a player no longer in the XI is dropped).
     const [striker, nonStriker] = resolveOpeners(batters, opener1, opener2)
+    // Only a bowler of the side now fielding (a toss change or an amended XI drops an earlier pick).
+    const bowler = openingBowler && bowlers.some(p => p.id === openingBowler) ? openingBowler : null
 
     return (
       <div style={{ minHeight: '100vh' }}>
@@ -1156,7 +1161,7 @@ function ScorerShellInner({
           playerName={playerName}
           striker={striker}
           nonStriker={nonStriker}
-          bowler={openingBowler}
+          bowler={bowler}
           onChange={o => { setOpener1(o.striker); setOpener2(o.nonStriker); setOpeningBowler(o.bowler) }}
         />
         <div style={{ height: 18 }} />
@@ -1173,9 +1178,9 @@ function ScorerShellInner({
             </button>
           )}
           <button className="btn btn-primary"
-          disabled={!striker || !nonStriker || !openingBowler || setupBusy || !online}
+          disabled={!striker || !nonStriker || !bowler || setupBusy || !online}
           style={{ flex: 1, justifyContent: 'center', padding: 14, fontSize: 16 }}
-          onClick={() => void confirmOpeners(battingSide, striker, nonStriker)}>
+          onClick={() => void confirmOpeners(battingSide, striker, nonStriker, bowler)}>
           {setupBusy ? 'Starting…' : 'Start Scoring →'}
           </button>
         </div>
