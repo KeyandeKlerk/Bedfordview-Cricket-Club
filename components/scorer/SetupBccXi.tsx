@@ -1,6 +1,7 @@
 'use client'
 import { useClub } from '@/components/layout/SessionProvider'
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { byFirstName } from './pickKey'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
 interface AvailablePlayer {
@@ -19,14 +20,17 @@ interface Props {
   xiSize?: number
   /** Current XI (player ids in batting order) when re-entering setup; else the coach's selection. */
   initialPlayerIds?: string[]
-  /** Setup is client-side: the XI is sent with the toss by start_match (or amend_match_setup) at the end. */
-  /** shortSide: the side plays with fewer than xi_size (start_match {short_side: true}). */
-  onComplete: (drafts: MatchPlayer[], shortSide: boolean) => void
+  /** The current XI (batting order) and short-side flag, after every change and once on mount. */
+  onChange: (state: { drafts: MatchPlayer[]; shortSide: boolean }) => void
+  /** Captain/keeper marks by player id, shown after a ticked player's name. */
+  marks?: Record<string, string>
+  /** @deprecated transitional: the old stand-alone step with its own Confirm (removed with the team setup screen). */
+  onComplete?: (drafts: MatchPlayer[], shortSide: boolean) => void
   /** Re-entering setup for a side already sent as short. */
   initialShortSide?: boolean
 }
 
-export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize = 11, initialPlayerIds, initialShortSide = false, onComplete }: Props) {
+export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize = 11, initialPlayerIds, initialShortSide = false, onChange, marks = {}, onComplete }: Props) {
   const { shortName } = useClub()
   const isPrePopulated = !initialPlayerIds?.length && availablePlayers.some(p => p._preselected)
 
@@ -46,9 +50,9 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
   // A full side is exactly xi_size; a short side 2 to xi_size (never more).
   const countOk = shortSide ? selected.size >= 2 && selected.size <= xiSize : selected.size === xiSize
 
-  const filtered = availablePlayers.filter(p =>
-    `${p.first_name} ${p.last_name}`.toLowerCase().includes(search.toLowerCase())
-  )
+  const filtered = availablePlayers
+    .filter(p => `${p.first_name} ${p.last_name}`.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => byFirstName({ first: a.first_name, last: a.last_name }, { first: b.first_name, last: b.last_name }))
 
   function toggle(id: string) {
     setSelected(prev => {
@@ -58,10 +62,8 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
     })
   }
 
-  function handleConfirm() {
-    if (!countOk) { setError(shortSide ? `Select 2 to ${xiSize} players (${selected.size} selected).` : `Select exactly ${xiSize} players (${selected.size} selected).`); return }
-    setError(null)
-
+  // The XI in batting order (the list is shown alphabetically; the order ticked is the batting order).
+  const drafts = useMemo<MatchPlayer[]>(() => {
     // Batting order: the current XI / coach's order first, then players added here in the order picked.
     const ordered = initialPlayerIds?.length
       ? initialPlayerIds.filter(id => selected.has(id))
@@ -71,7 +73,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
           .map(p => p.id)
     const orderedIds = [...ordered, ...Array.from(selected).filter(id => !ordered.includes(id))]
 
-    onComplete(orderedIds.map((playerId, i) => ({
+    return orderedIds.map((playerId, i) => ({
       id: `draft-${ourSide}-${i + 1}`,
       match_id: matchId,
       player_id: playerId,
@@ -81,19 +83,31 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
       actual_batting_position: null,
       is_captain: false,
       is_keeper: false,
-    })), shortSide)
+    }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial order props are fixed for the screen's life
+  }, [selected, matchId, ourSide])
+
+  const onChangeRef = useRef(onChange)
+  useEffect(() => { onChangeRef.current = onChange })
+  useEffect(() => { onChangeRef.current({ drafts, shortSide }) }, [drafts, shortSide])
+
+  function handleConfirm() {
+    if (!countOk) { setError(shortSide ? `Select 2 to ${xiSize} players (${selected.size} selected).` : `Select exactly ${xiSize} players (${selected.size} selected).`); return }
+    setError(null)
+    onComplete?.(drafts, shortSide)
   }
 
+  const legacy = !!onComplete
   return (
-    <div style={{ paddingTop: 'var(--nav-h)', maxWidth: 560, margin: '0 auto', padding: '60px 24px' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginBottom: isPrePopulated ? 8 : 20 }}>
+    <div style={legacy ? { paddingTop: 'var(--nav-h)', maxWidth: 560, margin: '0 auto', padding: '60px 24px' } : undefined}>
+      {legacy && <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginBottom: isPrePopulated ? 8 : 20 }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(22px, 7.5vw, 28px)', fontWeight: 900, textTransform: 'uppercase', margin: 0, overflowWrap: 'anywhere' }}>
           {shortName} XI
         </h2>
         {selected.size > 0 && (
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--lime)' }}>{selected.size}/{xiSize}</span>
         )}
-      </div>
+      </div>}
 
       {isPrePopulated && (
         <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>
@@ -113,7 +127,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
         aria-label="Search players" placeholder="Search players..."
         value={search}
         onChange={e => setSearch(e.target.value)}
-        autoFocus
+        autoFocus={legacy}
       />
 
       <div style={{ maxHeight: 420, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8, marginBottom: 16 }}>
@@ -128,6 +142,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
                 <span style={{ fontWeight: isSelected ? 700 : 400, color: isSelected ? 'var(--text)' : 'var(--muted)', fontSize: 15 }}>
                   {p.first_name} {p.last_name}
                 </span>
+                {isSelected && marks[p.id] && <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{marks[p.id]}</span>}
                 {isSelected && <span style={{ marginLeft: 'auto', color: 'var(--lime)', fontSize: 16, flexShrink: 0 }}>✓</span>}
               </label>
             )
@@ -135,12 +150,12 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
         )}
       </div>
 
-      {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
-      <button className="btn btn-primary" disabled={!countOk}
+      {legacy && error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
+      {legacy && <button className="btn btn-primary" disabled={!countOk}
         style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16 }}
         onClick={handleConfirm}>
         {`Confirm Squad (${selected.size}/${xiSize}) →`}
-      </button>
+      </button>}
     </div>
   )
 }

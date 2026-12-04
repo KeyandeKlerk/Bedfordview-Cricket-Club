@@ -948,6 +948,7 @@ function ScorerShellInner({
             .map(p => p.player_id)
             .filter((id): id is string => !!id)}
           initialShortSide={shortSides[match.our_team_side]}
+          onChange={() => {}}
           onComplete={(drafts, short) => {
             setShortSides(prev => ({ ...prev, [match.our_team_side]: short }))
             // Keep captain/keeper flags of players who stay in the XI.
@@ -985,6 +986,7 @@ function ScorerShellInner({
                 : splitName(p.opposition_name ?? '')),
             }))}
           initialShortSide={shortSides[oppSide]}
+          onChange={() => {}}
           onComplete={(drafts, short) => {
             setShortSides(prev => ({ ...prev, [oppSide]: short }))
             const kept = drafts.map(d => {
