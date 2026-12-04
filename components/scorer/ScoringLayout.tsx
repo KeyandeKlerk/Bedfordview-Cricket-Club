@@ -55,6 +55,11 @@ export default function ScoringLayout({ banners, top, match, pad, scorecardTabs 
   return (
     <>
       <style>{`
+        /* Everything on the scorer is position: fixed, which left the document 0px tall. iOS 26 Safari then painted
+           only the parts it gives their own layer (the pad); the score bar and match panel were laid out but blank
+           until a tab switch. A screen-tall document fixes that. */
+        html { height: 100%; }
+        body { min-height: 100%; }
         .scoring-layout {
           position: fixed; inset: 0; margin: 0 auto; max-width: 720px; overflow: hidden;
           display: flex; flex-direction: column;

@@ -16,7 +16,9 @@ function describe(el: Element | null): string {
 
 function snapshot(): string[] {
   const vv = window.visualViewport
+  const de = document.documentElement.getBoundingClientRect(), bd = document.body.getBoundingClientRect()
   const out = [
+    `v3 html ${Math.round(de.height)} body ${Math.round(bd.height)} sl-left:${getComputedStyle(document.querySelector('.sl-left') ?? document.body).position}`,
     `inner ${innerWidth}x${innerHeight} client ${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`,
     `vv ${vv ? `${Math.round(vv.width)}x${Math.round(vv.height)} top${Math.round(vv.offsetTop)} scale${vv.scale.toFixed(2)}` : 'none'} scrollY ${Math.round(scrollY)}`,
   ]
