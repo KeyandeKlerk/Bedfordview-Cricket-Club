@@ -8,7 +8,6 @@ interface Props {
   onRun: React.ComponentProps<typeof RunButtons>['onRun']
   onWicket: () => void
   onExtra: React.ComponentProps<typeof ExtrasRow>['onExtra']
-  onPenalty: () => void
   onOptions: () => void
   disabled: boolean
   wicketDisabled: boolean
@@ -28,7 +27,7 @@ const bottomBtn: React.CSSProperties = {
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, touchAction: 'manipulation',
 }
 
-export default function ScoringPad({ onRun, onWicket, onExtra, onPenalty, onOptions, disabled, wicketDisabled, prompt, wicketLabel = 'WICKET', saving, optionsDisabled = false }: Props) {
+export default function ScoringPad({ onRun, onWicket, onExtra, onOptions, disabled, wicketDisabled, prompt, wicketLabel = 'WICKET', saving, optionsDisabled = false }: Props) {
   const [morePicker, setMorePicker] = useState(false)
   const ballOff = disabled || !!prompt // no ball can be recorded while a choice is pending
   const cur = (off: boolean) => (off ? 'not-allowed' : 'pointer')
@@ -52,9 +51,8 @@ export default function ScoringPad({ onRun, onWicket, onExtra, onPenalty, onOpti
           </div>
         )}
       </div>
-      <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, paddingTop: 8 }}>
+      <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, paddingTop: 8 }}>
         <button disabled={ballOff} onClick={() => setMorePicker(true)} style={{ ...bottomBtn, opacity: ballOff ? 0.4 : 1, cursor: cur(ballOff) }}>5+</button>
-        <button disabled={ballOff} onClick={onPenalty} style={{ ...bottomBtn, opacity: ballOff ? 0.4 : 1, cursor: cur(ballOff) }}>Penalty</button>
         <button disabled={optionsDisabled} onClick={onOptions} style={{ ...bottomBtn, opacity: optionsDisabled ? 0.45 : 1, cursor: cur(optionsDisabled) }}>
           <span style={{ fontSize: 16, lineHeight: 1 }}>⚙</span>
           Match options
