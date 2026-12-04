@@ -19,10 +19,17 @@ interface Props {
   bowlerId?: string | null
   /** For the captain (C) and keeper † markers. */
   matchPlayers?: Pick<MatchPlayer, 'id' | 'is_captain' | 'is_keeper'>[]
+  /** ⇅ Swap in the batting header: the next ball is recorded with the batters swapped. */
+  onSwap?: () => void
+  swapDisabled?: boolean
+  /** One line above the tables: the last wicket, or a new bowler coming into the attack. */
+  event?: string | null
 }
 
 const label: React.CSSProperties = { fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }
 const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
+
+const strikeRate = (runs: number, balls: number) => (balls > 0 ? ((runs / balls) * 100).toFixed(1) : '–')
 
 function figures(b: { overs: string; maidens: number; runs: number; wickets: number }) {
   return `${b.overs}-${b.maidens}-${b.runs}-${b.wickets}`
@@ -31,7 +38,7 @@ function figures(b: { overs: string; maidens: number; runs: number; wickets: num
 export default function MatchPanel({
   state, playerName, completedOvers, onBallTap, detail,
   strikerId = state.currentStrikerId, nonStrikerId = state.currentNonStrikerId, bowlerId = state.currentBowlerId,
-  matchPlayers = [],
+  matchPlayers = [], onSwap, swapDisabled = false, event = null,
 }: Props) {
   const markers = (id: string) => {
     const mp = matchPlayers.find(p => p.id === id)
@@ -53,46 +60,90 @@ export default function MatchPanel({
     <div data-testid="match-panel" className="match-panel">
       <style>{`
         .match-panel { display: flex; flex-direction: column; min-width: 0; }
-        .match-panel .mp-batter-grid {
-          display: grid; grid-template-columns: minmax(0, 1fr) 38px 34px 28px 28px; gap: 0 6px;
-          padding: var(--sf-row-pad) 16px; border-bottom: 1px solid var(--border);
+        .match-panel .mp-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        .match-panel .mp-table th, .match-panel .mp-table td { padding: var(--sf-row-pad) 3px; text-align: center; font-weight: 400; }
+        .match-panel .mp-table th:first-child, .match-panel .mp-table td:first-child { text-align: left; padding-left: 12px; }
+        .match-panel .mp-table th:last-child, .match-panel .mp-table td:last-child { padding-right: 12px; }
+        .match-panel .mp-table thead tr { background: rgba(255,255,255,0.02); }
+        .match-panel .mp-table tbody tr { border-top: 1px solid var(--border); }
+        .match-panel .mp-num { width: 34px; }
+        .match-panel .mp-rate { width: 46px; }
+        .match-panel .mp-swap {
+          position: relative; margin-left: 8px; min-height: 30px; padding: 0 10px; border-radius: 999px; flex-shrink: 0;
+          background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.35); color: var(--sky);
+          font-size: var(--sf-small); font-weight: 700; cursor: pointer; touch-action: manipulation; white-space: nowrap;
         }
-        .match-panel .mp-col { text-align: center; align-self: center; }
+        /* A 44px tall hit area without a taller header row. */
+        .match-panel .mp-swap::before { content: ''; position: absolute; inset: -7px -4px; }
+        .match-panel .mp-swap:disabled { opacity: 0.4; cursor: not-allowed; }
         .match-panel .mp-section { border-top: 1px solid var(--border); padding: var(--sf-row-pad) 16px; }
         @media (max-width: 400px) {
-          .match-panel .mp-batter-grid { grid-template-columns: minmax(0, 1fr) 34px 30px 26px 26px; gap: 0 4px; padding: 5px 10px; }
+          .match-panel .mp-num { width: 28px; }
+          .match-panel .mp-rate { width: 42px; }
+        }
+        /* The smallest phones: Econ and the event line make room for the pad. */
+        @media (max-width: 359px), (max-height: 600px) {
+          .match-panel .mp-econ { display: none; }
+          .match-panel .mp-event { display: none !important; }
         }
         @media (max-height: 500px), (max-width: 899px) {
           .match-panel .mp-full { display: none !important; }
         }
       `}</style>
 
-      {/* Batters */}
-      <div style={{ background: 'var(--panel)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', overflow: 'hidden' }}>
-        <div className="mp-batter-grid" style={{ background: 'rgba(255,255,255,0.02)' }}>
-          {['Batter', 'R', 'B', '4s', '6s'].map((h, i) => (
-            <span key={h} style={{ ...label, textAlign: i > 0 ? 'center' : 'left' }}>{h}</span>
-          ))}
+      {event && (
+        <div data-testid="event-line" className="mp-event" role="status" style={{ padding: 'calc(var(--sf-row-pad) / 2) 12px', fontSize: 'var(--sf-small)', color: 'var(--sky)', fontWeight: 600, ...ellipsis }}>
+          {event}
         </div>
-        {batters.map(id => {
-          const b = state.batterStats[id]
-          const isStriker = id === strikerId
-          return (
-            <div key={id} className="mp-batter-grid" style={{ background: isStriker ? 'rgba(59,130,246,0.06)' : 'transparent' }}>
-              <span style={{ fontWeight: 700, fontSize: 'var(--sf-body)', color: isStriker ? 'var(--lime)' : 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', minWidth: 0 }}>
-                {isStriker && <span style={{ color: 'var(--lime)', fontFamily: 'var(--font-display)', fontWeight: 900, flexShrink: 0 }}>*</span>}
-                <span data-testid="batter-name" style={ellipsis}>{playerName(id)}</span>
-                {markers(id)}
-              </span>
-              <span className="mp-col" style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'var(--sf-stat)', color: isStriker ? 'var(--lime)' : 'var(--text)' }}>{b?.runs ?? 0}</span>
-              <span className="mp-col" style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.balls ?? 0}</span>
-              <span className="mp-col" style={{ color: 'var(--lime)', fontSize: 'var(--sf-body)', fontWeight: 700 }}>{b?.fours ?? 0}</span>
-              <span className="mp-col" style={{ color: 'var(--gold)', fontSize: 'var(--sf-body)', fontWeight: 700 }}>{b?.sixes ?? 0}</span>
-            </div>
-          )
-        })}
+      )}
+
+      {/* Batting: the two at the crease, striker first and highlighted. */}
+      <div style={{ background: 'var(--panel)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', overflow: 'hidden' }}>
+        <table className="mp-table" aria-label="Batting">
+          <colgroup>
+            <col />
+            <col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-rate" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+                  <span style={{ ...label, ...ellipsis }}>Batting</span>
+                  {onSwap && (
+                    <button type="button" className="mp-swap" onClick={onSwap} disabled={swapDisabled} aria-label="⇅ Swap strike">
+                      <span aria-hidden>⇅</span> Swap
+                    </button>
+                  )}
+                </span>
+              </th>
+              {['R', 'B', '4s', '6s', 'SR'].map(h => <th key={h} scope="col" style={label}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {batters.map(id => {
+              const b = state.batterStats[id]
+              const isStriker = id === strikerId
+              return (
+                <tr key={id} aria-current={isStriker ? 'true' : undefined} style={{ background: isStriker ? 'rgba(59,130,246,0.06)' : 'transparent' }}>
+                  <td>
+                    <span style={{ fontWeight: 700, fontSize: 'var(--sf-body)', color: isStriker ? 'var(--lime)' : 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', minWidth: 0 }}>
+                      {isStriker && <span style={{ color: 'var(--lime)', fontFamily: 'var(--font-display)', fontWeight: 900, flexShrink: 0 }}>*</span>}
+                      <span data-testid="batter-name" style={ellipsis}>{playerName(id)}</span>
+                      {markers(id)}
+                    </span>
+                  </td>
+                  <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'var(--sf-stat)', color: isStriker ? 'var(--lime)' : 'var(--text)' }}>{b?.runs ?? 0}</td>
+                  <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.balls ?? 0}</td>
+                  <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.fours ?? 0}</td>
+                  <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.sixes ?? 0}</td>
+                  <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-small)' }}>{strikeRate(b?.runs ?? 0, b?.balls ?? 0)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
         {full && (state.currentPartnership || lastWicket) && (
-          <div className="mp-full" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: 'var(--sf-row-pad) 16px', fontSize: 'var(--sf-small)', color: 'var(--muted)' }}>
+          <div className="mp-full" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: 'var(--sf-row-pad) 12px', borderTop: '1px solid var(--border)', fontSize: 'var(--sf-small)', color: 'var(--muted)' }}>
             {state.currentPartnership && (
               <span>Partnership <strong style={{ color: 'var(--text)' }}>{state.currentPartnership.runs}</strong> ({state.currentPartnership.balls})</span>
             )}
@@ -106,27 +157,39 @@ export default function MatchPanel({
         )}
       </div>
 
-      {/* Bowler + this over */}
-      <div style={{ padding: 'var(--sf-row-pad) 16px calc(var(--sf-row-pad) / 2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        {bowlerId ? (
-          <>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ ...label, marginBottom: 1 }}>Bowling</div>
-              <div style={{ fontWeight: 700, fontSize: 'var(--sf-body)', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>
-                <span data-testid="bowler-name" style={ellipsis}>{playerName(bowlerId)}</span>
-                {markers(bowlerId)}
-              </div>
-            </div>
-            {bowler && (
-              <div data-testid="bowler-figures" style={{ textAlign: 'right', flexShrink: 0, fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--sf-body)', color: 'var(--text)' }}>
-                {figures(bowler)}
-              </div>
-            )}
-          </>
-        ) : (
-          <div style={{ color: 'var(--dim)', fontSize: 'var(--sf-small)' }}>Awaiting bowler</div>
-        )}
-      </div>
+      {/* Bowling: the current bowler. */}
+      <table className="mp-table" aria-label="Bowling">
+        <colgroup>
+          <col />
+          <col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-rate mp-econ" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col"><span style={label}>Bowling</span></th>
+            {['O', 'M', 'R', 'W'].map(h => <th key={h} scope="col" style={label}>{h}</th>)}
+            <th scope="col" className="mp-econ" style={label}>Econ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {bowlerId ? (
+            <tr>
+              <td>
+                <span style={{ fontWeight: 700, fontSize: 'var(--sf-body)', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>
+                  <span data-testid="bowler-name" style={ellipsis}>{playerName(bowlerId)}</span>
+                  {markers(bowlerId)}
+                </span>
+              </td>
+              <td style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--sf-body)' }}>{bowler?.overs ?? '0'}</td>
+              <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{bowler?.maidens ?? 0}</td>
+              <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{bowler?.runs ?? 0}</td>
+              <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'var(--sf-body)', color: 'var(--text)' }}>{bowler?.wickets ?? 0}</td>
+              <td className="mp-econ" style={{ color: 'var(--muted)', fontSize: 'var(--sf-small)' }}>{bowler && Number.isFinite(bowler.economy) ? bowler.economy.toFixed(2) : '–'}</td>
+            </tr>
+          ) : (
+            <tr><td colSpan={6} style={{ color: 'var(--dim)', fontSize: 'var(--sf-small)' }}>Awaiting bowler</td></tr>
+          )}
+        </tbody>
+      </table>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '0 12px var(--sf-row-pad)', minWidth: 0 }}>
         <div style={{ ...label, display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
           This over{state.currentOverBalls.length > 0 && <span style={{ color: 'rgba(147,197,253,0.25)', textTransform: 'none', letterSpacing: 0 }}>·tap</span>}

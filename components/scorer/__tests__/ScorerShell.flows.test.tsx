@@ -3,11 +3,12 @@
  * after a reload (same flow as live), and its accessibility semantics.
  */
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, act, fireEvent, within, waitFor } from '@testing-library/react'
 import ScorerShell from '../ScorerShell'
 import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
-import { resetScorerMocks } from './scorerMocks'
+import { club, queue, resetScorerMocks, scoring } from './scorerMocks'
+import { RUN_WORDS } from '../RunButtons'
 
 vi.mock('@/lib/db/scoring', async () => (await import('./scorerMocks')).scoring)
 vi.mock('@/lib/offline/queue', async () => (await import('./scorerMocks')).queue)
@@ -122,5 +123,99 @@ describe('name cells', () => {
       expect(el.style.whiteSpace).toBe('nowrap')
       expect(el.style.minWidth).toBe('0px')
     }
+  })
+})
+
+describe('strike swap', () => {
+  const striker = () => screen.getAllByTestId('batter-name')[0].textContent
+  const swap = () => screen.getByRole('button', { name: /Swap/ })
+  const dot = () => screen.getByRole('button', { name: `0 ${RUN_WORDS[0]}` })
+  const recorded = (i: number) => scoring.recordBall.mock.calls[i][1] as Record<string, unknown>
+  // The run pad ignores taps within 400 ms of each other: step the clock between taps.
+  function stepClock() {
+    let t = Date.now()
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000))
+    onTestFinished(() => now.mockRestore())
+  }
+
+  it('Swap swaps the striker for the next ball only', async () => {
+    stepClock()
+    await renderShell([makeBall(1, 'innings-1')]) // a dot: mp1 keeps strike
+    const before = striker()
+    await act(async () => { fireEvent.click(swap()) })
+    expect(striker()).not.toBe(before)
+    await act(async () => { fireEvent.click(dot()) })
+    expect(recorded(0)).toEqual(expect.objectContaining({ batter_id: 'mp2', non_striker_id: 'mp1' }))
+    // After it, strike follows the log: a dot keeps mp2 on strike (the swap is not applied again).
+    await act(async () => { fireEvent.click(dot()) })
+    expect(recorded(1)).toEqual(expect.objectContaining({ batter_id: 'mp2', non_striker_id: 'mp1' }))
+  })
+
+  it('undoing the ball after a swap does not bring the swap back', async () => {
+    stepClock()
+    await renderShell([makeBall(1, 'innings-1')])
+    const before = striker()
+    await act(async () => { fireEvent.click(swap()) })
+    await act(async () => { fireEvent.click(dot()) })
+    const ball = await scoring.recordBall.mock.results[0].value as Record<string, unknown>
+    scoring.undoLastBall.mockResolvedValueOnce(ball.id as string)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yes, undo' })) })
+    expect(scoring.undoLastBall).toHaveBeenCalledTimes(1)
+    expect(striker()).toBe(before)
+  })
+
+  it('tapping Swap twice puts the strike back', async () => {
+    await renderShell([makeBall(1, 'innings-1')])
+    const before = striker()
+    await act(async () => { fireEvent.click(swap()) })
+    await act(async () => { fireEvent.click(swap()) })
+    expect(striker()).toBe(before)
+  })
+
+  it('a swap survives a reload until the next ball', async () => {
+    const { unmount } = await (async () => { let r!: ReturnType<typeof render>; await act(async () => {
+      r = render(<ScorerShell match={MATCH} innings={INNINGS_1} initialBalls={[makeBall(1, 'innings-1')]} allPlayers={PLAYERS} availablePlayers={[]} />)
+    }); return r })()
+    const before = striker()
+    await act(async () => { fireEvent.click(swap()) })
+    unmount()
+    await renderShell([makeBall(1, 'innings-1')])
+    expect(striker()).not.toBe(before)
+  })
+
+  it('offline, the swapped striker goes into the queued ball', async () => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false })
+    onTestFinished(() => { Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => true }) })
+    await renderShell([makeBall(1, 'innings-1')])
+    await act(async () => { fireEvent.click(swap()) })
+    await act(async () => { fireEvent.click(dot()) })
+    const queued = queue.enqueueBall.mock.calls[0][0] as { ball: Record<string, unknown> }
+    expect(queued.ball).toEqual(expect.objectContaining({ batter_id: 'mp2', non_striker_id: 'mp1' }))
+  })
+
+  it('Swap is disabled read-only', async () => {
+    club.status = { state: 'suspended', graceEndsAt: null, readOnly: true }
+    await renderShell([makeBall(1, 'innings-1')])
+    expect(swap()).toBeDisabled()
+  })
+})
+
+describe('event line', () => {
+  it('shows the last wicket', async () => {
+    await renderShell([makeBall(1, 'innings-1', { runs_off_bat: 4, is_boundary_four: true }), makeBall(2, 'innings-1', { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })])
+    expect(screen.getByTestId('event-line')).toHaveTextContent(/b .* 4 \(2\)/)
+  })
+
+  it('shows a new bowler coming into the attack', async () => {
+    await renderShell(Array.from({ length: 6 }, (_, i) => makeBall(i + 1, 'innings-1')))
+    const picker = screen.getByRole('dialog', { name: 'Select Bowler' })
+    await act(async () => { fireEvent.click([...picker.querySelectorAll('button')].find(b => b.textContent?.includes('Opp 2'))!) })
+    await waitFor(() => expect(screen.getByTestId('event-line')).toHaveTextContent('comes into the attack.'))
+  })
+
+  it('shows nothing after an ordinary ball', async () => {
+    await renderShell([makeBall(1, 'innings-1')])
+    expect(screen.queryByTestId('event-line')).toBeNull()
   })
 })

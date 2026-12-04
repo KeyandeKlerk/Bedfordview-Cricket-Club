@@ -151,6 +151,21 @@ const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
 const SUPERSEDED_HINT =
   'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
 
+/**
+ * ⇅ Swap: the key of the last ball (or 'start') when the scorer swapped the strike. It applies while that is still the
+ * last ball, so exactly the next ball records it; kept on the device so a reload (online or offline) keeps it.
+ */
+const SWAP_KEY = (matchId: string) => `bcc-scorer-swap:${matchId}`
+function readSwap(matchId: string): string | null {
+  try { return localStorage.getItem(SWAP_KEY(matchId)) } catch { return null }
+}
+function writeSwap(matchId: string, key: string | null): void {
+  try {
+    if (key) localStorage.setItem(SWAP_KEY(matchId), key)
+    else localStorage.removeItem(SWAP_KEY(matchId))
+  } catch { /* storage unavailable */ }
+}
+
 const SUPERSEDED_KEY = (matchId: string) => `bcc-scorer-superseded:${matchId}`
 function markSuperseded(matchId: string, on: boolean): void {
   try {
@@ -346,6 +361,8 @@ function ScorerShellInner({
   // Pending selections: hold chosen player until the next ball is submitted
   const [pendingNewBatterId, setPendingNewBatterId] = useState<string | null>(null)
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
+  const [strikeSwap, setStrikeSwapState] = useState<string | null>(() => readSwap(match.id))
+  const setStrikeSwap = (key: string | null) => { setStrikeSwapState(key); writeSwap(match.id, key) }
   const [tossWonBy, setTossWonBy]     = useState<'home' | 'away' | null>(match.initialTossWonBy ?? null)
   const [tossDecision, setTossDecision] = useState<'bat' | 'field' | null>(match.initialTossDecision ?? null)
   // Playing condition from the fixture (competition default); the scorer may change it until the first ball.
@@ -1295,8 +1312,8 @@ function ScorerShellInner({
   }
 
   const {
-    effectiveStrikerId,
-    effectiveNonStrikerId,
+    effectiveStrikerId: derivedStrikerId,
+    effectiveNonStrikerId: derivedNonStrikerId,
     effectiveBowlerId,
     needsNewBatter: wantsNewBatter,
     needsNewBowler,
@@ -1311,6 +1328,14 @@ function ScorerShellInner({
     inningsOver,
     loneBatter: loneBatter(state, inningsRules),
   })
+
+  // ⇅ Swap applies while the ball it was tapped after is still the last one (so to exactly the next ball).
+  const swapKey = balls.length > 0 ? balls[balls.length - 1].id : 'start'
+  const lone = loneBatter(state, inningsRules)
+  const canSwap = !!derivedStrikerId && !!derivedNonStrikerId && derivedStrikerId !== derivedNonStrikerId && !lone
+  const swapped = canSwap && strikeSwap === swapKey
+  const effectiveStrikerId = swapped ? derivedNonStrikerId : derivedStrikerId
+  const effectiveNonStrikerId = swapped ? derivedStrikerId : derivedNonStrikerId
 
   // Who can come in: batting-side players (not substitutes) not at the crease who have not batted yet, or who
   // retired hurt and may resume (P2-9).
@@ -1432,6 +1457,8 @@ function ScorerShellInner({
         created_at: new Date().toISOString(),
         ...partialBall,
       }
+      // The swap (if any) is in this ball; strike follows the log from here.
+      if (strikeSwap) setStrikeSwap(null)
 
       // Generate commentary text from the state before this ball
       newBall.commentary = generateCommentary(newBall, state, playerName)
@@ -1566,6 +1593,7 @@ function ScorerShellInner({
       setPendingNewBatterId(null)
       setPendingNewBowlerId(null)
       setShowChangeBowler(false)
+      setStrikeSwap(null) // never bring a swap back: strike is as the log has it
 
       const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
       if (r.ok) {
@@ -1634,6 +1662,7 @@ function ScorerShellInner({
       return c ? { ...b, batter_id: c.batter_id, non_striker_id: c.non_striker_id } : b
     }))
     setCorrectingBall(null)
+    setStrikeSwap(null)
     // A pending batter/bowler was chosen for the old version of the innings: re-derive and re-prompt (as undo does).
     setShowNewBatter(false)
     setPendingNewBatterId(null)
@@ -1758,6 +1787,15 @@ function ScorerShellInner({
   }
 
   const lastBall = balls.length > 0 ? balls[balls.length - 1] : null
+  // The event line: the last ball's wicket, else a bowler who has not bowled yet in this innings coming on.
+  const eventLine = (() => {
+    if (lastBall?.dismissal_type && lastBall.dismissed_player_id) {
+      const out = state.batterStats[lastBall.dismissed_player_id]
+      return `${playerName(lastBall.dismissed_player_id)} ${dismissalShortText(lastBall, playerName)} ${out?.runs ?? 0} (${out?.balls ?? 0})`
+    }
+    if (effectiveBowlerId && !needsNewBowler && !state.bowlerStats[effectiveBowlerId]) return `${playerName(effectiveBowlerId)} comes into the attack.`
+    return null
+  })()
   const undoControl = (
     <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
   )
@@ -1883,6 +1921,9 @@ function ScorerShellInner({
             nonStrikerId={effectiveNonStrikerId}
             bowlerId={effectiveBowlerId}
             matchPlayers={matchPlayers}
+            onSwap={() => setStrikeSwap(strikeSwap === swapKey ? null : swapKey)}
+            swapDisabled={!canSwap || !canWrite || submitting || needsNewBatter || needsNewBowler || showEndInnings}
+            event={eventLine}
           />
         }
         pad={<>
