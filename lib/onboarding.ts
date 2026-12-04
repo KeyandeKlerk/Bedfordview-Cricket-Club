@@ -6,6 +6,9 @@ export type SetupAudience = 'admin' | 'coach'
 export interface SetupCheckData {
   playerCount: number
   seasonCount: number
+  /** Active competitions (a fixture needs one). */
+  competitionCount: number
+  opponentCount: number
   matchCount: number
   windowCount: number
   /** Admin-only facts; undefined when the viewer can't read them (the steps are then not shown). */
@@ -46,8 +49,14 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
     }
   }
   if (viewer.admin) {
-    steps.push({ key: 'season', label: 'Create a season', desc: 'Seasons group matches and power career statistics.',
-      href: '/admin/seasons', done: data.seasonCount > 0, audience: 'admin' })
+    steps.push(
+      { key: 'season', label: 'Create a season', desc: 'Seasons group matches and power career statistics.',
+        href: '/admin/seasons', done: data.seasonCount > 0, audience: 'admin' },
+      { key: 'competition', label: 'Add your competitions', desc: 'The leagues and cups you play in; every fixture belongs to one.',
+        href: '/admin/competitions', done: data.competitionCount > 0, audience: 'admin' },
+      { key: 'opponent', label: 'Add opponents', desc: 'The clubs you play against; every fixture needs one.',
+        href: '/admin/opponents', done: data.opponentCount > 0, audience: 'admin' },
+    )
   }
   if (viewer.coach || viewer.admin) {
     steps.push(

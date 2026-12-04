@@ -13,7 +13,7 @@ export default async function AdminHome() {
   const sections = navSectionsFor(session.capabilities)
   // New clubs: point admins at the checklist until every step is done (P3-6).
   const isAdmin = session.capabilities.includes('admin')
-  const steps = isAdmin ? getSetupSteps(await getSetupCheckData(db, { admin: true }).catch(() => null) ?? { playerCount: 11, seasonCount: 1, matchCount: 1, windowCount: 1 }) : []
+  const steps = isAdmin ? getSetupSteps(await getSetupCheckData(db, { admin: true }).catch(() => null) ?? { playerCount: 11, seasonCount: 1, competitionCount: 1, opponentCount: 1, matchCount: 1, windowCount: 1 }) : []
   const remaining = steps.filter(s => !s.done).length
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>

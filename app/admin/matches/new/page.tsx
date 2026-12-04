@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState, useId } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
@@ -19,7 +20,9 @@ export default function NewMatchPage() {
   const isAdmin = hasCapability(session, 'admin')
   const [seasons, setSeasons]           = useState<Season[]>([])
   const [competitions, setCompetitions] = useState<Competition[]>([])
+  const [competitionsSeason, setCompetitionsSeason] = useState('') // the season the list was loaded for
   const [opponents, setOpponents]       = useState<Opponent[]>([])
+  const [opponentsLoaded, setOpponentsLoaded] = useState(false)
   const [grounds, setGrounds]           = useState<Ground[]>([])
   const [seasonId, setSeasonId]           = useState('')
   const [competitionId, setCompetitionId] = useState('')
@@ -50,6 +53,7 @@ export default function NewMatchPage() {
         const active = seasonRows.find(x => x.is_active)
         if (active) setSeasonId(active.id)
         setOpponents(opponentRows)
+        setOpponentsLoaded(true)
         setGrounds(groundRows)
         if (settings.default_scoring_mode === 'club' || (settings.default_scoring_mode === 'professional' && pro)) {
           setScoringMode(settings.default_scoring_mode)
@@ -62,7 +66,7 @@ export default function NewMatchPage() {
   useEffect(() => {
     if (!seasonId) return
     listCompetitions(createBrowserDb(), { seasonId })
-      .then(rows => setCompetitions(rows.filter(c => c.is_active)))
+      .then(rows => { setCompetitions(rows.filter(c => c.is_active)); setCompetitionsSeason(seasonId) })
       .catch(e => setError(toDbError(e).message))
   }, [seasonId])
 
@@ -184,6 +188,12 @@ export default function NewMatchPage() {
                   </option>
                 ))}
               </select>
+              {seasonId && competitionsSeason === seasonId && visibleCompetitions.length === 0 && (
+                <p data-testid="no-competitions" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
+                  No active {teamCategory} competitions in this season.{' '}
+                  {isAdmin ? <><Link href="/admin/competitions">Create one in Competitions</Link> first.</> : 'Ask a club admin to add one.'}
+                </p>
+              )}
               {selectedComp && (
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
                   {selectedComp.overs_per_innings} overs · {selectedComp.match_format}
@@ -237,6 +247,11 @@ export default function NewMatchPage() {
                     </button>
                   )}
                 </div>
+              )}
+              {opponentsLoaded && opponents.length === 0 && !isAdmin && (
+                <p data-testid="no-opponents" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
+                  No opponents yet. Ask a club admin to add one.
+                </p>
               )}
             </div>
 

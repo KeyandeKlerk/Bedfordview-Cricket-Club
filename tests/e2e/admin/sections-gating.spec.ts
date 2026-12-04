@@ -5,7 +5,7 @@ import { authFile, type Persona } from '../helpers/personas'
 /**
  * admin_sections_gated_per_capability: each persona's admin nav lists exactly its sections, permitted section pages
  * render (200) and every other section is a 404 from the server-side guard. Members without a capability are sent
- * from /admin to /dashboard. Capabilities: admin → everything; coach → competitions, players, availability,
+ * from /admin to /dashboard. Capabilities: admin → everything; coach → players, availability,
  * fixtures (matches/new) and selection; scorer → match list + scoring; shop → orders, products, memberships.
  */
 test.describe.configure({ mode: 'serial' })
@@ -15,8 +15,8 @@ test.beforeAll(async () => {
   matchId = (await createMatch({ xiSize: 2, inDays: 12 })).id
 })
 
-const ADMIN_ONLY = ['users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries'].map((s) => `/admin/${s}`)
-const COACH = ['/admin/competitions', '/admin/players', '/admin/availability', '/admin/matches/new', () => `/admin/matches/${matchId}/select`]
+const ADMIN_ONLY = ['users', 'settings', 'setup', 'seasons', 'competitions', 'grounds', 'opponents', 'news', 'audit', 'enquiries'].map((s) => `/admin/${s}`)
+const COACH = ['/admin/players', '/admin/availability', '/admin/matches/new', () => `/admin/matches/${matchId}/select`]
 const MATCH_LIST = ['/admin/matches']
 const SCORING = [() => `/admin/matches/${matchId}/score`]
 const SHOP = ['/admin/orders', '/admin/products', '/admin/memberships']
@@ -27,10 +27,10 @@ const all: P[] = [...ADMIN_ONLY, ...COACH, ...MATCH_LIST, ...SCORING, ...SHOP]
 const cases: { persona: Persona; allowed: P[]; nav: string[] }[] = [
   {
     persona: 'admin', allowed: all,
-    nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries',
-      'Competitions', 'Players', 'Availability', 'Matches', 'Orders', 'Products', 'Memberships'],
+    nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Competitions', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries',
+      'Players', 'Availability', 'Matches', 'Orders', 'Products', 'Memberships'],
   },
-  { persona: 'coach', allowed: [...COACH, ...MATCH_LIST], nav: ['Competitions', 'Players', 'Availability', 'Matches'] },
+  { persona: 'coach', allowed: [...COACH, ...MATCH_LIST], nav: ['Players', 'Availability', 'Matches'] },
   { persona: 'scorer', allowed: [...MATCH_LIST, ...SCORING], nav: ['Scoring'] },
   { persona: 'shop', allowed: SHOP, nav: ['Orders', 'Products', 'Memberships'] },
 ]

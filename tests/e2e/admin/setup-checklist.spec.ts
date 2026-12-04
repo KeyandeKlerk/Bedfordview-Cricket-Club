@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test'
 test('admin setup checklist marks seeded state done and links from the hub', async ({ page }) => {
   await page.goto('/admin/setup')
   const done = page.locator('.setup-step.done')
-  for (const label of ['Invite coaches and scorers', 'Create a season', 'Add players', 'Create your first fixture', 'Open an availability window']) {
+  for (const label of ['Invite coaches and scorers', 'Create a season', 'Add your competitions', 'Add opponents', 'Add players', 'Create your first fixture', 'Open an availability window']) {
     await expect(done.filter({ hasText: label })).toHaveCount(1)
   }
   const pending = await page.locator('.setup-step:not(.done)').count()
