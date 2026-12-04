@@ -20,3 +20,13 @@ describe('scorerIo opposition names', () => {
     expect(entry).not.toHaveProperty('name')
   })
 })
+
+describe('scorerIo 12th man', () => {
+  it('a substitute is sent flagged, with no batting order; a regular player carries no flag', () => {
+    const players = [toScorerPlayer(row({})), toScorerPlayer(row({ id: 'mp2', opposition_player_id: 'op2', batting_order: null, is_captain: false, is_keeper: false, is_substitute: true, opposition_first_name: 'Cal', opposition_last_name: 'Moe' }))]
+    const [regular, sub] = xiFor(players, 'away') as Record<string, unknown>[]
+    expect(regular).not.toHaveProperty('is_substitute')
+    expect(sub).toEqual(expect.objectContaining({ is_substitute: true, first_name: 'Cal' }))
+    expect(sub).not.toHaveProperty('batting_order')
+  })
+})

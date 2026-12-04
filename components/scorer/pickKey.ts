@@ -20,6 +20,6 @@ export function cleanName(s: string): string {
 }
 
 /** Captain / keeper mark on a setup list row: shown as (C) / (†), read out to screen readers as words. */
-export type Mark = 'captain' | 'keeper' | 'both'
-export const MARK_TEXT: Record<Mark, string> = { captain: '(C)', keeper: '(†)', both: '(C) (†)' }
-export const MARK_SPOKEN: Record<Mark, string> = { captain: 'Captain', keeper: 'Keeper', both: 'Captain and keeper' }
+export type Mark = 'captain' | 'keeper' | 'both' | 'twelfth'
+export const MARK_TEXT: Record<Mark, string> = { captain: '(C)', keeper: '(†)', both: '(C) (†)', twelfth: '(12th)' }
+export const MARK_SPOKEN: Record<Mark, string> = { captain: 'Captain', keeper: 'Keeper', both: 'Captain and keeper', twelfth: '12th man' }

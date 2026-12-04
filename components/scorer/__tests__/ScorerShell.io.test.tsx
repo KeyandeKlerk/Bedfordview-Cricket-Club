@@ -669,6 +669,24 @@ describe('setup', () => {
     expect(screen.getByRole('button', { name: /Start Scoring/ })).toBeInTheDocument()
   })
 
+  it('a 12th man never appears as an opener, and amending restores them as 12th man', async () => {
+    const roster = Array.from({ length: 12 }, (_, i) => ({ id: `p-mp${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
+    const sub: MatchPlayer = { ...mp('mp99', 'home', 12), player_id: 'p-mp12', batting_position: null, is_captain: false, is_keeper: false, is_substitute: true }
+    await act(async () => {
+      render(<ScorerShell match={MATCH} innings={{ ...INNINGS, status: 'in_progress' }} initialBalls={[]} allPlayers={[...PLAYERS, sub]}
+        availablePlayers={roster} oppositionList={[]} />)
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: /Select player/ })[0])
+    expect(screen.queryByText('Club P12')).toBeNull()
+    expect(screen.getAllByText('Club P1').length).toBeGreaterThan(0)
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '← Amend XI' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^TCC/ }))
+    const sel = screen.getByRole('combobox', { name: 'TCC 12th man' }) as HTMLSelectElement
+    expect(sel.options[sel.selectedIndex].text).toBe('Club P12')
+    expect(screen.getByRole('tab', { name: /^TCC/ }).textContent).toBe('TCC 11/11 ✓')
+  })
+
   it('a player picked from the opposition list is sent with its id and name; new names by name only', async () => {
     await walkSetup({ oppositionList: [{ id: 'op1', firstName: 'Opp', lastName: '1', name: 'Opp 1', lastPlayed: '2026-11-01', matches: 1 }] })
     const away = (scoring.startMatch.mock.calls[0] as unknown[])[3] as Record<string, unknown>[]

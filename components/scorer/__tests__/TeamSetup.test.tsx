@@ -167,4 +167,49 @@ describe('TeamSetup', () => {
     expect(within(t).getByText('0/2')).toBeInTheDocument()
     expect(within(t).getByText('Johannesburg Pirates Cricket Club')).toBeInTheDocument()
   })
+
+  it('a 12th man: tick one more and choose them; not counted, not a captain/keeper option, sent as a substitute', () => {
+    const onComplete = vi.fn()
+    render(<TeamSetup {...base} onComplete={onComplete} />)
+    tick('Pat Player'); tick('Zoe Zulu'); tick('Alex Adams')
+    expect(screen.getByText(/^LDCC: pick the 12th man or untick 1, pick a captain, pick a keeper/)).toBeInTheDocument()
+    pick('LDCC 12th man', 'Zoe Zulu')
+    expect(tab(/^LDCC/).textContent).toBe('LDCC 2/2')
+    const captainOptions = Array.from((screen.getByRole('combobox', { name: 'LDCC captain' }) as HTMLSelectElement).options).map(o => o.text)
+    expect(captainOptions).toEqual(['Select…', 'Alex Adams', 'Pat Player'])
+    expect(screen.getByRole('checkbox', { name: 'Zoe Zulu' })).toHaveAccessibleDescription('12th man')
+    pick('LDCC captain', 'Pat Player'); pick('LDCC keeper', 'Alex Adams')
+    fireEvent.click(tab(/^Reiger Park/))
+    typeNew(1, 'Dan', 'Poe'); typeNew(2, 'Eve', 'Ray')
+    pick('Reiger Park captain', 'Dan Poe'); pick('Reiger Park keeper', 'Eve Ray')
+    fireEvent.click(continueBtn())
+    const home = (onComplete.mock.calls[0][0] as MatchPlayer[]).filter(p => p.side === 'home')
+    expect(home.map(p => [p.player_id, p.batting_position, !!p.is_substitute, p.is_captain, p.is_keeper])).toEqual([
+      ['pp', 1, false, true, false], ['aa', 2, false, false, true], ['zz', null, true, false, false],
+    ])
+  })
+
+  it('the 12th man select shows only when a side has more than its XI ticked, or one is chosen', () => {
+    render(<TeamSetup {...base} onComplete={vi.fn()} />)
+    tick('Pat Player'); tick('Alex Adams')
+    expect(screen.queryByRole('combobox', { name: 'LDCC 12th man' })).toBeNull()
+    tick('Zoe Zulu')
+    expect(screen.getByRole('combobox', { name: 'LDCC 12th man' })).toBeInTheDocument()
+  })
+
+  it('choosing the captain as 12th man clears the captain', () => {
+    render(<TeamSetup {...base} onComplete={vi.fn()} />)
+    tick('Pat Player'); tick('Alex Adams'); tick('Zoe Zulu')
+    pick('LDCC captain', 'Zoe Zulu')
+    pick('LDCC 12th man', 'Zoe Zulu')
+    expect(selected('LDCC captain')).toBe('Select…')
+  })
+
+  it('re-entering restores the 12th man', () => {
+    render(<TeamSetup {...base} initialOurIds={['pp', 'aa', 'zz']}
+      initialFlags={{ captain: { home: 'pp' }, keeper: { home: 'aa' }, twelfth: { home: 'zz' } }} onComplete={vi.fn()} />)
+    fireEvent.click(tab(/^LDCC/))
+    expect(selected('LDCC 12th man')).toBe('Zoe Zulu')
+    expect(tab(/^LDCC/).textContent).toBe('LDCC 2/2 ✓')
+  })
 })

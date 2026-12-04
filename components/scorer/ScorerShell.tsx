@@ -935,7 +935,7 @@ function ScorerShellInner({
   if (phase === 'setup_teams') {
     // Stays mounted while write access comes and goes (lock lost and regained), so nothing entered is lost.
     const inOrder = (ps: MatchPlayer[]) => [...ps].sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
-    const flag = (ps: MatchPlayer[], f: 'is_captain' | 'is_keeper') => { const p = ps.find(x => x[f]); return p ? pickKey(p) : undefined }
+    const flag = (ps: MatchPlayer[], f: 'is_captain' | 'is_keeper' | 'is_substitute') => { const p = ps.find(x => x[f]); return p ? pickKey(p) : undefined }
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
@@ -961,6 +961,7 @@ function ScorerShellInner({
           initialFlags={{
             captain: { [match.our_team_side]: flag(bccPlayers, 'is_captain'), [oppSide]: flag(oppPlayers, 'is_captain') },
             keeper: { [match.our_team_side]: flag(bccPlayers, 'is_keeper'), [oppSide]: flag(oppPlayers, 'is_keeper') },
+            twelfth: { [match.our_team_side]: flag(bccPlayers, 'is_substitute'), [oppSide]: flag(oppPlayers, 'is_substitute') },
           }}
           onComplete={(players, short) => {
             setShortSides(short)
@@ -1105,8 +1106,9 @@ function ScorerShellInner({
     const battingSide: 'home' | 'away' = innings?.batting_side
       ?? (tossDecision === 'bat' ? (tossWonBy ?? match.our_team_side)
          : (tossWonBy === 'home' ? 'away' : 'home'))
-    const batters = matchPlayers.filter(p => p.side === battingSide)
-    const bowlers = matchPlayers.filter(p => p.side !== battingSide)
+    // The 12th man (substitute) never bats or bowls.
+    const batters = matchPlayers.filter(p => p.side === battingSide && !p.is_substitute)
+    const bowlers = matchPlayers.filter(p => p.side !== battingSide && !p.is_substitute)
     // The XI can be amended until the first ball of the match (amend_match_setup).
     const canGoBack = !innings || innings.innings_number === 1
 
