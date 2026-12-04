@@ -72,6 +72,8 @@ export function toScorerPlayer(p: ScorerMatchPlayer): MatchPlayer {
     player_id: p.player_id,
     opposition_name: p.player_id ? null : (p.display_name ?? p.name),
     opposition_player_id: p.opposition_player_id ?? null,
+    opposition_first_name: p.opposition_first_name ?? null,
+    opposition_last_name: p.opposition_last_name ?? null,
     side: p.side,
     batting_position: p.batting_order,
     actual_batting_position: p.actual_batting_position,

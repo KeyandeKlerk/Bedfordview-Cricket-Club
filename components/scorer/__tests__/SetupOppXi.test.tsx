@@ -71,6 +71,25 @@ describe('SetupOppXi', () => {
     expect(drafts(onComplete)).toEqual([['a', 'Ann Lee', 1], [null, 'Dan Poe', 2]])
   })
 
+  it('a saved player not on this device\'s list keeps their id and exact names when re-entering (amend after start)', () => {
+    const onComplete = vi.fn()
+    render(<SetupOppXi {...base} xiSize={2} list={LIST} onComplete={onComplete}
+      initialPicks={[{ opposition_player_id: 'a', firstName: 'Ann', lastName: 'Lee' }, { opposition_player_id: 'z', firstName: 'Faf', lastName: 'du Plessis' }]} />)
+    expect(screen.getByDisplayValue('Faf')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('du Plessis')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm (2/2) →' }))
+    const d = (onComplete.mock.calls[0][0] as Draft[])[1]
+    expect([d.opposition_player_id, d.opposition_first_name, d.opposition_last_name]).toEqual(['z', 'Faf', 'du Plessis'])
+  })
+
+  it('a second player with the same name says why it does not count', () => {
+    render(<SetupOppXi {...base} xiSize={3} list={[]} onComplete={vi.fn()} />)
+    typeNew(1, 'John', 'Smith')
+    typeNew(2, 'john', 'SMITH')
+    expect(screen.getByRole('button', { name: 'Confirm (1/3) →' })).toBeDisabled()
+    expect(screen.getByText(/already in the XI/)).toBeInTheDocument()
+  })
+
   it('a short side allows 2 to xiSize players', () => {
     const onComplete = vi.fn()
     render(<SetupOppXi {...base} xiSize={4} list={LIST} onComplete={onComplete} />)

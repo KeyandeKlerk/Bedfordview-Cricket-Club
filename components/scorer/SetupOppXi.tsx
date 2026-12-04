@@ -1,11 +1,12 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { MatchPlayer } from '@/lib/cricket/types'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
 
 /** A player already in this side's draft XI (re-entering setup). */
 export type OppositionPick = { opposition_player_id: string | null; firstName: string; lastName: string }
-type NewRow = { first: string; last: string }
+/** A typed row; `id` keeps a saved player's list entry (re-entering after the match started) until the names change. */
+type NewRow = { first: string; last: string; id?: string | null }
 
 /** 'Mary Ann Smith' → first 'Mary Ann', surname 'Smith' (a saved row only has the full name). */
 export function splitName(full: string): { firstName: string; lastName: string } {
@@ -41,7 +42,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
   const [rows, setRows] = useState<NewRow[]>(() => {
     // A pick whose entry is not on this device's list is kept as typed names (the server matches it by name).
     const typed = (initialPicks ?? []).filter(p => !p.opposition_player_id || !listIds.has(p.opposition_player_id))
-      .map(p => ({ first: p.firstName, last: p.lastName }))
+      .map(p => ({ first: p.firstName, last: p.lastName, id: p.opposition_player_id }))
     if (typed.length) return typed
     if (initialPicks?.length) return list.length ? [blank()] : []
     return list.length ? [blank()] : Array.from({ length: xiSize }, blank)
@@ -58,18 +59,19 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
     const byId = new Map(list.map(p => [p.id, p]))
     const out: OppositionPick[] = picked.flatMap(id => (byId.has(id) ? [asPick(byId.get(id)!)] : []))
     const seen = new Set(out.map(p => key(p.firstName, p.lastName)))
-    for (const r of rows) {
-      if (!r.first.trim() || !r.last.trim()) continue
+    const dupes = new Set<number>()
+    rows.forEach((r, i) => {
+      if (!r.first.trim() || !r.last.trim()) return
       const k = key(r.first, r.last)
-      if (seen.has(k)) continue
+      if (seen.has(k)) { dupes.add(i); return }
       seen.add(k)
       const hit = byKey.get(k)
-      out.push(hit ? asPick(hit) : { opposition_player_id: null, firstName: r.first.trim(), lastName: r.last.trim() })
-    }
-    return out
+      out.push(hit ? asPick(hit) : { opposition_player_id: r.id ?? null, firstName: r.first.trim(), lastName: r.last.trim() })
+    })
+    return { picks: out, dupes }
   }, [list, picked, rows])
 
-  const count = xi.length
+  const count = xi.picks.length
   // A full side is exactly xi_size; a short side 2 to xi_size (never more).
   const countOk = shortSide ? count >= 2 && count <= xiSize : count === xiSize
   const q = search.trim().toLowerCase()
@@ -79,15 +81,16 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
     setPicked(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
     setError(null)
   }
-  function updateRow(i: number, patch: Partial<NewRow>) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, ...patch } : r)) }
+  // Changing a saved player's names makes them a typed player again (matched by name on the server).
+  function updateRow(i: number, patch: Partial<NewRow>) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, ...patch, id: null } : r)) }
   function addRow() { setRows(prev => [...prev, blank()]) }
   function removeRow(i: number) { setRows(prev => prev.filter((_, idx) => idx !== i)) }
 
   function handleConfirm() {
     if (!countOk) { setError(shortSide ? `Pick 2 to ${xiSize} players (${count} so far).` : `Pick exactly ${xiSize} players (${count} so far).`); return }
-    if (xi.some(p => p.firstName.length > 50 || p.lastName.length > 50)) { setError('First names and surnames can be at most 50 characters.'); return }
+    if (xi.picks.some(p => p.firstName.length > 50 || p.lastName.length > 50)) { setError('First names and surnames can be at most 50 characters.'); return }
     setError(null)
-    onComplete(xi.map((p, i) => ({
+    onComplete(xi.picks.map((p, i) => ({
       id: `draft-${oppSide}-${i + 1}`,
       match_id: matchId,
       player_id: null,
@@ -139,7 +142,8 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
       {list.length > 0 && <p style={sectionLabel}>New players</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
         {rows.map((r, i) => (
-          <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <Fragment key={i}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <span style={{ color: 'var(--dim)', fontSize: 13, width: 22, textAlign: 'right', flexShrink: 0 }}>{i + 1}.</span>
             <input
               className="input"
@@ -167,6 +171,10 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
               </button>
             )}
           </div>
+          {xi.dupes.has(i) && (
+            <p style={{ color: 'var(--muted)', fontSize: 12, margin: '0 0 0 28px' }}>{r.first.trim()} {r.last.trim()} is already in the XI.</p>
+          )}
+          </Fragment>
         ))}
       </div>
 
