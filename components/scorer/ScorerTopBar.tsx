@@ -2,44 +2,81 @@
 import Link from 'next/link'
 
 interface Props {
+  backHref: string
+  /** Online only: "all saved" or "N to sync". Offline the offline banner carries the status and this is null. */
+  syncText: string | null
+  competition?: string
+  /** Overs per innings (after any revision). */
+  oversLimit: number
+  battingName: string
+  bowlingName: string
   runs: number
   wickets: number
   oversDisplay: string
-  runRate: string
+  inningsNumber: number
+  /** Innings 2: the runs to win. */
+  target: number | null
+  /** The chase text (innings 2), shown instead of the run rate. */
   chase: string | null
-  backHref: string
-  /** Shown as "Inn N" when given. */
-  inningsNumber?: number
+  runRate: string
+  freeHit: boolean
   isDls?: boolean
   lastOver?: boolean
 }
 
+const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
+
+/**
+ * The status bar (back link, online status) and the match card: both teams with the batting side highlighted, then one
+ * line with the chase or run rate, a coming free hit and the last over. On short screens the competition line and the
+ * other team's row drop out (CSS), so the card is two lines.
+ */
 export default function ScorerTopBar({
-  runs, wickets, oversDisplay, runRate, chase, backHref,
-  inningsNumber, isDls, lastOver,
+  backHref, syncText, competition, oversLimit, battingName, bowlingName, runs, wickets, oversDisplay, inningsNumber,
+  target, chase, runRate, freeHit, isDls, lastOver,
 }: Props) {
+  const line: React.ReactNode[] = []
+  if (chase) line.push(<span key="chase">{chase}</span>)
+  else if (runRate) line.push(<span key="rr" style={{ color: 'var(--muted)', fontWeight: 600 }}>Run rate <strong style={{ color: 'var(--text)' }}>{runRate}</strong></span>)
+  if (freeHit) line.push(<span key="fh" style={{ color: '#fbbf24', fontWeight: 800 }}>Free hit next ball</span>)
+  if (lastOver) line.push(<span key="lo" style={{ color: 'var(--red)', fontWeight: 700 }}>Last over</span>)
+
   return (
-    <div data-testid="score-header" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 'var(--sf-row-pad) 16px' }}>
-      <Link href={backHref} aria-label="Back to matches" style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-stat)', lineHeight: 1, flexShrink: 0, minHeight: 44, minWidth: 44, marginLeft: -10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>←</Link>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+    <div className="scorer-topbar" style={{ padding: '0 12px' }}>
+      <style>{`
+        @media (max-height: 700px) { .scorer-topbar .tb-meta, .scorer-topbar .tb-other { display: none !important; } }
+      `}</style>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 32 }}>
+        <Link href={backHref} style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-small)', fontWeight: 600, minHeight: 44, display: 'inline-flex', alignItems: 'center', marginLeft: -4, padding: '0 4px' }}>
+          ← Matches
+        </Link>
+        {syncText && (
+          <span data-testid="bar-status" style={{ fontSize: 'var(--sf-label)', color: 'var(--muted)', ...ellipsis }}>
+            <span style={{ color: '#22c55e' }}>●</span> Online · {syncText}
+          </span>
+        )}
+      </div>
+      <div data-testid="score-header" style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div className="tb-meta" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <span style={ellipsis}>{competition ? `${competition} · ` : ''}{oversLimit} ov</span>
+          <span style={{ color: 'var(--red)', fontWeight: 700, flexShrink: 0 }}>● Live</span>
+        </div>
+        <div data-testid="batting-row" aria-current="true" style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+          <span style={{ fontWeight: 700, color: 'var(--text)', fontSize: 'var(--sf-body)', flex: 1, ...ellipsis }}>{battingName}</span>
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-score)', fontWeight: 900, lineHeight: 1, flexShrink: 0 }}>
             <span style={{ color: 'var(--lime)' }}>{runs}</span>
             <span style={{ color: 'var(--muted)', fontSize: 'var(--sf-score-wkt)' }}>/{wickets}</span>
           </span>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--text)', fontSize: 'var(--sf-body)' }}>{oversDisplay} ov</span>
-          {runRate && (
-            <span style={{ color: 'var(--dim)', fontSize: 'var(--sf-small)' }}>RR <strong style={{ color: 'var(--text)' }}>{runRate}</strong></span>
-          )}
-          {lastOver && <span style={{ color: 'var(--red)', fontWeight: 600, fontSize: 'var(--sf-small)' }}>Last over</span>}
-          {inningsNumber != null && (
-            <span style={{ fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Inn {inningsNumber}</span>
-          )}
+          <span style={{ color: 'var(--muted)', fontSize: 'var(--sf-small)', flexShrink: 0 }}>({oversDisplay} ov)</span>
         </div>
-        {chase && (
-          <div data-testid="chase-line" style={{ color: 'var(--gold)', fontWeight: 700, fontSize: 'var(--sf-small)', marginTop: 2 }}>
-            {isDls && <span title="DLS Standard Edition (approximate)" style={{ color: 'var(--sky)', letterSpacing: '0.12em', marginRight: 6 }}>DLS</span>}
-            {chase}
+        <div data-testid="other-row" className="tb-other" style={{ display: 'flex', gap: 8, fontSize: 'var(--sf-small)', color: 'var(--dim)', minWidth: 0 }}>
+          <span style={{ flex: 1, ...ellipsis }}>{bowlingName}</span>
+          <span style={{ flexShrink: 0 }}>{inningsNumber >= 2 && target != null ? `Target ${target}` : 'Yet to bat'}</span>
+        </div>
+        {line.length > 0 && (
+          <div data-testid="chase-line" style={{ color: 'var(--gold)', fontWeight: 700, fontSize: 'var(--sf-small)', display: 'flex', flexWrap: 'wrap', columnGap: 10 }}>
+            {isDls && <span title="DLS Standard Edition (approximate)" style={{ color: 'var(--sky)', letterSpacing: '0.12em' }}>DLS</span>}
+            {line}
           </div>
         )}
       </div>

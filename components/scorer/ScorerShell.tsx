@@ -1839,11 +1839,6 @@ function ScorerShellInner({
               Session expired — please refresh and log in again
             </div>
           )}
-          {freeHit && (
-            <div style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.25), rgba(251,191,36,0.2))', borderBottom: '2px solid #f59e0b', padding: '6px 20px', textAlign: 'center', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 15, color: '#fbbf24', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-              ⚡ FREE HIT
-            </div>
-          )}
           {error && (
             <div style={{ margin: '4px 16px', background: 'rgba(224,60,46,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               <span style={{ flex: 1, lineHeight: 1.5 }}>{error}</span>
@@ -1859,13 +1854,20 @@ function ScorerShellInner({
         </>}
         top={
           <ScorerTopBar
+            backHref="/admin/matches"
+            syncText={!online ? null : queueCount > 0 ? `${queueCount} to sync` : 'all saved'}
+            competition={match.competitionName}
+            oversLimit={oversPerInnings}
+            battingName={sideName(innings.batting_side)}
+            bowlingName={sideName(innings.batting_side === 'home' ? 'away' : 'home')}
             runs={state.totalRuns}
             wickets={state.wickets}
             oversDisplay={state.oversDisplay}
-            runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
-            chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
-            backHref="/admin/matches"
             inningsNumber={innings.innings_number}
+            target={innings.target ?? null}
+            chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
+            runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
+            freeHit={freeHit}
             isDls={!!innings.is_dls}
             lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
           />
