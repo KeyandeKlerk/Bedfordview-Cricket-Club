@@ -31,7 +31,7 @@ showed:
    - **Extras row:** Wide · No ball · Bye · Leg bye. Each opens the existing quick pop-up for the runs (no change in
      how extras work).
    - **Run pad:** 0 1 2 3 / 4 6 **WICKET** (Wicket double width; 4 and 6 keep their colours).
-   - **Bottom row:** **5+** (5, 7 and more: all-run fives and overthrows), **Penalty** and **⚙ Match options**.
+   - **Bottom row:** **5+** (5, 7 and more: all-run fives and overthrows) and **⚙ Match options**. Penalty runs are rare, so they sit first under Match options (off whenever the pad couldn't record a ball).
 3. **Scorecard without leaving the scorer.** Both innings: batting with how out, bowling, extras, fall of wickets,
    partnerships.
    - **Phone (upright or sideways):** a full-height panel from the top-bar button; swipe down or ✕ closes it.

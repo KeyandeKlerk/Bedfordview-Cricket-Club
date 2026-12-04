@@ -338,7 +338,8 @@ describe('ball submission', () => {
 
   it('records a batting-side penalty as a non-delivery ball event', async () => {
     await renderShell()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /penalty/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '⚙ Match options' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Penalty runs (5) →' })) })
     await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /Helmet on field/.test(b.textContent ?? ''))!) })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /award/i })) })
     expect(scoring.recordBall).toHaveBeenCalledWith(fakeDb, expect.objectContaining({
@@ -349,7 +350,8 @@ describe('ball submission', () => {
 
   it('awards a fielding-side penalty with award_penalty_runs', async () => {
     await renderShell()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /penalty/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '⚙ Match options' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Penalty runs (5) →' })) })
     await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /^Fielding/.test(b.textContent ?? ''))!) })
     await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /Deliberate short run/.test(b.textContent ?? ''))!) })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /award/i })) })

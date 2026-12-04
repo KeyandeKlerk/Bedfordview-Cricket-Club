@@ -33,7 +33,13 @@ export default function Nav({ club }: NavProps) {
   const pathname = usePathname()
   const session = useSession()
   const user = session.userId ? { email: session.email } : null
-  const hasAnyCapability = session.capabilities.length > 0
+  // Raw roles too: an admin who has not entered their MFA code yet has no capabilities, and /admin takes them to
+  // the code screen. The database still refuses every admin action until then.
+  const hasAnyCapability = session.capabilities.length > 0 || session.roles.length > 0
+  // A role holder whose capabilities wait on their MFA code goes straight to the code screen: a client navigation
+  // to /admin that the admin layout redirects to /admin/mfa can leave the router refetching the target (seen in
+  // production builds), so the link never relies on that redirect.
+  const adminHref = session.capabilities.length === 0 && session.roles.length > 0 ? '/admin/mfa' : '/admin'
   const displayName = session.email?.split('@')[0] ?? ''
   const firstName = displayName.split(/[\s._-]/)[0]
   const userInitials = displayName.slice(0, 2).toUpperCase()
@@ -520,7 +526,7 @@ export default function Nav({ club }: NavProps) {
                 {userInitials && <span className="nav-avatar">{userInitials}</span>}
                 {firstName && <span className="nav-user">{firstName}</span>}
                 <Link href="/dashboard" className="nav-btn nav-btn-ghost">Dashboard</Link>
-                {hasAnyCapability && <Link href="/admin" className="nav-btn nav-btn-ghost">Admin</Link>}
+                {hasAnyCapability && <Link href={adminHref} className="nav-btn nav-btn-ghost">Admin</Link>}
                 <button onClick={handleSignOut} className="nav-btn nav-btn-ghost">Sign Out</button>
               </>
             ) : (
@@ -557,7 +563,7 @@ export default function Nav({ club }: NavProps) {
         {user ? (
           <>
             <Link href="/dashboard" onClick={() => setMenuOpen(false)}>Dashboard</Link>
-            {hasAnyCapability && <Link href="/admin" onClick={() => setMenuOpen(false)}>Admin</Link>}
+            {hasAnyCapability && <Link href={adminHref} onClick={() => setMenuOpen(false)}>Admin</Link>}
             <button onClick={handleSignOut}>Sign Out</button>
           </>
         ) : (

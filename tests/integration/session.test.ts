@@ -24,7 +24,7 @@ describe('session', () => {
   })
   it('anon_session_empty', async () => {
     const s = await getSession(anonDb())
-    expect(s).toEqual({ userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] })
+    expect(s).toEqual({ userId: null, email: null, capabilities: [], roles: [], playerId: null, dependantIds: [] })
   })
   it('list_my_roles_reads_own_rows', async () => {
     expect(await listMyRoles(await signInAs('shop'))).toContain('shop')
