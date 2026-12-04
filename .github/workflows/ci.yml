@@ -1,9 +1,12 @@
 name: Tests
 
+# Once per change: a PR runs it (any base, so stacked PRs are tested too), and main runs it again after a merge.
+# A push to a PR branch is not a separate trigger: it used to run every job twice per PR, doubling the minutes
+# and the chance of a one-off runner glitch turning a PR red.
 on:
   push:
-  pull_request:
     branches: [main]
+  pull_request:
 
 # Cancel any in-progress run for the same branch/PR when a new push arrives
 concurrency:
