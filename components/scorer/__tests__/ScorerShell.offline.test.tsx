@@ -12,6 +12,7 @@ import { DbError } from '@/lib/db/errors'
 import { saveSnapshot, clearSnapshots } from '@/lib/offline/snapshot'
 import type { FlushHooks } from '@/lib/offline/queue'
 import { club, cricket, fakeDb, queue, resetScorerMocks, scoring } from './scorerMocks'
+import { RUN_WORDS } from '../RunButtons'
 
 vi.mock('@/lib/db/scoring', async () => (await import('./scorerMocks')).scoring)
 vi.mock('@/lib/offline/queue', async () => (await import('./scorerMocks')).queue)
@@ -85,9 +86,9 @@ async function renderShell(balls: BallEvent[] = BALLS, match: typeof MATCH | (Om
   return result!
 }
 
-/** A run button ("1") in the run pad. */
+/** A run key ("1 Single") in the run pad. */
 function runButton(n: number) {
-  return screen.getAllByRole('button').find(b => b.textContent?.trim() === String(n))!
+  return screen.getByRole('button', { name: `${n} ${RUN_WORDS[n]}` })
 }
 
 beforeEach(() => {

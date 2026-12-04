@@ -1,5 +1,4 @@
 'use client'
-import type { ReactNode } from 'react'
 import type { BallEvent, InningsState, MatchPlayer } from '@/lib/cricket/types'
 import OverDots from './OverDots'
 
@@ -9,10 +8,8 @@ interface Props {
   /** Overs before this one, oldest first (index 0 = over 1). The last two show in `full` detail. */
   completedOvers: BallEvent[][]
   onBallTap: (ball: BallEvent) => void
-  /** The compact Undo control, shown at the end of the this-over row. */
-  undo: ReactNode
   /**
-   * `compact`: batters, the bowler's figures, this over and Undo. `full` also renders the partnership, last wicket,
+   * `compact`: batters, the bowler's figures and this over. `full` also renders the partnership, last wicket,
    * previous two overs and bowlers so far; CSS hides those on short or narrow screens, so rotating never re-renders.
    */
   detail: 'compact' | 'full'
@@ -32,7 +29,7 @@ function figures(b: { overs: string; maidens: number; runs: number; wickets: num
 }
 
 export default function MatchPanel({
-  state, playerName, completedOvers, onBallTap, undo, detail,
+  state, playerName, completedOvers, onBallTap, detail,
   strikerId = state.currentStrikerId, nonStrikerId = state.currentNonStrikerId, bowlerId = state.currentBowlerId,
   matchPlayers = [],
 }: Props) {
@@ -136,7 +133,6 @@ export default function MatchPanel({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minWidth: 0 }}>
           <OverDots balls={state.currentOverBalls} onBallTap={onBallTap} compact overNumber={completedOvers.length + 1} />
-          {undo}
         </div>
       </div>
 

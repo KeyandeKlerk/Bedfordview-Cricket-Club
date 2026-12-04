@@ -44,7 +44,7 @@ function renderPanel(state: InningsState, extra: Partial<React.ComponentProps<ty
   const onBallTap = vi.fn()
   render(
     <MatchPanel state={state} playerName={id => NAMES[id] ?? id} completedOvers={[[ball('o1')], [ball('o2', { runs_off_bat: 2 })]]}
-      onBallTap={onBallTap} undo={<button>Undo</button>} detail="full" {...extra} />,
+      onBallTap={onBallTap} detail="full" {...extra} />,
   )
   return { onBallTap }
 }
@@ -95,6 +95,6 @@ describe('MatchPanel', () => {
     expect(panel).not.toHaveTextContent('Partnership')
     expect(panel).not.toHaveTextContent('Last wkt')
     expect(panel).not.toHaveTextContent('Ben Botha')
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull() // Undo lives on the pad
   })
 })

@@ -8,22 +8,14 @@ interface Props {
   runRate: string
   chase: string | null
   backHref: string
-  onScorecard: () => void
   /** Shown as "Inn N" when given. */
   inningsNumber?: number
   isDls?: boolean
   lastOver?: boolean
 }
 
-const ghostBtn = {
-  minHeight: 44, minWidth: 44, borderRadius: 9, padding: '0 12px',
-  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.15)',
-  color: 'var(--muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-  touchAction: 'manipulation' as const, flexShrink: 0,
-}
-
 export default function ScorerTopBar({
-  runs, wickets, oversDisplay, runRate, chase, backHref, onScorecard,
+  runs, wickets, oversDisplay, runRate, chase, backHref,
   inningsNumber, isDls, lastOver,
 }: Props) {
   return (
@@ -51,7 +43,6 @@ export default function ScorerTopBar({
           </div>
         )}
       </div>
-      <button type="button" onClick={onScorecard} style={ghostBtn}>Scorecard</button>
     </div>
   )
 }

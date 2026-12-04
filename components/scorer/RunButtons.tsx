@@ -5,9 +5,14 @@ interface Props {
   onRun: (runs: number, isBoundaryFour: boolean, isBoundarySix: boolean) => void
   disabled?: boolean
   fill?: boolean
-  /** Rendered in row 2 after 4 and 6, spanning two columns. */
+  /** Right column, row 1 (after 0 · 1 · 2). */
+  undo?: React.ReactNode
+  /** Right column, row 2 (after 3 · 4 · 6). */
   wicket?: React.ReactNode
 }
+
+/** The word under each run key; the key's accessible name is "<digit> <word>". */
+export const RUN_WORDS: Record<number, string> = { 0: 'Dot', 1: 'Single', 2: 'Two', 3: 'Three', 4: 'Four', 6: 'Six' }
 
 /** Taps within this window of the last accepted tap are ignored (double-tap guard). */
 export const DEBOUNCE_MS = 400
@@ -23,6 +28,7 @@ function RunBtn({ r, disabled, onClick, fill, ack }: { r: number; disabled?: boo
       disabled={disabled}
       onClick={onClick}
       data-ack={ack ?? undefined}
+      aria-label={`${r} ${RUN_WORDS[r]}`}
       style={{
         boxShadow: ack === 'tapped' ? '0 0 0 3px var(--sky)' : 'none',
         height: fill ? '100%' : 'clamp(60px, 11vw, 72px)',
@@ -43,24 +49,31 @@ function RunBtn({ r, disabled, onClick, fill, ack }: { r: number; disabled?: boo
           ? 'var(--gold)'
           : 'var(--text)',
         fontFamily: 'var(--font-display)',
-        fontSize: r === 0 ? 28 : 34,
+        fontSize: 'clamp(22px, 4.2dvh, 34px)' as any,
         fontWeight: 900,
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.5 : ack === 'cooling' ? 0.45 : 1,
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
+        lineHeight: 1,
+        gap: 2,
+        minHeight: 44,
         transition: 'opacity 0.1s',
         touchAction: 'manipulation',
         WebkitTapHighlightColor: 'transparent',
       }}
     >
-      {r === 0 ? '0' : r}
+      <span aria-hidden>{r}</span>
+      <span aria-hidden style={{ fontFamily: 'var(--font-body)', fontSize: 'clamp(10px, 1.5dvh, 12px)' as any, fontWeight: 600, opacity: 0.75 }}>
+        {RUN_WORDS[r]}
+      </span>
     </button>
   )
 }
 
-export default function RunButtons({ onRun, disabled, fill, wicket }: Props) {
+export default function RunButtons({ onRun, disabled, fill, undo, wicket }: Props) {
   const lastClickTime = useRef(0)
   // Visible debounce: the accepted button is highlighted and the rest dim until taps are accepted again,
   // so a tap swallowed by the guard is not silent.
@@ -80,20 +93,21 @@ export default function RunButtons({ onRun, disabled, fill, wicket }: Props) {
   }
   const ackFor = (r: number): Ack => tapped === null ? null : tapped === r ? 'tapped' : 'cooling'
 
+  // position: relative so Undo's confirm can cover its own row.
+  const row: React.CSSProperties = { position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 44 } : {}) }
+  const slot = (node: React.ReactNode) => <div style={{ display: 'flex', minWidth: 0 }}>{node}</div>
+  const key = (r: number) => <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} ack={ackFor(r)} />
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>
-      {/* Top row: 0–3 (most common, equal width) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 44 } : {}) }}>
-        {[0, 1, 2, 3].map(r => (
-          <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} ack={ackFor(r)} />
-        ))}
+      {/* 0 · 1 · 2 · Undo / 3 · 4 · 6 · Wicket. 5+ lives in the extras row. */}
+      <div role="group" aria-label="Runs" style={row}>
+        {[0, 1, 2].map(key)}
+        {undo ? slot(undo) : <div />}
       </div>
-      {/* Row 2: 4 and 6 (one column each), then the wicket slot across two. 5+ lives in the pad's bottom row. */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, ...(fill ? { flex: 1, minHeight: 44 } : {}) }}>
-        {[4, 6].map(r => (
-          <RunBtn key={r} r={r} disabled={disabled} onClick={() => handleClick(r)} fill={fill} ack={ackFor(r)} />
-        ))}
-        {wicket && <div style={{ gridColumn: 'span 2', display: 'flex', minWidth: 0 }}>{wicket}</div>}
+      <div role="group" aria-label="More runs and wicket" style={row}>
+        {[3, 4, 6].map(key)}
+        {wicket ? slot(wicket) : <div />}
       </div>
     </div>
   )

@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import ScorerTopBar from '../ScorerTopBar'
 
-const base = { runs: 87, wickets: 3, oversDisplay: '12.4', runRate: '6.89', chase: null, backHref: '/admin/matches', onScorecard: () => {} }
+const base = { runs: 87, wickets: 3, oversDisplay: '12.4', runRate: '6.89', chase: null, backHref: '/admin/matches' }
 
 describe('ScorerTopBar', () => {
   it('renders score and overs', () => {
@@ -15,11 +14,9 @@ describe('ScorerTopBar', () => {
     render(<ScorerTopBar {...base} chase="Need 42 off 44 · target 129" />)
     expect(screen.getByText('Need 42 off 44 · target 129')).toBeInTheDocument()
   })
-  it('opens the scorecard; Match options live only in the pad', async () => {
-    const onScorecard = vi.fn()
-    render(<ScorerTopBar {...base} onScorecard={onScorecard} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Scorecard' }))
-    expect(onScorecard).toHaveBeenCalledOnce()
+  it('Scorecard and Match options live in the pad, not the bar', () => {
+    render(<ScorerTopBar {...base} />)
+    expect(screen.queryByRole('button', { name: 'Scorecard' })).toBeNull()
     expect(screen.queryByRole('button', { name: /options/i })).toBeNull()
   })
 })

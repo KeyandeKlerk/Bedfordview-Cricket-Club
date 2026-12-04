@@ -1802,15 +1802,23 @@ function ScorerShellInner({
         width: 100%; padding: 0; border-radius: 10px;
         background: rgba(224,60,46,0.18); border: 1px solid var(--red);
         color: var(--red); font-family: var(--font-display); font-weight: 900;
-        font-size: clamp(15px, 2.3dvh, 20px); cursor: pointer; letter-spacing: 0.08em; text-transform: uppercase;
+        font-size: clamp(11px, min(2.2dvh, 1.5vw), 18px); cursor: pointer; letter-spacing: 0.03em; text-transform: uppercase;
         display: flex; align-items: center; justify-content: center; gap: 8px;
         min-height: 44px; touch-action: manipulation; overflow: hidden; line-height: 1.1; text-align: center;
         box-shadow: 0 0 0 1px rgba(224,60,46,0.3), 0 4px 16px rgba(224,60,46,0.12);
       }
-      /* Upright the button is under half the screen width: size the label to fit it (it wraps on a free hit). */
+      /* Upright the button is a quarter of the screen width: size the label to fit it (it wraps on a free hit). */
       @media not all and (min-width: 640px) and (min-aspect-ratio: 6/5) {
-        .scorer-wicket-btn { font-size: clamp(12px, min(2.3dvh, 4vw), 20px); letter-spacing: 0.04em; gap: 6px; padding: 0 6px; }
+        .scorer-wicket-btn { font-size: clamp(11px, min(2.2dvh, 3.4vw), 18px); letter-spacing: 0.02em; gap: 4px; padding: 0 4px; }
       }
+      .scorer-undo-key {
+        width: 100%; min-height: 44px; border-radius: 10px; background: transparent;
+        border: 1px solid rgba(224,60,46,0.4); color: var(--red); font-family: var(--font-body); font-weight: 600;
+        font-size: clamp(11px, 1.8dvh, 14px); display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+      }
+      .scorer-undo-key > span:first-child { font-size: clamp(16px, 2.6dvh, 22px); }
+      .scorer-undo-key:disabled { opacity: 0.35; cursor: not-allowed; }
       .scorer-wicket-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
       .scorer-block-btn {
         width: 100%; justify-content: center; min-height: 64px;
@@ -1857,7 +1865,6 @@ function ScorerShellInner({
             runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
             chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
             backHref="/admin/matches"
-            onScorecard={openScorecard}
             inningsNumber={innings.innings_number}
             isDls={!!innings.is_dls}
             lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
@@ -1874,9 +1881,6 @@ function ScorerShellInner({
             nonStrikerId={effectiveNonStrikerId}
             bowlerId={effectiveBowlerId}
             matchPlayers={matchPlayers}
-            undo={!needsNewBatter && !needsNewBowler && !showEndInnings && (
-              <UndoButton variant="compact" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
-            )}
           />
         }
         pad={<>
@@ -1890,6 +1894,10 @@ function ScorerShellInner({
             })}
             onOptions={() => setMatchOptionsSheet('menu')}
             optionsDisabled={!canWrite}
+            onScorecard={openScorecard}
+            onEditBall={() => setShowBallPicker(true)}
+            editDisabled={balls.length === 0 || !canWrite || submitting}
+            undo={<UndoButton variant="key" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting || !canWrite} disabledReason={onlineOnlyReason} />}
             disabled={submitting || !canWrite}
             wicketDisabled={submitting || !canWrite}
             wicketLabel={freeHit ? 'WICKET (RO only)' : 'WICKET'}

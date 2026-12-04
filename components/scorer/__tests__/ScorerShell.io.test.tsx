@@ -12,6 +12,7 @@ import { DbError } from '@/lib/db/errors'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { FlushHooks } from '@/lib/offline/queue'
 import { club, cricket, fakeDb, queue, resetScorerMocks, scoring } from './scorerMocks'
+import { RUN_WORDS } from '../RunButtons'
 
 vi.mock('@/lib/db/scoring', async () => (await import('./scorerMocks')).scoring)
 vi.mock('@/lib/offline/queue', async () => (await import('./scorerMocks')).queue)
@@ -85,9 +86,9 @@ async function renderShell(balls: BallEvent[] = BALLS, match: typeof MATCH | (Om
   return result!
 }
 
-/** A run button ("1") in the run pad. */
+/** A run key ("1 Single") in the run pad. */
 function runButton(n: number) {
-  return screen.getAllByRole('button').find(b => b.textContent?.trim() === String(n))!
+  return screen.getByRole('button', { name: `${n} ${RUN_WORDS[n]}` })
 }
 
 beforeEach(() => {
@@ -484,7 +485,7 @@ describe('professional annotations', () => {
     onTestFinished(() => now.mockRestore())
     await renderShell(fiveBalls, PRO)
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
     fireEvent.click(screen.getByRole('button', { name: /^drive$/i }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /save annotation/i })) })
     expect(scoring.correctBall).toHaveBeenCalledTimes(1) // in flight, never resolves until we say so
@@ -499,7 +500,7 @@ describe('professional annotations', () => {
     expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
 
     // First ball of the next over: its annotation panel opens.
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
     expect(scoring.recordBall).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
 
@@ -516,7 +517,7 @@ describe('professional annotations', () => {
     const header = screen.getByTestId('score-header')
     expect(header).toHaveTextContent('0.3 ov')
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    await act(async () => { fireEvent.click(runButton(1)) })
     const recorded = await scoring.recordBall.mock.results[0].value as Record<string, unknown>
     expect(header).toHaveTextContent('1/0')
     expect(header).toHaveTextContent('0.4 ov')

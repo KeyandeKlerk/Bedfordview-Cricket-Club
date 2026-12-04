@@ -6,13 +6,15 @@ import ExtraRunsModal, { type NoBallRunsType } from './ExtraRunsModal'
 interface Props {
   onExtra: (type: ExtrasType, extrasRuns: number, batRuns: number, noballRunsType?: NoBallRunsType) => void
   disabled?: boolean
+  /** 5+ (5, 6 all run, 7…): opens the runs picker. */
+  onMore: () => void
 }
 
-export default function ExtrasRow({ onExtra, disabled }: Props) {
+export default function ExtrasRow({ onExtra, disabled, onMore }: Props) {
   const [open, setOpen] = useState<ExtrasType | null>(null)
 
   const btnBase: React.CSSProperties = {
-    fontSize: 'clamp(12px, 1.85dvh, 16px)' as any,
+    fontSize: 'clamp(11px, 1.85dvh, 15px)' as any,
     height: 'clamp(44px, 5.5dvh, 50px)' as any,
     padding: 0,
     minHeight: 44,
@@ -34,19 +36,22 @@ export default function ExtrasRow({ onExtra, disabled }: Props) {
 
   return (
     <>
-      {/* Primary extras: 4 equal columns */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 8 }}>
+      {/* Extras and the rare 5+: 5 equal columns */}
+      <div role="group" aria-label="Extras" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 8 }}>
         <button disabled={disabled} onClick={() => !disabled && setOpen('wide')} style={btnBase}>
           Wide
         </button>
         <button disabled={disabled} onClick={() => !disabled && setOpen('no_ball')} style={btnBase}>
-          No Ball
+          No ball
         </button>
         <button disabled={disabled} onClick={() => !disabled && setOpen('bye')} style={btnBase}>
           Bye
         </button>
         <button disabled={disabled} onClick={() => !disabled && setOpen('leg_bye')} style={btnBase}>
-          Leg Bye
+          Leg bye
+        </button>
+        <button disabled={disabled} onClick={() => !disabled && onMore()} style={btnBase}>
+          5+
         </button>
       </div>
 
