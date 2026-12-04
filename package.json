@@ -23,7 +23,7 @@
     "fleet:deploy": "node scripts/fleet.mjs deploy"
   },
   "dependencies": {
-    "@sentry/nextjs": "^10.78.0",
+    "@sentry/nextjs": "^11.21.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.45.0",
     "@tiptap/core": "^3.35.1",
