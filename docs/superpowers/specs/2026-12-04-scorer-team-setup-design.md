@@ -9,6 +9,9 @@ setup puts both teams on one screen, as tabs side by side. We do it as three sep
 opposition XI, then captain and keeper for both. The owner prefers their screen, with captain and keeper above each
 side's players.
 
+**Methodology (owner):** ease of use and clarity while keeping full functionality. Every choice below is judged by
+fewer taps and clearer state, and nothing ours does today is dropped to get there.
+
 ## Goals
 
 - One team-setup screen before the toss, with a tab for each side.
