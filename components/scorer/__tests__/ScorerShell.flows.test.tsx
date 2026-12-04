@@ -4,8 +4,9 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
-import { render, screen, act, fireEvent, within, waitFor } from '@testing-library/react'
-import ScorerShell from '../ScorerShell'
+import { cleanup, render, screen, act, fireEvent, within, waitFor } from '@testing-library/react'
+import { DbError } from '@/lib/db/errors'
+import ScorerShell, { swapKeyFor } from '../ScorerShell'
 import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
 import { club, queue, resetScorerMocks, scoring } from './scorerMocks'
 import { RUN_WORDS } from '../RunButtons'
@@ -264,6 +265,38 @@ describe('prompts preselect', () => {
 
   it('no bowler is preselected for over 2', async () => {
     await renderWith(overs('mp12'), null)
+    const dialog = screen.getByRole('dialog', { name: 'Select Bowler' })
+    expect(within(dialog).queryByRole('button', { pressed: true })).toBeNull()
+  })
+})
+
+describe('final review fixes', () => {
+  it('a refused ball keeps the swap for the ball entered again', async () => {
+    let t = Date.now()
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000))
+    onTestFinished(() => now.mockRestore())
+    await renderShell([makeBall(1, 'innings-1')])
+    const before = screen.getAllByTestId('batter-name')[0].textContent
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Swap/ })) })
+    scoring.recordBall.mockRejectedValueOnce(new DbError('INVALID_BALL', 'Refused'))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: `4 ${RUN_WORDS[4]}` })) })
+    expect(screen.getAllByTestId('batter-name')[0].textContent).not.toBe(before)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: `4 ${RUN_WORDS[4]}` })) })
+    expect(scoring.recordBall.mock.calls.at(-1)![1]).toEqual(expect.objectContaining({ batter_id: 'mp2' }))
+  })
+
+  it('a swap before the first ball of one innings never carries into the next', () => {
+    expect(swapKeyFor([], 'innings-1')).not.toBe(swapKeyFor([], 'innings-2'))
+    expect(swapKeyFor([makeBall(1, 'innings-1')], 'innings-1')).toBe('ball-1')
+  })
+
+  it('the bowler is not suggested when the over before last was finished by a replacement', async () => {
+    const balls = [
+      ...Array.from({ length: 6 }, (_, i) => makeBall(i + 1, 'innings-1', { bowler_id: 'mp12' })),
+      ...Array.from({ length: 6 }, (_, i) => makeBall(i + 7, 'innings-1', { bowler_id: i < 3 ? 'mp13' : 'mp14' })), // mp13 injured
+      ...Array.from({ length: 6 }, (_, i) => makeBall(i + 13, 'innings-1', { bowler_id: 'mp12' })),
+    ]
+    await renderShell(balls)
     const dialog = screen.getByRole('dialog', { name: 'Select Bowler' })
     expect(within(dialog).queryByRole('button', { pressed: true })).toBeNull()
   })

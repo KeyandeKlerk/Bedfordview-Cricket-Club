@@ -152,9 +152,13 @@ const SUPERSEDED_HINT =
   'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
 
 /**
- * ⇅ Swap: the key of the last ball (or 'start') when the scorer swapped the strike. It applies while that is still the
+ * ⇅ Swap: the key of the last ball (or `start:<innings>` before the first ball) when the scorer swapped the strike. It applies while that is still the
  * last ball, so exactly the next ball records it; kept on the device so a reload (online or offline) keeps it.
  */
+/** The swap key: the last ball's id, or `start:<innings>` before the first ball (so it never carries to the next innings). */
+export function swapKeyFor(balls: readonly Pick<BallEvent, 'id'>[], inningsId: string): string {
+  return balls.length > 0 ? balls[balls.length - 1].id : `start:${inningsId}`
+}
 const SWAP_KEY = (matchId: string) => `bcc-scorer-swap:${matchId}`
 function readSwap(matchId: string): string | null {
   try { return localStorage.getItem(SWAP_KEY(matchId)) } catch { return null }
@@ -1330,7 +1334,7 @@ function ScorerShellInner({
   })
 
   // ⇅ Swap applies while the ball it was tapped after is still the last one (so to exactly the next ball).
-  const swapKey = balls.length > 0 ? balls[balls.length - 1].id : 'start'
+  const swapKey = swapKeyFor(balls, innings.id)
   const lone = loneBatter(state, inningsRules)
   const canSwap = !!derivedStrikerId && !!derivedNonStrikerId && derivedStrikerId !== derivedNonStrikerId && !lone
   const swapped = canSwap && strikeSwap === swapKey
@@ -1386,7 +1390,9 @@ function ScorerShellInner({
     : undefined
   // End of over N (N ≥ 2): suggest the bowler of over N − 1 (the one bowling from this end), when they may bowl.
   const oversDone = Math.floor(state.legalBalls / 6)
-  const endBowlerId = oversDone >= 2 ? state.completedOvers[oversDone - 2]?.[0]?.bowler_id ?? null : null
+  // That over must have had one bowler: after a mid-over injury nobody is suggested (the injured bowler may not be fit).
+  const endOver = oversDone >= 2 ? state.completedOvers[oversDone - 2] ?? [] : []
+  const endBowlerId = endOver.length > 0 && endOver.every(b => b.bowler_id === endOver[0].bowler_id) ? endOver[0].bowler_id : null
   const suggestedBowlerId = endBowlerId && endBowlerId !== prevBowlerId && !bowlerBlocked[endBowlerId]
     && bowlingCandidates.some(p => p.id === endBowlerId) ? endBowlerId : null
   // Under each bowler: figures (once they have bowled) and, with a per-bowler limit, the overs left.
@@ -1478,8 +1484,6 @@ function ScorerShellInner({
         created_at: new Date().toISOString(),
         ...partialBall,
       }
-      // The swap (if any) is in this ball; strike follows the log from here.
-      if (strikeSwap) setStrikeSwap(null)
 
       // Generate commentary text from the state before this ball
       newBall.commentary = generateCommentary(newBall, state, playerName)
@@ -1537,12 +1541,14 @@ function ScorerShellInner({
       if (!recorded) {
         const { warned, blocked } = await enqueueBall({ matchId: match.id, inningsId: innings.id, ball: input, expectedSequence: expected })
         if (blocked) { dropOptimistic(); setError('Offline queue full (300 balls). Connect to sync.'); return }
+        if (strikeSwap) setStrikeSwap(null) // the swap is in the queued ball; strike follows the log from here
         if (warned) setError('Warning: 250+ balls in offline queue.')
         else if (networkFailed) setError('Save failed — ball queued for retry when connection restores.')
         await refreshPending()
         if (online && !networkFailed) flush()
-      } else if ((await pendingCount(match.id).catch(() => 0)) > 0) {
-        flush()
+      } else {
+        if (strikeSwap) setStrikeSwap(null) // the swap is in the recorded ball; strike follows the log from here
+        if ((await pendingCount(match.id).catch(() => 0)) > 0) flush()
       }
 
       // Professional mode: show annotation panel for this ball (always skippable)
@@ -1614,10 +1620,10 @@ function ScorerShellInner({
       setPendingNewBatterId(null)
       setPendingNewBowlerId(null)
       setShowChangeBowler(false)
-      setStrikeSwap(null) // never bring a swap back: strike is as the log has it
 
       const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
       if (r.ok) {
+        setStrikeSwap(null) // never bring a swap back: strike is as the log has it
         serverMaxRef.current = maxSeq(balls.filter(b => b.id !== ballId))
         if (r.value !== ballId) await reloadBalls() // the server's last ball was another one
       } else {
