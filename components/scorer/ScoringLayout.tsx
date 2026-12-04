@@ -55,18 +55,16 @@ export default function ScoringLayout({ banners, top, match, pad, scorecardTabs 
   return (
     <>
       <style>{`
-        /* Everything on the scorer is position: fixed, which left the document 0px tall. iOS 26 Safari then painted
-           only the parts it gives their own layer (the pad); the score bar and match panel were laid out but blank
-           until a tab switch. A screen-tall document fixes that. */
+        /* Everything on the scorer is position: fixed, so the document was 0px tall, and iOS 26 Safari (26.6.1, checked
+           on an iPhone) then painted only the pad: the score bar and match panel were laid out but blank until a tab
+           switch. A screen-tall document fixes it (tests/e2e/scorer/scorer-layout.spec.ts checks the height). */
         html { height: 100%; }
         body { min-height: 100%; }
         .scoring-layout {
           position: fixed; inset: 0; margin: 0 auto; max-width: 720px; overflow: hidden;
           display: flex; flex-direction: column;
         }
-        /* Positioned, like the pad: iOS 26 Safari (26.6.1) lays out but does not paint non-positioned blocks inside
-           this fixed layout (only the pad and the banner's positioned box showed; the score bar and match panel
-           were blank until a tab switch). */
+        /* A real flex column (no display: contents) that takes the space above the pad. */
         .scoring-layout .sl-left { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
         .scoring-layout .sl-banners { flex: none; max-height: 35dvh; overflow-y: auto; }
         .scoring-layout .sl-top { flex: none; }

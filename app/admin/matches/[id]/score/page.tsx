@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createServerDb } from '@/lib/supabase/server'
 import ScorerShell from '@/components/scorer/ScorerShell'
-import ScorerDiagnostics from '@/components/scorer/ScorerDiagnostics'
 import { toScorerPlayer } from '@/components/scorer/scorerIo'
 import { isDbError } from '@/lib/db/errors'
 import { getSession } from '@/lib/db/session'
@@ -94,8 +93,6 @@ export default async function ScorerPage({ params }: { params: Promise<{ id: str
   const professional = match.scoring_mode === 'professional' && !!entitlements && hasFeature(entitlements, 'professional_scoring')
 
   return (
-    <>
-    <ScorerDiagnostics />
     <ScorerShell
       match={{
         id: match.id,
@@ -122,6 +119,5 @@ export default async function ScorerPage({ params }: { params: Promise<{ id: str
       availablePlayers={availablePlayers}
       currentUserId={session.userId}
     />
-    </>
   )
 }
