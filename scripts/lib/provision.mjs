@@ -24,7 +24,7 @@ export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'jun
  * @property {string} orderRefPrefix  A-Z0-9, 2–8 chars
  * @property {string} adminEmail
  * @property {'canary'|'general'} rollout
- * @property {string} [domain]        custom domain (P3-11); site URL falls back to <project>.vercel.app
+ * @property {string} [domain]        custom domain (P3-11), or a free <name>.vercel.app; defaults to <project>.vercel.app
  * @property {string} [primaryColour]
  * @property {{ plan: string, features: Record<string, boolean>, trialDays?: number }} entitlements
  * @property {{ organizationId: string, region: string }} supabase
@@ -93,7 +93,11 @@ export function smtpFor(m) {
 
 export const projectName = (m) => `cc-${m.slug}`
 // `siteUrl` overrides (a trial run locally against a hosted project uses http://localhost:3000).
-export const siteUrl = (m) => m.siteUrl ?? (m.domain ? `https://${m.domain}` : `https://${projectName(m)}.vercel.app`)
+// The hostname the club is served on: its custom domain, else <project>.vercel.app. Vercel only gives a project that
+// name when nobody else holds it, so provisioning attaches it explicitly and stops if it is taken (set `domain` to a
+// free <name>.vercel.app then) — otherwise auth links would point at someone else's site.
+export const publicHost = (m) => m.domain ?? `${projectName(m)}.vercel.app`
+export const siteUrl = (m) => m.siteUrl ?? `https://${publicHost(m)}`
 export const envSuffix = (m) => m.slug.toUpperCase().replace(/-/g, '_')
 
 // ── Auth config (mirrors supabase/config.jsonc so hosted auth never drifts from local) ──
@@ -378,20 +382,30 @@ export function planSteps(m) {
       },
     },
   ]
-  if (m.domain) {
-    steps.push({
-      id: 'vercel.domain',
-      describe: `Custom domain ${m.domain}: attach to the project and print the DNS records it needs`,
-      async apply(ctx) {
-        const res = await ctx.http('POST', `${VERCEL_API}/v10/projects/${ctx.state.vercelProjectId}/domains${q(team(ctx))}`, {
-          ...vc(ctx), body: { name: m.domain }, ok409: true,
-        })
-        const cfg = await ctx.http('GET', `${VERCEL_API}/v6/domains/${m.domain}/config${q(team(ctx))}`, vc(ctx))
-        if (cfg?.misconfigured) ctx.log(`  DNS for ${m.domain} is not set up yet: point it at Vercel (A 76.76.21.21, or CNAME cname.vercel-dns.com for a subdomain)`)
-        return res === null ? 'exists' : 'attached'
-      },
-    })
-  }
+  const host = publicHost(m)
+  const vercelHosted = host.endsWith('.vercel.app')
+  steps.push({
+    id: 'vercel.domain',
+    describe: vercelHosted
+      ? `Domain ${host}: attach to the project (stops if another Vercel project holds it)`
+      : `Custom domain ${host}: attach to the project and print the DNS records it needs`,
+    async apply(ctx) {
+      const project = ctx.state.vercelProjectId
+      const res = await ctx.http('POST', `${VERCEL_API}/v10/projects/${project}/domains${q(team(ctx))}`, {
+        ...vc(ctx), body: { name: host }, ok409: true,
+      })
+      if (res === null) {
+        // 409 also means "in use elsewhere": only carry on if it is this project's.
+        const own = await ctx.http('GET', `${VERCEL_API}/v9/projects/${project}/domains/${host}${q(team(ctx))}`, { ...vc(ctx), ok404: true })
+        if (!own) throw new Error(`${host} is held by another Vercel project or account: set the manifest's "domain" to a free hostname`)
+      }
+      if (!vercelHosted) {
+        const cfg = await ctx.http('GET', `${VERCEL_API}/v6/domains/${host}/config${q(team(ctx))}`, vc(ctx))
+        if (cfg?.misconfigured) ctx.log(`  DNS for ${host} is not set up yet: point it at Vercel (A 76.76.21.21, or CNAME cname.vercel-dns.com for a subdomain)`)
+      }
+      return res === null ? 'exists' : 'attached'
+    },
+  })
   return steps
 }
 

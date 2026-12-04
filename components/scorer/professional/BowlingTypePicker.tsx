@@ -42,7 +42,7 @@ export default function BowlingTypePicker({ selected, onChange }: Props) {
             onClick={() => onChange(selected === value ? null : value)}
             title={FULL_LABELS[value]}
             style={{
-              padding: '6px 10px', fontSize: 12, borderRadius: 6,
+              padding: '6px 10px', minWidth: 44, minHeight: 44, fontSize: 12, borderRadius: 6,
               border: '1px solid',
               borderColor: selected === value ? 'var(--blue-mid)' : 'var(--border)',
               background: selected === value ? 'rgba(37,99,235,0.18)' : 'var(--surface)',

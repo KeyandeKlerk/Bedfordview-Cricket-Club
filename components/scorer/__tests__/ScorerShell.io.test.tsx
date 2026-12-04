@@ -365,22 +365,29 @@ describe('online-only actions', () => {
     setOnline(false)
     await renderShell()
     const undo = screen.getByRole('button', { name: /undo last ball/i })
-    expect(undo).toBeDisabled()
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
+    expect(undo).toHaveAttribute('title', 'Needs a connection — reconnect and try again.')
+    fireEvent.click(undo)
     expect(screen.getByText('Needs a connection — reconnect and try again.')).toBeInTheDocument()
+    expect(scoring.undoLastBall).not.toHaveBeenCalled()
   })
 
   it('undo calls undo_last_ball online', async () => {
     await renderShell()
     fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /confirm undo/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /yes, undo/i })) })
     expect(scoring.undoLastBall).toHaveBeenCalledWith(fakeDb, 'innings-1', 'session-1')
   })
 
   it('undo waits for unsynced balls', async () => {
     queue.pendingCount.mockResolvedValue(2)
     await renderShell()
-    expect(screen.getByRole('button', { name: /undo last ball/i })).toBeDisabled()
+    const undo = screen.getByRole('button', { name: /undo last ball/i })
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
+    expect(undo).toHaveAttribute('title', 'Sync the 2 unsynced balls first.')
+    fireEvent.click(undo)
     expect(screen.getByText('Sync the 2 unsynced balls first.')).toBeInTheDocument()
+    expect(scoring.undoLastBall).not.toHaveBeenCalled()
   })
 })
 
@@ -463,6 +470,71 @@ describe('professional annotations', () => {
     }))
     expect(scoring.correctBall).not.toHaveBeenCalled()
   })
+
+  it('a slow annotation save never reopens the change-bowler picker in the next over', async () => {
+    // Five legal balls: the next one ends the over, so the bowler prompt waits for the annotation panel.
+    const fiveBalls = [0, 1, 2, 3, 4].map(i => makeBall(i + 1, i))
+    let resolvePersist: (v: object) => void = () => undefined
+    scoring.correctBall.mockImplementationOnce(() => new Promise(r => { resolvePersist = r }))
+    // The run pad ignores taps within 400 ms of each other: step the clock between taps.
+    let t = Date.now()
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000))
+    onTestFinished(() => now.mockRestore())
+    await renderShell(fiveBalls, PRO)
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    fireEvent.click(screen.getByRole('button', { name: /^drive$/i }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /save annotation/i })) })
+    expect(scoring.correctBall).toHaveBeenCalledTimes(1) // in flight, never resolves until we say so
+
+    // The scorer moves on (Skip, if the panel is still up) and picks the next over's bowler.
+    const skip = screen.queryAllByRole('button', { name: /^skip$/i })[0]
+    if (skip) await act(async () => { fireEvent.click(skip) })
+    const picker = await screen.findByRole('dialog', { name: 'Select Bowler' })
+    await act(async () => {
+      fireEvent.click([...picker.querySelectorAll('button')].find(b => b.textContent?.includes('Opp 2'))!)
+    })
+    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+
+    // First ball of the next over: its annotation panel opens.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    expect(scoring.recordBall).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
+
+    // The old save finally returns.
+    await act(async () => { resolvePersist({}) })
+    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
+  })
+
+  it('a late annotation save never brings back a ball undone meanwhile', async () => {
+    let resolvePersist: (v: object) => void = () => undefined
+    scoring.correctBall.mockImplementationOnce(() => new Promise(r => { resolvePersist = r }))
+    await renderShell(BALLS, PRO)
+    const header = screen.getByTestId('score-header')
+    expect(header).toHaveTextContent('0.3 ov')
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '1' })) })
+    const recorded = await scoring.recordBall.mock.results[0].value as Record<string, unknown>
+    expect(header).toHaveTextContent('1/0')
+    expect(header).toHaveTextContent('0.4 ov')
+    await annotateShot(/^drive$/i)
+    expect(scoring.correctBall).toHaveBeenCalledTimes(1) // in flight
+
+    // The scorer undoes the ball before the annotation save returns.
+    scoring.undoLastBall.mockResolvedValueOnce(recorded.id as string)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yes, undo' })) })
+    expect(scoring.undoLastBall).toHaveBeenCalledTimes(1)
+    expect(header).toHaveTextContent('0/0')
+    expect(header).toHaveTextContent('0.3 ov')
+
+    // The server's corrected copy of the (now undone) ball arrives late.
+    await act(async () => { resolvePersist({ ...recorded, innings_id: 'innings-1', shot_type: 'drive' }) })
+    expect(header).toHaveTextContent('0/0')
+    expect(header).toHaveTextContent('0.3 ov')
+    expect(screen.queryAllByRole('button', { name: /one run/ })).toHaveLength(0)
+  })
 })
 
 // ── Match options: overs / DLS revision ───────────────────────────────────────
@@ -520,11 +592,12 @@ describe('revise innings', () => {
 // ── Setup: short side ─────────────────────────────────────────────────────────
 
 describe('setup', () => {
-  it('a short side is sent as {short_side: true, players}; a full side as a plain array', async () => {
+  /** Walks setup to Start Scoring: our XI short (8), opposition 11, captains/keepers, toss (us, bat), openers. */
+  async function walkSetup(opts: { freeHitRule?: boolean; toggleFreeHit?: boolean } = {}) {
     const roster = Array.from({ length: 12 }, (_, i) => ({ id: `pl${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
     await act(async () => {
       render(
-        <ScorerShell match={{ ...MATCH, status: 'upcoming', initialTossWonBy: null, initialTossDecision: null }}
+        <ScorerShell match={{ ...MATCH, status: 'upcoming', initialTossWonBy: null, initialTossDecision: null, free_hit_on_no_ball: opts.freeHitRule ?? true }}
           innings={null} initialBalls={[]} allPlayers={[]} availablePlayers={roster} />
       )
     })
@@ -545,6 +618,9 @@ describe('setup', () => {
     // Toss
     fireEvent.click(screen.getByRole('button', { name: 'TCC (us)' }))
     fireEvent.click(screen.getByRole('button', { name: 'bat' }))
+    const freeHitBox = screen.getByRole('checkbox', { name: /Free hit after no-ball/ })
+    expect(freeHitBox).toHaveProperty('checked', opts.freeHitRule ?? true)
+    if (opts.toggleFreeHit) fireEvent.click(freeHitBox)
     fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
     // Openers
     const pickers = screen.getAllByRole('button', { name: /Select player/ })
@@ -554,7 +630,11 @@ describe('setup', () => {
       fireEvent.click(options[i === 1 ? 1 : 0])
     }
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
+  }
 
+  it('a short side is sent as {short_side: true, players}; a full side as a plain array', async () => {
+    await walkSetup()
+    expect(scoring.setMatchFreeHit).not.toHaveBeenCalled() // the fixture's rule was kept
     expect(scoring.startMatch).toHaveBeenCalledTimes(1)
     const [, , home, away, toss, decision] = scoring.startMatch.mock.calls[0] as unknown as [unknown, string, { short_side: boolean; players: unknown[] }, unknown[], string, string]
     expect(home).toEqual(expect.objectContaining({ short_side: true }))
@@ -562,6 +642,15 @@ describe('setup', () => {
     expect(Array.isArray(away)).toBe(true)
     expect(away).toHaveLength(11)
     expect([toss, decision]).toEqual(['home', 'bat'])
+  })
+
+  it('the free-hit rule starts from the fixture and a change at the toss is saved before the first innings', async () => {
+    await walkSetup({ freeHitRule: false, toggleFreeHit: true })
+    expect(scoring.setMatchFreeHit).toHaveBeenCalledWith(fakeDb, 'match-1', true, 'session-1')
+    const order = (fn: { mock: { invocationCallOrder: number[] } }) => fn.mock.invocationCallOrder[0]
+    expect(order(scoring.startMatch)).toBeLessThan(order(scoring.setMatchFreeHit))
+    // …and before the openers step reloads the setup (then start_innings).
+    expect(order(scoring.setMatchFreeHit)).toBeLessThan(order(scoring.getScoringSetup))
   })
 })
 
@@ -619,7 +708,7 @@ describe('review fixes', () => {
     scoring.undoLastBall.mockResolvedValueOnce('ball-3')
     await renderShell()
     fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /confirm undo/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /yes, undo/i })) })
     await act(async () => { fireEvent.click(runButton(1)) })
     expect(scoring.recordBall.mock.calls.at(-1)?.[2]).toBe(3)
   })

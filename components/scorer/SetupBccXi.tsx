@@ -86,8 +86,8 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', maxWidth: 560, margin: '0 auto', padding: '60px 24px' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: isPrePopulated ? 8 : 20 }}>
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', margin: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginBottom: isPrePopulated ? 8 : 20 }}>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(22px, 7.5vw, 28px)', fontWeight: 900, textTransform: 'uppercase', margin: 0, overflowWrap: 'anywhere' }}>
           {shortName} XI
         </h2>
         {selected.size > 0 && (

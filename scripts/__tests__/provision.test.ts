@@ -97,7 +97,7 @@ describe('derived config', () => {
 })
 
 /** Fake Supabase + Vercel APIs recording every call. */
-function fakeApis(opts: { projectExists?: boolean; adminExists?: boolean; vercelExists?: boolean } = {}) {
+function fakeApis(opts: { projectExists?: boolean; adminExists?: boolean; vercelExists?: boolean; domainElsewhere?: boolean } = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = []
   let polls = 0
   const http = vi.fn(async (method: string, url: string, o: { body?: unknown; ok404?: boolean; ok409?: boolean } = {}) => {
@@ -114,7 +114,8 @@ function fakeApis(opts: { projectExists?: boolean; adminExists?: boolean; vercel
     if (method === 'GET' && u.endsWith('/v9/projects/cc-riverside')) return opts.vercelExists ? { id: 'prj_1' } : null
     if (method === 'POST' && u.endsWith('/v10/projects')) return { id: 'prj_1' }
     if (u.endsWith('/env')) return {}
-    if (u.endsWith('/domains')) return null // 409: already attached
+    if (u.endsWith('/domains')) return null // 409: already attached (or held elsewhere)
+    if (method === 'GET' && u.includes('/v9/projects/prj_1/domains/')) return opts.domainElsewhere ? null : { name: u.split('/').pop() }
     if (u.endsWith('/config')) return { misconfigured: true }
     throw new Error(`unexpected ${method} ${url}`)
   })
@@ -151,6 +152,25 @@ describe('apply (fake APIs)', () => {
     expect(outcome).toMatchObject({ 'supabase.project': 'exists', 'supabase.admin': 'exists', 'vercel.project': 'exists' })
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/projects'))).toBe(false)
     expect(calls.some((c) => c.url.endsWith('/auth/v1/invite'))).toBe(false)
+  })
+
+  it('a domain held by another Vercel project stops provisioning (auth links would point at someone else)', async () => {
+    const { http } = fakeApis({ domainElsewhere: true })
+    await expect(P.apply(club(), { http, run: async () => {}, env: ENV, sleep: async () => {}, log: () => {} }))
+      .rejects.toThrow(/riversidecricket.example is held by another Vercel project/)
+  })
+
+  it('without a domain, <project>.vercel.app is attached explicitly and gets no DNS hint', async () => {
+    const { http, calls } = fakeApis()
+    const { domain: _d, ...noDomain } = structuredClone(exampleNoEmail)
+    void _d
+    const logs: string[] = []
+    const m = noDomain as unknown as Manifest
+    await P.apply(m, { http, run: async () => {}, env: ENV, sleep: async () => {}, log: (s: string) => logs.push(s) })
+    expect(P.siteUrl(m)).toBe('https://cc-riverside.vercel.app')
+    expect(calls.find((c) => c.url.split('?')[0].endsWith('/domains'))?.body).toEqual({ name: 'cc-riverside.vercel.app' })
+    expect(calls.some((c) => c.url.includes('/v6/domains/'))).toBe(false)
+    expect(logs.join('\n')).not.toMatch(/DNS for/)
   })
 
   it('an existing project without its database password stops before anything else', async () => {
