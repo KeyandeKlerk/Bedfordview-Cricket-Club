@@ -71,6 +71,7 @@ export default function NewMatchPage() {
     setCompetitionId(id)
     const comp = competitions.find(c => c.id === id)
     if (comp?.category === 'senior' || comp?.category === 'junior') setTeamCategory(comp.category)
+    if (comp) setFreeHit(comp.free_hit_on_no_ball) // the competition's playing condition; can still be changed here
   }
 
   function handleCategoryChange(cat: 'senior' | 'junior') {
@@ -289,6 +290,11 @@ export default function NewMatchPage() {
                 />
                 Free hit after no-ball
               </label>
+              {selectedComp && freeHit !== selectedComp.free_hit_on_no_ball && (
+                <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+                  {selectedComp.name} plays {selectedComp.free_hit_on_no_ball ? 'with' : 'without'} free hits; this fixture differs.
+                </p>
+              )}
             </div>
 
             {/* Scoring Mode */}
