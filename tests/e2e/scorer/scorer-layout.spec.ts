@@ -66,6 +66,10 @@ async function expectNoPageScroll(page: Page) {
   })
   expect(m.sh, `scrollHeight ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.ih + 1)
   expect(m.sw, `scrollWidth ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.iw)
+  // Screen-tall, never 0px: with a 0px document (everything on the scorer is fixed) iOS 26 Safari painted only the
+  // pad, leaving the score bar and match panel blank.
+  const doc = await page.evaluate(() => Math.round(document.documentElement.getBoundingClientRect().height))
+  expect(doc, 'document height').toBeGreaterThanOrEqual(m.ih - 1)
 }
 
 async function shot(page: Page, name: string) {

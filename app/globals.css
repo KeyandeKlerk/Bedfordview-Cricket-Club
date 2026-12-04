@@ -64,6 +64,15 @@ button, a, [role="button"], input, select, textarea {
 button, [role="button"] {
   touch-action: manipulation;
 }
+/* iOS Safari zooms the page when a field under 16px gets focus, and stays zoomed (e.g. after signing in). On touch
+   screens every text field is at least 16px; !important beats the many inline font sizes. Pinch-zoom stays on. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
 
 /* Mesh grid on body — background-image is injected dynamically by layout.tsx
    because CSS vars don't work inside SVG/data-URI contexts in background-image.

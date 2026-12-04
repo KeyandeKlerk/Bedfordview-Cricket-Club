@@ -5,7 +5,6 @@ import { getSession, listMyRoles } from '@/lib/db/session'
 import { getClubSettings } from '@/lib/db/club'
 import { safeNext } from '@/lib/auth/safe-next'
 import { mfaRedirectNeeded, navSectionsFor } from '@/lib/auth/sections'
-import ConditionalNotificationBell from '@/components/layout/ConditionalNotificationBell'
 import SessionGuard from '@/components/layout/SessionGuard'
 import AdminNav from '@/components/admin/AdminNav'
 
@@ -35,10 +34,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <>
       <SessionGuard />
-      {/* Notification bell: keyed on the auth user id (notifications.user_id), not a player id. */}
-      <div style={{ position: 'fixed', top: 14, right: 14, zIndex: 200 }}>
-        <ConditionalNotificationBell userId={session.userId} />
-      </div>
       <AdminNav sections={sections}>{children}</AdminNav>
     </>
   )

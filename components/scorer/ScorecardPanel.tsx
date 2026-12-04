@@ -168,7 +168,7 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
         label="Scorecard"
         onClose={onClose}
         style={{
-          position: 'absolute', inset: 0, height: '100dvh', display: 'flex', flexDirection: 'column',
+          position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
           background: 'var(--surface)', outline: 'none', maxWidth: 720, margin: '0 auto',
         }}
       >
