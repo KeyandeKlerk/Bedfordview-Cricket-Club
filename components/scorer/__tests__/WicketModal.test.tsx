@@ -19,6 +19,8 @@ const NAME_MAP: Record<string, string> = {
   f3: 'Extra Fielder',
 }
 
+const openMore = () => fireEvent.click(screen.getByRole('button', { name: 'More…' }))
+
 const playerName = (id: string) => NAME_MAP[id] ?? id
 
 // getBallsFaced returns 10 for striker (blocks timed_out) and 0 for others
@@ -67,6 +69,10 @@ describe('Step 1 — type selection', () => {
     expect(screen.getByRole('button', { name: 'Caught' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'LBW' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Run Out' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stumped' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More…' })).toHaveAttribute('aria-expanded', 'false')
+    openMore()
+    expect(screen.getByRole('button', { name: 'More…' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: 'Stumped' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Hit Wicket' })).toBeInTheDocument()
   })
@@ -74,6 +80,7 @@ describe('Step 1 — type selection', () => {
   it('filters timed_out when striker has faced balls (getBallsFaced > 0)', () => {
     // Striker mp1 has faced 10 balls → Timed Out should not appear for striker
     renderModal()
+    openMore()
     // By default striker is selected — timed_out filtered
     expect(screen.queryByRole('button', { name: 'Timed Out' })).not.toBeInTheDocument()
   })
@@ -82,17 +89,21 @@ describe('Step 1 — type selection', () => {
     renderModal()
     // Select non-striker
     fireEvent.click(screen.getByText('Non-Striker Name'))
+    openMore()
     // Non-striker has 0 balls faced → timed_out should be available
     expect(screen.getByRole('button', { name: 'Timed Out' })).toBeInTheDocument()
   })
 
-  it('on free hit: only the no-ball dismissals are shown (run out, obstructing, handled ball)', () => {
+  it('on free hit: only the no-ball dismissals are possible (run out, obstructing, handled ball); More is auto-expanded', () => {
     renderModal({ isFreeHit: true })
-    expect(screen.getByRole('button', { name: 'Run Out' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run Out' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Obstructing' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Bowled' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Caught' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'LBW' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Handled Ball' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More…' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bowled' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Caught' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'LBW' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Hit Wicket' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Stumped' })).not.toBeInTheDocument()
   })
 
@@ -142,24 +153,28 @@ describe('Dismissals that confirm immediately (no fielder step)', () => {
 
   it('Hit Wicket: calls onConfirm with dismissalType="hit_wicket"', () => {
     const { onConfirm } = renderModal()
+    openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Hit Wicket' }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'hit_wicket' }))
   })
 
   it('Handled Ball: calls onConfirm immediately', () => {
     const { onConfirm } = renderModal()
+    openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Handled Ball' }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'handled_ball' }))
   })
 
   it('Obstructing: calls onConfirm immediately', () => {
     const { onConfirm } = renderModal()
+    openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Obstructing' }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'obstructing_field' }))
   })
 
   it('Retired Hurt: records after the confirm step', () => {
     const { onConfirm } = renderModal()
+    openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Retired Hurt' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ dismissalType: 'retired_hurt' }))
@@ -186,6 +201,7 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
 
   it('Stumped: advances to fielder step with "Stumped by" heading', () => {
     renderModal()
+    openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Stumped' }))
     expect(screen.getByText('Stumped by')).toBeInTheDocument()
   })
@@ -252,6 +268,7 @@ describe('Step 2 — fielder selection (caught/stumped/run_out)', () => {
 
   it('Stumped: pre-selects the keeper (fielderId set to keeper id)', () => {
     const { onConfirm } = renderModal()
+    openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Stumped' }))
     // Keeper should be pre-selected: Confirm Wicket is enabled immediately
     const confirm = screen.getByRole('button', { name: 'Confirm Wicket' })
@@ -342,6 +359,7 @@ describe('Overlay interaction', () => {
 describe('retirements ask for confirmation (P2-19)', () => {
   it('Retired Hurt shows a confirm step; Back records nothing, Confirm records it', () => {
     const { onConfirm } = renderModal()
+    openMore()
     fireEvent.click(screen.getByRole('button', { name: 'Retired Hurt' }))
     expect(onConfirm).not.toHaveBeenCalled()
     expect(screen.getByText(/may resume their innings/)).toBeInTheDocument()
@@ -406,9 +424,14 @@ describe('wicket off a wide / no-ball, and runs completed on a run out', () => {
     for (const n of ['Stumped', 'Run Out', 'Hit Wicket', 'Obstructing']) {
       expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
     }
-    for (const n of ['Bowled', 'Caught', 'LBW', 'Timed Out', 'Retired Hurt']) {
+    for (const n of ['Bowled', 'Caught', 'LBW']) {
+      expect(screen.getByRole('button', { name: n })).toBeDisabled()
+    }
+    for (const n of ['Timed Out', 'Retired Hurt']) {
       expect(screen.queryByRole('button', { name: n })).not.toBeInTheDocument()
     }
+    expect(screen.getByRole('button', { name: 'Run Out' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'More…' })).not.toBeInTheDocument()
   })
 
   it('stumped off a wide records the wide (1 extra)', () => {
@@ -425,7 +448,10 @@ describe('wicket off a wide / no-ball, and runs completed on a run out', () => {
     renderModal()
     pick('No ball')
     expect(typeButtons()).toEqual(expect.arrayContaining(['Run Out', 'Obstructing', 'Handled Ball']))
-    for (const n of ['Bowled', 'Caught', 'LBW', 'Stumped', 'Hit Wicket']) {
+    for (const n of ['Bowled', 'Caught', 'LBW']) {
+      expect(screen.getByRole('button', { name: n })).toBeDisabled()
+    }
+    for (const n of ['Stumped', 'Hit Wicket']) {
       expect(screen.queryByRole('button', { name: n })).not.toBeInTheDocument()
     }
   })

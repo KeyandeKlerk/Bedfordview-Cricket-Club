@@ -112,7 +112,7 @@ export default function CorrectOverBowlerModal({
                           setSelectedBowlerId(bowlerId)
                         }}
                         style={{
-                          padding: '12px 14px', borderRadius: 8, cursor: 'pointer', textAlign: 'left',
+                          padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', textAlign: 'left',
                           background: selected ? 'rgba(56,189,248,0.1)' : 'var(--surface)',
                           border: selected ? '2px solid var(--sky)' : '1px solid var(--border)',
                           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -139,7 +139,7 @@ export default function CorrectOverBowlerModal({
               <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                 <button
                   onClick={onClose}
-                  style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+                  style={{ flex: 1, padding: '12px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
                 >
                   Cancel
                 </button>
@@ -147,7 +147,7 @@ export default function CorrectOverBowlerModal({
                   disabled={selectedOverIndex === null}
                   onClick={() => setStep('pick_bowler')}
                   style={{
-                    flex: 2, padding: '12px', borderRadius: 8, cursor: selectedOverIndex !== null ? 'pointer' : 'not-allowed',
+                    flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, cursor: selectedOverIndex !== null ? 'pointer' : 'not-allowed',
                     fontSize: 14, fontWeight: 700,
                     background: selectedOverIndex !== null ? 'rgba(56,189,248,0.15)' : 'transparent',
                     border: '1px solid var(--sky)', color: 'var(--sky)',
@@ -216,7 +216,7 @@ export default function CorrectOverBowlerModal({
               <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                 <button
                   onClick={() => { setStep('pick_over'); setSelectedBowlerId(currentBowlerId) }}
-                  style={{ flex: 1, padding: '12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+                  style={{ flex: 1, padding: '12px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
                 >
                   Back
                 </button>
@@ -224,7 +224,7 @@ export default function CorrectOverBowlerModal({
                   disabled={!selectedBowlerId || selectedBowlerId === currentBowlerId || (!!selectedBowlerId && isIneligible(selectedBowlerId))}
                   onClick={handleConfirm}
                   style={{
-                    flex: 2, padding: '12px', borderRadius: 8, fontSize: 14, fontWeight: 700,
+                    flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700,
                     cursor: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 'pointer' : 'not-allowed',
                     background: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 'rgba(56,189,248,0.15)' : 'transparent',
                     border: '1px solid var(--sky)', color: 'var(--sky)',

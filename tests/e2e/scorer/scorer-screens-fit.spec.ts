@@ -1,0 +1,230 @@
+import { test, expect, type Page } from '@playwright/test'
+import { createMatch } from '../helpers/cricket'
+import { authFile } from '../helpers/personas'
+import { ball, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
+
+/**
+ * scorer_screens_fit: every scorer screen other than the pad itself works on a 320×568 phone — the setup steps, the
+ * innings break, the end-of-innings / end-of-match prompts, each Match options dialog, the wicket pop-up (with
+ * More…), the professional annotation panel and the lock banner. On each: nothing scrolls sideways, nothing sits
+ * off the side of the screen, no pop-up is taller than the screen (they scroll inside), and every visible button is at
+ * least 44×44.
+ */
+
+const SMALL = { width: 320, height: 568 }
+const HOME: [string, string] = ['Pat Player', 'Alex Adams']
+const AWAY: [string, string] = ['Opp One', 'Opp Two']
+
+async function shot(page: Page, name: string) {
+  const dir = process.env.SCORER_LAYOUT_SHOTS
+  if (dir) await page.screenshot({ path: `${dir}/fit-${name}.png` })
+}
+
+/**
+ * What does not fit on the current screen, measured in the page: sideways page scroll; pop-ups, buttons, links or
+ * pictures off the side; pop-ups taller than the screen; content wider than its box (spilling out, or scrolling
+ * sideways inside it); and buttons or links under 44×44.
+ */
+async function fitProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const iw = window.innerWidth
+    const ih = window.innerHeight
+    const problems: string[] = []
+    const sw = document.scrollingElement!.scrollWidth
+    if (sw > iw) problems.push(`page scrolls sideways: scrollWidth ${sw} > ${iw}`)
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+    }
+    const name = (el: Element) =>
+      (el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 40)
+    // Next's dev-mode badge is not part of the app.
+    const app = (el: Element) => !el.closest('nextjs-portal')
+
+    for (const el of document.querySelectorAll('[role="dialog"], button, a[href], svg')) {
+      if (!visible(el) || !app(el)) continue
+      // Allow-list: the compact this-over ball dots (30px, beside Undo on the scoring screen) belong to the pad
+      // layout (scorer-layout.spec.ts), not to these screens; they show behind every pop-up.
+      if (el.matches('button.ball-dot')) continue
+      const r = el.getBoundingClientRect()
+      if (r.left < -0.5 || r.right > iw + 0.5) {
+        problems.push(`${el.tagName.toLowerCase()} "${name(el)}" off the side: ${Math.round(r.left)}..${Math.round(r.right)}`)
+      }
+      if (el.getAttribute('role') === 'dialog' && (r.top < -0.5 || r.bottom > ih + 0.5)) {
+        problems.push(`dialog "${el.getAttribute('aria-label')}" taller than the screen: ${Math.round(r.top)}..${Math.round(r.bottom)}`)
+      }
+      if (el.matches('button, a[href]') && (r.width < 43.5 || r.height < 43.5)) {
+        problems.push(`${el.tagName.toLowerCase()} "${name(el)}" is ${Math.round(r.width)}×${Math.round(r.height)}`)
+      }
+    }
+
+    // Content wider than its box: spilling out (overflow visible) or scrolling sideways inside it. Clipped content
+    // (overflow hidden, e.g. ellipsis) is intended. Only the innermost offender is reported.
+    const wide: HTMLElement[] = []
+    for (const el of document.body.querySelectorAll<HTMLElement>('*')) {
+      if (!(el instanceof HTMLElement) || !visible(el) || !app(el) || el.clientWidth === 0) continue
+      const ox = getComputedStyle(el).overflowX
+      if (ox === 'hidden' || ox === 'clip') continue
+      if (el.scrollWidth > el.clientWidth + 1) wide.push(el)
+    }
+    for (const el of wide) {
+      if (wide.some(other => other !== el && el.contains(other))) continue
+      problems.push(`"${name(el)}" is wider than its box: ${el.scrollWidth} > ${el.clientWidth}`)
+    }
+    return problems
+  })
+}
+
+async function expectFits(page: Page, where: string) {
+  await shot(page, where.replace(/[^a-z0-9]+/gi, '-').toLowerCase())
+  expect.soft(await fitProblems(page), where).toEqual([])
+}
+
+/** Wicket after 500ms of simulated time (the tap debounce); its accessible name also holds the W icon. */
+async function tapWicket(page: Page) {
+  await page.clock.fastForward(500)
+  await page.getByRole('button', { name: /WICKET/ }).click()
+}
+
+/** Each pad pop-up (extras, Penalty, 5+): open it, check it, close it with Escape. */
+async function checkPadPopups(page: Page) {
+  for (const name of ['Wide', 'No Ball', 'Bye', 'Leg Bye', 'Penalty', '5+']) {
+    await tap(page, name)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expectFits(page, `pad ${name}`)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+}
+
+/** Each entry under ⚙ Match options: open it, check it, close it (Escape, or its own way back). */
+async function checkMatchOptions(page: Page, entries: string[]) {
+  for (const entry of entries) {
+    await tap(page, '⚙ Match options')
+    await expectFits(page, 'match options menu')
+    await page.getByRole('button', { name: entry, exact: true }).click()
+    if (entry === 'End innings early →') {
+      await page.getByRole('button', { name: 'Other' }).click()
+      await expectFits(page, entry)
+      await page.getByRole('button', { name: '← Back' }).click()
+      await page.getByRole('button', { name: 'Close match options' }).click()
+    } else {
+      const dialog = page.getByRole('dialog').last()
+      await expect(dialog).toBeVisible()
+      await expectFits(page, entry)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+  }
+}
+
+test('setup, wicket, match options, innings break and the end prompts fit 320×568', async ({ page }) => {
+  const match = await createMatch({ xiSize: 2, overs: 1 })
+  await openScorer(page, match.id)
+  await page.setViewportSize(SMALL)
+  await setUpTwoASide(page, HOME, AWAY, 'Opp Two', step => expectFits(page, `setup ${step}`))
+  await expectFits(page, 'scoring')
+
+  await ball(page, '1', '1/0', '0.1')
+  await checkPadPopups(page)
+  await checkMatchOptions(page, [
+    'End innings early →', 'Declare', 'Abandon', 'Edit overs', 'Correct bowler', 'Bowler injured', 'Edit last ball',
+    'Correct a ball', 'Hand over scoring',
+  ])
+
+  // The wicket pop-up, with More… open; Bowled ends a 2-a-side innings (one wicket is all out).
+  await tapWicket(page)
+  const wicket = page.getByRole('dialog', { name: 'Record a wicket' })
+  await expectFits(page, 'wicket')
+  await wicket.getByRole('button', { name: 'More…' }).click()
+  await expectFits(page, 'wicket more')
+  await wicket.getByRole('button', { name: 'Bowled' }).click()
+  await expect(page.getByRole('heading', { name: 'Innings Over?' })).toBeVisible()
+  await expectFits(page, 'innings over')
+  await page.getByRole('button', { name: 'End Innings', exact: true }).click()
+
+  await expect(page.getByText('Target to win')).toBeVisible()
+  await expectFits(page, 'innings break')
+  await page.getByRole('button', { name: 'Set Up Innings 2 →' }).click()
+  await expectFits(page, 'innings 2 openers')
+  for (const [label, name] of [['Select Opening Batter 1…', 'Opp One'], ['Select Opening Batter 2…', 'Opp Two'], ['Select Opening Bowler…', 'Alex Adams']]) {
+    await page.getByRole('button', { name: label }).click()
+    await expectFits(page, `innings 2 pick ${label}`)
+    await page.getByRole('button', { name: new RegExp(name) }).last().click()
+  }
+  await page.getByRole('button', { name: 'Start Scoring →' }).click()
+  await expect(page.getByTestId('score-header')).toContainText('0/0')
+  await checkMatchOptions(page, ['Revise target (DLS)'])
+
+  await ball(page, '4', '4/0', '0.1')
+  await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
+  await expectFits(page, 'match over')
+  await page.getByRole('button', { name: 'End Match' }).click()
+  await expect(page.getByText('Match Complete')).toBeVisible()
+  await expectFits(page, 'match complete')
+})
+
+test('upright phone: the wicket More… path records a dismissal outside the top four', async ({ page }) => {
+  const match = await createMatch({ xiSize: 2, overs: 2 })
+  await openScorer(page, match.id)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setUpTwoASide(page, HOME, AWAY, 'Opp Two')
+  await ball(page, '1', '1/0', '0.1')
+
+  await tapWicket(page)
+  const wicket = page.getByRole('dialog', { name: 'Record a wicket' })
+  await expect(wicket.getByRole('button', { name: 'Hit Wicket' })).toHaveCount(0)
+  await wicket.getByRole('button', { name: 'More…' }).click()
+  await wicket.getByRole('button', { name: 'Hit Wicket' }).click()
+  await expect(wicket).toHaveCount(0)
+  await expect(page.getByTestId('score-header')).toContainText('1/1')
+})
+
+test('professional mode: the annotation panel fits 320×568 with Skip on screen', async ({ page }) => {
+  const match = await createMatch({ xiSize: 2, overs: 2, scoringMode: 'professional' })
+  await openScorer(page, match.id)
+  await page.setViewportSize(SMALL)
+  await setUpTwoASide(page, HOME, AWAY, 'Opp Two')
+  await tap(page, '1')
+
+  const panel = page.getByRole('dialog', { name: 'Annotate ball' })
+  await expect(panel).toBeVisible()
+  await expectFits(page, 'annotation')
+  for (const skip of await panel.getByRole('button', { name: /^Skip/ }).all()) await expect(skip).toBeInViewport({ ratio: 1 })
+  await panel.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByTestId('score-header')).toContainText('1/0')
+})
+
+test('the lock banner and its Accept handover button fit 320×568', async ({ page, browser }) => {
+  const match = await createMatch({ xiSize: 2, overs: 2 })
+  await openScorer(page, match.id)
+  await setUpTwoASide(page, HOME, AWAY, 'Opp Two')
+  await ball(page, '1', '1/0', '0.1')
+
+  const bCtx = await browser.newContext({ storageState: authFile('admin'), viewport: SMALL })
+  const b = await bCtx.newPage()
+  await openScorer(b, match.id)
+  const banner = b.getByTestId('lock-banner')
+  await expect(banner).toContainText('is scoring this match')
+  await expectFits(b, 'lock banner')
+  await expect(banner.getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 })
+
+  await tap(page, '⚙ Match options')
+  await page.getByRole('button', { name: 'Hand over scoring' }).click()
+  await page.getByRole('button', { name: 'Scorer (admin)', exact: true }).click()
+  await page.getByRole('button', { name: 'Hand Over', exact: true }).click()
+
+  const accept = banner.getByRole('button', { name: 'Accept handover' })
+  await expect(async () => {
+    await b.clock.fastForward(10_000)
+    await expect(accept).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 30_000 })
+  await expectFits(b, 'lock banner handover')
+  // Reachable without scrolling inside the (height-capped) banner.
+  await expect(accept).toBeInViewport({ ratio: 1 })
+  await expect(banner.getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 })
+  const [bannerBox, acceptBox] = [await banner.boundingBox(), await accept.boundingBox()]
+  expect(acceptBox!.y + acceptBox!.height).toBeLessThanOrEqual(bannerBox!.y + bannerBox!.height + 0.5)
+  await bCtx.close()
+})

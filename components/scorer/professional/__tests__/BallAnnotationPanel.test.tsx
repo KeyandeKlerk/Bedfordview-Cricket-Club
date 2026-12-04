@@ -133,6 +133,37 @@ describe('BallAnnotationPanel — Skip button calls onSkip without calling onAnn
   })
 })
 
+describe('BallAnnotationPanel — Escape is Skip', () => {
+  it('Escape calls onSkip with the current handedness and not onAnnotated', async () => {
+    const user = userEvent.setup()
+    const onSkip = vi.fn<PanelProps['onSkip']>()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
+    render(<BallAnnotationPanel {...makeProps({ onSkip, onAnnotated })} />)
+
+    await user.click(screen.getByRole('button', { name: 'LHB' }))
+    await user.keyboard('{Escape}')
+
+    expect(onSkip).toHaveBeenCalledTimes(1)
+    expect(onSkip).toHaveBeenCalledWith('left')
+    expect(onAnnotated).not.toHaveBeenCalled()
+  })
+})
+
+describe('BallAnnotationPanel — a slow save never holds the panel open', () => {
+  it('calls onAnnotated straight away while onPersist is still pending', async () => {
+    const user = userEvent.setup()
+    const onAnnotated = vi.fn<PanelProps['onAnnotated']>()
+    mockPersist.mockImplementationOnce(() => new Promise(() => undefined))
+    render(<BallAnnotationPanel {...makeProps({ onAnnotated })} />)
+
+    await user.click(screen.getByRole('button', { name: /^drive$/i }))
+    await user.click(screen.getByRole('button', { name: /save annotation/i }))
+
+    expect(onAnnotated).toHaveBeenCalledTimes(1)
+    expect(mockPersist).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('BallAnnotationPanel — Confirm button calls onAnnotated with annotation values', () => {
   it('Save Annotation button is disabled when nothing is selected (hasAny=false)', () => {
     render(<BallAnnotationPanel {...makeProps()} />)

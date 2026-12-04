@@ -16,7 +16,7 @@ export async function squadIds(): Promise<Record<string, string>> {
 }
 
 /** A fresh fixture (coach) against the seeded opponent, so specs never touch the seeded matches. */
-export async function createMatch(opts: { xiSize?: number; overs?: number; inDays?: number; opponent?: string; competitionId?: string } = {}): Promise<Match> {
+export async function createMatch(opts: { xiSize?: number; overs?: number; inDays?: number; opponent?: string; competitionId?: string; scoringMode?: 'club' | 'professional' } = {}): Promise<Match> {
   const coach = await signInAs('coach')
   const [seasons, comps, grounds, opps] = await Promise.all([
     listSeasons(coach), listCompetitions(coach), listGrounds(coach), listOpponents(coach),
@@ -30,7 +30,7 @@ export async function createMatch(opts: { xiSize?: number; overs?: number; inDay
     xi_size: opts.xiSize ?? 2,
     overs_per_innings: opts.overs ?? 2,
     match_format: 't20',
-    scoring_mode: 'club',
+    scoring_mode: opts.scoringMode ?? 'club',
     last_man_stands: false,
   })
 }
