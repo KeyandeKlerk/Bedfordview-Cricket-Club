@@ -7,7 +7,10 @@
 create table public.opposition_players (
   id uuid primary key default gen_random_uuid(),
   opponent_id uuid not null references public.opponents(id) on delete restrict,
-  name text not null check (name = btrim(name) and length(name) between 1 and 100),
+  first_name text not null check (first_name = btrim(first_name) and length(first_name) between 1 and 50),
+  last_name text not null check (last_name = btrim(last_name) and length(last_name) between 1 and 50),
+  -- 'First Surname': what the scorer's picker shows and what match_players.display_name copies.
+  name text generated always as (first_name || ' ' || last_name) stored,
   archived_at timestamptz,
   -- The match whose setup created the entry (null when created otherwise); write_xi removes the entries a match
   -- created and no longer uses, so a typo fixed before the first ball leaves nothing behind.
@@ -20,8 +23,8 @@ comment on table public.opposition_players is
   'Players of an opponent club, reused across matches. Staff only (scorer, coach, admin). Removing = archived_at.';
 create index opposition_players_opponent_id_idx on public.opposition_players (opponent_id);
 create index opposition_players_first_match_id_idx on public.opposition_players (first_match_id);
-create unique index opposition_players_active_name on public.opposition_players (opponent_id, lower(name))
-  where archived_at is null;
+create unique index opposition_players_active_name
+  on public.opposition_players (opponent_id, lower(first_name), lower(last_name)) where archived_at is null;
 create trigger opposition_players_updated_at before update on public.opposition_players
   for each row execute function private.set_updated_at();
 
@@ -47,7 +50,7 @@ create unique index match_players_one_opposition_player_per_match on public.matc
   where opposition_player_id is not null;
 
 -- ── rename (admin) ──────────────────────────────────────────────────────────
-create function private.rename_opposition_player_impl(opposition_player_id uuid, name text)
+create function private.rename_opposition_player_impl(opposition_player_id uuid, first_name text, last_name text)
 returns void
 language plpgsql
 security definer
@@ -55,15 +58,16 @@ set search_path = ''
 as $$
 declare
   entry public.opposition_players;
-  new_name text := btrim(coalesce(rename_opposition_player_impl.name, ''));
+  first text := btrim(coalesce(rename_opposition_player_impl.first_name, ''));
+  last text := btrim(coalesce(rename_opposition_player_impl.last_name, ''));
 begin
   perform private.begin_rpc('rename_opposition_player');
   if not private.has_capability('admin') then
     perform private.raise_error('FORBIDDEN', 'Only an admin can rename opposition players.');
   end if;
   perform private.assert_writable();
-  if length(new_name) not between 1 and 100 then
-    perform private.raise_error('INVALID_INPUT', 'Names are 1 to 100 characters.');
+  if length(first) not between 1 and 50 or length(last) not between 1 and 50 then
+    perform private.raise_error('INVALID_INPUT', 'First name and surname are each 1 to 50 characters.');
   end if;
   select * into entry from public.opposition_players op where op.id = rename_opposition_player_impl.opposition_player_id
     for update;
@@ -72,26 +76,26 @@ begin
   end if;
   if exists (select 1 from public.opposition_players op
               where op.opponent_id = entry.opponent_id and op.id <> entry.id and op.archived_at is null
-                and lower(op.name) = lower(new_name)) then
+                and lower(op.first_name) = lower(first) and lower(op.last_name) = lower(last)) then
     perform private.raise_error('DUPLICATE_NAME', 'Another player on this list already has that name.');
   end if;
-  update public.opposition_players op set name = new_name where op.id = entry.id;
+  update public.opposition_players op set first_name = first, last_name = last where op.id = entry.id;
 end;
 $$;
 
-create function public.rename_opposition_player(opposition_player_id uuid, name text)
+create function public.rename_opposition_player(opposition_player_id uuid, first_name text, last_name text)
 returns void language sql security invoker set search_path = ''
-as $$ select private.rename_opposition_player_impl(opposition_player_id, name); $$;
+as $$ select private.rename_opposition_player_impl(opposition_player_id, first_name, last_name); $$;
 
-comment on function public.rename_opposition_player(uuid, text) is
+comment on function public.rename_opposition_player(uuid, text, text) is
   'Admin only. Renames an opposition player list entry (past scorecards keep their per-match name). Errors: '
   'FORBIDDEN, CLUB_SUSPENDED, INVALID_INPUT, NOT_FOUND, DUPLICATE_NAME (another active entry of the opponent has it).';
 
 revoke execute on function
-  private.rename_opposition_player_impl(uuid, text),
-  public.rename_opposition_player(uuid, text)
+  private.rename_opposition_player_impl(uuid, text, text),
+  public.rename_opposition_player(uuid, text, text)
   from public, anon;
 grant execute on function
-  private.rename_opposition_player_impl(uuid, text),
-  public.rename_opposition_player(uuid, text)
+  private.rename_opposition_player_impl(uuid, text, text),
+  public.rename_opposition_player(uuid, text, text)
   to authenticated;

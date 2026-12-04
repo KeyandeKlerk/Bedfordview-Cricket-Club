@@ -102,6 +102,9 @@ export type MatchPlayer = {
   opposition_name: string | null  // null for registered players
   /** The opponent's player-list entry (opposition only; null for a new name or before the XI is saved). */
   opposition_player_id?: string | null
+  /** Opposition first name and surname as entered at setup (drafts only; server rows have opposition_name). */
+  opposition_first_name?: string | null
+  opposition_last_name?: string | null
   side: TeamSide
   batting_position: number | null
   actual_batting_position: number | null

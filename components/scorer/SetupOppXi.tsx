@@ -4,7 +4,15 @@ import type { MatchPlayer } from '@/lib/cricket/types'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
 
 /** A player already in this side's draft XI (re-entering setup). */
-export type OppositionPick = { opposition_player_id: string | null; name: string }
+export type OppositionPick = { opposition_player_id: string | null; firstName: string; lastName: string }
+type NewRow = { first: string; last: string }
+
+/** 'Mary Ann Smith' → first 'Mary Ann', surname 'Smith' (a saved row only has the full name). */
+export function splitName(full: string): { firstName: string; lastName: string } {
+  const parts = full.trim().split(/\s+/)
+  const lastName = parts.pop() ?? ''
+  return { firstName: parts.join(' '), lastName }
+}
 
 interface Props {
   matchId: string
@@ -23,63 +31,69 @@ interface Props {
 }
 
 const SEARCH_FROM = 15
-const key = (name: string) => name.trim().toLowerCase()
+const key = (first: string, last: string) => `${first.trim().toLowerCase()}|${last.trim().toLowerCase()}`
+const blank = (): NewRow => ({ first: '', last: '' })
 
 export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initialPicks, initialShortSide = false, onComplete }: Props) {
   const listIds = useMemo(() => new Set(list.map(p => p.id)), [list])
   const [picked, setPicked] = useState<string[]>(() =>
     (initialPicks ?? []).flatMap(p => (p.opposition_player_id && listIds.has(p.opposition_player_id) ? [p.opposition_player_id] : [])))
-  const [names, setNames] = useState<string[]>(() => {
-    // A pick whose entry is not on this device's list is kept as a typed name (the server matches it by name).
-    const typed = (initialPicks ?? []).filter(p => !p.opposition_player_id || !listIds.has(p.opposition_player_id)).map(p => p.name)
+  const [rows, setRows] = useState<NewRow[]>(() => {
+    // A pick whose entry is not on this device's list is kept as typed names (the server matches it by name).
+    const typed = (initialPicks ?? []).filter(p => !p.opposition_player_id || !listIds.has(p.opposition_player_id))
+      .map(p => ({ first: p.firstName, last: p.lastName }))
     if (typed.length) return typed
-    if (initialPicks?.length) return list.length ? [''] : []
-    return list.length ? [''] : Array.from({ length: xiSize }, () => '')
+    if (initialPicks?.length) return list.length ? [blank()] : []
+    return list.length ? [blank()] : Array.from({ length: xiSize }, blank)
   })
   const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [shortSide, setShortSide] = useState(initialShortSide)
 
-  // The XI: ticked players in tick order, then typed names. A typed name on the list counts as that player; a name
-  // already in the XI is not counted twice (the server would refuse the same person twice).
+  // The XI: ticked players in tick order, then typed players (first name and surname both needed). A typed player on
+  // the list counts as that player; someone already in the XI is not counted twice (the server would refuse it).
   const xi = useMemo(() => {
-    const byKey = new Map(list.map(p => [key(p.name), p]))
+    const asPick = (p: OppositionPlayerOption): OppositionPick => ({ opposition_player_id: p.id, firstName: p.firstName, lastName: p.lastName })
+    const byKey = new Map(list.map(p => [key(p.firstName, p.lastName), p]))
     const byId = new Map(list.map(p => [p.id, p]))
-    const out: OppositionPick[] = picked.flatMap(id => (byId.has(id) ? [{ opposition_player_id: id, name: byId.get(id)!.name }] : []))
-    const seen = new Set(out.map(p => key(p.name)))
-    for (const raw of names) {
-      const k = key(raw)
-      if (!k || seen.has(k)) continue
+    const out: OppositionPick[] = picked.flatMap(id => (byId.has(id) ? [asPick(byId.get(id)!)] : []))
+    const seen = new Set(out.map(p => key(p.firstName, p.lastName)))
+    for (const r of rows) {
+      if (!r.first.trim() || !r.last.trim()) continue
+      const k = key(r.first, r.last)
+      if (seen.has(k)) continue
       seen.add(k)
       const hit = byKey.get(k)
-      out.push(hit ? { opposition_player_id: hit.id, name: hit.name } : { opposition_player_id: null, name: raw.trim() })
+      out.push(hit ? asPick(hit) : { opposition_player_id: null, firstName: r.first.trim(), lastName: r.last.trim() })
     }
     return out
-  }, [list, picked, names])
+  }, [list, picked, rows])
 
   const count = xi.length
   // A full side is exactly xi_size; a short side 2 to xi_size (never more).
   const countOk = shortSide ? count >= 2 && count <= xiSize : count === xiSize
-  const q = key(search)
-  const shown = q ? list.filter(p => key(p.name).includes(q)) : list
+  const q = search.trim().toLowerCase()
+  const shown = q ? list.filter(p => p.name.toLowerCase().includes(q)) : list
 
   function toggle(id: string) {
     setPicked(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
     setError(null)
   }
-  function updateName(i: number, val: string) { setNames(prev => prev.map((n, idx) => idx === i ? val : n)) }
-  function addRow() { setNames(prev => [...prev, '']) }
-  function removeRow(i: number) { setNames(prev => prev.filter((_, idx) => idx !== i)) }
+  function updateRow(i: number, patch: Partial<NewRow>) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, ...patch } : r)) }
+  function addRow() { setRows(prev => [...prev, blank()]) }
+  function removeRow(i: number) { setRows(prev => prev.filter((_, idx) => idx !== i)) }
 
   function handleConfirm() {
     if (!countOk) { setError(shortSide ? `Pick 2 to ${xiSize} players (${count} so far).` : `Pick exactly ${xiSize} players (${count} so far).`); return }
-    if (xi.some(p => p.name.length > 100)) { setError('Names can be at most 100 characters.'); return }
+    if (xi.some(p => p.firstName.length > 50 || p.lastName.length > 50)) { setError('First names and surnames can be at most 50 characters.'); return }
     setError(null)
     onComplete(xi.map((p, i) => ({
       id: `draft-${oppSide}-${i + 1}`,
       match_id: matchId,
       player_id: null,
-      opposition_name: p.name,
+      opposition_name: `${p.firstName} ${p.lastName}`,
+      opposition_first_name: p.firstName,
+      opposition_last_name: p.lastName,
       opposition_player_id: p.opposition_player_id,
       side: oppSide,
       batting_position: i + 1,
@@ -124,17 +138,26 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
 
       {list.length > 0 && <p style={sectionLabel}>New players</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-        {names.map((name, i) => (
-          <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        {rows.map((r, i) => (
+          <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <span style={{ color: 'var(--dim)', fontSize: 13, width: 22, textAlign: 'right', flexShrink: 0 }}>{i + 1}.</span>
             <input
               className="input"
-              style={{ flex: 1, padding: '11px 12px' }}
-              aria-label={`Opponent player ${i + 1}`} placeholder={`Player ${i + 1}`}
-              value={name}
-              onChange={e => updateName(i, e.target.value)}
+              style={{ flex: 1, minWidth: 0, padding: '11px 10px' }}
+              aria-label={`First name of new player ${i + 1}`} placeholder="First name"
+              autoCapitalize="words" autoComplete="off"
+              value={r.first}
+              onChange={e => updateRow(i, { first: e.target.value })}
             />
-            {names.length > 1 && (
+            <input
+              className="input"
+              style={{ flex: 1, minWidth: 0, padding: '11px 10px' }}
+              aria-label={`Surname of new player ${i + 1}`} placeholder="Surname"
+              autoCapitalize="words" autoComplete="off"
+              value={r.last}
+              onChange={e => updateRow(i, { last: e.target.value })}
+            />
+            {rows.length > 1 && (
               <button
                 onClick={() => removeRow(i)}
                 style={{ background: 'none', border: 'none', color: 'var(--dim)', cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: '0', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: 8 }}

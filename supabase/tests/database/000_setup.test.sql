@@ -438,7 +438,7 @@ as $$
     when 'revoke_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$
     when 'set_match_free_hit' then $a$gen_random_uuid(), false, gen_random_uuid()$a$
-    when 'rename_opposition_player' then $a$gen_random_uuid(), 'x'$a$
+    when 'rename_opposition_player' then $a$gen_random_uuid(), 'x', 'y'$a$
     when 'start_innings' then $a$gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid()$a$
     when 'start_match' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb, 'home'::public.team_side, 'bat'::public.toss_decision$a$
     when 'submit_availability' then $a$gen_random_uuid(), gen_random_uuid(), 'available', null::text$a$

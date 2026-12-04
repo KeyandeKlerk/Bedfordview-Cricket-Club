@@ -90,10 +90,16 @@ export function xiFor(players: MatchPlayer[], side: 'home' | 'away', shortSide =
     .filter((p) => p.side === side)
     .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
     .map((p, i): XiEntry => ({
-      // Opposition: always the name, plus the list entry when picked (the server falls back to the name if the
-      // entry was removed since this device loaded the list).
+      // Opposition: always the names (first name + surname; a saved row's full name splits on the last space), plus
+      // the list entry when picked (the server falls back to the names if the entry was removed since this device
+      // loaded the list).
       ...(p.player_id ? { player_id: p.player_id }
-        : { name: p.opposition_name ?? '', ...(p.opposition_player_id ? { opposition_player_id: p.opposition_player_id } : {}) }),
+        : {
+            ...(p.opposition_first_name && p.opposition_last_name
+              ? { first_name: p.opposition_first_name, last_name: p.opposition_last_name }
+              : { name: p.opposition_name ?? '' }),
+            ...(p.opposition_player_id ? { opposition_player_id: p.opposition_player_id } : {}),
+          }),
       is_captain: p.is_captain,
       is_keeper: p.is_keeper,
       batting_order: p.batting_position ?? i + 1,

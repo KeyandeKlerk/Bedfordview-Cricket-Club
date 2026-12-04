@@ -429,14 +429,14 @@ isOneToOne: false
                   ]
                 },"opposition_players": {
                   Row: {
-                    "archived_at": string | null,"created_at": string,"created_by": string | null,"first_match_id": string | null,"id": string,"name": string,"opponent_id": string,"updated_at": string
+                    "archived_at": string | null,"created_at": string,"created_by": string | null,"first_match_id": string | null,"first_name": string,"id": string,"last_name": string,"name": string | null,"opponent_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_match_id"?: string | null,"id"?: string,"name": string,"opponent_id": string,"updated_at"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_match_id"?: string | null,"first_name": string,"id"?: string,"last_name": string,"name"?: never,"opponent_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_match_id"?: string | null,"id"?: string,"name"?: string,"opponent_id"?: string,"updated_at"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_match_id"?: string | null,"first_name"?: string,"id"?: string,"last_name"?: string,"name"?: never,"opponent_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1318,7 +1318,7 @@ isOneToOne: false
 { Args: { "match_id": string,"session_id": string }; Returns: undefined
                            },
 "rename_opposition_player":
-{ Args: { "name": string,"opposition_player_id": string }; Returns: undefined
+{ Args: { "first_name": string,"last_name": string,"opposition_player_id": string }; Returns: undefined
                            },
 "renew_scoring_lock":
 { Args: { "match_id": string,"session_id": string }; Returns: Json

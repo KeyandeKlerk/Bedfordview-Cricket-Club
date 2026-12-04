@@ -157,7 +157,7 @@ describe('opposition player lists', () => {
     const tag = Math.random().toString(36).slice(2, 8)
     const { data: opp } = await svc.from('opponents').insert({ canonical_name: `Opp ${tag}` }).select('id').single()
     const { data: rows } = await svc.from('opposition_players')
-      .insert([{ opponent_id: opp!.id, name: 'Ann Lee' }, { opponent_id: opp!.id, name: 'Bob Ray' }]).select('id, name')
+      .insert([{ opponent_id: opp!.id, first_name: 'Ann', last_name: 'Lee' }, { opponent_id: opp!.id, first_name: 'Bob', last_name: 'Ray' }]).select('id, name')
     return { opponentId: opp!.id as string, ann: rows!.find((r) => r.name === 'Ann Lee')!.id as string, bob: rows!.find((r) => r.name === 'Bob Ray')!.id as string }
   }
 
@@ -180,15 +180,15 @@ describe('opposition player lists', () => {
     const { opponentId } = await freshList()
     const list = await listOppositionPlayers(await signInAs('coach'), opponentId)
     expect(list.map((p) => p.name)).toEqual(['Ann Lee', 'Bob Ray'])
-    expect(list[0]).toMatchObject({ lastPlayed: null, matches: 0 })
+    expect(list[0]).toMatchObject({ firstName: 'Ann', lastName: 'Lee', lastPlayed: null, matches: 0 })
   })
 
   it('admin renames; a duplicate rename is DUPLICATE_NAME', async () => {
     const { opponentId, ann } = await freshList()
     const admin = await signInAs('admin')
-    await renameOppositionPlayer(admin, ann, 'Anne Lee')
+    await renameOppositionPlayer(admin, ann, 'Anne', 'Lee')
     expect((await listOppositionPlayers(admin, opponentId)).map((p) => p.name)).toContain('Anne Lee')
-    const err = await renameOppositionPlayer(admin, ann, 'bob ray').catch((e) => e)
+    const err = await renameOppositionPlayer(admin, ann, 'bob', 'RAY').catch((e) => e)
     expect(isDbError(err, 'DUPLICATE_NAME')).toBe(true)
   })
 

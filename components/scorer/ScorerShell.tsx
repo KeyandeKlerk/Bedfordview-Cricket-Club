@@ -47,7 +47,7 @@ import CorrectOverBowlerModal from './CorrectOverBowlerModal'
 import HandoverModal from './HandoverModal'
 import PenaltyModal from './PenaltyModal'
 import SetupBccXi from './SetupBccXi'
-import SetupOppXi from './SetupOppXi'
+import SetupOppXi, { splitName } from './SetupOppXi'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
 import SearchSelect from './SearchSelect'
 import BallAnnotationPanel from './professional/BallAnnotationPanel'
@@ -978,7 +978,12 @@ function ScorerShellInner({
           list={oppositionList}
           initialPicks={[...oppPlayers]
             .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
-            .map(p => ({ opposition_player_id: p.opposition_player_id ?? null, name: p.opposition_name ?? '' }))}
+            .map(p => ({
+              opposition_player_id: p.opposition_player_id ?? null,
+              ...(p.opposition_first_name && p.opposition_last_name
+                ? { firstName: p.opposition_first_name, lastName: p.opposition_last_name }
+                : splitName(p.opposition_name ?? '')),
+            }))}
           initialShortSide={shortSides[oppSide]}
           onComplete={(drafts, short) => {
             setShortSides(prev => ({ ...prev, [oppSide]: short }))

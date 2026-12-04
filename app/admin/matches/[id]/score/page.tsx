@@ -112,7 +112,7 @@ export default async function ScorerPage({ params }: { params: Promise<{ id: str
         max_overs_per_bowler: match.max_overs_per_bowler,
         resultText: match.result_text,
       }}
-      oppositionList={oppositionList.map(({ id, name, lastPlayed, matches }) => ({ id, name, lastPlayed, matches }))}
+      oppositionList={oppositionList.map(({ archived: _archived, ...option }) => option)}
       innings={active ? toInnings(active) : null}
       nextInnings={!live && pending ? toInnings(pending) : null}
       initialBalls={initialBalls}

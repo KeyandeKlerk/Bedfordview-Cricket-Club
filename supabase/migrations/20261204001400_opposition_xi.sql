@@ -1,7 +1,43 @@
 -- Opposition XIs link to the opponent's player list (20261204001300). write_xi resolves each opposition entry to a
 -- list entry: a usable opposition_player_id (this opponent's, not archived), else the name (case-insensitive: reuse,
 -- restore a removed one, or add a new one). match_players.display_name copies the entry's name, so public scorecards
--- are unchanged. Old clients that send only names keep working. Club-side behaviour is unchanged.
+-- are unchanged. Club-side behaviour is unchanged.
+-- Names: first_name + last_name (both required). Old clients that send a single "name" keep working: it splits on the
+-- last space ("Mary Ann Smith" → "Mary Ann" / "Smith"); a one-word name is refused.
+
+-- An opposition XI entry's {first, last} name, trimmed; null when the entry names no one (id only).
+create function private.opposition_entry_name(e jsonb, label text)
+returns text[]
+language plpgsql
+set search_path = ''
+as $$
+declare
+  first text;
+  last text;
+  full_name text;
+begin
+  if (e ->> 'first_name') is not null or (e ->> 'last_name') is not null then
+    first := btrim(coalesce(e ->> 'first_name', ''));
+    last := btrim(coalesce(e ->> 'last_name', ''));
+  elsif (e ->> 'name') is not null then
+    full_name := regexp_replace(btrim(e ->> 'name'), '\s+', ' ', 'g');
+    if position(' ' in full_name) = 0 then
+      first := ''; last := full_name;
+    else
+      first := btrim(regexp_replace(full_name, ' [^ ]*$', ''));
+      last := btrim(regexp_replace(full_name, '^.* ', ''));
+    end if;
+  else
+    return null;
+  end if;
+  if length(first) not between 1 and 50 or length(last) not between 1 and 50 then
+    perform private.raise_error('INVALID_INPUT', label || ': opposition players need a first name and a surname (1-50 characters each).');
+  end if;
+  return array[first, last];
+end;
+$$;
+revoke all on function private.opposition_entry_name(jsonb, text) from public, anon;
+grant execute on function private.opposition_entry_name(jsonb, text) to authenticated, service_role;
 
 create or replace function private.write_xi(match_id uuid, side public.team_side, xi jsonb, xi_size int, ours boolean)
 returns void
@@ -18,7 +54,7 @@ declare
   opp_id uuid;
   entry public.opposition_players;
   want_id uuid;
-  nm text;
+  nm text[];
 begin
   if jsonb_typeof(xi) = 'array' then
     entries := xi;
@@ -44,6 +80,8 @@ begin
        or coalesce(jsonb_typeof(e -> 'batting_order'), 'number') <> 'number'
        or coalesce(jsonb_typeof(e -> 'player_id'), 'string') <> 'string'
        or coalesce(jsonb_typeof(e -> 'name'), 'string') <> 'string'
+       or coalesce(jsonb_typeof(e -> 'first_name'), 'string') <> 'string'
+       or coalesce(jsonb_typeof(e -> 'last_name'), 'string') <> 'string'
        or coalesce(jsonb_typeof(e -> 'opposition_player_id'), 'string') <> 'string' then
       perform private.raise_error('INVALID_INPUT', label || ' contains a malformed entry.');
     end if;
@@ -52,7 +90,8 @@ begin
       perform private.raise_error('INVALID_INPUT', label || ': batting_order must be a positive whole number.');
     end if;
     if ours then
-      if (e ->> 'name') is not null or (e ->> 'opposition_player_id') is not null or (e ->> 'player_id') is null
+      if (e ->> 'name') is not null or (e ->> 'first_name') is not null or (e ->> 'last_name') is not null
+         or (e ->> 'opposition_player_id') is not null or (e ->> 'player_id') is null
          or (e ->> 'player_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
         perform private.raise_error('INVALID_INPUT', label || ': club players are given by player_id only.');
       end if;
@@ -62,10 +101,9 @@ begin
       end if;
     else
       if (e ->> 'player_id') is not null
-         or ((e ->> 'name') is not null and length(btrim(e ->> 'name')) not between 1 and 100)
-         or ((e ->> 'name') is null and (e ->> 'opposition_player_id') is null) then
+         or (private.opposition_entry_name(e, label) is null and (e ->> 'opposition_player_id') is null) then
         perform private.raise_error('INVALID_INPUT',
-          label || ': opposition players are given by name (1-100 characters) and/or opposition_player_id only.');
+          label || ': opposition players are given by first_name + last_name and/or opposition_player_id only.');
       end if;
     end if;
   end loop;
@@ -105,23 +143,26 @@ begin
            where op.id = want_id and op.opponent_id = opp_id and op.archived_at is null;
         end if;
         if entry.id is null then
-          nm := btrim(e ->> 'name');
+          nm := private.opposition_entry_name(e, label);
           if nm is null then
             perform private.raise_error('INVALID_INPUT', label || ': unknown opposition player.');
           end if;
-          -- 2. The same name (case-insensitive) on the list: reuse it; 3. else a removed one: restore it; 4. else add it.
+          -- 2. The same first name + surname (case-insensitive) on the list: reuse it; 3. else a removed one: restore
+          --    it; 4. else add it.
           select * into entry from public.opposition_players op
-           where op.opponent_id = opp_id and op.archived_at is null and lower(op.name) = lower(nm);
+           where op.opponent_id = opp_id and op.archived_at is null
+             and lower(op.first_name) = lower(nm[1]) and lower(op.last_name) = lower(nm[2]);
           if entry.id is null then
             update public.opposition_players op set archived_at = null
              where op.id = (select a.id from public.opposition_players a
-                             where a.opponent_id = opp_id and a.archived_at is not null and lower(a.name) = lower(nm)
+                             where a.opponent_id = opp_id and a.archived_at is not null
+                               and lower(a.first_name) = lower(nm[1]) and lower(a.last_name) = lower(nm[2])
                              order by a.archived_at desc limit 1)
             returning * into entry;
           end if;
           if entry.id is null then
-            insert into public.opposition_players (opponent_id, name, first_match_id)
-            values (opp_id, nm, write_xi.match_id) returning * into entry;
+            insert into public.opposition_players (opponent_id, first_name, last_name, first_match_id)
+            values (opp_id, nm[1], nm[2], write_xi.match_id) returning * into entry;
           end if;
         end if;
         insert into public.match_players (match_id, side, display_name, opposition_player_id, batting_order, is_captain, is_keeper)

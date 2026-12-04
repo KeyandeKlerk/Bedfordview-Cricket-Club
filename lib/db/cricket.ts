@@ -251,8 +251,10 @@ export function subscribeMatch(
 
 // ── Opposition player lists (staff only: scorer, coach, admin) ──────────────────────────────────────
 
-/** One entry of an opponent's player list, with when they last played and in how many matches. */
-export type OppositionPlayerOption = { id: string; name: string; lastPlayed: string | null; matches: number }
+/** One entry of an opponent's player list ('First Surname' in `name`), with when they last played and how often. */
+export type OppositionPlayerOption = {
+  id: string; firstName: string; lastName: string; name: string; lastPlayed: string | null; matches: number
+}
 
 const OPPOSITION_LIST_MAX = 500
 
@@ -263,9 +265,9 @@ const OPPOSITION_LIST_MAX = 500
 export async function listOppositionPlayers(
   db: Db, opponentId: string, opts?: { includeArchived?: boolean },
 ): Promise<(OppositionPlayerOption & { archived: boolean })[]> {
-  let q = db.from('opposition_players').select('id, name, archived_at').eq('opponent_id', opponentId)
+  let q = db.from('opposition_players').select('id, first_name, last_name, name, archived_at').eq('opponent_id', opponentId)
   if (!opts?.includeArchived) q = q.is('archived_at', null)
-  const entries = unwrap(await q.order('name').range(0, OPPOSITION_LIST_MAX - 1))
+  const entries = unwrap(await q.order('last_name').order('first_name').range(0, OPPOSITION_LIST_MAX - 1))
   if (!entries.length) return []
   const played = unwrap(await db.from('match_players')
     .select('opposition_player_id, matches!inner(match_date)')
@@ -279,15 +281,17 @@ export async function listOppositionPlayers(
   }
   return entries
     .map((e) => ({
-      id: e.id, name: e.name, archived: e.archived_at !== null,
+      id: e.id, firstName: e.first_name, lastName: e.last_name, name: e.name ?? `${e.first_name} ${e.last_name}`,
+      archived: e.archived_at !== null,
       lastPlayed: stats.get(e.id)?.last ?? null, matches: stats.get(e.id)?.n ?? 0,
     }))
-    .sort((a, b) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '') || a.name.localeCompare(b.name))
+    .sort((a, b) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '')
+      || a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
 }
 
 /** Admin: rename a list entry (past scorecards keep their per-match name). DUPLICATE_NAME on a clash. */
-export async function renameOppositionPlayer(db: Db, id: string, name: string): Promise<void> {
-  unwrap(await db.rpc('rename_opposition_player', { opposition_player_id: id, name }))
+export async function renameOppositionPlayer(db: Db, id: string, firstName: string, lastName: string): Promise<void> {
+  unwrap(await db.rpc('rename_opposition_player', { opposition_player_id: id, first_name: firstName, last_name: lastName }))
 }
 
 /** Admin: remove (archive) or restore a list entry. */
