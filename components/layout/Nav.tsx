@@ -33,7 +33,9 @@ export default function Nav({ club }: NavProps) {
   const pathname = usePathname()
   const session = useSession()
   const user = session.userId ? { email: session.email } : null
-  const hasAnyCapability = session.capabilities.length > 0
+  // Raw roles too: an admin who has not entered their MFA code yet has no capabilities, and /admin takes them to
+  // the code screen. The database still refuses every admin action until then.
+  const hasAnyCapability = session.capabilities.length > 0 || session.roles.length > 0
   const displayName = session.email?.split('@')[0] ?? ''
   const firstName = displayName.split(/[\s._-]/)[0]
   const userInitials = displayName.slice(0, 2).toUpperCase()

@@ -14,6 +14,23 @@ export function canUseMfaScreen(roles: readonly string[]): boolean {
   return roles.includes('admin') || roles.includes('shop')
 }
 
+/**
+ * After a password sign-in: send the user to the code screen when they hold an admin or shop role and their account
+ * has a verified factor the session has not used yet (nextLevel aal2). Without this an admin signed in with only a
+ * password sees the member site: my_capabilities() withholds admin/shop below aal2, so nothing points at /admin/mfa.
+ */
+export function needsMfaAfterLogin(
+  aal: { currentLevel: string | null; nextLevel: string | null },
+  roles: readonly string[],
+): boolean {
+  return aal.currentLevel !== 'aal2' && aal.nextLevel === 'aal2' && canUseMfaScreen(roles)
+}
+
+/** Where login sends a user who must enter their code: /admin/mfa, carrying an explicit ?next= only. */
+export function mfaPathAfterLogin(next: string | null): string {
+  return next ? `/admin/mfa?next=${encodeURIComponent(next)}` : '/admin/mfa'
+}
+
 /** Unverified factors older than this are abandoned enrolments and may be removed. */
 export const STALE_FACTOR_MS = 10 * 60 * 1000
 

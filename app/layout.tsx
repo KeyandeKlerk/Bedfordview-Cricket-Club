@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const db = await createServerDb()
   const [settings, session] = await Promise.all([
     getClubBranding(),
-    getSession(db).catch(() => ({ userId: null, email: null, capabilities: [], playerId: null, dependantIds: [] })),
+    getSession(db).catch(() => ({ userId: null, email: null, capabilities: [], roles: [], playerId: null, dependantIds: [] })),
   ])
   const ent = session.userId ? await getEntitlements(db).catch(() => null) : null
   const clubStatus = clubStatusFrom(!!session.userId, ent)

@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { AuthLogo } from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { safeNext } from '@/lib/auth/safe-next'
+import { mfaPathAfterLogin, needsMfaAfterLogin } from '@/lib/auth/mfa'
 import { toDbError, userMessage } from '@/lib/db/errors'
+import { listMyRoles } from '@/lib/db/session'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 function LoginForm() {
@@ -23,9 +25,17 @@ function LoginForm() {
     if (!email || !password) { setError('Please enter your email and password.'); return }
     setLoading(true)
     try {
-      const { error: authError } = await createBrowserDb().auth.signInWithPassword({ email, password })
+      const db = createBrowserDb()
+      const { error: authError } = await db.auth.signInWithPassword({ email, password })
       if (authError) throw authError
-      router.push(safeNext(searchParams.get('next'), window.location.origin))
+      const next = searchParams.get('next')
+      const [{ data: aal }, roles] = await Promise.all([db.auth.mfa.getAuthenticatorAssuranceLevel(), listMyRoles(db)])
+      if (aal && needsMfaAfterLogin(aal, roles)) {
+        router.push(mfaPathAfterLogin(next ? safeNext(next, window.location.origin) : null))
+        router.refresh()
+        return
+      }
+      router.push(safeNext(next, window.location.origin))
       router.refresh()
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : ''
