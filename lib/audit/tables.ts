@@ -10,7 +10,7 @@ type PublicTable = keyof Database['public']['Tables']
 const AUDITED: Record<PublicTable, true> = {
   articles: true, availability_windows: true, ball_events: true, club_entitlements: true, club_settings: true,
   competitions: true, consents: true, enquiries: true, grounds: true, innings: true, match_players: true,
-  matches: true, memberships: true, notification_settings: true, notifications: true, opponents: true,
+  matches: true, memberships: true, notification_settings: true, notifications: true, opponents: true, opposition_players: true,
   order_items: true, orders: true, penalty_awards: true, player_availability: true, player_claim_invites: true,
   player_claims: true, player_guardians: true, player_private: true, players: true, products: true,
   seasons: true, selections: true, user_roles: true,

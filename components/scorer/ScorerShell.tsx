@@ -40,15 +40,17 @@ import MatchPanel from './MatchPanel'
 import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
 import ScorecardPanel from './ScorecardPanel'
 import InningsBreakFlow from './InningsBreakFlow'
-import CaptainKeeperSetup from './CaptainKeeperSetup'
 import CorrectBallModal from './CorrectBallModal'
 import BallPickerSheet from './BallPickerSheet'
 import CorrectOverBowlerModal from './CorrectOverBowlerModal'
 import HandoverModal from './HandoverModal'
 import PenaltyModal from './PenaltyModal'
-import SetupBccXi from './SetupBccXi'
-import SetupOppXi from './SetupOppXi'
-import SearchSelect from './SearchSelect'
+import TeamSetup from './TeamSetup'
+import { splitName } from './SetupOppXi'
+import { pickKey } from './pickKey'
+import { bestBowling, provisionalResult, topScore } from '@/lib/cricket/inningsSummary'
+import type { OppositionPlayerOption } from '@/lib/db/cricket'
+import OpenersPicker, { resolveOpeners } from './OpenersPicker'
 import BallAnnotationPanel from './professional/BallAnnotationPanel'
 
 interface MatchData {
@@ -108,6 +110,8 @@ interface Props {
   /** match_players.id → display name (server names; club players follow the junior display rule). */
   playerNames?: Record<string, string>
   availablePlayers: AvailablePlayer[]
+  /** The opponent's player list from earlier matches (staff only); rides in the page, so the offline shell has it. */
+  oppositionList?: OppositionPlayerOption[]
   /** auth user id (handover excludes self). */
   currentUserId?: string | null
 }
@@ -143,10 +147,29 @@ function withSnapshot(props: Props, snap: ScorerSnapshot<ShellState> | null): Pr
   }
 }
 
-const SETUP_PHASES: Phase[] = ['setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
+const SETUP_PHASES: Phase[] = ['setup_teams', 'toss']
 const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
 const SUPERSEDED_HINT =
   'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
+
+/**
+ * ⇅ Swap: the key of the last ball (or `start:<innings>` before the first ball) when the scorer swapped the strike. It applies while that is still the
+ * last ball, so exactly the next ball records it; kept on the device so a reload (online or offline) keeps it.
+ */
+/** The swap key: the last ball's id, or `start:<innings>` before the first ball (so it never carries to the next innings). */
+export function swapKeyFor(balls: readonly Pick<BallEvent, 'id'>[], inningsId: string): string {
+  return balls.length > 0 ? balls[balls.length - 1].id : `start:${inningsId}`
+}
+const SWAP_KEY = (matchId: string) => `bcc-scorer-swap:${matchId}`
+function readSwap(matchId: string): string | null {
+  try { return localStorage.getItem(SWAP_KEY(matchId)) } catch { return null }
+}
+function writeSwap(matchId: string, key: string | null): void {
+  try {
+    if (key) localStorage.setItem(SWAP_KEY(matchId), key)
+    else localStorage.removeItem(SWAP_KEY(matchId))
+  } catch { /* storage unavailable */ }
+}
 
 const SUPERSEDED_KEY = (matchId: string) => `bcc-scorer-superseded:${matchId}`
 function markSuperseded(matchId: string, on: boolean): void {
@@ -213,7 +236,7 @@ function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
         fontSize: 10, color: 'var(--dim)', letterSpacing: '0.14em', textAlign: 'right', minWidth: 0,
         fontFamily: 'var(--font-display)', fontWeight: 700,
       }}>
-        STEP {step} / 5 — {title.toUpperCase()}
+        STEP {step} / 3 — {title.toUpperCase()}
       </div>
     </div>
   )
@@ -258,6 +281,7 @@ function ScorerShellInner({
   allPlayers: initialMatchPlayers,
   playerNames: initialPlayerNames = {},
   availablePlayers,
+  oppositionList = [],
   currentUserId = null,
   queueCount,
   onQueueCount,
@@ -342,6 +366,8 @@ function ScorerShellInner({
   // Pending selections: hold chosen player until the next ball is submitted
   const [pendingNewBatterId, setPendingNewBatterId] = useState<string | null>(null)
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
+  const [strikeSwap, setStrikeSwap] = useState<string | null>(() => readSwap(match.id))
+  useEffect(() => { writeSwap(match.id, strikeSwap) }, [match.id, strikeSwap])
   const [tossWonBy, setTossWonBy]     = useState<'home' | 'away' | null>(match.initialTossWonBy ?? null)
   const [tossDecision, setTossDecision] = useState<'bat' | 'field' | null>(match.initialTossDecision ?? null)
   // Playing condition from the fixture (competition default); the scorer may change it until the first ball.
@@ -927,85 +953,46 @@ function ScorerShellInner({
     )
   }
 
-  // ── PHASE: setup_bcc_xi ───────────────────────────────────────
-  if (phase === 'setup_bcc_xi') {
-    if (!canWrite) return readOnlySetup(1, `${ourName} XI`)
+  // ── PHASE: setup_teams ────────────────────────────────────────
+  if (phase === 'setup_teams') {
+    // Stays mounted while write access comes and goes (lock lost and regained), so nothing entered is lost.
+    const inOrder = (ps: MatchPlayer[]) => [...ps].sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
+    const flag = (ps: MatchPlayer[], f: 'is_captain' | 'is_keeper' | 'is_substitute') => { const p = ps.find(x => x[f]); return p ? pickKey(p) : undefined }
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={1} title={`${ourName} XI`} />
-        <SetupBccXi
+        <SetupPhaseHeader step={1} title="Teams" />
+        <TeamSetup
           matchId={match.id}
           ourSide={match.our_team_side}
+          ourName={ourName}
+          oppName={match.opponentName ?? 'Opposition'}
+          xiSize={match.xi_size ?? 11}
           availablePlayers={availablePlayers}
-          xiSize={match.xi_size ?? 11}
-          initialPlayerIds={[...bccPlayers]
-            .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
-            .map(p => p.player_id)
-            .filter((id): id is string => !!id)}
-          initialShortSide={shortSides[match.our_team_side]}
-          onComplete={(drafts, short) => {
-            setShortSides(prev => ({ ...prev, [match.our_team_side]: short }))
-            // Keep captain/keeper flags of players who stay in the XI.
-            const kept = drafts.map(d => {
-              const prev = bccPlayers.find(p => p.player_id === d.player_id)
-              return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
-            })
-            setMatchPlayers(prev => [...prev.filter(p => p.side !== match.our_team_side), ...kept])
-            setSetupDirty(true)
-            setPhase('setup_opp_xi')
+          initialOurIds={inOrder(bccPlayers).map(p => p.player_id).filter((id): id is string => !!id)}
+          oppositionList={oppositionList}
+          initialOppPicks={inOrder(oppPlayers).map(p => ({
+            opposition_player_id: p.opposition_player_id ?? null,
+            ...(p.opposition_first_name && p.opposition_last_name
+              ? { firstName: p.opposition_first_name, lastName: p.opposition_last_name }
+              : splitName(p.opposition_name ?? '')),
+          }))}
+          initialShortSides={shortSides}
+          readOnly={!canWrite}
+          readOnlyReason={readOnlyReason ?? 'Read-only.'}
+          initialFlags={{
+            captain: { [match.our_team_side]: flag(bccPlayers, 'is_captain'), [oppSide]: flag(oppPlayers, 'is_captain') },
+            keeper: { [match.our_team_side]: flag(bccPlayers, 'is_keeper'), [oppSide]: flag(oppPlayers, 'is_keeper') },
+            twelfth: { [match.our_team_side]: flag(bccPlayers, 'is_substitute'), [oppSide]: flag(oppPlayers, 'is_substitute') },
           }}
-        />
-      </div>
-    )
-  }
-
-  // ── PHASE: setup_opp_xi ───────────────────────────────────────
-  if (phase === 'setup_opp_xi') {
-    if (!canWrite) return readOnlySetup(2, 'Opposition XI')
-    return (
-      <div style={{ minHeight: '100vh' }}>
-        {statusBanners()}
-        <SetupPhaseHeader step={2} title="Opposition XI" />
-        <SetupOppXi
-          matchId={match.id}
-          oppSide={oppSide}
-          xiSize={match.xi_size ?? 11}
-          initialNames={[...oppPlayers]
-            .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
-            .map(p => p.opposition_name ?? '')}
-          initialShortSide={shortSides[oppSide]}
-          onComplete={(drafts, short) => {
-            setShortSides(prev => ({ ...prev, [oppSide]: short }))
-            const kept = drafts.map(d => {
-              const prev = oppPlayers.find(p => p.opposition_name === d.opposition_name)
-              return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
-            })
-            setMatchPlayers(prev => [...prev.filter(p => p.side !== oppSide), ...kept])
-            setSetupDirty(true)
-            setPhase('captain_keeper')
-          }}
-        />
-      </div>
-    )
-  }
-
-  // ── PHASE: captain_keeper ─────────────────────────────────────
-  if (phase === 'captain_keeper') {
-    if (!canWrite) return readOnlySetup(3, 'Captain & Keeper')
-    return (
-      <div style={{ paddingTop: 'var(--nav-h)' }}>
-        {statusBanners()}
-        <SetupPhaseHeader step={3} title="Captain & Keeper" />
-        <CaptainKeeperSetup
-          matchId={match.id}
-          homePlayers={bccPlayers}
-          awayPlayers={oppPlayers}
-          playerName={playerName}
-          onComplete={(players) => {
+          onComplete={(players, short) => {
+            setShortSides(short)
             setMatchPlayers(players)
+            // Draft ids are slots in the batting order, not people: a pick made before the XI changed could now name
+            // someone else. Start again from the batting order (the bowler is chosen again).
+            setOpener1(null); setOpener2(null); setOpeningBowler(null)
             setSetupDirty(true)
-            setPhase('toss')
+            setPhase(matchStarted ? 'select_openers' : 'toss')
           }}
         />
       </div>
@@ -1014,11 +1001,11 @@ function ScorerShellInner({
 
   // ── PHASE: toss ───────────────────────────────────────────────
   if (phase === 'toss') {
-    if (!canWrite) return readOnlySetup(4, 'Toss')
+    if (!canWrite) return readOnlySetup(2, 'Toss')
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={4} title="Toss" />
+        <SetupPhaseHeader step={2} title="Toss" />
       <div style={{ maxWidth: 500, margin: '0 auto', padding: '32px 20px 40px' }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', marginBottom: 24 }}>Toss</h2>
 
@@ -1066,7 +1053,7 @@ function ScorerShellInner({
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn btn-ghost"
             style={{ padding: '14px 20px', fontSize: 15, minHeight: 50 }}
-            onClick={() => setPhase('captain_keeper')}>
+            onClick={() => setPhase('setup_teams')}>
             ← Back
           </button>
           <button className="btn btn-primary" disabled={!tossWonBy || !tossDecision}
@@ -1084,7 +1071,7 @@ function ScorerShellInner({
    * Final setup confirm: start_match (XI + toss) — or amend_match_setup when the XI was edited after the match
    * started (before its first ball) — then start_innings with the openers.
    */
-  async function confirmOpeners(battingSide: 'home' | 'away') {
+  async function confirmOpeners(battingSide: 'home' | 'away', opener1: string | null, opener2: string | null, openingBowler: string | null) {
     if (setupBusyRef.current || !opener1 || !opener2 || !openingBowler) return
     setupBusyRef.current = true
     setSetupBusy(true)
@@ -1138,21 +1125,26 @@ function ScorerShellInner({
 
   // ── PHASE: select_openers ─────────────────────────────────────
   if (phase === 'select_openers') {
-    if (!canWrite) return readOnlySetup(5, 'Select Openers')
+    if (!canWrite) return readOnlySetup(3, 'Select Openers')
     // Use innings.batting_side from DB when available (handles page reload correctly).
     // Fall back to toss calculation only when creating innings 1 fresh.
     const battingSide: 'home' | 'away' = innings?.batting_side
       ?? (tossDecision === 'bat' ? (tossWonBy ?? match.our_team_side)
          : (tossWonBy === 'home' ? 'away' : 'home'))
-    const batters = matchPlayers.filter(p => p.side === battingSide)
-    const bowlers = matchPlayers.filter(p => p.side !== battingSide)
+    // The 12th man (substitute) never bats or bowls.
+    const batters = matchPlayers.filter(p => p.side === battingSide && !p.is_substitute)
+    const bowlers = matchPlayers.filter(p => p.side !== battingSide && !p.is_substitute)
     // The XI can be amended until the first ball of the match (amend_match_setup).
     const canGoBack = !innings || innings.innings_number === 1
+    // Batting positions 1 and 2 open unless the scorer changes them (a player no longer in the XI is dropped).
+    const [striker, nonStriker] = resolveOpeners(batters, opener1, opener2)
+    // Only a bowler of the side now fielding (a toss change or an amended XI drops an earlier pick).
+    const bowler = openingBowler && bowlers.some(p => p.id === openingBowler) ? openingBowler : null
 
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={5} title="Select Openers" />
+        <SetupPhaseHeader step={3} title="Select Openers" />
       <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 20px 40px' }}>
         <div style={{ marginBottom: 24 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', lineHeight: 1 }}>
@@ -1163,34 +1155,16 @@ function ScorerShellInner({
           </div>
         </div>
 
-        {(['Opener 1', 'Opener 2'] as const).map((label, i) => {
-          const val = i === 0 ? opener1 : opener2
-          const other = i === 0 ? opener2 : opener1
-          const setter = i === 0 ? setOpener1 : setOpener2
-          return (
-            <div key={label} style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 6 }}>{label}</div>
-              <SearchSelect
-                players={batters}
-                playerName={playerName}
-                exclude={other ? [other] : []}
-                selected={val}
-                onSelect={setter}
-              />
-            </div>
-          )
-        })}
-
-        <div style={{ marginBottom: 28, marginTop: 24 }}>
-          <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 6 }}>Opening Bowler</div>
-          <SearchSelect
-            players={bowlers}
-            playerName={playerName}
-            exclude={[]}
-            selected={openingBowler}
-            onSelect={setOpeningBowler}
-          />
-        </div>
+        <OpenersPicker
+          batters={batters}
+          bowlers={bowlers}
+          playerName={playerName}
+          striker={striker}
+          nonStriker={nonStriker}
+          bowler={bowler}
+          onChange={o => { setOpener1(o.striker); setOpener2(o.nonStriker); setOpeningBowler(o.bowler) }}
+        />
+        <div style={{ height: 18 }} />
 
         {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
         {!online && <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>{OFFLINE_HINT}</p>}
@@ -1199,14 +1173,14 @@ function ScorerShellInner({
           {canGoBack && (
             <button className="btn btn-ghost"
               style={{ padding: 14, fontSize: 16 }}
-              onClick={() => setPhase(matchStarted ? 'setup_bcc_xi' : 'toss')}>
+              onClick={() => setPhase(matchStarted ? 'setup_teams' : 'toss')}>
               {matchStarted ? '← Amend XI' : '← Back'}
             </button>
           )}
           <button className="btn btn-primary"
-          disabled={!opener1 || !opener2 || !openingBowler || setupBusy || !online}
+          disabled={!striker || !nonStriker || !bowler || setupBusy || !online}
           style={{ flex: 1, justifyContent: 'center', padding: 14, fontSize: 16 }}
-          onClick={() => void confirmOpeners(battingSide)}>
+          onClick={() => void confirmOpeners(battingSide, striker, nonStriker, bowler)}>
           {setupBusy ? 'Starting…' : 'Start Scoring →'}
           </button>
         </div>
@@ -1217,7 +1191,12 @@ function ScorerShellInner({
 
   /** complete_match: the server writes the result and releases the lock. */
   async function finishMatch() {
+    if (submittingRef.current) return // a double tap must not send complete_match twice
+    submittingRef.current = true
+    setSubmitting(true)
     const r = await runWrite(() => completeMatch(db, match.id, lock.sessionId()))
+    submittingRef.current = false
+    setSubmitting(false)
     setPhase('match_complete')
     if (!r.ok) return
     const res = r.value as { result_text?: string } | null
@@ -1234,6 +1213,25 @@ function ScorerShellInner({
     } catch { /* target falls back to runs + 1 */ }
   }
 
+  const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
+  // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
+  const openScorecard = () => {
+    if (typeof window !== 'undefined' && window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches) setLeftTab('scorecard')
+    else setShowScorecard(true)
+  }
+  const scorecardPanel = (variant: 'dialog' | 'tab') => innings && (
+    <ScorecardPanel
+      matchId={match.id}
+      currentInningsId={innings.id}
+      current={localScorecard(state, playerName, b => dismissalShortText(b, playerName), balls)}
+      currentLabel={`Innings ${innings.innings_number} · ${sideName(innings.batting_side)}`}
+      online={online}
+      variant={variant}
+      onClose={variant === 'dialog' ? () => setShowScorecard(false) : undefined}
+      sideName={sideName}
+    />
+  )
+
   // ── PHASE: innings_break ──────────────────────────────────────
   if (phase === 'innings_break' && innings) {
     const bowlingSide = innings.batting_side === 'home' ? 'away' : 'home'
@@ -1248,6 +1246,9 @@ function ScorerShellInner({
         battingPlayers={matchPlayers.filter(p => p.side === bowlingSide && !p.is_substitute)}
         bowlingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
         playerName={playerName}
+        battingName={sideName(innings.batting_side)}
+        chasingName={sideName(bowlingSide)}
+        onScorecard={() => setShowScorecard(true)}
         disabledReason={readOnlyReason ?? (online ? null : OFFLINE_HINT)}
         onStartInnings2={async (op1, op2, bowler, dls) => {
           const inningsNo = innings.innings_number + 1
@@ -1289,12 +1290,15 @@ function ScorerShellInner({
           return null
         }}
       />
+      {showScorecard && scorecardPanel('dialog')}
       </>
     )
   }
 
   // ── PHASE: match_complete ─────────────────────────────────────
-  if (phase === 'match_complete') {
+  // Finished (or nothing to review): the published result. Before finishing, the review below (after the scoring
+  // state, so a ball can still be corrected).
+  if (phase === 'match_complete' && (matchStatus === 'completed' || matchStatus === 'abandoned' || !innings)) {
     const abandoned = matchStatus === 'abandoned'
     const recorded = matchStatus === 'completed' || abandoned
     return (
@@ -1332,8 +1336,8 @@ function ScorerShellInner({
   }
 
   const {
-    effectiveStrikerId,
-    effectiveNonStrikerId,
+    effectiveStrikerId: derivedStrikerId,
+    effectiveNonStrikerId: derivedNonStrikerId,
     effectiveBowlerId,
     needsNewBatter: wantsNewBatter,
     needsNewBowler,
@@ -1349,6 +1353,14 @@ function ScorerShellInner({
     loneBatter: loneBatter(state, inningsRules),
   })
 
+  // ⇅ Swap applies while the ball it was tapped after is still the last one (so to exactly the next ball).
+  const swapKey = swapKeyFor(balls, innings.id)
+  const lone = loneBatter(state, inningsRules)
+  const canSwap = !!derivedStrikerId && !!derivedNonStrikerId && derivedStrikerId !== derivedNonStrikerId && !lone
+  const swapped = canSwap && strikeSwap === swapKey
+  const effectiveStrikerId = swapped ? derivedNonStrikerId : derivedStrikerId
+  const effectiveNonStrikerId = swapped ? derivedStrikerId : derivedNonStrikerId
+
   // Who can come in: batting-side players (not substitutes) not at the crease who have not batted yet, or who
   // retired hurt and may resume (P2-9).
   const newBatterCandidates = matchPlayers.filter(p => {
@@ -1357,6 +1369,10 @@ function ScorerShellInner({
     const st = state.batterStats[p.id]
     return !st || (st.dismissalType === 'retired_hurt' && !st.isOut)
   })
+  // Suggest the next in the batting order who has not batted (a retired-hurt batter resuming is never suggested).
+  const suggestedBatterId = newBatterCandidates
+    .filter(p => !state.batterStats[p.id] && p.batting_position != null)
+    .sort((a, b) => a.batting_position! - b.batting_position!)[0]?.id ?? null
   // Nobody left to come in (e.g. the rest retired hurt): never trap the scorer in the picker — offer End Innings.
   // Only once the batting side is known: an empty list on reload (players not loaded yet) is not "nobody left".
   const noBatterAvailable = wantsNewBatter && battingSideSize > 0 && newBatterCandidates.length === 0
@@ -1371,7 +1387,8 @@ function ScorerShellInner({
   // render so the new-batter modal can appear. Without this, the scorer sees
   // "Waiting for innings setup..." instead of the replacement-picker.
   // Likewise when the innings is over (all out leaves an empty slot, but only "End Innings" is needed).
-  if ((!effectiveStrikerId || !effectiveBowlerId) && !needsNewBatter && !showEndInnings) {
+  // The review after innings 2 needs no batters or bowler (a correction may leave the crease empty).
+  if ((!effectiveStrikerId || !effectiveBowlerId) && !needsNewBatter && !showEndInnings && phase !== 'match_complete') {
     return <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>Waiting for innings setup...</div>
   }
 
@@ -1392,6 +1409,25 @@ function ScorerShellInner({
   const prevBowlerId = state.legalBalls >= 6
     ? state.completedOvers[Math.floor(state.legalBalls / 6) - 1]?.[0]?.bowler_id
     : undefined
+  // End of over N (N ≥ 2): suggest the bowler of over N − 1 (the one bowling from this end), when they may bowl.
+  const oversDone = Math.floor(state.legalBalls / 6)
+  // That over must have had one bowler: after a mid-over injury nobody is suggested (the injured bowler may not be fit).
+  const endOver = oversDone >= 2 ? state.completedOvers[oversDone - 2] ?? [] : []
+  const endBowlerId = endOver.length > 0 && endOver.every(b => b.bowler_id === endOver[0].bowler_id) ? endOver[0].bowler_id : null
+  const suggestedBowlerId = endBowlerId && endBowlerId !== prevBowlerId && !bowlerBlocked[endBowlerId]
+    && bowlingCandidates.some(p => p.id === endBowlerId) ? endBowlerId : null
+  // Under each bowler: figures (once they have bowled) and, with a per-bowler limit, the overs left.
+  const bowlerDetails: Record<string, string> = {}
+  for (const p of bowlingCandidates) {
+    const bs = state.bowlerStats[p.id]
+    const parts: string[] = []
+    if (bs) parts.push(`${bs.overs.replace(/\.0$/, '')}-${bs.maidens}-${bs.runs}-${bs.wickets}`)
+    if (maxOvers != null) {
+      const left = Math.max(0, maxOvers * 6 - (bs?.legalBalls ?? 0))
+      parts.push(`${Math.floor(left / 6)}${left % 6 ? `.${left % 6}` : ''} left`)
+    }
+    if (parts.length) bowlerDetails[p.id] = parts.join(' · ')
+  }
   // Undo / correct / end / declare / complete / abandon / penalty-to-fielding are online-only and need the
   // queue empty (they act on the server's balls, not on balls still waiting to sync).
   const onlineOnlyReason: string | null = readOnlyReason
@@ -1526,12 +1562,14 @@ function ScorerShellInner({
       if (!recorded) {
         const { warned, blocked } = await enqueueBall({ matchId: match.id, inningsId: innings.id, ball: input, expectedSequence: expected })
         if (blocked) { dropOptimistic(); setError('Offline queue full (300 balls). Connect to sync.'); return }
+        if (strikeSwap) setStrikeSwap(null) // the swap is in the queued ball; strike follows the log from here
         if (warned) setError('Warning: 250+ balls in offline queue.')
         else if (networkFailed) setError('Save failed — ball queued for retry when connection restores.')
         await refreshPending()
         if (online && !networkFailed) flush()
-      } else if ((await pendingCount(match.id).catch(() => 0)) > 0) {
-        flush()
+      } else {
+        if (strikeSwap) setStrikeSwap(null) // the swap is in the recorded ball; strike follows the log from here
+        if ((await pendingCount(match.id).catch(() => 0)) > 0) flush()
       }
 
       // Professional mode: show annotation panel for this ball (always skippable)
@@ -1606,6 +1644,7 @@ function ScorerShellInner({
 
       const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
       if (r.ok) {
+        setStrikeSwap(null) // never bring a swap back: strike is as the log has it
         serverMaxRef.current = maxSeq(balls.filter(b => b.id !== ballId))
         if (r.value !== ballId) await reloadBalls() // the server's last ball was another one
       } else {
@@ -1671,6 +1710,7 @@ function ScorerShellInner({
       return c ? { ...b, batter_id: c.batter_id, non_striker_id: c.non_striker_id } : b
     }))
     setCorrectingBall(null)
+    setStrikeSwap(null)
     // A pending batter/bowler was chosen for the old version of the innings: re-derive and re-prompt (as undo does).
     setShowNewBatter(false)
     setPendingNewBatterId(null)
@@ -1759,7 +1799,7 @@ function ScorerShellInner({
         setInnings(prev => prev ? { ...prev, status: 'completed' } : prev)
       }
       if (innings.innings_number >= 2) {
-        await finishMatch()
+        setPhase('match_complete') // the review: the scorer finishes (complete_match) from there
       } else {
         await loadNextInnings(innings.innings_number)
         setPhase('innings_break')
@@ -1778,7 +1818,7 @@ function ScorerShellInner({
     if (!r.ok) return
     setInnings(prev => prev ? { ...prev, status: 'declared' } : prev)
     if (innings.innings_number >= 2) {
-      await finishMatch()
+      setPhase('match_complete') // the review: the scorer finishes (complete_match) from there
     } else {
       await loadNextInnings(innings.innings_number)
       setPhase('innings_break')
@@ -1791,10 +1831,17 @@ function ScorerShellInner({
     if (!r.ok) return
     lock.stop() // abandon_match releases the lock
     setShowAbandonFlow(false)
-    window.location.href = '/admin/matches'
+    window.location.assign('/admin/matches')
   }
 
   const lastBall = balls.length > 0 ? balls[balls.length - 1] : null
+  // The event line: the last ball's wicket, else a bowler who has not bowled yet in this innings coming on.
+  const lastWicketOut = lastBall?.dismissal_type && lastBall.dismissed_player_id ? lastBall.dismissed_player_id : null
+  const eventLine = lastWicketOut && lastBall
+    ? `${playerName(lastWicketOut)} ${dismissalShortText(lastBall, playerName)} ${state.batterStats[lastWicketOut]?.runs ?? 0} (${state.batterStats[lastWicketOut]?.balls ?? 0})`
+    : effectiveBowlerId && !needsNewBowler && !state.bowlerStats[effectiveBowlerId]
+      ? `${playerName(effectiveBowlerId)} comes into the attack.`
+      : null
   const undoControl = (
     <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
   )
@@ -1802,24 +1849,92 @@ function ScorerShellInner({
   const overs = groupByOver(balls)
   const completedOvers = overs.slice(0, -1).map(o => o.balls)
 
-  const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
-  // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
-  const openScorecard = () => {
-    if (typeof window !== 'undefined' && window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches) setLeftTab('scorecard')
-    else setShowScorecard(true)
-  }
-  const scorecardPanel = (variant: 'dialog' | 'tab') => (
-    <ScorecardPanel
-      matchId={match.id}
-      currentInningsId={innings.id}
-      current={localScorecard(state, playerName, b => dismissalShortText(b, playerName), balls)}
-      currentLabel={`Innings ${innings.innings_number} · ${sideName(innings.batting_side)}`}
-      online={online}
-      variant={variant}
-      onClose={variant === 'dialog' ? () => setShowScorecard(false) : undefined}
-      sideName={sideName}
-    />
+
+  const correctionModals = (
+    <>
+      {showBallPicker && (
+        <BallPickerSheet
+          balls={balls}
+          playerName={playerName}
+          onPick={b => { setShowBallPicker(false); setCorrectingBall(b) }}
+          onClose={() => setShowBallPicker(false)}
+        />
+      )}
+
+      {correctingBall && innings && (
+        <CorrectBallModal
+          ball={correctingBall}
+          playerName={playerName}
+          battingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
+          bowlers={matchPlayers.filter(p => p.side !== innings.batting_side && !p.is_substitute)}
+          fieldingPlayers={matchPlayers.filter(p => p.side !== innings.batting_side)}
+          isLatestBall={balls.length > 0 && balls[balls.length - 1].id === correctingBall.id}
+          onSave={correctBall}
+          disabledReason={onlineOnlyReason}
+          onClose={() => setCorrectingBall(null)}
+        />
+      )}
+    </>
   )
+
+  // ── PHASE: match_complete, before finishing: review the result, correct a ball, then publish ──
+  if (phase === 'match_complete') {
+    const target = innings.target ?? null
+    const chasing = sideName(innings.batting_side)
+    const defending = sideName(innings.batting_side === 'home' ? 'away' : 'home')
+    const result = target != null
+      ? provisionalResult({ target, runs: state.totalRuns, wickets: state.wickets, allOut: allOutWickets(inningsRules), chasingName: chasing, defendingName: defending })
+      : null
+    const top = topScore(state, playerName)
+    const best = bestBowling(state, playerName)
+    const finishOff = onlineOnlyReason
+    const reviewCard: React.CSSProperties = { background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }
+    const reviewRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, color: 'var(--muted)', padding: '3px 0' }
+    return (
+      <>
+        {statusBanners()}
+        <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 20px 48px' }}>
+          <section aria-label="Result" style={{ ...reviewCard, textAlign: 'center', borderColor: 'rgba(34,197,94,0.4)' }}>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Result</div>
+            {result && <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, margin: '4px 0', color: '#22c55e' }}>{result}</div>}
+            <div style={{ color: 'var(--muted)', fontSize: 14 }}>
+              {chasing} {state.totalRuns}/{state.wickets} ({state.oversDisplay} ov){target != null ? ` · target ${target}` : ''}
+            </div>
+            <div style={{ color: 'var(--dim)', fontSize: 12, marginTop: 6 }}>Published when you finish the match.</div>
+          </section>
+          {!inningsOver && (
+            <p role="alert" style={{ ...reviewCard, borderColor: 'rgba(251,191,36,0.5)', color: '#fbbf24', fontSize: 13 }}>
+              This chase hasn’t reached a natural end (target, all out or last over). The innings is closed and can’t be
+              reopened: finishing publishes this result.
+            </p>
+          )}
+          {(top || best) && (
+            <section aria-label="Highlights" style={reviewCard}>
+              {top && <div style={reviewRow}><span>Top score</span><b>{top}</b></div>}
+              {best && <div style={reviewRow}><span>Best bowling</span><b>{best}</b></div>}
+            </section>
+          )}
+          <button type="button" className="btn btn-ghost" onClick={() => setShowScorecard(true)}
+            style={{ width: '100%', justifyContent: 'center', minHeight: 48, marginBottom: 8 }}>
+            View full scorecard
+          </button>
+          <button type="button" className="btn btn-ghost" disabled={!!finishOff || balls.length === 0} onClick={() => setShowBallPicker(true)}
+            style={{ width: '100%', justifyContent: 'center', minHeight: 48, marginBottom: 20 }}>
+            Correct a ball before finishing
+          </button>
+          {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+          <button type="button" className="btn btn-primary" disabled={!!finishOff || submitting} title={finishOff ?? undefined}
+            onClick={() => void finishMatch()}
+            style={{ width: '100%', justifyContent: 'center', minHeight: 54, fontSize: 16 }}>
+            Finish match and publish result
+          </button>
+          {finishOff && <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 8, textAlign: 'center' }}>{finishOff}</p>}
+        </div>
+        {showScorecard && scorecardPanel('dialog')}
+        {correctionModals}
+      </>
+    )
+  }
 
   return (
     <>
@@ -1838,16 +1953,24 @@ function ScorerShellInner({
       .scorer-wicket-btn {
         width: 100%; padding: 0; border-radius: 10px;
         background: rgba(224,60,46,0.18); border: 1px solid var(--red);
-        color: var(--red); font-family: var(--font-display); font-weight: 900;
-        font-size: clamp(15px, 2.3dvh, 20px); cursor: pointer; letter-spacing: 0.08em; text-transform: uppercase;
+        color: var(--red); font-family: var(--font-body); font-weight: 800;
+        font-size: clamp(11px, min(2.2dvh, 1.6vw), 17px); cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase;
         display: flex; align-items: center; justify-content: center; gap: 8px;
         min-height: 44px; touch-action: manipulation; overflow: hidden; line-height: 1.1; text-align: center;
         box-shadow: 0 0 0 1px rgba(224,60,46,0.3), 0 4px 16px rgba(224,60,46,0.12);
       }
-      /* Upright the button is under half the screen width: size the label to fit it (it wraps on a free hit). */
+      /* Upright the button is a quarter of the screen width: size the label to fit it (it wraps on a free hit). */
       @media not all and (min-width: 640px) and (min-aspect-ratio: 6/5) {
-        .scorer-wicket-btn { font-size: clamp(12px, min(2.3dvh, 4vw), 20px); letter-spacing: 0.04em; gap: 6px; padding: 0 6px; }
+        .scorer-wicket-btn { font-size: clamp(11px, min(2.2dvh, 3.6vw), 17px); letter-spacing: 0.02em; gap: 4px; padding: 0 3px; }
       }
+      .scorer-undo-key {
+        width: 100%; min-height: 44px; border-radius: 10px; background: transparent;
+        border: 1px solid rgba(224,60,46,0.4); color: var(--red); font-family: var(--font-body); font-weight: 600;
+        font-size: clamp(11px, 1.8dvh, 14px); display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+      }
+      .scorer-undo-key > span:first-child { font-size: clamp(16px, 2.6dvh, 22px); }
+      .scorer-undo-key:disabled { opacity: 0.35; cursor: not-allowed; }
       .scorer-wicket-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
       .scorer-block-btn {
         width: 100%; justify-content: center; min-height: 64px;
@@ -1868,11 +1991,6 @@ function ScorerShellInner({
               Session expired — please refresh and log in again
             </div>
           )}
-          {freeHit && (
-            <div style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.25), rgba(251,191,36,0.2))', borderBottom: '2px solid #f59e0b', padding: '6px 20px', textAlign: 'center', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 15, color: '#fbbf24', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-              ⚡ FREE HIT
-            </div>
-          )}
           {error && (
             <div style={{ margin: '4px 16px', background: 'rgba(224,60,46,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               <span style={{ flex: 1, lineHeight: 1.5 }}>{error}</span>
@@ -1888,14 +2006,20 @@ function ScorerShellInner({
         </>}
         top={
           <ScorerTopBar
+            backHref="/admin/matches"
+            syncText={!online ? null : queueCount > 0 ? `${queueCount} to sync` : 'all saved'}
+            competition={match.competitionName}
+            oversLimit={oversPerInnings}
+            battingName={sideName(innings.batting_side)}
+            bowlingName={sideName(innings.batting_side === 'home' ? 'away' : 'home')}
             runs={state.totalRuns}
             wickets={state.wickets}
             oversDisplay={state.oversDisplay}
-            runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
-            chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
-            backHref="/admin/matches"
-            onScorecard={openScorecard}
             inningsNumber={innings.innings_number}
+            target={innings.target ?? null}
+            chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
+            runRate={state.legalBalls > 0 ? ((state.totalRuns / state.legalBalls) * 6).toFixed(2) : ''}
+            freeHit={freeHit}
             isDls={!!innings.is_dls}
             lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
           />
@@ -1911,9 +2035,9 @@ function ScorerShellInner({
             nonStrikerId={effectiveNonStrikerId}
             bowlerId={effectiveBowlerId}
             matchPlayers={matchPlayers}
-            undo={!needsNewBatter && !needsNewBowler && !showEndInnings && (
-              <UndoButton variant="compact" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
-            )}
+            onSwap={() => setStrikeSwap(strikeSwap === swapKey ? null : swapKey)}
+            swapDisabled={!canSwap || !canWrite || submitting || needsNewBatter || needsNewBowler || showEndInnings}
+            event={eventLine}
           />
         }
         pad={<>
@@ -1927,6 +2051,10 @@ function ScorerShellInner({
             })}
             onOptions={() => setMatchOptionsSheet('menu')}
             optionsDisabled={!canWrite}
+            onScorecard={openScorecard}
+            onEditBall={() => setShowBallPicker(true)}
+            editDisabled={balls.length === 0 || !canWrite || submitting}
+            undo={<UndoButton variant="key" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting || !canWrite} disabledReason={onlineOnlyReason} />}
             disabled={submitting || !canWrite}
             wicketDisabled={submitting || !canWrite}
             wicketLabel={freeHit ? 'WICKET (RO only)' : 'WICKET'}
@@ -2294,6 +2422,7 @@ function ScorerShellInner({
           isFreeHit={freeHit}
           playerName={playerName}
           getBallsFaced={(id) => state.batterStats[id]?.balls ?? 0}
+          bowlerId={effectiveBowlerId ?? ''}
           onConfirm={async (args) => {
             await submitBall({
               ...args.ballFields,
@@ -2315,6 +2444,9 @@ function ScorerShellInner({
           purpose="new_batter"
           players={newBatterCandidates}
           playerName={playerName}
+          preselectedId={suggestedBatterId}
+          subtitle="Next in the order first"
+          confirmLabel={name => `Send in ${name}`}
           footer={undoControl}
           excludeIds={[state.currentStrikerId, state.currentNonStrikerId].filter(Boolean) as string[]}
           onSelect={(id) => { setPendingNewBatterId(id); setShowNewBatter(false) }}
@@ -2336,6 +2468,9 @@ function ScorerShellInner({
           previousBowlerId={prevBowlerId}
           blocked={bowlerBlocked}
           excludeIds={[]}
+          preselectedId={suggestedBowlerId}
+          details={bowlerDetails}
+          confirmLabel={name => `${name} to bowl`}
           footer={undoControl}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowChangeBowler(false) }}
           onClose={() => setShowChangeBowler(false)}
@@ -2350,33 +2485,14 @@ function ScorerShellInner({
           previousBowlerId={prevBowlerId}
           blocked={bowlerBlocked}
           excludeIds={state.currentBowlerId ? [state.currentBowlerId] : []}
+          details={bowlerDetails}
+          confirmLabel={name => `${name} to bowl`}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowInjuryBowler(false) }}
           onClose={() => setShowInjuryBowler(false)}
         />
       )}
 
-      {showBallPicker && (
-        <BallPickerSheet
-          balls={balls}
-          playerName={playerName}
-          onPick={b => { setShowBallPicker(false); setCorrectingBall(b) }}
-          onClose={() => setShowBallPicker(false)}
-        />
-      )}
-
-      {correctingBall && innings && (
-        <CorrectBallModal
-          ball={correctingBall}
-          playerName={playerName}
-          battingPlayers={matchPlayers.filter(p => p.side === innings.batting_side && !p.is_substitute)}
-          bowlers={matchPlayers.filter(p => p.side !== innings.batting_side && !p.is_substitute)}
-          fieldingPlayers={matchPlayers.filter(p => p.side !== innings.batting_side)}
-          isLatestBall={balls.length > 0 && balls[balls.length - 1].id === correctingBall.id}
-          onSave={correctBall}
-          disabledReason={onlineOnlyReason}
-          onClose={() => setCorrectingBall(null)}
-        />
-      )}
+      {correctionModals}
 
       {showPenaltyModal && innings && (
         <PenaltyModal
@@ -2457,7 +2573,7 @@ function ScorerShellInner({
                   await handleEndInnings()
                 }}
               >
-                {innings.innings_number >= 2 ? 'End Match' : 'End Innings'}
+                {innings.innings_number >= 2 ? 'Review result' : 'End Innings'}
               </button>
               {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{onlineOnlyReason}</div>}
               <button

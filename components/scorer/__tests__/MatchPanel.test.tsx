@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
 import MatchPanel from '../MatchPanel'
 import type { BallEvent, BatterStats, BowlerStats, InningsState } from '@/lib/cricket/types'
 
@@ -44,7 +44,7 @@ function renderPanel(state: InningsState, extra: Partial<React.ComponentProps<ty
   const onBallTap = vi.fn()
   render(
     <MatchPanel state={state} playerName={id => NAMES[id] ?? id} completedOvers={[[ball('o1')], [ball('o2', { runs_off_bat: 2 })]]}
-      onBallTap={onBallTap} undo={<button>Undo</button>} detail="full" {...extra} />,
+      onBallTap={onBallTap} detail="full" {...extra} />,
   )
   return { onBallTap }
 }
@@ -61,7 +61,41 @@ describe('MatchPanel', () => {
   it("shows the current bowler's figures", () => {
     renderPanel(makeState())
     expect(screen.getByTestId('bowler-name')).toHaveTextContent('Pat Dlamini')
-    expect(screen.getByTestId('bowler-figures')).toHaveTextContent('2.4-0-19-1')
+  })
+
+  it('tables show R B 4s 6s SR and O M R W Econ', () => {
+    const state = makeState()
+    state.batterStats.a = { ...state.batterStats.a, fours: 3, sixes: 1, strikeRate: 121.43 }
+    state.bowlerStats.c = { ...state.bowlerStats.c, economy: 7.125 }
+    renderPanel(state)
+    const batting = screen.getByRole('table', { name: 'Batting' })
+    const heads = within(batting).getAllByRole('columnheader')
+    expect(heads[0]).toHaveTextContent('Batting')
+    expect(heads.slice(1).map(h => h.textContent)).toEqual(['R', 'B', '4s', '6s', 'SR'])
+    const jo = within(batting).getAllByRole('row')[1]
+    expect(within(jo).getAllByRole('cell').slice(1).map(c => c.textContent)).toEqual(['34', '28', '3', '1', '121.4'])
+    const bowling = screen.getByRole('table', { name: 'Bowling' })
+    expect(within(bowling).getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Bowling', 'O', 'M', 'R', 'W', 'Econ'])
+    const pat = within(bowling).getAllByRole('row')[1]
+    expect(within(pat).getAllByRole('cell').slice(1).map(c => c.textContent)).toEqual(['2.4', '0', '19', '1', '7.13'])
+  })
+
+  it('Swap in the batting header calls onSwap; disabled when told', () => {
+    const onSwap = vi.fn()
+    renderPanel(makeState(), { onSwap })
+    fireEvent.click(screen.getByRole('button', { name: /Swap/ }))
+    expect(onSwap).toHaveBeenCalled()
+    cleanup()
+    renderPanel(makeState(), { onSwap, swapDisabled: true })
+    expect(screen.getByRole('button', { name: /Swap/ })).toBeDisabled()
+  })
+
+  it('the event line shows the given text, and nothing without one', () => {
+    renderPanel(makeState(), { event: 'Pat Dlamini comes into the attack.' })
+    expect(screen.getByTestId('event-line')).toHaveTextContent('Pat Dlamini comes into the attack.')
+    cleanup()
+    renderPanel(makeState())
+    expect(screen.queryByTestId('event-line')).toBeNull()
   })
 
   it('shows the last wicket when one has fallen', () => {
@@ -95,6 +129,6 @@ describe('MatchPanel', () => {
     expect(panel).not.toHaveTextContent('Partnership')
     expect(panel).not.toHaveTextContent('Last wkt')
     expect(panel).not.toHaveTextContent('Ben Botha')
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull() // Undo lives on the pad
   })
 })

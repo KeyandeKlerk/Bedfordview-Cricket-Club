@@ -71,6 +71,9 @@ export function toScorerPlayer(p: ScorerMatchPlayer): MatchPlayer {
     match_id: p.match_id,
     player_id: p.player_id,
     opposition_name: p.player_id ? null : (p.display_name ?? p.name),
+    opposition_player_id: p.opposition_player_id ?? null,
+    opposition_first_name: p.opposition_first_name ?? null,
+    opposition_last_name: p.opposition_last_name ?? null,
     side: p.side,
     batting_position: p.batting_order,
     actual_batting_position: p.actual_batting_position,
@@ -89,10 +92,20 @@ export function xiFor(players: MatchPlayer[], side: 'home' | 'away', shortSide =
     .filter((p) => p.side === side)
     .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
     .map((p, i): XiEntry => ({
-      ...(p.player_id ? { player_id: p.player_id } : { name: p.opposition_name ?? '' }),
-      is_captain: p.is_captain,
-      is_keeper: p.is_keeper,
-      batting_order: p.batting_position ?? i + 1,
+      // Opposition: always the names (first name + surname; a saved row's full name splits on the last space), plus
+      // the list entry when picked (the server falls back to the names if the entry was removed since this device
+      // loaded the list).
+      ...(p.player_id ? { player_id: p.player_id }
+        : {
+            ...(p.opposition_first_name && p.opposition_last_name
+              ? { first_name: p.opposition_first_name, last_name: p.opposition_last_name }
+              : { name: p.opposition_name ?? '' }),
+            ...(p.opposition_player_id ? { opposition_player_id: p.opposition_player_id } : {}),
+          }),
+      // The 12th man has no batting order (never bats) and is never captain or keeper.
+      ...(p.is_substitute
+        ? { is_substitute: true, is_captain: false, is_keeper: false }
+        : { is_captain: p.is_captain, is_keeper: p.is_keeper, batting_order: p.batting_position ?? i + 1 }),
     }))
   return shortSide ? { short_side: true, players: entries } : entries
 }

@@ -7,9 +7,7 @@
 import type { MatchPlayer } from './types'
 
 export type Phase =
-  | 'setup_bcc_xi'
-  | 'setup_opp_xi'
-  | 'captain_keeper'
+  | 'setup_teams'
   | 'toss'
   | 'select_openers'
   | 'scoring'
@@ -37,7 +35,7 @@ export function detectPhase(
   ourSide: 'home' | 'away'
 ): Phase {
   // Short-circuit: an in_progress innings means ALL squad setup steps are done.
-  // Prevents false reversion to setup_bcc_xi when match_players loads incompletely
+  // Prevents false reversion to setup_teams when match_players loads incompletely
   // on page re-entry (e.g. transient RLS/auth state, slow network).
   if (innings && innings.status === 'in_progress') {
     if (ballCount > 0) return 'scoring'
@@ -48,12 +46,12 @@ export function detectPhase(
   const bcc = matchPlayers.filter(p => p.side === ourSide)
   const opp = matchPlayers.filter(p => p.side === oppSide)
 
-  if (bcc.length < 11) return 'setup_bcc_xi'
-  if (opp.length < 11) return 'setup_opp_xi'
+  // One team-setup screen: both XIs with a captain and keeper each.
   if (
+    bcc.length < 11 || opp.length < 11 ||
     !bcc.some(p => p.is_captain) || !bcc.some(p => p.is_keeper) ||
     !opp.some(p => p.is_captain) || !opp.some(p => p.is_keeper)
-  ) return 'captain_keeper'
+  ) return 'setup_teams'
   if (!innings) return 'toss'
   if (innings.status === 'completed' || innings.status === 'declared') {
     return innings.innings_number >= 2 ? 'match_complete' : 'innings_break'

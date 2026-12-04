@@ -1,11 +1,13 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { toDbError } from '@/lib/db/errors'
 import { createOpponent, deleteOpponent, listOpponents, updateOpponent } from '@/lib/db/club'
+import { countOppositionPlayers } from '@/lib/db/cricket'
+import OppositionPlayers from './OppositionPlayers'
 
 interface Opponent {
   id: string
@@ -22,10 +24,14 @@ export default function AdminOpponentsPage() {
   const [form, setForm]           = useState({ canonical_name: '', short_name: '', aliases: '' })
   const [saving, setSaving]       = useState(false)
   const [error, setError]         = useState<string | null>(null)
+  const [playerCounts, setPlayerCounts] = useState<Record<string, number>>({})
+  const [openPlayers, setOpenPlayers] = useState<string | null>(null)
   const { readOnly } = useClubStatus()
 
   useEffect(() => {
-    listOpponents(createBrowserDb()).then(setOpponents).catch(e => setError(toDbError(e).message)).finally(() => setLoading(false))
+    const db = createBrowserDb()
+    listOpponents(db).then(setOpponents).catch(e => setError(toDbError(e).message)).finally(() => setLoading(false))
+    countOppositionPlayers(db).then(setPlayerCounts).catch(() => undefined)
   }, [])
 
   function startEdit(o: Opponent | null) {
@@ -129,17 +135,32 @@ export default function AdminOpponentsPage() {
               </thead>
               <tbody>
                 {opponents.map(o => (
-                  <tr key={o.id}>
+                  <Fragment key={o.id}>
+                  <tr>
                     <td style={{ fontWeight: 600 }}>{o.canonical_name}</td>
                     <td style={{ color: 'var(--muted)' }}>{o.short_name || '—'}</td>
                     <td style={{ color: 'var(--muted)', fontSize: 12 }}>{o.aliases.length ? o.aliases.join(', ') : '—'}</td>
                     <td>
                       <div style={{ display: 'flex', gap: 8 }}>
+                        <button className="btn btn-ghost" aria-expanded={openPlayers === o.id}
+                          onClick={() => setOpenPlayers(p => (p === o.id ? null : o.id))}
+                          style={{ fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' }}>
+                          Players ({playerCounts[o.id] ?? 0})
+                        </button>
                         <button className="btn btn-ghost" onClick={() => startEdit(o)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px' }}>Edit</button>
                         <button className="btn btn-ghost" onClick={() => handleDelete(o.id)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined} style={{ fontSize: 12, padding: '4px 10px', color: 'var(--red)' }}>Delete</button>
                       </div>
                     </td>
                   </tr>
+                  {openPlayers === o.id && (
+                    <tr>
+                      <td colSpan={4}>
+                        <OppositionPlayers opponentId={o.id} readOnly={readOnly}
+                          onActiveCount={n => setPlayerCounts(p => ({ ...p, [o.id]: n }))} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

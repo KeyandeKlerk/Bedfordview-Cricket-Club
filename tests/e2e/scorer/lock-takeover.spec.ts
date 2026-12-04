@@ -30,7 +30,7 @@ test('handover to another scorer; the old holder goes read-only without retry lo
   const b = await bCtx.newPage()
   await openScorer(b, match.id)
   await expect(b.getByTestId('lock-banner')).toContainText('is scoring this match. You are viewing it read-only.')
-  await expect(b.getByRole('button', { name: '4', exact: true })).toBeDisabled()
+  await expect(b.getByRole('button', { name: '4 Four', exact: true })).toBeDisabled()
 
   // A offers the handover to the admin.
   await tap(page, '⚙ Match options')
@@ -52,7 +52,7 @@ test('handover to another scorer; the old holder goes read-only without retry lo
   const aCalls = countRecordBall(page)
   await tap(page, '2')
   await expect(page.getByTestId('lock-banner')).toContainText('Another scorer has taken over scoring for this match.')
-  await expect(page.getByRole('button', { name: '2', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '2 Two', exact: true })).toBeDisabled()
   const afterLoss = aCalls.n
   expect(afterLoss).toBeGreaterThanOrEqual(1) // the tap really reached the server and was refused
   expect(afterLoss).toBeLessThanOrEqual(2) // ...plus at most one replay after a failed revive

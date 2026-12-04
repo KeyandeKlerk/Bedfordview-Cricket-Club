@@ -267,14 +267,14 @@ isOneToOne: false
                   ]
                 },"match_players": {
                   Row: {
-                    "actual_batting_position": number | null,"batting_order": number | null,"created_at": string,"display_name": string | null,"id": string,"is_captain": boolean,"is_keeper": boolean,"is_substitute": boolean,"match_id": string,"player_id": string | null,"side": Database["public"]['Enums']["team_side"]
+                    "actual_batting_position": number | null,"batting_order": number | null,"created_at": string,"display_name": string | null,"id": string,"is_captain": boolean,"is_keeper": boolean,"is_substitute": boolean,"match_id": string,"opposition_player_id": string | null,"player_id": string | null,"side": Database["public"]['Enums']["team_side"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "actual_batting_position"?: number | null,"batting_order"?: number | null,"created_at"?: string,"display_name"?: string | null,"id"?: string,"is_captain"?: boolean,"is_keeper"?: boolean,"is_substitute"?: boolean,"match_id": string,"player_id"?: string | null,"side": Database["public"]['Enums']["team_side"]
+                    "actual_batting_position"?: number | null,"batting_order"?: number | null,"created_at"?: string,"display_name"?: string | null,"id"?: string,"is_captain"?: boolean,"is_keeper"?: boolean,"is_substitute"?: boolean,"match_id": string,"opposition_player_id"?: string | null,"player_id"?: string | null,"side": Database["public"]['Enums']["team_side"]
                   }
                   Update: {
-                    "actual_batting_position"?: number | null,"batting_order"?: number | null,"created_at"?: string,"display_name"?: string | null,"id"?: string,"is_captain"?: boolean,"is_keeper"?: boolean,"is_substitute"?: boolean,"match_id"?: string,"player_id"?: string | null,"side"?: Database["public"]['Enums']["team_side"]
+                    "actual_batting_position"?: number | null,"batting_order"?: number | null,"created_at"?: string,"display_name"?: string | null,"id"?: string,"is_captain"?: boolean,"is_keeper"?: boolean,"is_substitute"?: boolean,"match_id"?: string,"opposition_player_id"?: string | null,"player_id"?: string | null,"side"?: Database["public"]['Enums']["team_side"]
                   }
                   Relationships: [
                     {
@@ -282,6 +282,12 @@ isOneToOne: false
       columns: ["match_id"]
 isOneToOne: false
       referencedRelation: "matches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "match_players_opposition_player_id_fkey"
+      columns: ["opposition_player_id"]
+isOneToOne: false
+      referencedRelation: "opposition_players"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "match_players_player_id_fkey"
@@ -420,6 +426,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"opposition_players": {
+                  Row: {
+                    "archived_at": string | null,"created_at": string,"created_by": string | null,"first_match_id": string | null,"first_name": string,"id": string,"last_name": string,"name": string | null,"opponent_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_match_id"?: string | null,"first_name": string,"id"?: string,"last_name": string,"name"?: never,"opponent_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_match_id"?: string | null,"first_name"?: string,"id"?: string,"last_name"?: string,"name"?: never,"opponent_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "opposition_players_first_match_id_fkey"
+      columns: ["first_match_id"]
+isOneToOne: false
+      referencedRelation: "matches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opposition_players_opponent_id_fkey"
+      columns: ["opponent_id"]
+isOneToOne: false
+      referencedRelation: "opponents"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"order_items": {
                   Row: {
@@ -1284,6 +1316,9 @@ isOneToOne: false
                            },
 "release_scoring_lock":
 { Args: { "match_id": string,"session_id": string }; Returns: undefined
+                           },
+"rename_opposition_player":
+{ Args: { "first_name": string,"last_name": string,"opposition_player_id": string }; Returns: undefined
                            },
 "renew_scoring_lock":
 { Args: { "match_id": string,"session_id": string }; Returns: Json

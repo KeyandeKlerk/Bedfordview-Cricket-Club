@@ -10,49 +10,93 @@ export async function openScorer(page: Page, matchId: string): Promise<void> {
 }
 
 /**
- * Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. `atStep` runs
- * once on each step's screen (filled in, before moving on): specs that check every setup screen, or change the
- * free-hit rule on the toss step (`step === 'toss'`).
+ * Team setup, opposition tab (open it first): a name already on the opponent's player list is ticked; anyone else is typed into the next empty
+ * new-player row (first name = all but the last word, surname = the last word).
+ */
+export async function pickOpposition(page: Page, names: readonly string[]): Promise<void> {
+  let row = 1
+  for (const name of names) {
+    const listed = page.getByRole('checkbox', { name, exact: true })
+    if (await listed.count()) { await listed.check(); continue }
+    const first = page.getByRole('textbox', { name: `First name of new player ${row}` })
+    if (!(await first.count())) await page.getByRole('button', { name: '+ Add player' }).click()
+    const parts = name.trim().split(/\s+/)
+    const surname = parts.pop()!
+    await first.fill(parts.join(' '))
+    await page.getByRole('textbox', { name: `Surname of new player ${row}` }).fill(surname)
+    row++
+  }
+}
+
+/** Team setup: tick our players on our tab (search by first name). */
+export async function pickOurs(page: Page, names: readonly string[]): Promise<void> {
+  await page.getByRole('tab').first().click()
+  for (const name of names) {
+    await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
+    await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
+  }
+  await page.getByPlaceholder('Search players...').fill('')
+}
+
+/** Team setup: captain and keeper on the open tab. */
+export async function pickCaptainKeeper(page: Page, captain: string, keeper: string): Promise<void> {
+  await page.getByRole('combobox', { name: / captain$/ }).selectOption({ label: captain })
+  await page.getByRole('combobox', { name: / keeper$/ }).selectOption({ label: keeper })
+}
+
+/**
+ * Setup for a 2-a-side fixture: teams (both tabs, captain and keeper), toss (us, bat), openers → scoring screen.
+ * `atStep` runs once on each screen (filled in, before moving on): specs that check every setup screen, or change
+ * the free-hit rule on the toss step (`step === 'toss'`).
  */
 export async function setUpTwoASide(
   page: Page, home: [string, string], away: [string, string], bowler: string,
   atStep: (step: string) => Promise<void> = async () => {},
 ): Promise<void> {
-  for (const name of home) {
-    await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
-    await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
-  }
-  await atStep('home XI')
-  await page.getByRole('button', { name: 'Confirm Squad (2/2) →' }).click()
-  await page.getByPlaceholder('Player 1').fill(away[0])
-  await page.getByPlaceholder('Player 2').fill(away[1])
-  await atStep('opposition XI')
-  await page.getByRole('button', { name: 'Confirm (2/2) →' }).click()
-
-  const selects = page.locator('select')
-  await expect(selects).toHaveCount(4) // captain + keeper per side
-  for (let i = 0; i < 4; i++) await selects.nth(i).selectOption({ index: (i % 2) + 1 })
-  await atStep('captain and keeper')
-  await page.getByRole('button', { name: 'Continue →' }).click()
+  await expect(page.getByRole('button', { name: 'Continue to toss →' })).toBeVisible()
+  await pickOurs(page, home)
+  await pickCaptainKeeper(page, home[0], home[1])
+  await atStep('teams (ours)')
+  await page.getByRole('tab').nth(1).click()
+  await pickOpposition(page, away)
+  await pickCaptainKeeper(page, away[0], away[1])
+  await atStep('teams (opposition)')
+  await page.getByRole('button', { name: 'Continue to toss →' }).click()
 
   await page.getByRole('button', { name: 'LDCC (us)' }).click() // seeded club short name
   await page.getByRole('button', { name: 'bat', exact: true }).click()
   await atStep('toss')
   await page.getByRole('button', { name: 'Continue →' }).click()
 
-  for (const name of [...home, bowler]) {
-    await page.getByText('Select player...').first().click()
-    await page.getByText(name, { exact: true }).last().click()
-  }
+  // Batting positions 1 and 2 (the order ticked) are preselected; the bowler is chosen.
+  await expect(page.getByRole('button', { name: `On strike ${home[0]}` })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Non-striker ${home[1]}` })).toBeVisible()
+  await page.getByRole('button', { name: /^Opening bowler/ }).click()
+  await choosePlayer(page, 'Select Bowler', bowler)
   await atStep('openers')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
 }
 
-/** One tap on a scorer button after 500ms of simulated time (clears the tap debounce). */
+/** The run keys' accessible names ("4" → "4 Four"). */
+export const RUN_KEY: Record<string, string> = { 0: '0 Dot', 1: '1 Single', 2: '2 Two', 3: '3 Three', 4: '4 Four', 6: '6 Six' }
+
+/** One tap on a scorer button after 500ms of simulated time (clears the tap debounce). A run digit taps its key. */
 export async function tap(page: Page, name: string): Promise<void> {
   await page.clock.fastForward(500)
-  await page.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('button', { name: RUN_KEY[name] ?? name, exact: true }).click()
+}
+
+/**
+ * In a player picker (next batter, bowler, innings openers): tap the row by name, or keep the preselected pick
+ * when `name` is omitted, then the confirm button ("Send in …", "… to bowl", "… to open").
+ */
+export async function choosePlayer(page: Page, dialogName: string, name?: string): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: dialogName })
+  await expect(dialog).toBeVisible()
+  if (name) await dialog.getByRole('button', { name, exact: true }).click()
+  await dialog.locator('button.btn-primary').click()
+  await expect(dialog).toHaveCount(0)
 }
 
 /** Taps a run button and waits until the header shows `score` and `overs`. */

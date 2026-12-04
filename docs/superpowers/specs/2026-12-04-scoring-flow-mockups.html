@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scoring flow — mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#050c1a; --panel:#0b1630; --panel2:#0f1d3d; --border:rgba(255,255,255,.10); --text:#e8eefc; --muted:#94a3b8; --dim:#64748b;
+    --blue:#2563eb; --blue2:#3b82f6; --sky:#38bdf8; --gold:#f5b301; --red:#ef4444; --green:#22c55e;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#020711; color:var(--text); font-family:Outfit, system-ui, sans-serif; }
+  header.page { padding:28px 32px 8px; max-width:1500px; margin:0 auto; }
+  header.page h1 { font-family:Syne; font-size:28px; margin:0 0 6px; }
+  header.page p { color:var(--muted); margin:0; max-width:900px; line-height:1.5; }
+  .legend { display:flex; gap:18px; margin-top:14px; font-size:13px; color:var(--muted); flex-wrap:wrap; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; border-radius:99px; margin-right:6px; }
+  .tag.theirs { background:rgba(56,189,248,.15); color:var(--sky); }
+  .tag.ours { background:rgba(245,179,1,.15); color:var(--gold); }
+  .tag.new { background:rgba(34,197,94,.15); color:var(--green); }
+  h2.stage { font-family:Syne; font-size:18px; margin:34px 32px 0; max-width:1500px; color:var(--sky); letter-spacing:.04em; text-transform:uppercase; }
+  .flow { display:flex; flex-wrap:wrap; gap:34px; padding:18px 32px 10px; max-width:1500px; margin:0 auto; align-items:flex-start; }
+  .step { width:340px; }
+  .step .num { font-family:Syne; font-size:13px; color:var(--dim); letter-spacing:.12em; margin-bottom:6px; }
+  .step .title { font-weight:700; font-size:16px; margin-bottom:10px; }
+  .notes { font-size:13px; color:var(--muted); line-height:1.5; margin-top:12px; }
+  .notes li { margin-bottom:4px; }
+  .notes ul { padding-left:16px; margin:0; }
+
+  /* phone */
+  .phone { width:340px; height:700px; border-radius:34px; border:8px solid #1c2537; background:var(--bg); overflow:hidden; position:relative; display:flex; flex-direction:column;
+    background-image:linear-gradient(rgba(59,130,246,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,.05) 1px, transparent 1px); background-size:24px 24px; }
+  .status { height:26px; font-size:11px; color:var(--muted); display:flex; justify-content:space-between; padding:6px 18px 0; flex-shrink:0; }
+  .bar { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--border); font-size:12px; color:var(--muted); flex-shrink:0; }
+  .bar b { font-family:Syne; font-size:10px; letter-spacing:.14em; color:var(--dim); }
+  .online { color:var(--green); font-size:11px; font-weight:600; }
+  .body { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+  .pad16 { padding:12px 14px; }
+  .tabs { display:flex; border-bottom:1px solid var(--border); flex-shrink:0; }
+  .tabs div { flex:1; text-align:center; padding:12px 4px; font-weight:600; font-size:14px; color:var(--muted); }
+  .tabs .on { color:var(--text); border-bottom:3px solid var(--blue2); }
+  .tabs .ok { color:var(--green); }
+  .lbl { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; margin-bottom:4px; }
+  .sel { border:1px solid var(--blue2); border-radius:8px; padding:9px 10px; font-size:14px; display:flex; justify-content:space-between; background:var(--panel); }
+  .sel.empty { border-color:var(--border); color:var(--dim); }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .search { border:1px solid var(--border); border-radius:8px; padding:9px 10px; font-size:13px; color:var(--dim); margin:10px 0 8px; background:var(--panel); }
+  .plist { border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .p { display:flex; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid var(--border); font-size:14px; min-height:42px; }
+  .p:last-child { border-bottom:none; }
+  .p.on { background:rgba(59,130,246,.09); font-weight:600; }
+  .box { width:18px; height:18px; border-radius:4px; border:2px solid var(--dim); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .p.on .box { background:var(--blue2); border-color:var(--blue2); color:#fff; }
+  .mk { font-size:11px; font-weight:700; color:var(--gold); }
+  .mk.k { color:var(--muted); }
+  .sub { font-size:11px; color:var(--dim); margin-left:auto; }
+  .section { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; margin:12px 0 6px; }
+  .inp { flex:1; border:1px solid var(--border); border-radius:8px; padding:9px 8px; font-size:13px; color:var(--dim); background:var(--panel); }
+  .foot { flex-shrink:0; border-top:1px solid var(--border); padding:10px 14px 14px; background:rgba(5,12,26,.96); }
+  .missing { font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.4; }
+  .btn { border-radius:10px; padding:13px; text-align:center; font-weight:700; font-size:15px; }
+  .btn.primary { background:var(--blue); color:#fff; }
+  .btn.off { background:rgba(37,99,235,.35); color:rgba(255,255,255,.55); }
+  .btn.ghost { border:1px solid var(--border); color:var(--muted); }
+  .choice { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .choice div { border:1px solid var(--border); border-radius:10px; padding:14px; text-align:center; font-weight:600; }
+  .choice .on { background:var(--blue); border-color:var(--blue); }
+  .pill { background:rgba(59,130,246,.08); border:1px solid rgba(59,130,246,.25); border-radius:8px; padding:9px 12px; font-size:13px; margin-bottom:12px; }
+
+  /* scoring */
+  .card { margin:10px 12px 0; border:1px solid var(--border); border-radius:14px; background:var(--panel); padding:10px 12px; flex-shrink:0; }
+  .card .meta { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:6px; }
+  .live { color:var(--red); font-weight:700; }
+  .team { display:flex; justify-content:space-between; align-items:baseline; padding:3px 0; }
+  .team .n { font-weight:600; font-size:14px; }
+  .team .s { font-family:Syne; font-weight:800; font-size:20px; }
+  .team .o { font-size:11px; color:var(--muted); margin-left:6px; font-family:Outfit; font-weight:500; }
+  .team.bat .n { color:var(--sky); }
+  .need { font-size:12px; color:var(--gold); margin-top:4px; }
+  .event { margin:8px 12px 0; background:rgba(34,197,94,.12); color:#bbf7d0; border-radius:8px; padding:6px 10px; font-size:12px; flex-shrink:0; }
+  .tbl { margin:8px 12px 0; border-radius:12px; overflow:hidden; border:1px solid var(--border); flex-shrink:0; }
+  .tr { display:grid; grid-template-columns:minmax(0,1fr) 26px 26px 24px 24px 38px; gap:4px; padding:6px 10px; font-size:13px; align-items:center; }
+  .tr.h { background:rgba(255,255,255,.05); font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  .tr.bowl { grid-template-columns:minmax(0,1fr) 26px 22px 24px 22px 38px; }
+  .tr span:not(:first-child) { text-align:center; }
+  .tr .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tr.strike { background:rgba(59,130,246,.10); }
+  .tr.strike .nm { color:var(--sky); font-weight:700; }
+  .swapbtn { display:inline-flex; align-items:center; gap:3px; margin-left:6px; padding:2px 7px; border-radius:99px; background:var(--blue); color:#fff; font-size:10px; letter-spacing:0; text-transform:none; font-weight:600; vertical-align:middle; }
+  .over { display:flex; align-items:center; gap:5px; margin:8px 12px 0; font-size:11px; color:var(--dim); flex-shrink:0; }
+  .dot { width:24px; height:24px; border-radius:50%; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--text); }
+  .dot.four { background:var(--blue2); border-color:var(--blue2); }
+  .dot.w { background:var(--red); border-color:var(--red); }
+  .dot.x { color:var(--gold); border-color:rgba(245,179,1,.5); }
+  .spacer { flex:1; }
+  .padgrid { flex-shrink:0; display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid var(--border); background:var(--panel); }
+  .k { border-right:1px solid var(--border); border-bottom:1px solid var(--border); height:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:20px; font-weight:800; font-family:Syne; }
+  .k small { font-family:Outfit; font-size:10px; color:var(--muted); font-weight:500; }
+  .k.four small, .k.six small { color:var(--sky); }
+  .k.wk { color:var(--red); font-size:14px; font-family:Outfit; font-weight:800; background:rgba(239,68,68,.08); }
+  .k.undo { font-size:13px; font-family:Outfit; color:var(--muted); font-weight:600; }
+  .extras { display:grid; grid-template-columns:repeat(5,1fr); flex-shrink:0; background:var(--panel2); }
+  .extras div { height:46px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; border-right:1px solid var(--border); color:var(--gold); }
+  .extras div:last-child { color:var(--muted); }
+  .nav { flex-shrink:0; display:grid; grid-template-columns:1fr 1fr 1fr; border-top:1px solid var(--border); }
+  .nav div { text-align:center; padding:9px 0 12px; font-size:11px; color:var(--muted); }
+  .nav i { display:block; font-style:normal; font-size:16px; margin-bottom:2px; }
+
+  /* sheets */
+  .shade { position:absolute; inset:0; background:rgba(0,0,0,.55); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--panel); border-radius:18px 18px 0 0; border-top:1px solid var(--border); padding:10px 14px 16px; }
+  .grab { width:40px; height:4px; background:var(--dim); border-radius:4px; margin:0 auto 10px; }
+  .sheet h3 { margin:0 0 10px; font-family:Syne; font-size:17px; }
+  .big4 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+  .big4 div { border:1px solid var(--border); border-radius:10px; padding:14px 8px; text-align:center; font-weight:700; }
+  .big4 .on { border-color:var(--red); background:rgba(239,68,68,.12); }
+  .opts { display:flex; flex-direction:column; gap:6px; }
+  .opt { border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; font-size:14px; }
+  .opt.on { border-color:var(--blue2); background:rgba(59,130,246,.1); }
+  .opt.dis { opacity:.4; }
+  .opt small { color:var(--muted); }
+  .prompt { flex-shrink:0; border-top:1px solid var(--border); background:var(--panel); padding:12px 14px; }
+  .prompt h4 { margin:0 0 8px; font-size:14px; }
+  .sum { border:1px solid var(--border); border-radius:12px; padding:12px; background:var(--panel); margin-bottom:10px; font-size:13px; }
+  .sum .big { font-family:Syne; font-size:26px; font-weight:800; }
+  .sum .line { display:flex; justify-content:space-between; padding:3px 0; color:var(--muted); }
+  .sum .line b { color:var(--text); font-weight:600; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Scoring flow, end to end · v2</h1><p style="color:var(--gold);margin:0 0 8px">Changes: "last played" removed · the strike swap is a button in the batting header, so it never covers scores or names · end of over: the previous bowler at this end is chosen if they have overs left</p>
+  <p>Mockups for phones held upright. The pieces taken from their app are their two-team setup tabs, match card, batting and bowling tables with columns, strike-swap button, "comes into attack" line, a big 4-column pad with labels, and an extras row. Everything ours already does is kept: offline sync, the opposition list, short sides, free hit, professional annotations, the scorecard and match options. Rule: ease of use and clarity while keeping full functionality.</p>
+  <div class="legend"><span><span class="tag theirs">THEIRS</span>idea taken from the current app</span><span><span class="tag ours">OURS</span>kept from ours</span><span><span class="tag new">NEW</span>better than both</span></div>
+</header>
+
+<h2 class="stage">1 · Before the match</h2>
+<div class="flow">
+
+  <!-- Team setup: ours -->
+  <div class="step">
+    <div class="num">STEP 1 / 3</div><div class="title">Teams: our tab</div>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>●●● 82%</span></div>
+      <div class="bar"><span>← Matches</span><b>STEP 1/3 · TEAMS</b></div>
+      <div class="tabs"><div class="on">Bedfordview 11/11 <span class="ok">✓</span></div><div>Reiger Park 9/11</div></div>
+      <div class="body pad16">
+        <div class="row2">
+          <div><div class="lbl">Captain</div><div class="sel">S. Naidoo <span>▾</span></div></div>
+          <div><div class="lbl">Keeper</div><div class="sel">J. Botha <span>▾</span></div></div>
+        </div>
+        <div class="search">Search players…</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Pre-selected from coach's XI · ☐ Short side</div>
+        <div class="plist">
+          <div class="p on"><div class="box">✓</div>Sipho Naidoo <span class="mk">(C)</span></div>
+          <div class="p on"><div class="box">✓</div>Johan Botha <span class="mk k">†</span></div>
+          <div class="p on"><div class="box">✓</div>Ravi Pillay</div>
+          <div class="p on"><div class="box">✓</div>Liam van Wyk</div>
+          <div class="p on"><div class="box">✓</div>Themba Dube</div>
+          <div class="p on"><div class="box">✓</div>Kyle Adams</div>
+          <div class="p"><div class="box"></div>Ahmed Patel <span class="sub">unavailable</span></div>
+          <div class="p on"><div class="box">✓</div>Chris Smit</div>
+        </div>
+      </div>
+      <div class="foot">
+        <div class="missing">Reiger Park: 2 more players, pick a captain, pick a keeper</div>
+        <div class="btn off">Continue to toss →</div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag theirs">THEIRS</span>both sides as tabs on one screen</li>
+      <li><span class="tag new">NEW</span>captain and keeper above the list; (C) and † shown on the rows</li>
+      <li><span class="tag ours">OURS</span>coach's XI already ticked; the ✓ on a tab means that side is done</li>
+      <li><span class="tag new">NEW</span>one line says exactly what's missing</li>
+    </ul></div>
+  </div>
+
+  <!-- Team setup: opposition -->
+  <div class="step">
+    <div class="num">STEP 1 / 3</div><div class="title">Teams: opposition tab</div>
+    <div class="phone">
+      <div class="status"><span>09:42</span><span>●●● 82%</span></div>
+      <div class="bar"><span>← Matches</span><b>STEP 1/3 · TEAMS</b></div>
+      <div class="tabs"><div>Bedfordview 11/11 <span class="ok">✓</span></div><div class="on">Reiger Park 11/11 <span class="ok">✓</span></div></div>
+      <div class="body pad16">
+        <div class="row2">
+          <div><div class="lbl">Captain</div><div class="sel">D. Mokoena <span>▾</span></div></div>
+          <div><div class="lbl">Keeper</div><div class="sel">P. Jacobs <span>▾</span></div></div>
+        </div>
+        <div class="section">From previous matches</div>
+        <div class="plist">
+          <div class="p on"><div class="box">✓</div>David Mokoena <span class="mk">(C)</span></div>
+          <div class="p on"><div class="box">✓</div>Peter Jacobs <span class="mk k">†</span></div>
+          <div class="p on"><div class="box">✓</div>Musa Khumalo</div>
+          <div class="p"><div class="box"></div>Ben Fourie</div>
+          <div class="p on"><div class="box">✓</div>… 7 more ticked</div>
+        </div>
+        <div class="section">New players</div>
+        <div style="display:flex;gap:6px;margin-bottom:6px"><div class="inp" style="color:var(--text)">Lebo</div><div class="inp" style="color:var(--text)">Mahlangu</div></div>
+        <div style="display:flex;gap:6px"><div class="inp">First name</div><div class="inp">Surname</div></div>
+        <div style="font-size:13px;color:var(--sky);margin-top:8px">+ Add player</div>
+      </div>
+      <div class="foot">
+        <div class="btn primary">Continue to toss →</div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag ours">OURS</span>players from earlier matches are one tap away; new ones need a first name and surname</li>
+      <li>switching tabs never loses anything</li>
+    </ul></div>
+  </div>
+
+  <!-- Toss -->
+  <div class="step">
+    <div class="num">STEP 2 / 3</div><div class="title">Toss</div>
+    <div class="phone">
+      <div class="status"><span>09:43</span><span>●●● 81%</span></div>
+      <div class="bar"><span>← Teams</span><b>STEP 2/3 · TOSS</b></div>
+      <div class="body pad16">
+        <div class="lbl" style="margin-top:6px">Toss won by</div>
+        <div class="choice"><div class="on">Bedfordview</div><div>Reiger Park</div></div>
+        <div class="lbl">Elected to</div>
+        <div class="choice"><div>Bat</div><div class="on">Field</div></div>
+        <div class="p" style="border:1px solid var(--border);border-radius:10px;margin-bottom:14px"><div class="box" style="background:var(--blue2);border-color:var(--blue2);color:#fff">✓</div>Free hit after a no-ball <span class="sub">from the league</span></div>
+        <div class="pill">Bedfordview won the toss and chose to <b>field</b>. Reiger Park bat first.</div>
+      </div>
+      <div class="foot"><div class="btn primary">Continue to openers →</div></div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag ours">OURS</span>same as today; the free hit comes from the competition</li>
+      <li><span class="tag new">NEW</span>the summary says who bats first in plain words</li>
+    </ul></div>
+  </div>
+
+  <!-- Openers -->
+  <div class="step">
+    <div class="num">STEP 3 / 3</div><div class="title">Openers and opening bowler</div>
+    <div class="phone">
+      <div class="status"><span>09:44</span><span>●●● 81%</span></div>
+      <div class="bar"><span>← Toss</span><b>STEP 3/3 · OPENERS</b></div>
+      <div class="body pad16">
+        <div class="lbl" style="margin-top:6px">Reiger Park bat · on strike</div>
+        <div class="sel" style="margin-bottom:12px">Musa Khumalo <span>▾</span></div>
+        <div class="lbl">Non-striker</div>
+        <div class="sel" style="margin-bottom:12px">Lebo Mahlangu <span>▾</span></div>
+        <div class="lbl">Bedfordview bowl · opening bowler</div>
+        <div class="sel empty" style="margin-bottom:8px">Pick a bowler <span>▾</span></div>
+        <div class="opts">
+          <div class="opt"><span>Ravi Pillay</span><small>&nbsp;</small></div>
+          <div class="opt"><span>Themba Dube</span><small>&nbsp;</small></div>
+          <div class="opt"><span>Kyle Adams</span><small>&nbsp;</small></div>
+        </div>
+      </div>
+      <div class="foot"><div class="btn off">Start scoring →</div></div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag theirs">THEIRS</span>one pick per slot, in the order they happen</li>
+      <li><span class="tag new">NEW</span>the batting order comes first, so the openers are usually already in place</li>
+      <li><span class="tag ours">OURS</span>needs a connection to start (the server starts the match)</li>
+    </ul></div>
+  </div>
+</div>
+
+<h2 class="stage">2 · Scoring</h2>
+<div class="flow">
+
+  <!-- Scoring screen -->
+  <div class="step">
+    <div class="num">SCORING</div><div class="title">The scoring screen</div>
+    <div class="phone">
+      <div class="status"><span>10:21</span><span>●●● 76%</span></div>
+      <div class="bar"><span>← Matches</span><span class="online">● Online · all saved</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="meta"><span>Promotion League · 50 ov</span><span class="live">● Live</span></div>
+          <div class="team bat"><span class="n">Reiger Park</span><span class="s">87/2 <span class="o">(14.3 ov)</span></span></div>
+          <div class="team"><span class="n" style="color:var(--muted)">Bedfordview</span><span class="s" style="font-size:14px;color:var(--muted)">Yet to bat</span></div>
+          <div class="need">Run rate 6.00 · Free hit next ball</div>
+        </div>
+        <div class="event">Kyle Adams comes into the attack.</div>
+        <div class="tbl">
+          <div class="tr h"><span>Batting <span class="swapbtn">⇅ Swap</span></span><span>R</span><span>B</span><span>4s</span><span>6s</span><span>SR</span></div>
+          <div class="tr strike"><span class="nm">* M. Khumalo</span><span><b>42</b></span><span>38</span><span>6</span><span>1</span><span>110</span></div>
+          <div class="tr"><span class="nm">D. Mokoena (C)</span><span><b>18</b></span><span>25</span><span>2</span><span>0</span><span>72</span></div>
+        </div>
+        <div class="tbl">
+          <div class="tr h bowl"><span>Bowling</span><span>O</span><span>M</span><span>R</span><span>W</span><span>Econ</span></div>
+          <div class="tr bowl"><span class="nm">K. Adams</span><span>0.3</span><span>0</span><span>6</span><span>0</span><span>12.0</span></div>
+        </div>
+        <div class="over">This over <div class="dot">1</div><div class="dot four">4</div><div class="dot x">nb</div><div class="dot">·</div></div>
+        <div class="spacer"></div>
+        <div class="padgrid">
+          <div class="k">0<small>Dot</small></div><div class="k">1<small>Single</small></div><div class="k">2<small>Two</small></div><div class="k undo">↶<br>Undo</div>
+          <div class="k">3<small>Three</small></div><div class="k four">4<small>Four</small></div><div class="k six">6<small>Six</small></div><div class="k wk">WICKET</div>
+        </div>
+        <div class="extras"><div>Wide</div><div>No ball</div><div>Bye</div><div>Leg bye</div><div>5+</div></div>
+        <div class="nav"><div><i>▤</i>Scorecard</div><div><i>✎</i>Edit ball</div><div><i>⚙</i>Match options</div></div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag theirs">THEIRS</span>match card with both teams, batting and bowling tables with column headings, a strike swap button in the header (never over scores or names), "comes into attack" line, big labelled pad with Undo and Wicket on the right</li>
+      <li><span class="tag ours">OURS</span>this over's balls, free hit warning, sync status (Online · all saved / Offline · 3 to sync), (C) and †</li>
+      <li><span class="tag new">NEW</span>keys are 60px high, the biggest thing on screen; nothing scrolls on an iPhone SE</li>
+      <li>penalties move to Match options (rare) to keep the row to five</li>
+    </ul></div>
+  </div>
+
+  <!-- Wicket -->
+  <div class="step">
+    <div class="num">SCORING</div><div class="title">Wicket</div>
+    <div class="phone">
+      <div class="status"><span>10:24</span><span>●●● 76%</span></div>
+      <div class="bar"><span>← Matches</span><span class="online">● Online · all saved</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="meta"><span>Promotion League · 50 ov</span><span class="live">● Live</span></div>
+          <div class="team bat"><span class="n">Reiger Park</span><span class="s">91/2 <span class="o">(15.1 ov)</span></span></div>
+        </div>
+      </div>
+      <div class="shade"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <h3>How was M. Khumalo out?</h3>
+        <div class="big4"><div>Bowled</div><div class="on">Caught</div><div>LBW</div><div>Run out</div></div>
+        <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:12px">More… (stumped, hit wicket, retired…)</div>
+        <div class="lbl">Caught by</div>
+        <div class="opts" style="margin-bottom:10px">
+          <div class="opt on"><span>Johan Botha †</span><small>keeper</small></div>
+          <div class="opt"><span>Liam van Wyk</span></div>
+          <div class="opt"><span>Kyle Adams</span><small>bowler · c&amp;b</small></div>
+        </div>
+        <div class="lbl">Who is out?</div>
+        <div class="choice" style="margin-bottom:12px"><div class="on">Khumalo (striker)</div><div>Mokoena</div></div>
+        <div class="btn primary">Out — caught Botha, b Adams</div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag ours">OURS</span>the four common dismissals first, the rest behind More…; the laws checks stay (e.g. on a free hit only run out is offered)</li>
+      <li><span class="tag new">NEW</span>the button reads back the dismissal before you confirm it</li>
+    </ul></div>
+  </div>
+
+  <!-- New batter prompt -->
+  <div class="step">
+    <div class="num">SCORING</div><div class="title">Next batter</div>
+    <div class="phone">
+      <div class="status"><span>10:24</span><span>●●● 76%</span></div>
+      <div class="bar"><span>← Matches</span><span class="online">● Online · all saved</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="meta"><span>Promotion League · 50 ov</span><span class="live">● Live</span></div>
+          <div class="team bat"><span class="n">Reiger Park</span><span class="s">91/3 <span class="o">(15.1 ov)</span></span></div>
+        </div>
+        <div class="event" style="background:rgba(239,68,68,.12);color:#fecaca">Khumalo c Botha b Adams 44 (41). Partnership 61.</div>
+        <div class="tbl">
+          <div class="tr h"><span>Batting</span><span>R</span><span>B</span><span>4s</span><span>6s</span><span>SR</span></div>
+          <div class="tr"><span class="nm">D. Mokoena (C)</span><span><b>20</b></span><span>27</span><span>2</span><span>0</span><span>74</span></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="prompt">
+          <h4>Who comes in? <span style="font-weight:400;color:var(--muted);font-size:12px">· next in the order first</span></h4>
+          <div class="opts">
+            <div class="opt on"><span>4. Peter Jacobs †</span><small>next in</small></div>
+            <div class="opt"><span>5. Ben Fourie</span></div>
+            <div class="opt"><span>6. Sam Daniels</span></div>
+            <div class="opt"><span>Show all (5 more)</span></div>
+          </div>
+          <div class="choice" style="margin:10px 0 8px"><div class="on">New batter on strike</div><div>Non-striker on strike</div></div>
+          <div class="btn primary">Send in Peter Jacobs</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag new">NEW</span>the next batter in the order is already chosen, so usually it's one tap</li>
+      <li><span class="tag ours">OURS</span>the prompt takes the pad's place, so the pad can't be tapped by mistake</li>
+      <li><span class="tag new">NEW</span>the strike choice is asked here when the batters crossed (caught or run out)</li>
+    </ul></div>
+  </div>
+
+  <!-- End of over -->
+  <div class="step">
+    <div class="num">SCORING</div><div class="title">End of over: next bowler</div>
+    <div class="phone">
+      <div class="status"><span>10:27</span><span>●●● 75%</span></div>
+      <div class="bar"><span>← Matches</span><span class="online">● Online · all saved</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="meta"><span>Promotion League · 50 ov</span><span class="live">● Live</span></div>
+          <div class="team bat"><span class="n">Reiger Park</span><span class="s">97/3 <span class="o">(16 ov)</span></span></div>
+          <div class="need">Over 16: 10 runs, 1 wicket · strike changes</div>
+        </div>
+        <div class="over">Over 16 <div class="dot">1</div><div class="dot four">4</div><div class="dot x">nb</div><div class="dot">·</div><div class="dot w">W</div><div class="dot">2</div><div class="dot">2</div></div>
+        <div class="spacer"></div>
+        <div class="prompt">
+          <h4>Over 17: who bowls?</h4>
+          <div class="opts">
+            <div class="opt dis"><span>Kyle Adams</span><small>just bowled · 1-0-10-1</small></div>
+            <div class="opt on"><span>Ravi Pillay <small style="color:var(--sky)">· bowled over 15</small></span><small>6-1-24-1 · 2 left</small></div>
+            <div class="opt"><span>Themba Dube</span><small>5-0-31-1 · 5 left</small></div>
+            <div class="opt"><span>Someone new…</span></div>
+          </div>
+          <div class="btn primary" style="margin-top:10px">Ravi Pillay to bowl</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag new">NEW</span>the previous bowler at this end (over 15) is chosen for you if they have overs left; if they have none, nothing is chosen and you pick</li>
+      <li><span class="tag ours">OURS</span>the bowler who just bowled can't bowl again; the overs-per-bowler limit shows as "2 left"</li>
+      <li><span class="tag theirs">THEIRS</span>"comes into the attack" appears once picked</li>
+    </ul></div>
+  </div>
+</div>
+
+<h2 class="stage">3 · Breaks and the finish</h2>
+<div class="flow">
+
+  <div class="step">
+    <div class="num">INNINGS BREAK</div><div class="title">Innings break</div>
+    <div class="phone">
+      <div class="status"><span>12:58</span><span>●●● 58%</span></div>
+      <div class="bar"><span>← Matches</span><span class="online">● Online · all saved</span></div>
+      <div class="body pad16">
+        <div class="sum">
+          <div class="lbl">Reiger Park innings</div>
+          <div class="big">231/8 <span style="font-size:14px;color:var(--muted);font-family:Outfit">(50 ov)</span></div>
+          <div class="line"><span>Top score</span><b>M. Khumalo 44 (41)</b></div>
+          <div class="line"><span>Best bowling</span><b>K. Adams 3-38</b></div>
+          <div class="line"><span>Extras</span><b>14 (w 8, nb 3, lb 3)</b></div>
+        </div>
+        <div class="sum" style="border-color:rgba(245,179,1,.4)">
+          <div style="font-size:15px;font-weight:700;color:var(--gold)">Bedfordview need 232 to win</div>
+          <div style="color:var(--muted);margin-top:3px">50 overs · 4.64 an over</div>
+          <div style="font-size:12px;color:var(--sky);margin-top:6px">Rain? Revise target (DLS) →</div>
+        </div>
+        <div class="btn ghost" style="margin-bottom:8px">View full scorecard</div>
+      </div>
+      <div class="foot"><div class="btn primary">Start Bedfordview's innings →</div></div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag ours">OURS</span>target, DLS and overs revision stay here</li>
+      <li><span class="tag new">NEW</span>summary at a glance; the next tap goes to openers for the chase</li>
+    </ul></div>
+  </div>
+
+  <div class="step">
+    <div class="num">SCORING · CHASE</div><div class="title">Chasing</div>
+    <div class="phone">
+      <div class="status"><span>14:40</span><span>●●● 41%</span></div>
+      <div class="bar"><span>← Matches</span><span style="color:var(--gold);font-size:11px;font-weight:600">● Offline · 3 saved on this phone</span></div>
+      <div class="body">
+        <div class="card">
+          <div class="meta"><span>Promotion League · 50 ov</span><span class="live">● Live</span></div>
+          <div class="team"><span class="n" style="color:var(--muted)">Reiger Park</span><span class="s" style="font-size:15px;color:var(--muted)">231/8 <span class="o">(50)</span></span></div>
+          <div class="team bat"><span class="n">Bedfordview</span><span class="s">198/5 <span class="o">(41.2 ov)</span></span></div>
+          <div class="need" style="font-size:13px;font-weight:600">Need 34 off 52 balls · req 3.92</div>
+        </div>
+        <div class="tbl">
+          <div class="tr h"><span>Batting <span class="swapbtn">⇅ Swap</span></span><span>R</span><span>B</span><span>4s</span><span>6s</span><span>SR</span></div>
+          <div class="tr strike"><span class="nm">* S. Naidoo (C)</span><span><b>71</b></span><span>64</span><span>8</span><span>2</span><span>111</span></div>
+          <div class="tr"><span class="nm">J. Botha †</span><span><b>12</b></span><span>15</span><span>1</span><span>0</span><span>80</span></div>
+        </div>
+        <div class="tbl">
+          <div class="tr h bowl"><span>Bowling</span><span>O</span><span>M</span><span>R</span><span>W</span><span>Econ</span></div>
+          <div class="tr bowl"><span class="nm">D. Mokoena</span><span>7.2</span><span>0</span><span>41</span><span>2</span><span>5.59</span></div>
+        </div>
+        <div class="over">This over <div class="dot">1</div><div class="dot">·</div></div>
+        <div class="spacer"></div>
+        <div class="padgrid">
+          <div class="k">0<small>Dot</small></div><div class="k">1<small>Single</small></div><div class="k">2<small>Two</small></div><div class="k undo">↶<br>Undo</div>
+          <div class="k">3<small>Three</small></div><div class="k four">4<small>Four</small></div><div class="k six">6<small>Six</small></div><div class="k wk">WICKET</div>
+        </div>
+        <div class="extras"><div>Wide</div><div>No ball</div><div>Bye</div><div>Leg bye</div><div>5+</div></div>
+        <div class="nav"><div><i>▤</i>Scorecard</div><div><i>✎</i>Edit ball</div><div><i>⚙</i>Match options</div></div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag new">NEW</span>"Need 34 off 52" is the one line everyone asks for, in the card</li>
+      <li><span class="tag ours">OURS</span>offline: keeps scoring, shows how many balls are waiting, and syncs by itself</li>
+    </ul></div>
+  </div>
+
+  <div class="step">
+    <div class="num">FINISH</div><div class="title">Match complete</div>
+    <div class="phone">
+      <div class="status"><span>15:12</span><span>●●● 37%</span></div>
+      <div class="bar"><span>← Matches</span><span class="online">● Online · all saved</span></div>
+      <div class="body pad16">
+        <div class="sum" style="text-align:center;border-color:rgba(34,197,94,.4)">
+          <div style="font-size:12px;color:var(--muted)">Result</div>
+          <div style="font-family:Syne;font-size:20px;font-weight:800;margin:4px 0;color:var(--green)">Bedfordview won by 4 wickets</div>
+          <div style="color:var(--muted)">232/6 (47.4 ov) chasing 231/8</div>
+        </div>
+        <div class="sum">
+          <div class="line"><span>Top score</span><b>S. Naidoo 88* (79)</b></div>
+          <div class="line"><span>Best bowling</span><b>K. Adams 3-38</b></div>
+        </div>
+        <div class="btn ghost" style="margin-bottom:8px">View full scorecard</div>
+        <div class="btn ghost">Correct a ball before finishing</div>
+      </div>
+      <div class="foot"><div class="btn primary">Finish match and publish result</div></div>
+    </div>
+    <div class="notes"><ul>
+      <li><span class="tag ours">OURS</span>finishing publishes the result, notifies players and updates stats</li>
+      <li><span class="tag new">NEW</span>a last chance to fix a ball before it's final</li>
+    </ul></div>
+  </div>
+</div>
+<div style="height:60px"></div>
+</body>
+</html>

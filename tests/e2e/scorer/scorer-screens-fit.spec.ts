@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createMatch } from '../helpers/cricket'
 import { authFile } from '../helpers/personas'
-import { ball, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
+import { ball, choosePlayer, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
 
 /**
  * scorer_screens_fit: every scorer screen other than the pad itself works on a 320×568 phone — the setup steps, the
@@ -88,7 +88,7 @@ async function tapWicket(page: Page) {
 
 /** Each pad pop-up (extras, 5+): open it, check it, close it with Escape. */
 async function checkPadPopups(page: Page) {
-  for (const name of ['Wide', 'No Ball', 'Bye', 'Leg Bye', '5+']) {
+  for (const name of ['Wide', 'No ball', 'Bye', 'Leg bye', '5+']) {
     await tap(page, name)
     await expect(page.getByRole('dialog')).toBeVisible()
     await expectFits(page, `pad ${name}`)
@@ -143,15 +143,19 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expectFits(page, 'innings over')
   await page.getByRole('button', { name: 'End Innings', exact: true }).click()
 
-  await expect(page.getByText('Target to win')).toBeVisible()
+  await expect(page.getByText(/need \d+ to win/)).toBeVisible()
   await expectFits(page, 'innings break')
-  await page.getByRole('button', { name: 'Set Up Innings 2 →' }).click()
+  await page.getByRole('button', { name: 'Rain? Revise target (DLS) →' }).click()
+  await expectFits(page, 'innings break DLS')
+  await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
   await expectFits(page, 'innings 2 openers')
-  for (const [label, name] of [['Select Opening Batter 1…', 'Opp One'], ['Select Opening Batter 2…', 'Opp Two'], ['Select Opening Bowler…', 'Alex Adams']]) {
-    await page.getByRole('button', { name: label }).click()
-    await expectFits(page, `innings 2 pick ${label}`)
-    await page.getByRole('button', { name: new RegExp(name) }).last().click()
-  }
+  await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
+  await page.getByRole('button', { name: /^On strike/ }).click()
+  await expectFits(page, 'innings 2 pick on strike')
+  await choosePlayer(page, 'Choose Opener') // keeps the preselected opener
+  await page.getByRole('button', { name: /^Opening bowler/ }).click()
+  await expectFits(page, 'innings 2 pick bowler')
+  await choosePlayer(page, 'Select Bowler', 'Alex Adams')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
   await checkMatchOptions(page, ['Revise target (DLS)'])
@@ -159,7 +163,10 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await ball(page, '4', '4/0', '0.1')
   await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
   await expectFits(page, 'match over')
-  await page.getByRole('button', { name: 'End Match' }).click()
+  await page.getByRole('button', { name: 'Review result' }).click()
+  await expect(page.getByRole('region', { name: 'Result' })).toBeVisible()
+  await expectFits(page, 'match review')
+  await page.getByRole('button', { name: 'Finish match and publish result' }).click()
   await expect(page.getByText('Match Complete')).toBeVisible()
   await expectFits(page, 'match complete')
 })

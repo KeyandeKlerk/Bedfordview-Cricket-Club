@@ -11,8 +11,11 @@ interface Props {
   disabled?: boolean
   /** Undo goes through undo_last_ball (online only): why it is unavailable right now, shown under the button. */
   disabledReason?: string | null
-  /** `compact` is the small pill beside the over dots; `full` is the full-width button (new-batter picker). */
-  variant?: 'compact' | 'full'
+  /**
+   * `key` is the pad key (top of the right column; its confirm covers the row it sits in, so 0/1/2 cannot be tapped
+   * meanwhile); `compact` is the small pill; `full` is the full-width button (new-batter picker).
+   */
+  variant?: 'key' | 'compact' | 'full'
 }
 
 /** "the 4", "the wide", "the wicket, bowled" for the compact confirm. */
@@ -40,7 +43,7 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
 
   // Focus: "Keep" when the confirm opens (safe default), back to the pill when it closes.
   useEffect(() => {
-    if (variant !== 'compact') return
+    if (variant === 'full') return
     if (confirming) keepRef.current?.focus()
     else if (wasConfirming.current) pillRef.current?.focus()
     wasConfirming.current = confirming
@@ -53,12 +56,19 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
     return () => clearTimeout(t)
   }, [reasonShown])
 
-  if (!lastBall) return null
+  const isKey = variant === 'key'
+  if (!lastBall) {
+    return isKey
+      ? <button className="scorer-undo-key" aria-label="Undo last ball" disabled><span aria-hidden>↶</span><span>Undo</span></button>
+      : null
+  }
 
-  if (variant === 'compact') {
+  if (variant === 'compact' || isKey) {
     if (confirming && !disabledReason) {
       return (
-        <div role="group" aria-label="Confirm undo" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 }}>
+        <div role="group" aria-label="Confirm undo" style={isKey
+          ? { position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, padding: '0 6px', borderRadius: 10, background: 'var(--panel)', border: '1px solid rgba(224,60,46,0.4)' }
+          : { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 }}>
           <span style={{ fontSize: 'var(--sf-small)', color: 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Undo {ballPhrase(lastBall)}?</span>
           <button
             className="btn btn-outline"
@@ -77,6 +87,32 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
             Keep
           </button>
         </div>
+      )
+    }
+    if (isKey) {
+      return (
+        <>
+          {reasonShown && disabledReason && (
+            <span role="status" style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 8px', borderRadius: 10, background: 'var(--panel)', fontSize: 'var(--sf-small)', color: 'var(--muted)', textAlign: 'center' }}>
+              {disabledReason}
+            </span>
+          )}
+          <button
+            ref={pillRef}
+            className="scorer-undo-key"
+            aria-label="Undo last ball"
+            disabled={disabled && !disabledReason}
+            aria-disabled={disabledReason ? true : undefined}
+            title={disabledReason ?? undefined}
+            onClick={() => {
+              if (disabledReason) { setReasonShown(v => !v); return }
+              setConfirming(true)
+            }}
+            style={{ opacity: disabledReason ? 0.5 : undefined }}
+          >
+            <span aria-hidden>↶</span><span>Undo</span>
+          </button>
+        </>
       )
     }
     return (

@@ -3,7 +3,7 @@ import { toDbError, userMessage, isDbError, DB_ERROR_CODES, unwrap, unwrapMaybe 
 
 describe('db errors', () => {
   it('every_code_has_message', () => {
-    expect(DB_ERROR_CODES.filter((c) => c !== 'UNKNOWN')).toHaveLength(20)
+    expect(DB_ERROR_CODES.filter((c) => c !== 'UNKNOWN')).toHaveLength(21)
     for (const c of DB_ERROR_CODES) {
       expect(userMessage(c).length).toBeGreaterThan(0)
       expect(userMessage(c)).not.toBe(c)
@@ -15,6 +15,11 @@ describe('db errors', () => {
     expect(e.detail).toBe('x')
     expect(isDbError(e, 'CLUB_SUSPENDED')).toBe(true)
     expect(isDbError(e, 'FORBIDDEN')).toBe(false)
+  })
+  it('parses_duplicate_name', () => {
+    const e = toDbError({ code: 'P0001', message: 'DUPLICATE_NAME' })
+    expect(e.code).toBe('DUPLICATE_NAME')
+    expect(userMessage(e.code)).toBe('There is already a player with that name on this list.')
   })
   it('maps_42501_to_forbidden', () => {
     expect(toDbError({ code: '42501', message: 'permission denied' }).code).toBe('FORBIDDEN')
