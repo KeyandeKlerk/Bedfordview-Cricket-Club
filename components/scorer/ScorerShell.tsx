@@ -361,8 +361,8 @@ function ScorerShellInner({
   // Pending selections: hold chosen player until the next ball is submitted
   const [pendingNewBatterId, setPendingNewBatterId] = useState<string | null>(null)
   const [pendingNewBowlerId, setPendingNewBowlerId] = useState<string | null>(null)
-  const [strikeSwap, setStrikeSwapState] = useState<string | null>(() => readSwap(match.id))
-  const setStrikeSwap = (key: string | null) => { setStrikeSwapState(key); writeSwap(match.id, key) }
+  const [strikeSwap, setStrikeSwap] = useState<string | null>(() => readSwap(match.id))
+  useEffect(() => { writeSwap(match.id, strikeSwap) }, [match.id, strikeSwap])
   const [tossWonBy, setTossWonBy]     = useState<'home' | 'away' | null>(match.initialTossWonBy ?? null)
   const [tossDecision, setTossDecision] = useState<'bat' | 'field' | null>(match.initialTossDecision ?? null)
   // Playing condition from the fixture (competition default); the scorer may change it until the first ball.
@@ -1783,19 +1783,17 @@ function ScorerShellInner({
     if (!r.ok) return
     lock.stop() // abandon_match releases the lock
     setShowAbandonFlow(false)
-    window.location.href = '/admin/matches'
+    window.location.assign('/admin/matches')
   }
 
   const lastBall = balls.length > 0 ? balls[balls.length - 1] : null
   // The event line: the last ball's wicket, else a bowler who has not bowled yet in this innings coming on.
-  const eventLine = (() => {
-    if (lastBall?.dismissal_type && lastBall.dismissed_player_id) {
-      const out = state.batterStats[lastBall.dismissed_player_id]
-      return `${playerName(lastBall.dismissed_player_id)} ${dismissalShortText(lastBall, playerName)} ${out?.runs ?? 0} (${out?.balls ?? 0})`
-    }
-    if (effectiveBowlerId && !needsNewBowler && !state.bowlerStats[effectiveBowlerId]) return `${playerName(effectiveBowlerId)} comes into the attack.`
-    return null
-  })()
+  const lastWicketOut = lastBall?.dismissal_type && lastBall.dismissed_player_id ? lastBall.dismissed_player_id : null
+  const eventLine = lastWicketOut && lastBall
+    ? `${playerName(lastWicketOut)} ${dismissalShortText(lastBall, playerName)} ${state.batterStats[lastWicketOut]?.runs ?? 0} (${state.batterStats[lastWicketOut]?.balls ?? 0})`
+    : effectiveBowlerId && !needsNewBowler && !state.bowlerStats[effectiveBowlerId]
+      ? `${playerName(effectiveBowlerId)} comes into the attack.`
+      : null
   const undoControl = (
     <UndoButton lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting} disabledReason={onlineOnlyReason} />
   )
