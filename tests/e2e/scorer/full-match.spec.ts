@@ -38,10 +38,10 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await expect(page.getByText(/need 12 to win/)).toBeVisible()
   await expect(page.getByRole('region', { name: / innings$/ })).toContainText('11/0')
   await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
-  for (const [label, dialog, name] of [['Select Opening Batter 1…', 'Select Next Batter', 'Opp One'], ['Select Opening Batter 2…', 'Select Next Batter', 'Opp Two'], ['Select Opening Bowler…', 'Select Bowler', 'Alex Adams']]) {
-    await page.getByRole('button', { name: label }).click()
-    await choosePlayer(page, dialog, name)
-  }
+  await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Non-striker Opp Two' })).toBeVisible()
+  await page.getByRole('button', { name: /^Opening bowler/ }).click()
+  await choosePlayer(page, 'Select Bowler', 'Alex Adams')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   const header = page.getByTestId('score-header')
   await expect(header).toContainText('0/0')

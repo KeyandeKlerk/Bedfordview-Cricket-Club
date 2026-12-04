@@ -68,10 +68,11 @@ export async function setUpTwoASide(
   await atStep('toss')
   await page.getByRole('button', { name: 'Continue →' }).click()
 
-  for (const name of [...home, bowler]) {
-    await page.getByText('Select player...').first().click()
-    await page.getByText(name, { exact: true }).last().click()
-  }
+  // Batting positions 1 and 2 (the order ticked) are preselected; the bowler is chosen.
+  await expect(page.getByRole('button', { name: `On strike ${home[0]}` })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Non-striker ${home[1]}` })).toBeVisible()
+  await page.getByRole('button', { name: /^Opening bowler/ }).click()
+  await choosePlayer(page, 'Select Bowler', bowler)
   await atStep('openers')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')

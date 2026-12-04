@@ -4,7 +4,7 @@ import type { InningsState, MatchPlayer } from '@/lib/cricket/types'
 import { oversDisplay } from '@/lib/cricket/engine'
 import { dlsTarget } from '@/lib/cricket/dls'
 import { bestBowling, extrasText, topScore } from '@/lib/cricket/inningsSummary'
-import PlayerSelectModal from './PlayerSelectModal'
+import OpenersPicker, { resolveOpeners, type Openers } from './OpenersPicker'
 
 interface Props {
   completedState: InningsState
@@ -51,10 +51,10 @@ export default function InningsBreakFlow({
   onStartInnings2,
 }: Props) {
   const [phase, setPhase] = useState<Phase>('result')
-  const [opener1, setOpener1] = useState<string | null>(null)
-  const [opener2, setOpener2] = useState<string | null>(null)
-  const [openingBowler, setOpeningBowler] = useState<string | null>(null)
-  const [selectingFor, setSelectingFor] = useState<'opener1' | 'opener2' | 'bowler' | null>(null)
+  const [picked, setPicked] = useState<Openers>({ striker: null, nonStriker: null, bowler: null })
+  // Batting positions 1 and 2 open unless the scorer changes them; the bowler is chosen.
+  const [opener1, opener2] = resolveOpeners(battingPlayers, picked.striker, picked.nonStriker)
+  const openingBowler = picked.bowler
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // DLS sits behind "Rain? Revise target (DLS) →" (a short first innings, or rain before the chase).
@@ -177,22 +177,15 @@ export default function InningsBreakFlow({
             Select openers &amp; bowler
           </div>
 
-          {[
-            { label: 'Opening Batter 1', value: opener1, setter: () => setSelectingFor('opener1') },
-            { label: 'Opening Batter 2', value: opener2, setter: () => setSelectingFor('opener2') },
-            { label: 'Opening Bowler',   value: openingBowler, setter: () => setSelectingFor('bowler') },
-          ].map(({ label, value, setter }) => (
-            <div key={label} style={{ marginBottom: 14 }}>
-              <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>{label}</div>
-              <button
-                className={value ? 'btn btn-outline' : 'btn btn-ghost'}
-                onClick={setter}
-                style={{ width: '100%', justifyContent: 'flex-start', minHeight: 50, fontSize: 15 }}
-              >
-                {value ? playerName(value) : `Select ${label}…`}
-              </button>
-            </div>
-          ))}
+          <OpenersPicker
+            batters={battingPlayers}
+            bowlers={bowlingPlayers}
+            playerName={playerName}
+            striker={opener1}
+            nonStriker={opener2}
+            bowler={openingBowler}
+            onChange={setPicked}
+          />
 
           <button
             className="btn btn-primary"
@@ -208,39 +201,6 @@ export default function InningsBreakFlow({
         </>
       )}
 
-      {/* Player select modals */}
-      {selectingFor === 'opener1' && (
-        <PlayerSelectModal
-          purpose="new_batter"
-          players={battingPlayers}
-          playerName={playerName}
-          excludeIds={[opener2].filter(Boolean) as string[]}
-          confirmLabel={name => `${name} to open`}
-          onSelect={id => { setOpener1(id); setSelectingFor(null) }}
-          onClose={() => setSelectingFor(null)}
-        />
-      )}
-      {selectingFor === 'opener2' && (
-        <PlayerSelectModal
-          purpose="new_batter"
-          players={battingPlayers}
-          playerName={playerName}
-          excludeIds={[opener1].filter(Boolean) as string[]}
-          confirmLabel={name => `${name} to open`}
-          onSelect={id => { setOpener2(id); setSelectingFor(null) }}
-          onClose={() => setSelectingFor(null)}
-        />
-      )}
-      {selectingFor === 'bowler' && (
-        <PlayerSelectModal
-          purpose="change_bowler"
-          players={bowlingPlayers}
-          playerName={playerName}
-          confirmLabel={name => `${name} to bowl`}
-          onSelect={id => { setOpeningBowler(id); setSelectingFor(null) }}
-          onClose={() => setSelectingFor(null)}
-        />
-      )}
     </div>
   )
 }

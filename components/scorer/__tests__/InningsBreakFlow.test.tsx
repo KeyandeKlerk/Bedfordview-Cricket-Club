@@ -71,13 +71,8 @@ function renderFlow(props: Partial<React.ComponentProps<typeof InningsBreakFlow>
 
 async function pickOpenersAndBowler() {
   fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
-  fireEvent.click(screen.getByText('Select Opening Batter 1…'))
-  await waitFor(() => screen.getByText('Batter One'))
-  pickPlayer(screen.getByRole('dialog', { name: 'Select Next Batter' }), 'Batter One')
-  fireEvent.click(screen.getByText('Select Opening Batter 2…'))
-  await waitFor(() => screen.getByText('Batter Two'))
-  pickPlayer(screen.getByRole('dialog', { name: 'Select Next Batter' }), 'Batter Two')
-  fireEvent.click(screen.getByText('Select Opening Bowler…'))
+  // Batting positions 1 and 2 open; the bowler is chosen.
+  fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
   await waitFor(() => screen.getByText('Bowler One'))
   pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Bowler One')
 }
@@ -143,13 +138,28 @@ describe('Pre-match phase', () => {
   it("Start <side>'s innings goes to the openers without writing anything", () => {
     const { onStartInnings2 } = renderFlow()
     fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
-    expect(screen.getByText('Select Opening Batter 1…')).toBeInTheDocument()
-    expect(screen.getByText('Select Opening Batter 2…')).toBeInTheDocument()
-    expect(screen.getByText('Select Opening Bowler…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^On strike/ })).toBeInTheDocument()
     expect(onStartInnings2).not.toHaveBeenCalled()
   })
 
-  it('Start Scoring button is disabled until all three are selected', () => {
+  it('openers are preselected from the batting order, the bowler is not', () => {
+    renderFlow({ battingPlayers: [BATTING[2], BATTING[1], BATTING[0]] })
+    fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
+    expect(screen.getByRole('button', { name: 'On strike Batter One' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Non-striker Batter Two' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Opening bowler Choose…' })).toBeInTheDocument()
+  })
+
+  it('a changed striker is sent', async () => {
+    const { onStartInnings2 } = renderFlow()
+    await pickOpenersAndBowler()
+    fireEvent.click(screen.getByRole('button', { name: /^On strike/ }))
+    pickPlayer(screen.getByRole('dialog', { name: 'Choose Opener' }), 'Batter Three')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i })) })
+    expect(onStartInnings2).toHaveBeenCalledWith('b3', 'b2', 'bwl1', null)
+  })
+
+  it('Start Scoring button is disabled until the bowler is chosen', () => {
     renderFlow()
     fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
     expect(screen.getByRole('button', { name: /Start Scoring/i })).toBeDisabled()

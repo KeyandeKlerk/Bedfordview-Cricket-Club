@@ -149,11 +149,13 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expectFits(page, 'innings break DLS')
   await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
   await expectFits(page, 'innings 2 openers')
-  for (const [label, dialog, name] of [['Select Opening Batter 1…', 'Select Next Batter', 'Opp One'], ['Select Opening Batter 2…', 'Select Next Batter', 'Opp Two'], ['Select Opening Bowler…', 'Select Bowler', 'Alex Adams']]) {
-    await page.getByRole('button', { name: label }).click()
-    await expectFits(page, `innings 2 pick ${label}`)
-    await choosePlayer(page, dialog, name)
-  }
+  await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
+  await page.getByRole('button', { name: /^On strike/ }).click()
+  await expectFits(page, 'innings 2 pick on strike')
+  await choosePlayer(page, 'Choose Opener') // keeps the preselected opener
+  await page.getByRole('button', { name: /^Opening bowler/ }).click()
+  await expectFits(page, 'innings 2 pick bowler')
+  await choosePlayer(page, 'Select Bowler', 'Alex Adams')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
   await checkMatchOptions(page, ['Revise target (DLS)'])

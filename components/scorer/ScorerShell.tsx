@@ -50,7 +50,7 @@ import { splitName } from './SetupOppXi'
 import { pickKey } from './pickKey'
 import { bestBowling, provisionalResult, topScore } from '@/lib/cricket/inningsSummary'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
-import SearchSelect from './SearchSelect'
+import OpenersPicker, { resolveOpeners } from './OpenersPicker'
 import BallAnnotationPanel from './professional/BallAnnotationPanel'
 
 interface MatchData {
@@ -1068,7 +1068,7 @@ function ScorerShellInner({
    * Final setup confirm: start_match (XI + toss) — or amend_match_setup when the XI was edited after the match
    * started (before its first ball) — then start_innings with the openers.
    */
-  async function confirmOpeners(battingSide: 'home' | 'away') {
+  async function confirmOpeners(battingSide: 'home' | 'away', opener1: string | null, opener2: string | null) {
     if (setupBusyRef.current || !opener1 || !opener2 || !openingBowler) return
     setupBusyRef.current = true
     setSetupBusy(true)
@@ -1133,6 +1133,8 @@ function ScorerShellInner({
     const bowlers = matchPlayers.filter(p => p.side !== battingSide && !p.is_substitute)
     // The XI can be amended until the first ball of the match (amend_match_setup).
     const canGoBack = !innings || innings.innings_number === 1
+    // Batting positions 1 and 2 open unless the scorer changes them (a player no longer in the XI is dropped).
+    const [striker, nonStriker] = resolveOpeners(batters, opener1, opener2)
 
     return (
       <div style={{ minHeight: '100vh' }}>
@@ -1148,34 +1150,16 @@ function ScorerShellInner({
           </div>
         </div>
 
-        {(['Opener 1', 'Opener 2'] as const).map((label, i) => {
-          const val = i === 0 ? opener1 : opener2
-          const other = i === 0 ? opener2 : opener1
-          const setter = i === 0 ? setOpener1 : setOpener2
-          return (
-            <div key={label} style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 6 }}>{label}</div>
-              <SearchSelect
-                players={batters}
-                playerName={playerName}
-                exclude={other ? [other] : []}
-                selected={val}
-                onSelect={setter}
-              />
-            </div>
-          )
-        })}
-
-        <div style={{ marginBottom: 28, marginTop: 24 }}>
-          <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 6 }}>Opening Bowler</div>
-          <SearchSelect
-            players={bowlers}
-            playerName={playerName}
-            exclude={[]}
-            selected={openingBowler}
-            onSelect={setOpeningBowler}
-          />
-        </div>
+        <OpenersPicker
+          batters={batters}
+          bowlers={bowlers}
+          playerName={playerName}
+          striker={striker}
+          nonStriker={nonStriker}
+          bowler={openingBowler}
+          onChange={o => { setOpener1(o.striker); setOpener2(o.nonStriker); setOpeningBowler(o.bowler) }}
+        />
+        <div style={{ height: 18 }} />
 
         {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
         {!online && <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>{OFFLINE_HINT}</p>}
@@ -1189,9 +1173,9 @@ function ScorerShellInner({
             </button>
           )}
           <button className="btn btn-primary"
-          disabled={!opener1 || !opener2 || !openingBowler || setupBusy || !online}
+          disabled={!striker || !nonStriker || !openingBowler || setupBusy || !online}
           style={{ flex: 1, justifyContent: 'center', padding: 14, fontSize: 16 }}
-          onClick={() => void confirmOpeners(battingSide)}>
+          onClick={() => void confirmOpeners(battingSide, striker, nonStriker)}>
           {setupBusy ? 'Starting…' : 'Start Scoring →'}
           </button>
         </div>
