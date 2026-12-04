@@ -933,7 +933,7 @@ function ScorerShellInner({
 
   // ── PHASE: setup_teams ────────────────────────────────────────
   if (phase === 'setup_teams') {
-    if (!canWrite) return readOnlySetup(1, 'Teams')
+    // Stays mounted while write access comes and goes (lock lost and regained), so nothing entered is lost.
     const inOrder = (ps: MatchPlayer[]) => [...ps].sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
     const flag = (ps: MatchPlayer[], f: 'is_captain' | 'is_keeper') => { const p = ps.find(x => x[f]); return p ? pickKey(p) : undefined }
     return (
@@ -956,6 +956,8 @@ function ScorerShellInner({
               : splitName(p.opposition_name ?? '')),
           }))}
           initialShortSides={shortSides}
+          readOnly={!canWrite}
+          readOnlyReason={readOnlyReason ?? 'Read-only.'}
           initialFlags={{
             captain: { [match.our_team_side]: flag(bccPlayers, 'is_captain'), [oppSide]: flag(oppPlayers, 'is_captain') },
             keeper: { [match.our_team_side]: flag(bccPlayers, 'is_keeper'), [oppSide]: flag(oppPlayers, 'is_keeper') },

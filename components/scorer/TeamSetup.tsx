@@ -27,6 +27,9 @@ interface Props {
   initialShortSides: Record<Side, boolean>
   /** Captain and keeper per side as pickKeys (re-entering). */
   initialFlags: { captain: Flags; keeper: Flags }
+  /** No write access right now (lock elsewhere, club suspended): everything stays as it is, but nothing can change. */
+  readOnly?: boolean
+  readOnlyReason?: string
   /** Both XIs with captain/keeper flags (sent later by start_match / amend_match_setup). */
   onComplete: (players: MatchPlayer[], shortSides: Record<Side, boolean>) => void
 }
@@ -47,7 +50,7 @@ function countOk(n: number, xi: number, short: boolean): boolean {
  */
 export default function TeamSetup({
   matchId, ourSide, ourName, oppName, xiSize, availablePlayers, initialOurIds, oppositionList, initialOppPicks,
-  initialShortSides, initialFlags, onComplete,
+  initialShortSides, initialFlags, readOnly = false, readOnlyReason, onComplete,
 }: Props) {
   const oppSide: Side = ourSide === 'home' ? 'away' : 'home'
   const [tab, setTab] = useState<Side>(() => {
@@ -142,16 +145,20 @@ export default function TeamSetup({
                 flex: 1, minWidth: 0, minHeight: 48, padding: '10px 6px', background: 'none', border: 'none',
                 borderBottom: on ? '3px solid var(--blue-mid)' : '3px solid transparent',
                 color: on ? 'var(--text)' : 'var(--muted)', fontWeight: 700, fontSize: 14, cursor: 'pointer',
-                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                display: 'flex', justifyContent: 'center', alignItems: 'center', whiteSpace: 'nowrap',
               }}>
-              {`${sideName(side)} ${sides[side].drafts.length}/${xiSize}`}
-              {complete(side) && <span style={{ color: 'var(--green, #22c55e)' }}>{' ✓'}</span>}
+              {/* Only the name shortens; the count and ✓ always show. */}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{sideName(side)}</span>
+              {' '}
+              <span style={{ flexShrink: 0, marginLeft: 4 }}>{`${sides[side].drafts.length}/${xiSize}`}</span>
+              {complete(side) && <span style={{ color: 'var(--green, #22c55e)', flexShrink: 0 }}>{' ✓'}</span>}
             </button>
           )
         })}
       </div>
 
-      <div style={{ flex: 1, padding: '16px 16px 8px' }}>
+      {/* Read-only keeps the lists mounted (nothing typed or ticked is lost if the lock comes back), just disabled. */}
+      <fieldset disabled={readOnly} style={{ flex: 1, padding: '16px 16px 8px', margin: 0, border: 'none', minWidth: 0 }}>
         <div role="tabpanel" id={`team-panel-${ourSide}`} aria-labelledby={`team-tab-${ourSide}`} hidden={tab !== ourSide}>
           {pickers(ourSide)}
           <SetupBccXi matchId={matchId} ourSide={ourSide} xiSize={xiSize} availablePlayers={availablePlayers}
@@ -164,17 +171,23 @@ export default function TeamSetup({
             initialPicks={initialOppPicks} initialShortSide={initialShortSides[oppSide]}
             marks={marksFor(oppSide)} onChange={reportOpp} />
         </div>
-      </div>
+      </fieldset>
 
       <div style={{
         position: 'sticky', bottom: 0, flexShrink: 0, padding: '10px 16px max(14px, env(safe-area-inset-bottom))',
         borderTop: '1px solid var(--border)', background: 'rgba(5,12,26,0.96)',
       }}>
-        {missingLine && <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 8px', lineHeight: 1.4 }}>{missingLine}</p>}
-        <button className="btn btn-primary" disabled={!!missingLine} onClick={handleContinue}
-          style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16, minHeight: 50 }}>
-          Continue to toss →
-        </button>
+        {readOnly ? (
+          <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0, textAlign: 'center' }}>{readOnlyReason ?? 'Read-only.'}</p>
+        ) : (
+          <>
+            {missingLine && <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 8px', lineHeight: 1.4 }}>{missingLine}</p>}
+            <button className="btn btn-primary" disabled={!!missingLine} onClick={handleContinue}
+              style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16, minHeight: 50 }}>
+              Continue to toss →
+            </button>
+          </>
+        )}
       </div>
     </div>
   )

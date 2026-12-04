@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import TeamSetup from '../TeamSetup'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
@@ -140,5 +140,28 @@ describe('TeamSetup', () => {
     pick('LDCC captain', 'Pat Player'); pick('LDCC keeper', 'Alex Adams')
     expect(screen.getByRole('checkbox', { name: 'Pat Player' }).closest('label')!.textContent).toContain('(C)')
     expect(screen.getByRole('checkbox', { name: 'Alex Adams' }).closest('label')!.textContent).toContain('(†)')
+  })
+
+  it('losing write access keeps everything (no Continue, controls off) and it all comes back with access', () => {
+    const { rerender } = render(<TeamSetup {...base} onComplete={vi.fn()} />)
+    tick('Pat Player')
+    fireEvent.click(tab(/^Reiger Park/))
+    typeNew(1, 'Dan', 'Poe')
+    rerender(<TeamSetup {...base} readOnly readOnlyReason="Jane S. is scoring this match." onComplete={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Continue to toss →' })).toBeNull()
+    expect(screen.getByText('Jane S. is scoring this match.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'First name of new player 1' })).toBeDisabled()
+    rerender(<TeamSetup {...base} onComplete={vi.fn()} />)
+    expect(screen.getByDisplayValue('Dan')).toBeEnabled()
+    fireEvent.click(tab(/^LDCC/))
+    expect(screen.getByRole('checkbox', { name: 'Pat Player' })).toBeChecked()
+    expect(continueBtn()).toBeInTheDocument()
+  })
+
+  it('a long team name never hides the count (the count is its own element)', () => {
+    render(<TeamSetup {...base} oppName="Johannesburg Pirates Cricket Club" onComplete={vi.fn()} />)
+    const t = tab(/^Johannesburg/)
+    expect(within(t).getByText('0/2')).toBeInTheDocument()
+    expect(within(t).getByText('Johannesburg Pirates Cricket Club')).toBeInTheDocument()
   })
 })
