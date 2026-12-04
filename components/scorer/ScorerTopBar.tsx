@@ -9,8 +9,6 @@ interface Props {
   chase: string | null
   backHref: string
   onScorecard: () => void
-  onOptions: () => void
-  optionsDisabled?: boolean
   /** Shown as "Inn N" when given. */
   inningsNumber?: number
   isDls?: boolean
@@ -25,8 +23,8 @@ const ghostBtn = {
 }
 
 export default function ScorerTopBar({
-  runs, wickets, oversDisplay, runRate, chase, backHref, onScorecard, onOptions,
-  optionsDisabled, inningsNumber, isDls, lastOver,
+  runs, wickets, oversDisplay, runRate, chase, backHref, onScorecard,
+  inningsNumber, isDls, lastOver,
 }: Props) {
   return (
     <div data-testid="score-header" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 'var(--sf-row-pad) 16px' }}>
@@ -54,7 +52,6 @@ export default function ScorerTopBar({
         )}
       </div>
       <button type="button" onClick={onScorecard} style={ghostBtn}>Scorecard</button>
-      <button type="button" aria-label="Options" onClick={onOptions} disabled={optionsDisabled} style={{ ...ghostBtn, fontSize: 18, opacity: optionsDisabled ? 0.45 : 1 }}>⚙</button>
     </div>
   )
 }

@@ -1895,8 +1895,6 @@ function ScorerShellInner({
             chase={chaseLine({ target: innings.target ?? null, runs: state.totalRuns, legalBalls: state.legalBalls, oversPerInnings })}
             backHref="/admin/matches"
             onScorecard={openScorecard}
-            onOptions={() => setMatchOptionsSheet('menu')}
-            optionsDisabled={!canWrite}
             inningsNumber={innings.innings_number}
             isDls={!!innings.is_dls}
             lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
