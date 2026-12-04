@@ -289,6 +289,15 @@ export async function listOppositionPlayers(
       || a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
 }
 
+/** Active list entries per opponent id (opponents with none are absent). */
+export async function countOppositionPlayers(db: Db): Promise<Record<string, number>> {
+  const rows = await allPages(async (page) => unwrap(await db.from('opposition_players').select('opponent_id')
+    .is('archived_at', null).order('id').range(...pageRange({ page }))))
+  const out: Record<string, number> = {}
+  for (const r of rows) out[r.opponent_id] = (out[r.opponent_id] ?? 0) + 1
+  return out
+}
+
 /** Admin: rename a list entry (past scorecards keep their per-match name). DUPLICATE_NAME on a clash. */
 export async function renameOppositionPlayer(db: Db, id: string, firstName: string, lastName: string): Promise<void> {
   unwrap(await db.rpc('rename_opposition_player', { opposition_player_id: id, first_name: firstName, last_name: lastName }))

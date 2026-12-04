@@ -5,7 +5,7 @@ import { listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib
 import {
   listFixtures, listResults, getMatch, getScorecard, getMatchBalls, listLiveMatches,
   createFixture, updateFixture, deleteFixture, countWins, subscribeMatch,
-  listOppositionPlayers, renameOppositionPlayer, setOppositionPlayerArchived,
+  listOppositionPlayers, renameOppositionPlayer, setOppositionPlayerArchived, countOppositionPlayers,
 } from '@/lib/db/cricket'
 
 async function fixtureInput() {
@@ -190,6 +190,14 @@ describe('opposition player lists', () => {
     expect((await listOppositionPlayers(admin, opponentId)).map((p) => p.name)).toContain('Anne Lee')
     const err = await renameOppositionPlayer(admin, ann, 'bob', 'RAY').catch((e) => e)
     expect(isDbError(err, 'DUPLICATE_NAME')).toBe(true)
+  })
+
+  it('counts active list entries per opponent', async () => {
+    const { opponentId, bob } = await freshList()
+    const admin = await signInAs('admin')
+    expect((await countOppositionPlayers(admin))[opponentId]).toBe(2)
+    await setOppositionPlayerArchived(admin, bob, true)
+    expect((await countOppositionPlayers(admin))[opponentId]).toBe(1)
   })
 
   it('admin archives then the list omits it; includeArchived shows it; coach cannot archive', async () => {
