@@ -8,10 +8,6 @@ import type { MatchPlayer } from './types'
 
 export type Phase =
   | 'setup_teams'
-  /** @deprecated removed with the team setup screen (Task 4) */
-  | 'setup_bcc_xi'
-  | 'setup_opp_xi'
-  | 'captain_keeper'
   | 'toss'
   | 'select_openers'
   | 'scoring'

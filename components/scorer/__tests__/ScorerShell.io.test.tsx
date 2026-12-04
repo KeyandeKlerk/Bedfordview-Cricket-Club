@@ -603,12 +603,16 @@ describe('setup', () => {
           innings={null} initialBalls={[]} allPlayers={[]} availablePlayers={roster} oppositionList={opts.oppositionList ?? []} />
       )
     })
-    // Our XI: short side of 8
-    fireEvent.click(screen.getByTestId('short-side'))
-    const boxes = screen.getAllByRole('checkbox').filter(b => b.getAttribute('data-testid') !== 'short-side')
-    for (const b of boxes.slice(0, 8)) fireEvent.click(b)
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Squad \(8\/11\)/ }))
-    // Opposition: full 11 (list players ticked first, then new names)
+    // Teams, our tab: short side of 8, then captain and keeper
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Short side/ }))
+    for (let i = 1; i <= 8; i++) fireEvent.click(screen.getByRole('checkbox', { name: `Club P${i}` }))
+    const pickFirst = (name: string, nth: number) => {
+      const sel = screen.getByRole('combobox', { name }) as HTMLSelectElement
+      fireEvent.change(sel, { target: { value: sel.options[nth].value } })
+    }
+    pickFirst('TCC captain', 1); pickFirst('TCC keeper', 2)
+    // Opposition tab: full 11 (list players ticked first, then new names)
+    fireEvent.click(screen.getByRole('tab', { name: /^Edenvale CC/ }))
     const listed = opts.oppositionList ?? []
     for (const p of listed) fireEvent.click(screen.getByRole('checkbox', { name: p.name }))
     for (let i = 1; i <= 11 - listed.length; i++) {
@@ -616,13 +620,8 @@ describe('setup', () => {
       fireEvent.change(screen.getByRole('textbox', { name: `First name of new player ${i}` }), { target: { value: 'Opp' } })
       fireEvent.change(screen.getByRole('textbox', { name: `Surname of new player ${i}` }), { target: { value: `${i + listed.length}` } })
     }
-    fireEvent.click(screen.getByRole('button', { name: /Confirm \(11\/11\)/ }))
-    // Captain & keeper
-    for (let i = 0; i < 4; i++) {
-      const sel = screen.getAllByRole('combobox')[i] as HTMLSelectElement // re-query: the pickers remount per render
-      fireEvent.change(sel, { target: { value: sel.options[i % 2 === 0 ? 1 : 2].value } })
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
+    pickFirst('Edenvale CC captain', 1); pickFirst('Edenvale CC keeper', 2)
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to toss →' }))
     // Toss
     fireEvent.click(screen.getByRole('button', { name: 'TCC (us)' }))
     fireEvent.click(screen.getByRole('button', { name: 'bat' }))
@@ -650,6 +649,24 @@ describe('setup', () => {
     expect(Array.isArray(away)).toBe(true)
     expect(away).toHaveLength(11)
     expect([toss, decision]).toEqual(['home', 'bat'])
+  })
+
+  it('amending after the start re-opens the team screen with captain and keeper, and Continue goes to openers', async () => {
+    const roster = Array.from({ length: 11 }, (_, i) => ({ id: `p-mp${i + 1}`, first_name: 'Club', last_name: `P${i + 1}` }))
+    await act(async () => {
+      render(<ScorerShell match={MATCH} innings={{ ...INNINGS, status: 'in_progress' }} initialBalls={[]} allPlayers={PLAYERS}
+        availablePlayers={roster} oppositionList={[]} />)
+    })
+    fireEvent.click(screen.getByRole('button', { name: '← Amend XI' }))
+    const shown = (name: string) => { const sel = screen.getByRole('combobox', { name }) as HTMLSelectElement; return sel.options[sel.selectedIndex].text }
+    // Our XI is complete, so the screen opens on the opposition tab.
+    expect(shown('Edenvale CC captain')).toBe('Opp 1')
+    expect(shown('Edenvale CC keeper')).toBe('Opp 2')
+    fireEvent.click(screen.getByRole('tab', { name: /^TCC/ }))
+    expect(shown('TCC captain')).toBe('Club P1')
+    expect(shown('TCC keeper')).toBe('Club P2')
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to toss →' }))
+    expect(screen.getByRole('button', { name: /Start Scoring/ })).toBeInTheDocument()
   })
 
   it('a player picked from the opposition list is sent with its id and name; new names by name only', async () => {

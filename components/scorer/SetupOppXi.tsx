@@ -29,14 +29,11 @@ interface Props {
   onChange: (state: { drafts: MatchPlayer[]; shortSide: boolean }) => void
   /** Captain/keeper marks by pickKey, shown after a ticked player's name. */
   marks?: Record<string, string>
-  /** @deprecated transitional: the old stand-alone step with its own Confirm (removed with the team setup screen). */
-  onComplete?: (drafts: MatchPlayer[], shortSide: boolean) => void
   /** Re-entering setup for a side already sent as short. */
   initialShortSide?: boolean
 }
 
 const SEARCH_FROM = 15
-export const NAME_TOO_LONG = 'First names and surnames can be at most 50 characters.'
 /** Every first name and surname fits the server's 50-character limit. */
 export function oppDraftsValid(drafts: MatchPlayer[]): boolean {
   return drafts.every(d => (d.opposition_first_name ?? '').length <= 50 && (d.opposition_last_name ?? '').length <= 50)
@@ -44,7 +41,7 @@ export function oppDraftsValid(drafts: MatchPlayer[]): boolean {
 const key = (first: string, last: string) => `${first.trim().toLowerCase()}|${last.trim().toLowerCase()}`
 const blank = (): NewRow => ({ first: '', last: '' })
 
-export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initialPicks, initialShortSide = false, onChange, marks = {}, onComplete }: Props) {
+export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initialPicks, initialShortSide = false, onChange, marks = {} }: Props) {
   const listIds = useMemo(() => new Set(list.map(p => p.id)), [list])
   const [picked, setPicked] = useState<string[]>(() =>
     (initialPicks ?? []).flatMap(p => (p.opposition_player_id && listIds.has(p.opposition_player_id) ? [p.opposition_player_id] : [])))
@@ -57,7 +54,6 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
     return list.length ? [blank()] : Array.from({ length: xiSize }, blank)
   })
   const [search, setSearch] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [shortSide, setShortSide] = useState(initialShortSide)
 
   // The XI: ticked players in tick order, then typed players (first name and surname both needed). A typed player on
@@ -83,16 +79,12 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
     return { picks: out, dupes, rowKeys }
   }, [list, picked, rows])
 
-  const count = xi.picks.length
-  // A full side is exactly xi_size; a short side 2 to xi_size (never more).
-  const countOk = shortSide ? count >= 2 && count <= xiSize : count === xiSize
   const q = search.trim().toLowerCase()
   const shown = (q ? list.filter(p => p.name.toLowerCase().includes(q)) : [...list])
     .sort((a, b) => byFirstName({ first: a.firstName, last: a.lastName }, { first: b.firstName, last: b.lastName }))
 
   function toggle(id: string) {
     setPicked(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
-    setError(null)
   }
   // Changing a saved player's names makes them a typed player again (matched by name on the server).
   function updateRow(i: number, patch: Partial<NewRow>) { setRows(prev => prev.map((r, idx) => idx === i ? { ...r, ...patch, id: null } : r)) }
@@ -118,27 +110,10 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
   useEffect(() => { onChangeRef.current = onChange })
   useEffect(() => { onChangeRef.current({ drafts, shortSide }) }, [drafts, shortSide])
 
-  function handleConfirm() {
-    if (!countOk) { setError(shortSide ? `Pick 2 to ${xiSize} players (${count} so far).` : `Pick exactly ${xiSize} players (${count} so far).`); return }
-    if (!oppDraftsValid(drafts)) { setError(NAME_TOO_LONG); return }
-    setError(null)
-    onComplete?.(drafts, shortSide)
-  }
-
   const sectionLabel = { fontSize: 12, color: 'var(--muted)', textTransform: 'uppercase' as const, letterSpacing: '0.06em', margin: '4px 0 8px' }
 
-  const legacy = !!onComplete
   return (
-    <div style={legacy ? { paddingTop: 'var(--nav-h)', maxWidth: 480, margin: '0 auto', padding: '60px 24px' } : undefined}>
-      {legacy && <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12, marginBottom: 20 }}>
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(22px, 7.5vw, 28px)', fontWeight: 900, textTransform: 'uppercase', margin: 0, overflowWrap: 'anywhere' }}>
-          Opposition XI
-        </h2>
-        {count > 0 && (
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--lime)' }}>{count}/{xiSize}</span>
-        )}
-      </div>}
-
+    <div>
       {list.length > 0 && (
         <div style={{ marginBottom: 16 }}>
           <p style={sectionLabel}>From previous matches</p>
@@ -203,19 +178,13 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
       </div>
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--muted)', marginBottom: 12, cursor: 'pointer' }}>
-        <input type="checkbox" data-testid="short-side" checked={shortSide} onChange={e => { setShortSide(e.target.checked); setError(null) }}
+        <input type="checkbox" data-testid="short-side" checked={shortSide} onChange={e => setShortSide(e.target.checked)}
           style={{ accentColor: 'var(--lime)', width: 18, height: 18 }} />
         Short side (fewer than {xiSize} players, at least 2)
       </label>
 
       <button className="btn btn-ghost" onClick={addRow} style={{ fontSize: 13, marginBottom: 20 }}>+ Add player</button>
 
-      {legacy && error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
-      {legacy && <button className="btn btn-primary" disabled={!countOk}
-        style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16 }}
-        onClick={handleConfirm}>
-        {`Confirm (${count}/${xiSize}) →`}
-      </button>}
     </div>
   )
 }
