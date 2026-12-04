@@ -10,6 +10,25 @@ export async function openScorer(page: Page, matchId: string): Promise<void> {
 }
 
 /**
+ * Opposition XI step: a name already on the opponent's player list is ticked; anyone else is typed into the next empty
+ * new-player row (first name = all but the last word, surname = the last word).
+ */
+export async function pickOpposition(page: Page, names: readonly string[]): Promise<void> {
+  let row = 1
+  for (const name of names) {
+    const listed = page.getByRole('checkbox', { name, exact: true })
+    if (await listed.count()) { await listed.check(); continue }
+    const first = page.getByRole('textbox', { name: `First name of new player ${row}` })
+    if (!(await first.count())) await page.getByRole('button', { name: '+ Add player' }).click()
+    const parts = name.trim().split(/\s+/)
+    const surname = parts.pop()!
+    await first.fill(parts.join(' '))
+    await page.getByRole('textbox', { name: `Surname of new player ${row}` }).fill(surname)
+    row++
+  }
+}
+
+/**
  * Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. `atStep` runs
  * once on each step's screen (filled in, before moving on): specs that check every setup screen, or change the
  * free-hit rule on the toss step (`step === 'toss'`).
@@ -24,8 +43,7 @@ export async function setUpTwoASide(
   }
   await atStep('home XI')
   await page.getByRole('button', { name: 'Confirm Squad (2/2) →' }).click()
-  await page.getByPlaceholder('Player 1').fill(away[0])
-  await page.getByPlaceholder('Player 2').fill(away[1])
+  await pickOpposition(page, away)
   await atStep('opposition XI')
   await page.getByRole('button', { name: 'Confirm (2/2) →' }).click()
 
