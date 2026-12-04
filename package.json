@@ -54,7 +54,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "dotenv": "^18.0.10",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.2.12",
+    "eslint-config-next": "^16.4.6",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^31.0.1",
     "supabase": "^3.4.0",

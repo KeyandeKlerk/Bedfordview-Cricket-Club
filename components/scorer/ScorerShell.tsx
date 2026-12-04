@@ -799,8 +799,12 @@ function ScorerShellInner({
     if (await lock.acquire()) window.location.reload()
   }
 
-  /** Lock / club / queue status strip (shared by every phase). */
-  function statusBanners() {
+  /**
+   * Lock / club / queue status strip (shared by every phase). `scoring`: the scoring screen, which always says when
+   * it is offline. Offline, the offline notice, the unsynced count and the "reopened offline" note share one line,
+   * so the banners stay short enough for the match panel to fit above the pad on an iPhone SE.
+   */
+  function statusBanners(scoring = false) {
     const lockBanner = club.readOnly ? (
       <div data-testid="read-only-banner" style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
         {READ_ONLY_HINT}
@@ -883,15 +887,30 @@ function ScorerShellInner({
     ) : null
 
     // Reopened with no connection: scoring carries on here and syncs (and re-confirms the lock) on reconnect.
-    const offlineNote = !club.readOnly && lock.status === 'held' && lock.unconfirmed ? (
+    const unconfirmed = !club.readOnly && lock.status === 'held' && lock.unconfirmed
+    // One line while offline, unless the chip has actions to offer (the queue needs attention, or another scorer
+    // holds the match and the unsynced balls can only be discarded): then the full chip shows.
+    const chipHasActions = !!attention || lock.status === 'lost' || lock.status === 'held_by_other'
+    const offlineLine = !online && !chipHasActions && (scoring || queueCount > 0 || unconfirmed) ? (
+      <div data-testid="offline-banner" role="status" style={{ background: 'rgba(224,60,46,0.15)', borderBottom: '1px solid var(--red)', padding: '8px 16px', textAlign: 'center', fontSize: 13, color: 'var(--red)', fontWeight: 600, letterSpacing: '0.02em' }}>
+        OFFLINE
+        {queueCount > 0 && <> · <span data-testid="sync-chip">{queueCount} unsynced</span></>}
+        {' · '}
+        {unconfirmed
+          ? <span data-testid="offline-note">keep scoring, it syncs later</span>
+          : 'saved on this device'}
+      </div>
+    ) : null
+    const offlineNote = !offlineLine && unconfirmed ? (
       <div data-testid="offline-note" role="status" style={{ background: 'rgba(56,189,248,0.1)', borderBottom: '1px solid var(--sky, #38bdf8)', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
         Offline — keep scoring. Balls are saved on this device and sync when the connection returns.
       </div>
     ) : null
 
     // Above the scorer's modals (z-index 1000), so the lock and sync actions stay reachable while one is open.
-    return (lockBanner || offlineNote || chip)
-      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{offlineNote}{chip}{confirmDialog}</div>
+    const queueChip = offlineLine ? null : chip
+    return (lockBanner || offlineLine || offlineNote || queueChip)
+      ? <div data-testid="status-banners" style={{ position: 'relative', zIndex: 1050 }}>{lockBanner}{offlineLine}{offlineNote}{queueChip}{confirmDialog}</div>
       : null
   }
 
@@ -1343,6 +1362,9 @@ function ScorerShellInner({
   const noBatterAvailable = wantsNewBatter && battingSideSize > 0 && newBatterCandidates.length === 0
   const needsNewBatter = wantsNewBatter && !noBatterAvailable
   const showEndInnings = inningsOver || noBatterAvailable
+  // Penalty runs (Match options) are off exactly when the pad could not record a ball: saving, no write access, or
+  // a pending choice (next batter, bowler, end innings).
+  const penaltyOff = submitting || !canWrite || needsNewBatter || needsNewBowler || showEndInnings
 
   // Skip this guard when needsNewBatter is true: a wicket was just taken and
   // opener1/opener2 are null (page reload mid-innings), but we still need to
@@ -1840,12 +1862,7 @@ function ScorerShellInner({
     <div className="scorer-shell">
       <ScoringLayout
         banners={<>
-          {statusBanners()}
-          {!online && (
-            <div style={{ background: 'rgba(224,60,46,0.15)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--red)', fontWeight: 600, letterSpacing: '0.03em' }}>
-              OFFLINE — balls are being saved locally
-            </div>
-          )}
+          {statusBanners(true)}
           {authWarning && (
             <div style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
               Session expired — please refresh and log in again
@@ -1910,7 +1927,6 @@ function ScorerShellInner({
               extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns,
               ...(type === 'no_ball' ? { noball_runs_type: noballRunsType ?? 'bat' } : {}),
             })}
-            onPenalty={() => setShowPenaltyModal(true)}
             onOptions={() => setMatchOptionsSheet('menu')}
             optionsDisabled={!canWrite}
             disabled={submitting || !canWrite}
@@ -1973,6 +1989,14 @@ function ScorerShellInner({
                   <button aria-label="Close match options" onClick={() => setMatchOptionsSheet(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', minWidth: 44, minHeight: 44, flexShrink: 0, lineHeight: 1 }}>×</button>
                 </div>
 
+                {/* Rare, so it lives here rather than on the pad. Off whenever the pad couldn't record a ball. */}
+                <button
+                  onClick={() => { setShowPenaltyModal(true); setMatchOptionsSheet(null) }}
+                  disabled={penaltyOff}
+                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgba(255,200,0,0.08)', border: '1px solid rgba(255,200,0,0.4)', color: 'var(--gold)', fontSize: 14, fontWeight: 700, cursor: penaltyOff ? 'not-allowed' : 'pointer', textAlign: 'left', opacity: penaltyOff ? 0.4 : 1 }}
+                >
+                  Penalty runs (5) →
+                </button>
                 <button
                   onClick={() => { setEndEarlyReason(''); setEndEarlyOtherText(''); setMatchOptionsSheet('end_innings') }}
                   style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgba(251,146,60,0.1)', border: '1px solid rgba(251,146,60,0.45)', color: '#fb923c', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
