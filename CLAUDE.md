@@ -222,9 +222,11 @@ The panel is a `DialogFrame`: Escape (like the overlay and both Skip buttons) = 
 ## Scorer Shell (`components/scorer/ScorerShell.tsx`)
 
 Phase state machine driven by `lib/cricket/phases.ts`:
-`setup_bcc_xi` → `setup_opp_xi` → `captain_keeper` → `toss` → `select_openers` → `scoring` → `innings_break` → `match_complete`
+`setup_teams` → `toss` → `select_openers` → `scoring` → `innings_break` → `match_complete`
 
-**Opposition XI from the opponent's list:** the scorer page passes the opponent's player list (`listOppositionPlayers`) to `SetupOppXi`: returning players are ticked, new ones typed as first name + surname (a typed player on the list ticks them). Picked players are sent with `opposition_player_id` and both names, so a stale list falls back to the names on the server. The list rides in the page, so the offline shell has it. Admins rename/remove/restore entries on `/admin/opponents` (Players (n)).
+**Team setup (`TeamSetup`, step 1/3):** one screen with a tab per side (`<name> n/xi`, ✓ when complete); captain and keeper selects at the top of each tab (only that side's ticked players; unticking or renaming clears them; (C)/(†) shown on the rows); the tab bodies are `SetupBccXi` / `SetupOppXi`, which report their XI upward (`onChange`) and stay mounted while hidden, so switching tabs loses nothing. Lists are alphabetical by first name; the order ticked is the batting order (coach's order first). Opens on the opposition tab when our XI is already full. `Continue to toss →` needs both sides complete; one line says what is missing. Captain/keeper are keyed by `pickKey` (`components/scorer/pickKey.ts`). Amending after the start re-opens it and continues to openers. Redesign spec for the rest of the flow: `docs/superpowers/specs/2026-12-04-scoring-flow-redesign-design.md`.
+
+**Opposition XI from the opponent's list:** the scorer page passes the opponent's player list (`listOppositionPlayers`) to the team screen's opposition tab: returning players are ticked, new ones typed as first name + surname (a typed player on the list ticks them). Picked players are sent with `opposition_player_id` and both names, so a stale list falls back to the names on the server. The list rides in the page, so the offline shell has it. Admins rename/remove/restore entries on `/admin/opponents` (Players (n)).
 
 **Pre-population from selections:** if the coach selected an XI via `/admin/matches/[id]/select`, the scorer page pre-checks those players; otherwise the active roster. XI size comes from the match (2–15); a short side is allowed.
 

@@ -29,12 +29,8 @@ test('second match against a club picks its players from the list', async ({ pag
 
   const second = await createMatch({ xiSize: 2, opponent, inDays: 7 })
   await openScorer(page, second.id)
-  await page.getByRole('button', { name: /Confirm Squad/ }).waitFor()
-  for (const name of ['Pat Player', 'Alex Adams']) {
-    await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
-    await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
-  }
-  await page.getByRole('button', { name: 'Confirm Squad (2/2) →' }).click()
+  await page.getByRole('button', { name: 'Continue to toss →' }).waitFor()
+  await page.getByRole('tab').nth(1).click()
   await expect(page.getByRole('checkbox', { name: 'Ann Lee', exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Bob Ray', exact: true })).toBeVisible()
   await page.goto('about:blank')
@@ -63,11 +59,7 @@ test('offline, the cached scorer page still offers the list', async ({ page, con
   }), { timeout: 30_000 }).toBe(true)
   await context.setOffline(true)
   await page.reload()
-  for (const name of ['Pat Player', 'Alex Adams']) {
-    await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
-    await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
-  }
-  await page.getByRole('button', { name: 'Confirm Squad (2/2) →' }).click()
+  await page.getByRole('tab').nth(1).click()
   await expect(page.getByRole('checkbox', { name: 'Ann Lee', exact: true })).toBeVisible()
   await context.setOffline(false)
 })
