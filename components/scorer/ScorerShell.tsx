@@ -1202,7 +1202,12 @@ function ScorerShellInner({
 
   /** complete_match: the server writes the result and releases the lock. */
   async function finishMatch() {
+    if (submittingRef.current) return // a double tap must not send complete_match twice
+    submittingRef.current = true
+    setSubmitting(true)
     const r = await runWrite(() => completeMatch(db, match.id, lock.sessionId()))
+    submittingRef.current = false
+    setSubmitting(false)
     setPhase('match_complete')
     if (!r.ok) return
     const res = r.value as { result_text?: string } | null
@@ -1908,6 +1913,12 @@ function ScorerShellInner({
             </div>
             <div style={{ color: 'var(--dim)', fontSize: 12, marginTop: 6 }}>Published when you finish the match.</div>
           </section>
+          {!inningsOver && (
+            <p role="alert" style={{ ...reviewCard, borderColor: 'rgba(251,191,36,0.5)', color: '#fbbf24', fontSize: 13 }}>
+              This chase hasn’t reached a natural end (target, all out or last over). The innings is closed and can’t be
+              reopened: finishing publishes this result.
+            </p>
+          )}
           {(top || best) && (
             <section aria-label="Highlights" style={reviewCard}>
               {top && <div style={reviewRow}><span>Top score</span><b>{top}</b></div>}
@@ -2573,7 +2584,7 @@ function ScorerShellInner({
                   await handleEndInnings()
                 }}
               >
-                {innings.innings_number >= 2 ? 'End Match' : 'End Innings'}
+                {innings.innings_number >= 2 ? 'Review result' : 'End Innings'}
               </button>
               {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{onlineOnlyReason}</div>}
               <button

@@ -161,7 +161,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await ball(page, '4', '4/0', '0.1')
   await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
   await expectFits(page, 'match over')
-  await page.getByRole('button', { name: 'End Match' }).click()
+  await page.getByRole('button', { name: 'Review result' }).click()
   await expect(page.getByRole('region', { name: 'Result' })).toBeVisible()
   await expectFits(page, 'match review')
   await page.getByRole('button', { name: 'Finish match and publish result' }).click()

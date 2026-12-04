@@ -51,10 +51,10 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await ball(page, '6', '12/0', '0.2')
   await expect(viewer.locator('body')).toContainText('12/0', { timeout: 30_000 })
 
-  // Target reached → "End Match" closes innings 2; the review shows the provisional result; Finish publishes it.
+  // Target reached → "Review result" closes innings 2; the review shows the provisional result; Finish publishes it.
   await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
   await expect(page.locator('body')).toContainText('Target of 12 reached')
-  await page.getByRole('button', { name: 'End Match' }).click()
+  await page.getByRole('button', { name: 'Review result' }).click()
   const review = page.getByRole('region', { name: 'Result' })
   await expect(review).toContainText('won by 1 wicket') // two-a-side: one wicket in hand
   await expect(review).toContainText('12/0 (0.2 ov) · target 12')

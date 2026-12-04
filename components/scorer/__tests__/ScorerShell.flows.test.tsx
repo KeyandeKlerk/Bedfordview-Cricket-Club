@@ -101,7 +101,7 @@ describe('reload with the target already reached (innings 2)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Match over' })
     expect(within(dialog).getByRole('heading', { name: 'Match Over?' })).toBeInTheDocument()
     expect(within(dialog).getByText(/Target of 5 reached/)).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'End Match' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Review result' })).toBeInTheDocument()
   })
 
   it('"Not yet" and Escape close it, leaving the End Innings pad button', async () => {
@@ -310,7 +310,7 @@ describe('match complete: review before finishing', () => {
   ]
   async function endMatch() {
     await renderShell(chase, INNINGS_2)
-    await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: 'Match over' })).getByRole('button', { name: 'End Match' })) })
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: 'Match over' })).getByRole('button', { name: 'Review result' })) })
   }
 
   it('ending innings 2 shows the review, not the published result', async () => {
@@ -343,6 +343,29 @@ describe('match complete: review before finishing', () => {
     await act(async () => { fireEvent.click(within(modal).getByRole('button', { name: 'Save Correction' })) })
     expect(scoring.correctBall).toHaveBeenCalled()
     expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Match tied')
+  })
+
+  it('a correction that leaves the chase short warns that the innings cannot reopen', async () => {
+    await endMatch()
+    expect(screen.queryByRole('alert')).toBeNull()
+    cricket.getAllMatchBalls.mockImplementation(async () => [chase[0], { ...chase[1], runs_off_bat: 0 }])
+    fireEvent.click(screen.getByRole('button', { name: 'Correct a ball before finishing' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a ball to correct' })).getByRole('button', { name: /ball 2/ }))
+    const modal = screen.getByRole('dialog', { name: 'Correct this ball' })
+    fireEvent.click(within(modal).getByRole('button', { name: '0' }))
+    await act(async () => { fireEvent.click(within(modal).getByRole('button', { name: 'Save Correction' })) })
+    expect(screen.getByRole('alert')).toHaveTextContent(/natural end/)
+  })
+
+  it('a double tap on Finish calls complete_match once', async () => {
+    await endMatch()
+    let release!: () => void
+    scoring.completeMatch.mockImplementation(() => new Promise(res => { release = () => res({ result_text: 'BCC won by 10 runs' }) }))
+    const finish = screen.getByRole('button', { name: 'Finish match and publish result' })
+    fireEvent.click(finish)
+    fireEvent.click(finish)
+    await act(async () => { release() })
+    expect(scoring.completeMatch).toHaveBeenCalledTimes(1)
   })
 
   it('a reload after innings 2 ended (not finished) opens the review', async () => {
