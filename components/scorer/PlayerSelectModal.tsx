@@ -4,7 +4,7 @@ import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
 interface Props {
-  purpose: 'new_batter' | 'change_bowler' | 'change_batter'
+  purpose: 'new_batter' | 'change_bowler' | 'change_batter' | 'opener'
   players: MatchPlayer[]
   playerName: (id: string) => string
   previousBowlerId?: string   // grey out bowler who bowled previous over
@@ -28,6 +28,7 @@ const TITLE: Record<Props['purpose'], string> = {
   new_batter:    'Select Next Batter',
   change_bowler: 'Select Bowler',
   change_batter: 'Change Batter',
+  opener:        'Choose Opener',
 }
 
 /**
