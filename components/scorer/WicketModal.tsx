@@ -43,6 +43,9 @@ export const ALL_DISMISSAL_TYPES: { type: DismissalType; label: string; needsFie
   { type: 'retired_out',       label: 'Retired Out',      needsFielder: false, noNullBowler: false },
 ]
 
+/** The four dismissals scorers record most; the rest sit under "More…". */
+export const TOP_DISMISSALS: DismissalType[] = ['bowled', 'caught', 'lbw', 'run_out']
+
 function chipStyle(active: boolean): CSSProperties {
   return {
     flex: 1, padding: '10px 8px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600,
@@ -80,11 +83,20 @@ export default function WicketModal({
 
   const dismissedBalls = getBallsFaced(dismissedId)
   const allowed = allowedDismissals(delivery, isFreeHit)
+  const restricted = delivery !== 'legal' || isFreeHit
+  const [moreOpen, setMoreOpen] = useState(false)
+  const showMore = moreOpen || restricted
   const availableTypes = delivery !== 'legal' || isFreeHit
     ? ALL_DISMISSAL_TYPES.filter(d => allowed.includes(d.type))
     : dismissedBalls > 0
       ? ALL_DISMISSAL_TYPES.filter(d => d.type !== 'timed_out')
       : ALL_DISMISSAL_TYPES
+
+  const typeButtonStyle: CSSProperties = {
+    padding: '13px 14px', minHeight: 48, borderRadius: 8, fontSize: 14, fontWeight: 600,
+    textAlign: 'left', background: 'var(--surface)', border: '1px solid var(--border)',
+    color: 'var(--text)', cursor: 'pointer',
+  }
 
   /** Every confirm path goes through here so the delivery and runs always travel with the dismissal. */
   function confirm(args: Omit<Parameters<Props['onConfirm']>[0], 'ballFields' | 'dismissedPlayerId'>) {
@@ -279,24 +291,44 @@ export default function WicketModal({
 
             <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Dismissal type</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {availableTypes.map(({ type, label }) => (
-                <button
-                  key={type}
-                  onClick={() => handleSelectType(type)}
-                  style={{
-                    padding: '13px 14px', minHeight: 48, borderRadius: 8, cursor: 'pointer', fontSize: 14, fontWeight: 600,
-                    textAlign: 'left', background: 'var(--surface)', border: '1px solid var(--border)',
-                    color: 'var(--text)',
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              {ALL_DISMISSAL_TYPES.filter(d => TOP_DISMISSALS.includes(d.type)).map(({ type, label }) => {
+                const ok = allowed.includes(type)
+                return (
+                  <button
+                    key={type}
+                    onClick={() => handleSelectType(type)}
+                    disabled={!ok}
+                    title={ok ? undefined : 'Not possible off this delivery'}
+                    style={{ ...typeButtonStyle, opacity: ok ? 1 : 0.4, cursor: ok ? 'pointer' : 'not-allowed' }}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
             </div>
+            {!restricted && (
+              <button
+                type="button"
+                aria-expanded={showMore}
+                onClick={() => setMoreOpen(o => !o)}
+                style={{ ...typeButtonStyle, width: '100%', marginTop: 8, textAlign: 'center', color: 'var(--muted)' }}
+              >
+                More…
+              </button>
+            )}
+            {showMore && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                {availableTypes.filter(d => !TOP_DISMISSALS.includes(d.type)).map(({ type, label }) => (
+                  <button key={type} onClick={() => handleSelectType(type)} style={typeButtonStyle}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <button
               onClick={onClose}
-              style={{ width: '100%', marginTop: 16, padding: '11px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14 }}
+              style={{ width: '100%', marginTop: 16, padding: '11px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14 }}
             >
               Cancel
             </button>

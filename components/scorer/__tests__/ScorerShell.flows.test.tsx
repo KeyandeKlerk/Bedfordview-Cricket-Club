@@ -113,3 +113,14 @@ describe('reload with the target already reached (innings 2)', () => {
     expect(screen.queryByRole('dialog', { name: 'Match over' })).not.toBeInTheDocument()
   })
 })
+
+describe('name cells', () => {
+  it('batter and bowler names ellipsise instead of pushing the grid wider', async () => {
+    await renderShell([makeBall(1, 'innings-1')])
+    for (const el of [...screen.getAllByTestId('batter-name'), screen.getByTestId('bowler-name')]) {
+      expect(el.style.textOverflow).toBe('ellipsis')
+      expect(el.style.whiteSpace).toBe('nowrap')
+      expect(el.style.minWidth).toBe('0px')
+    }
+  })
+})

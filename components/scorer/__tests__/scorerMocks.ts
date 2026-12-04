@@ -24,6 +24,7 @@ export const scoring = {
   getScoringStatus: vi.fn(async () => null as null | { match_id: string; scorer_display_name: string; since: string }),
   startMatch: vi.fn(async () => undefined),
   amendMatchSetup: vi.fn(async () => undefined),
+  setMatchFreeHit: vi.fn(async () => undefined),
   startInnings: vi.fn(async () => 'innings-new'),
   recordBall: vi.fn(async (_db: unknown, ball: Record<string, unknown>, expected: number, _session?: string) => ({
     ...ball, match_id: 'match-1', sequence_number: expected, over_number: 0, ball_in_over: 0, created_at: '',

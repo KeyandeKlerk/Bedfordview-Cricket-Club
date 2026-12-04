@@ -63,6 +63,12 @@ export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props
           padding: 20px 20px 32px;
           width: 100%; max-width: 480px;
         }
+        .extras-runs-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+        /* The narrowest phones: a little less padding and gap keeps all six run keys at 44px or more. */
+        @media (max-width: 360px) {
+          .extras-sheet { padding-left: 16px; padding-right: 16px; }
+          .extras-runs-grid { gap: 4px; }
+        }
         @media (min-width: 600px) {
           .extras-overlay { align-items: center; }
           .extras-sheet { border-radius: 12px; max-width: 400px; padding: 24px; }
@@ -91,7 +97,7 @@ export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props
             {isNoBall ? (
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--muted)', padding: '8px 0' }}>1</div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
+              <div className="extras-runs-grid">
                 {runOptions.map(n => {
                   // For wide: pre-highlight 1 as the default (most common case)
                   const isSelected = !autoConfirm && extraRuns === n
