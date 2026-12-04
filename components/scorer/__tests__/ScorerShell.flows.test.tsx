@@ -8,7 +8,7 @@ import { cleanup, render, screen, act, fireEvent, within, waitFor } from '@testi
 import { DbError } from '@/lib/db/errors'
 import ScorerShell, { swapKeyFor } from '../ScorerShell'
 import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
-import { club, queue, resetScorerMocks, scoring } from './scorerMocks'
+import { club, cricket, queue, resetScorerMocks, scoring } from './scorerMocks'
 import { RUN_WORDS } from '../RunButtons'
 import { pickPlayer } from './pickPlayer'
 
@@ -101,7 +101,7 @@ describe('reload with the target already reached (innings 2)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Match over' })
     expect(within(dialog).getByRole('heading', { name: 'Match Over?' })).toBeInTheDocument()
     expect(within(dialog).getByText(/Target of 5 reached/)).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'End Match' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Review result' })).toBeInTheDocument()
   })
 
   it('"Not yet" and Escape close it, leaving the End Innings pad button', async () => {
@@ -299,5 +299,90 @@ describe('final review fixes', () => {
     await renderShell(balls)
     const dialog = screen.getByRole('dialog', { name: 'Select Bowler' })
     expect(within(dialog).queryByRole('button', { pressed: true })).toBeNull()
+  })
+})
+
+describe('match complete: review before finishing', () => {
+  const INNINGS_2 = { ...INNINGS_1, id: 'innings-2', innings_number: 2, batting_side: 'away' as const, target: 5 }
+  const chase = [
+    makeBall(1, 'innings-2', { batter_id: 'mp12', non_striker_id: 'mp13', bowler_id: 'mp1', runs_off_bat: 4, is_boundary_four: true }),
+    makeBall(2, 'innings-2', { batter_id: 'mp12', non_striker_id: 'mp13', bowler_id: 'mp1', runs_off_bat: 1 }),
+  ]
+  async function endMatch() {
+    await renderShell(chase, INNINGS_2)
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: 'Match over' })).getByRole('button', { name: 'Review result' })) })
+  }
+
+  it('ending innings 2 shows the review, not the published result', async () => {
+    await endMatch()
+    expect(scoring.endInnings).toHaveBeenCalledTimes(1)
+    expect(scoring.completeMatch).not.toHaveBeenCalled()
+    const result = screen.getByRole('region', { name: 'Result' })
+    expect(result).toHaveTextContent('Edenvale CC won by 10 wickets')
+    expect(result).toHaveTextContent('5/0 (0.2 ov) · target 5')
+    expect(screen.getByRole('button', { name: 'Finish match and publish result' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'View full scorecard' })).toBeInTheDocument()
+  })
+
+  it('Finish match publishes the result', async () => {
+    await endMatch()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Finish match and publish result' })) })
+    expect(scoring.completeMatch).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('BCC won by 10 runs')).toBeInTheDocument() // the server's result text
+    expect(screen.queryByRole('button', { name: 'Finish match and publish result' })).toBeNull()
+  })
+
+  it('a correction on the review screen updates the result', async () => {
+    await endMatch()
+    // The server's balls after the correction (the shell reloads them).
+    cricket.getAllMatchBalls.mockImplementation(async () => [chase[0], { ...chase[1], runs_off_bat: 0 }])
+    fireEvent.click(screen.getByRole('button', { name: 'Correct a ball before finishing' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a ball to correct' })).getByRole('button', { name: /ball 2/ }))
+    const modal = screen.getByRole('dialog', { name: 'Correct this ball' })
+    fireEvent.click(within(modal).getByRole('button', { name: '0' }))
+    await act(async () => { fireEvent.click(within(modal).getByRole('button', { name: 'Save Correction' })) })
+    expect(scoring.correctBall).toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Match tied')
+  })
+
+  it('a correction that leaves the chase short warns that the innings cannot reopen', async () => {
+    await endMatch()
+    expect(screen.queryByRole('alert')).toBeNull()
+    cricket.getAllMatchBalls.mockImplementation(async () => [chase[0], { ...chase[1], runs_off_bat: 0 }])
+    fireEvent.click(screen.getByRole('button', { name: 'Correct a ball before finishing' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a ball to correct' })).getByRole('button', { name: /ball 2/ }))
+    const modal = screen.getByRole('dialog', { name: 'Correct this ball' })
+    fireEvent.click(within(modal).getByRole('button', { name: '0' }))
+    await act(async () => { fireEvent.click(within(modal).getByRole('button', { name: 'Save Correction' })) })
+    expect(screen.getByRole('alert')).toHaveTextContent(/natural end/)
+  })
+
+  it('a double tap on Finish calls complete_match once', async () => {
+    await endMatch()
+    let release!: () => void
+    scoring.completeMatch.mockImplementation(() => new Promise(res => { release = () => res({ result_text: 'BCC won by 10 runs' }) }))
+    const finish = screen.getByRole('button', { name: 'Finish match and publish result' })
+    fireEvent.click(finish)
+    fireEvent.click(finish)
+    await act(async () => { release() })
+    expect(scoring.completeMatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('a reload after innings 2 ended (not finished) opens the review', async () => {
+    await renderShell(chase, { ...INNINGS_2, status: 'completed' })
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Edenvale CC won by 10 wickets')
+    expect(screen.getByRole('button', { name: 'Finish match and publish result' })).toBeEnabled()
+  })
+
+  it('Finish is disabled offline, with the reason', async () => {
+    await endMatch()
+    await act(async () => {
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false })
+      window.dispatchEvent(new Event('offline'))
+    })
+    onTestFinished(() => { Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => true }) })
+    expect(screen.getByRole('button', { name: 'Finish match and publish result' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Correct a ball before finishing' })).toBeDisabled()
+    expect(screen.getAllByText(/Needs a connection/).length).toBeGreaterThan(0)
   })
 })

@@ -34,10 +34,10 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await expect(page.getByRole('heading', { name: 'Innings Over?' })).toBeVisible()
   await page.getByRole('button', { name: 'End Innings', exact: true }).click()
 
-  // Innings break: the server's chase target (11 + 1), then openers + bowler for innings 2.
-  await expect(page.getByText('Target to win')).toBeVisible()
-  await expect(page.locator('body')).toContainText('12')
-  await page.getByRole('button', { name: 'Set Up Innings 2 →' }).click()
+  // Innings break: the innings summary and the server's chase target (11 + 1), then openers + bowler for innings 2.
+  await expect(page.getByText(/need 12 to win/)).toBeVisible()
+  await expect(page.getByRole('region', { name: / innings$/ })).toContainText('11/0')
+  await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
   for (const [label, dialog, name] of [['Select Opening Batter 1…', 'Select Next Batter', 'Opp One'], ['Select Opening Batter 2…', 'Select Next Batter', 'Opp Two'], ['Select Opening Bowler…', 'Select Bowler', 'Alex Adams']]) {
     await page.getByRole('button', { name: label }).click()
     await choosePlayer(page, dialog, name)
@@ -51,10 +51,14 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await ball(page, '6', '12/0', '0.2')
   await expect(viewer.locator('body')).toContainText('12/0', { timeout: 30_000 })
 
-  // Target reached → "End Match" closes innings 2 and completes the match (complete_match).
+  // Target reached → "Review result" closes innings 2; the review shows the provisional result; Finish publishes it.
   await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
   await expect(page.locator('body')).toContainText('Target of 12 reached')
-  await page.getByRole('button', { name: 'End Match' }).click()
+  await page.getByRole('button', { name: 'Review result' }).click()
+  const review = page.getByRole('region', { name: 'Result' })
+  await expect(review).toContainText('won by 1 wicket') // two-a-side: one wicket in hand
+  await expect(review).toContainText('12/0 (0.2 ov) · target 12')
+  await page.getByRole('button', { name: 'Finish match and publish result' }).click()
   await expect(page.getByText('Match Complete')).toBeVisible()
 
   await page.goto(`/results/${match.id}`)
