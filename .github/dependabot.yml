@@ -1,4 +1,12 @@
-# Weekly dependency update PRs (active once this file is on the default branch).
+# Weekly dependency update PRs.
+#
+# Policy (one codebase serves every club, so an update merged to main reaches all of them on the next rollout):
+# - npm: one grouped PR per week for minor and patch updates. Major versions are never proposed here; they carry
+#   breaking changes, so we take them on purpose, as their own piece of work.
+# - Security fixes are separate: Dependabot security updates (on in the repo's Code security settings) open a PR for
+#   any vulnerable dependency whatever the version jump. `update-types` ignores below do not affect them.
+# - CI cannot catch failures that only show on Vercel's runtime (e.g. an ESM-only transitive dependency): try a
+#   risky update on the trial club before merging.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -6,14 +14,21 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
-      tiptap:
-        patterns: ['@tiptap/*']
-      supabase:
-        patterns: ['@supabase/*']
-      test-tooling:
-        patterns: ['vitest', '@vitest/*', '@testing-library/*', '@playwright/test', 'jsdom']
+      npm-minor-and-patch:
+        applies-to: version-updates
+        update-types: ['minor', 'patch']
+
+  # Actions only run in CI (they never ship to a club), and CI exercises them on the PR itself: all updates,
+  # majors included, in one weekly PR.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ['*']
