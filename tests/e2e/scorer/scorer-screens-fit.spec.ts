@@ -143,9 +143,11 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expectFits(page, 'innings over')
   await page.getByRole('button', { name: 'End Innings', exact: true }).click()
 
-  await expect(page.getByText('Target to win')).toBeVisible()
+  await expect(page.getByText(/need \d+ to win/)).toBeVisible()
   await expectFits(page, 'innings break')
-  await page.getByRole('button', { name: 'Set Up Innings 2 →' }).click()
+  await page.getByRole('button', { name: 'Rain? Revise target (DLS) →' }).click()
+  await expectFits(page, 'innings break DLS')
+  await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
   await expectFits(page, 'innings 2 openers')
   for (const [label, dialog, name] of [['Select Opening Batter 1…', 'Select Next Batter', 'Opp One'], ['Select Opening Batter 2…', 'Select Next Batter', 'Opp Two'], ['Select Opening Bowler…', 'Select Bowler', 'Alex Adams']]) {
     await page.getByRole('button', { name: label }).click()
@@ -160,6 +162,9 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
   await expectFits(page, 'match over')
   await page.getByRole('button', { name: 'End Match' }).click()
+  await expect(page.getByRole('region', { name: 'Result' })).toBeVisible()
+  await expectFits(page, 'match review')
+  await page.getByRole('button', { name: 'Finish match and publish result' }).click()
   await expect(page.getByText('Match Complete')).toBeVisible()
   await expectFits(page, 'match complete')
 })
