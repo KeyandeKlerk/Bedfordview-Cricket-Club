@@ -59,9 +59,10 @@ export default function ScoringLayout({ banners, top, match, pad, scorecardTabs 
           position: fixed; inset: 0; margin: 0 auto; max-width: 720px; overflow: hidden;
           display: flex; flex-direction: column;
         }
-        /* A real flex column, not display: contents: iOS 26 Safari did not paint the children of a display: contents
-           box inside this fixed layout (only the pad showed). */
-        .scoring-layout .sl-left { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+        /* Positioned, like the pad: iOS 26 Safari (26.6.1) lays out but does not paint non-positioned blocks inside
+           this fixed layout (only the pad and the banner's positioned box showed; the score bar and match panel
+           were blank until a tab switch). */
+        .scoring-layout .sl-left { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
         .scoring-layout .sl-banners { flex: none; max-height: 35dvh; overflow-y: auto; }
         .scoring-layout .sl-top { flex: none; }
         /* Absorbs every change in height (banners, sync chip, errors): takes the slack, or scrolls inside itself. */
