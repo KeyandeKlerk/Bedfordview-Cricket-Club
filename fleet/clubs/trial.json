@@ -1,0 +1,27 @@
+{
+  "slug": "trial",
+  "name": "Trial Cricket Club",
+  "shortName": "TCC",
+  "orderRefPrefix": "TCC",
+  "adminEmail": "keyandeklerk321@gmail.com",
+  "rollout": "canary",
+  "domain": "tcc-trial.vercel.app",
+  "primaryColour": "#1d4ed8",
+  "entitlements": {
+    "plan": "standard",
+    "features": {
+      "shop": true,
+      "juniors": true,
+      "analytics": true,
+      "professional_scoring": false
+    },
+    "trialDays": 30
+  },
+  "supabase": {
+    "organizationId": "qdmvdgwckzicsldeuatm",
+    "region": "eu-west-2"
+  },
+  "vercel": {
+    "teamId": "TEAM_ID_PENDING"
+  }
+}

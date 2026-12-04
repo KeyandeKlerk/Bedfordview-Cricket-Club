@@ -14,6 +14,29 @@ Each club is its own deployment: **one Supabase project + one Vercel project**, 
 > `guardian@local.test` with the public password `Password123!`, and `admin@local.test` holds `admin`. The only
 > hosted project that may carry the seed is a **demo** deployment (below), whose logins are public on purpose.
 
+## 0. One-time operator setup (Vercel + GitHub)
+
+Done once for the whole fleet, not per club.
+
+1. **Vercel scope.** All club projects live in one Vercel team (Hobby is fine for trials; Hobby is non-commercial,
+   so upgrade the same team to Pro before the first paying club — nothing else changes). Its id (`team_…`, from
+   `vercel teams ls` or Team Settings → General) goes in every manifest as `"vercel": { "teamId": … }` and in the
+   fleet secret `VERCEL_ORG_ID`.
+2. **Token.** Vercel → Account Settings → Tokens: a token scoped to that team, stored as `VERCEL_TOKEN`.
+3. **No git-linked projects.** Club projects are created without a git link and deployed by the fleet workflow
+   (Vercel CLI + token from GitHub Actions), so the repo may be private on any Vercel plan. `vercel.json` sets
+   `git.deploymentEnabled: false`, so a stray git-linked project builds nothing.
+4. **Region.** `vercel.json` pins functions to `lhr1` (London), next to the clubs' Supabase region `eu-west-2`:
+   every page makes several database round trips. A club in another Supabase region needs this revisited.
+5. **GitHub environment `fleet`** (Settings → Environments), deployments from `main` only, with yourself as required
+   reviewer. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and per club `SUPABASE_DB_URL_<SLUG>` (the pooler connection
+   string); plus `BACKUP_AGE_RECIPIENT` for backups.
+
+**Hostnames.** A club is served on its manifest `domain`, else `cc-<slug>.vercel.app`. `*.vercel.app` names are
+global and first come, first served, so provisioning attaches the hostname explicitly and stops if another account
+holds it; then set `domain` to a free `<name>.vercel.app` (or the club's real domain) and re-run. Changing a club's
+hostname means re-running provisioning, which also moves the Supabase auth site URL and redirect allow-list.
+
 ## 1. Provision a club (automated)
 
 Copy `fleet/example-club.json` to `fleet/clubs/<slug>.json` and fill it in (name, short name, order prefix, first
