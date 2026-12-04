@@ -56,7 +56,7 @@ export default function ScoringLayout({ banners, top, match, pad, scorecardTabs 
     <>
       <style>{`
         .scoring-layout {
-          position: fixed; inset: 0; height: 100dvh; margin: 0 auto; max-width: 720px; overflow: hidden;
+          position: fixed; inset: 0; margin: 0 auto; max-width: 720px; overflow: hidden;
           display: flex; flex-direction: column;
         }
         .scoring-layout .sl-left { display: contents; }
