@@ -45,23 +45,23 @@ const OPP_SIDE = 'away' as const
 
 describe('detectPhase — squad setup', () => {
 
-  it('1.1 — no BCC players → setup_bcc_xi', () => {
-    expect(detectPhase([], null, 0, OUR_SIDE)).toBe('setup_bcc_xi')
+  it('1.1 — no BCC players → setup_teams', () => {
+    expect(detectPhase([], null, 0, OUR_SIDE)).toBe('setup_teams')
   })
 
-  it('1.2 — BCC players but no opposition → setup_opp_xi', () => {
+  it('1.2 — BCC players but no opposition → setup_teams', () => {
     const players = squad(OUR_SIDE)
-    expect(detectPhase(players, null, 0, OUR_SIDE)).toBe('setup_opp_xi')
+    expect(detectPhase(players, null, 0, OUR_SIDE)).toBe('setup_teams')
   })
 
-  it('1.3 — both squads but no captain → captain_keeper', () => {
+  it('1.3 — both squads but no captain → setup_teams', () => {
     const players = [...squad(OUR_SIDE, false, true), ...squad(OPP_SIDE)]
-    expect(detectPhase(players, null, 0, OUR_SIDE)).toBe('captain_keeper')
+    expect(detectPhase(players, null, 0, OUR_SIDE)).toBe('setup_teams')
   })
 
-  it('1.4 — both squads but no keeper → captain_keeper', () => {
+  it('1.4 — both squads but no keeper → setup_teams', () => {
     const players = [...squad(OUR_SIDE, true, false), ...squad(OPP_SIDE)]
-    expect(detectPhase(players, null, 0, OUR_SIDE)).toBe('captain_keeper')
+    expect(detectPhase(players, null, 0, OUR_SIDE)).toBe('setup_teams')
   })
 
   it('1.5 — both squads, captain + keeper present, no innings → toss', () => {
@@ -153,14 +153,14 @@ describe('detectPhase — innings 2 (critical: must NOT return innings_break whe
 describe('detectPhase — when BCC is the away side', () => {
 
   it('4.1 — detects BCC players correctly when side=away', () => {
-    // BCC is away. If we only have home players, should return setup_bcc_xi (away missing)
+    // BCC is away. If we only have home players, should return setup_teams (away missing)
     const homePlayers = squad('home')
-    expect(detectPhase(homePlayers, null, 0, 'away')).toBe('setup_bcc_xi')
+    expect(detectPhase(homePlayers, null, 0, 'away')).toBe('setup_teams')
   })
 
   it('4.2 — detects opp (home) players missing when BCC is away', () => {
     const awayPlayers = squad('away')  // only BCC (away) present
-    expect(detectPhase(awayPlayers, null, 0, 'away')).toBe('setup_opp_xi')
+    expect(detectPhase(awayPlayers, null, 0, 'away')).toBe('setup_teams')
   })
 
   it('4.3 — full flow works correctly when ourSide=away', () => {
@@ -199,9 +199,9 @@ describe('detectPhase — innings_number edge cases', () => {
 
 describe('detectPhase — re-entry regression: setup phases must NOT show when scoring is active', () => {
 
-  it('6.1 — empty matchPlayers + in_progress innings + balls → scoring (not setup_bcc_xi)', () => {
+  it('6.1 — empty matchPlayers + in_progress innings + balls → scoring (not setup_teams)', () => {
     // Regression: if match_players loads empty due to transient RLS/auth state,
-    // an in_progress innings with ball_events must never revert to setup_bcc_xi.
+    // an in_progress innings with ball_events must never revert to setup_teams.
     expect(detectPhase([], { innings_number: 1, status: 'in_progress' }, 50, OUR_SIDE))
       .toBe('scoring')
   })
@@ -234,9 +234,9 @@ describe('detectPhase — re-entry regression: setup phases must NOT show when s
       .toBe('match_complete')
   })
 
-  it('6.6 — empty matchPlayers + in_progress + 0 balls → select_openers (not setup_bcc_xi)', () => {
+  it('6.6 — empty matchPlayers + in_progress + 0 balls → select_openers (not setup_teams)', () => {
     // Reload immediately after innings starts (before first ball), matchPlayers loads empty.
-    // Must return select_openers, not setup_bcc_xi — innings was already started.
+    // Must return select_openers, not setup_teams — innings was already started.
     expect(detectPhase([], { innings_number: 1, status: 'in_progress' }, 0, OUR_SIDE))
       .toBe('select_openers')
   })

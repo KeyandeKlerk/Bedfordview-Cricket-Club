@@ -102,9 +102,10 @@ export function xiFor(players: MatchPlayer[], side: 'home' | 'away', shortSide =
               : { name: p.opposition_name ?? '' }),
             ...(p.opposition_player_id ? { opposition_player_id: p.opposition_player_id } : {}),
           }),
-      is_captain: p.is_captain,
-      is_keeper: p.is_keeper,
-      batting_order: p.batting_position ?? i + 1,
+      // The 12th man has no batting order (never bats) and is never captain or keeper.
+      ...(p.is_substitute
+        ? { is_substitute: true, is_captain: false, is_keeper: false }
+        : { is_captain: p.is_captain, is_keeper: p.is_keeper, batting_order: p.batting_position ?? i + 1 }),
     }))
   return shortSide ? { short_side: true, players: entries } : entries
 }

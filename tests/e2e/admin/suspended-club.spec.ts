@@ -79,7 +79,7 @@ test('staff write controls are disabled and the scorer screen is read-only', asy
   const scorer = await as(browser, 'scorer')
   await scorer.page.goto(`/admin/matches/${matchId}/score`)
   await expect(scorer.page.getByTestId('read-only-banner')).toBeVisible()
-  await expect(scorer.page.getByRole('button', { name: /Confirm Squad/ })).toHaveCount(0) // setup steps are read-only
+  await expect(scorer.page.getByRole('button', { name: /Continue to toss/ })).toHaveCount(0) // team setup is read-only
   await expect(scorer.page.locator('body')).toContainText(READ_ONLY_HINT)
   await scorer.ctx.close()
 })

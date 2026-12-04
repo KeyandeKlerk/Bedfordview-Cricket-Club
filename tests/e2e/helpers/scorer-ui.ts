@@ -10,7 +10,7 @@ export async function openScorer(page: Page, matchId: string): Promise<void> {
 }
 
 /**
- * Opposition XI step: a name already on the opponent's player list is ticked; anyone else is typed into the next empty
+ * Team setup, opposition tab (open it first): a name already on the opponent's player list is ticked; anyone else is typed into the next empty
  * new-player row (first name = all but the last word, surname = the last word).
  */
 export async function pickOpposition(page: Page, names: readonly string[]): Promise<void> {
@@ -28,30 +28,40 @@ export async function pickOpposition(page: Page, names: readonly string[]): Prom
   }
 }
 
+/** Team setup: tick our players on our tab (search by first name). */
+export async function pickOurs(page: Page, names: readonly string[]): Promise<void> {
+  await page.getByRole('tab').first().click()
+  for (const name of names) {
+    await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
+    await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
+  }
+  await page.getByPlaceholder('Search players...').fill('')
+}
+
+/** Team setup: captain and keeper on the open tab. */
+export async function pickCaptainKeeper(page: Page, captain: string, keeper: string): Promise<void> {
+  await page.getByRole('combobox', { name: / captain$/ }).selectOption({ label: captain })
+  await page.getByRole('combobox', { name: / keeper$/ }).selectOption({ label: keeper })
+}
+
 /**
- * Steps 1–5 for a 2-a-side fixture: XIs, captain/keeper, toss (us, bat), openers → scoring screen. `atStep` runs
- * once on each step's screen (filled in, before moving on): specs that check every setup screen, or change the
- * free-hit rule on the toss step (`step === 'toss'`).
+ * Setup for a 2-a-side fixture: teams (both tabs, captain and keeper), toss (us, bat), openers → scoring screen.
+ * `atStep` runs once on each screen (filled in, before moving on): specs that check every setup screen, or change
+ * the free-hit rule on the toss step (`step === 'toss'`).
  */
 export async function setUpTwoASide(
   page: Page, home: [string, string], away: [string, string], bowler: string,
   atStep: (step: string) => Promise<void> = async () => {},
 ): Promise<void> {
-  for (const name of home) {
-    await page.getByPlaceholder('Search players...').fill(name.split(' ')[0])
-    await page.locator('label', { hasText: name }).locator('input[type="checkbox"]').check()
-  }
-  await atStep('home XI')
-  await page.getByRole('button', { name: 'Confirm Squad (2/2) →' }).click()
+  await expect(page.getByRole('button', { name: 'Continue to toss →' })).toBeVisible()
+  await pickOurs(page, home)
+  await pickCaptainKeeper(page, home[0], home[1])
+  await atStep('teams (ours)')
+  await page.getByRole('tab').nth(1).click()
   await pickOpposition(page, away)
-  await atStep('opposition XI')
-  await page.getByRole('button', { name: 'Confirm (2/2) →' }).click()
-
-  const selects = page.locator('select')
-  await expect(selects).toHaveCount(4) // captain + keeper per side
-  for (let i = 0; i < 4; i++) await selects.nth(i).selectOption({ index: (i % 2) + 1 })
-  await atStep('captain and keeper')
-  await page.getByRole('button', { name: 'Continue →' }).click()
+  await pickCaptainKeeper(page, away[0], away[1])
+  await atStep('teams (opposition)')
+  await page.getByRole('button', { name: 'Continue to toss →' }).click()
 
   await page.getByRole('button', { name: 'LDCC (us)' }).click() // seeded club short name
   await page.getByRole('button', { name: 'bat', exact: true }).click()

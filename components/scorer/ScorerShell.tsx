@@ -40,14 +40,14 @@ import MatchPanel from './MatchPanel'
 import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
 import ScorecardPanel from './ScorecardPanel'
 import InningsBreakFlow from './InningsBreakFlow'
-import CaptainKeeperSetup from './CaptainKeeperSetup'
 import CorrectBallModal from './CorrectBallModal'
 import BallPickerSheet from './BallPickerSheet'
 import CorrectOverBowlerModal from './CorrectOverBowlerModal'
 import HandoverModal from './HandoverModal'
 import PenaltyModal from './PenaltyModal'
-import SetupBccXi from './SetupBccXi'
-import SetupOppXi, { splitName } from './SetupOppXi'
+import TeamSetup from './TeamSetup'
+import { splitName } from './SetupOppXi'
+import { pickKey } from './pickKey'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
 import SearchSelect from './SearchSelect'
 import BallAnnotationPanel from './professional/BallAnnotationPanel'
@@ -146,7 +146,7 @@ function withSnapshot(props: Props, snap: ScorerSnapshot<ShellState> | null): Pr
   }
 }
 
-const SETUP_PHASES: Phase[] = ['setup_bcc_xi', 'setup_opp_xi', 'captain_keeper', 'toss']
+const SETUP_PHASES: Phase[] = ['setup_teams', 'toss']
 const OFFLINE_HINT = 'Needs a connection — reconnect and try again.'
 const SUPERSEDED_HINT =
   'Another scorer recorded balls for this match while these were waiting to sync, so they cannot be added in order. Discard them and check the scorebook.'
@@ -216,7 +216,7 @@ function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
         fontSize: 10, color: 'var(--dim)', letterSpacing: '0.14em', textAlign: 'right', minWidth: 0,
         fontFamily: 'var(--font-display)', fontWeight: 700,
       }}>
-        STEP {step} / 5 — {title.toUpperCase()}
+        STEP {step} / 3 — {title.toUpperCase()}
       </div>
     </div>
   )
@@ -931,92 +931,43 @@ function ScorerShellInner({
     )
   }
 
-  // ── PHASE: setup_bcc_xi ───────────────────────────────────────
-  if (phase === 'setup_bcc_xi') {
-    if (!canWrite) return readOnlySetup(1, `${ourName} XI`)
+  // ── PHASE: setup_teams ────────────────────────────────────────
+  if (phase === 'setup_teams') {
+    // Stays mounted while write access comes and goes (lock lost and regained), so nothing entered is lost.
+    const inOrder = (ps: MatchPlayer[]) => [...ps].sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
+    const flag = (ps: MatchPlayer[], f: 'is_captain' | 'is_keeper' | 'is_substitute') => { const p = ps.find(x => x[f]); return p ? pickKey(p) : undefined }
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={1} title={`${ourName} XI`} />
-        <SetupBccXi
+        <SetupPhaseHeader step={1} title="Teams" />
+        <TeamSetup
           matchId={match.id}
           ourSide={match.our_team_side}
+          ourName={ourName}
+          oppName={match.opponentName ?? 'Opposition'}
+          xiSize={match.xi_size ?? 11}
           availablePlayers={availablePlayers}
-          xiSize={match.xi_size ?? 11}
-          initialPlayerIds={[...bccPlayers]
-            .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
-            .map(p => p.player_id)
-            .filter((id): id is string => !!id)}
-          initialShortSide={shortSides[match.our_team_side]}
-          onComplete={(drafts, short) => {
-            setShortSides(prev => ({ ...prev, [match.our_team_side]: short }))
-            // Keep captain/keeper flags of players who stay in the XI.
-            const kept = drafts.map(d => {
-              const prev = bccPlayers.find(p => p.player_id === d.player_id)
-              return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
-            })
-            setMatchPlayers(prev => [...prev.filter(p => p.side !== match.our_team_side), ...kept])
-            setSetupDirty(true)
-            setPhase('setup_opp_xi')
+          initialOurIds={inOrder(bccPlayers).map(p => p.player_id).filter((id): id is string => !!id)}
+          oppositionList={oppositionList}
+          initialOppPicks={inOrder(oppPlayers).map(p => ({
+            opposition_player_id: p.opposition_player_id ?? null,
+            ...(p.opposition_first_name && p.opposition_last_name
+              ? { firstName: p.opposition_first_name, lastName: p.opposition_last_name }
+              : splitName(p.opposition_name ?? '')),
+          }))}
+          initialShortSides={shortSides}
+          readOnly={!canWrite}
+          readOnlyReason={readOnlyReason ?? 'Read-only.'}
+          initialFlags={{
+            captain: { [match.our_team_side]: flag(bccPlayers, 'is_captain'), [oppSide]: flag(oppPlayers, 'is_captain') },
+            keeper: { [match.our_team_side]: flag(bccPlayers, 'is_keeper'), [oppSide]: flag(oppPlayers, 'is_keeper') },
+            twelfth: { [match.our_team_side]: flag(bccPlayers, 'is_substitute'), [oppSide]: flag(oppPlayers, 'is_substitute') },
           }}
-        />
-      </div>
-    )
-  }
-
-  // ── PHASE: setup_opp_xi ───────────────────────────────────────
-  if (phase === 'setup_opp_xi') {
-    if (!canWrite) return readOnlySetup(2, 'Opposition XI')
-    return (
-      <div style={{ minHeight: '100vh' }}>
-        {statusBanners()}
-        <SetupPhaseHeader step={2} title="Opposition XI" />
-        <SetupOppXi
-          matchId={match.id}
-          oppSide={oppSide}
-          xiSize={match.xi_size ?? 11}
-          list={oppositionList}
-          initialPicks={[...oppPlayers]
-            .sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
-            .map(p => ({
-              opposition_player_id: p.opposition_player_id ?? null,
-              ...(p.opposition_first_name && p.opposition_last_name
-                ? { firstName: p.opposition_first_name, lastName: p.opposition_last_name }
-                : splitName(p.opposition_name ?? '')),
-            }))}
-          initialShortSide={shortSides[oppSide]}
-          onComplete={(drafts, short) => {
-            setShortSides(prev => ({ ...prev, [oppSide]: short }))
-            const kept = drafts.map(d => {
-              const prev = oppPlayers.find(p => (d.opposition_player_id && p.opposition_player_id === d.opposition_player_id)
-                || p.opposition_name === d.opposition_name)
-              return prev ? { ...d, is_captain: prev.is_captain, is_keeper: prev.is_keeper } : d
-            })
-            setMatchPlayers(prev => [...prev.filter(p => p.side !== oppSide), ...kept])
-            setSetupDirty(true)
-            setPhase('captain_keeper')
-          }}
-        />
-      </div>
-    )
-  }
-
-  // ── PHASE: captain_keeper ─────────────────────────────────────
-  if (phase === 'captain_keeper') {
-    if (!canWrite) return readOnlySetup(3, 'Captain & Keeper')
-    return (
-      <div style={{ paddingTop: 'var(--nav-h)' }}>
-        {statusBanners()}
-        <SetupPhaseHeader step={3} title="Captain & Keeper" />
-        <CaptainKeeperSetup
-          matchId={match.id}
-          homePlayers={bccPlayers}
-          awayPlayers={oppPlayers}
-          playerName={playerName}
-          onComplete={(players) => {
+          onComplete={(players, short) => {
+            setShortSides(short)
             setMatchPlayers(players)
             setSetupDirty(true)
-            setPhase('toss')
+            setPhase(matchStarted ? 'select_openers' : 'toss')
           }}
         />
       </div>
@@ -1025,11 +976,11 @@ function ScorerShellInner({
 
   // ── PHASE: toss ───────────────────────────────────────────────
   if (phase === 'toss') {
-    if (!canWrite) return readOnlySetup(4, 'Toss')
+    if (!canWrite) return readOnlySetup(2, 'Toss')
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={4} title="Toss" />
+        <SetupPhaseHeader step={2} title="Toss" />
       <div style={{ maxWidth: 500, margin: '0 auto', padding: '32px 20px 40px' }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', marginBottom: 24 }}>Toss</h2>
 
@@ -1077,7 +1028,7 @@ function ScorerShellInner({
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn btn-ghost"
             style={{ padding: '14px 20px', fontSize: 15, minHeight: 50 }}
-            onClick={() => setPhase('captain_keeper')}>
+            onClick={() => setPhase('setup_teams')}>
             ← Back
           </button>
           <button className="btn btn-primary" disabled={!tossWonBy || !tossDecision}
@@ -1149,21 +1100,22 @@ function ScorerShellInner({
 
   // ── PHASE: select_openers ─────────────────────────────────────
   if (phase === 'select_openers') {
-    if (!canWrite) return readOnlySetup(5, 'Select Openers')
+    if (!canWrite) return readOnlySetup(3, 'Select Openers')
     // Use innings.batting_side from DB when available (handles page reload correctly).
     // Fall back to toss calculation only when creating innings 1 fresh.
     const battingSide: 'home' | 'away' = innings?.batting_side
       ?? (tossDecision === 'bat' ? (tossWonBy ?? match.our_team_side)
          : (tossWonBy === 'home' ? 'away' : 'home'))
-    const batters = matchPlayers.filter(p => p.side === battingSide)
-    const bowlers = matchPlayers.filter(p => p.side !== battingSide)
+    // The 12th man (substitute) never bats or bowls.
+    const batters = matchPlayers.filter(p => p.side === battingSide && !p.is_substitute)
+    const bowlers = matchPlayers.filter(p => p.side !== battingSide && !p.is_substitute)
     // The XI can be amended until the first ball of the match (amend_match_setup).
     const canGoBack = !innings || innings.innings_number === 1
 
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={5} title="Select Openers" />
+        <SetupPhaseHeader step={3} title="Select Openers" />
       <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 20px 40px' }}>
         <div style={{ marginBottom: 24 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', lineHeight: 1 }}>
@@ -1210,7 +1162,7 @@ function ScorerShellInner({
           {canGoBack && (
             <button className="btn btn-ghost"
               style={{ padding: 14, fontSize: 16 }}
-              onClick={() => setPhase(matchStarted ? 'setup_bcc_xi' : 'toss')}>
+              onClick={() => setPhase(matchStarted ? 'setup_teams' : 'toss')}>
               {matchStarted ? '← Amend XI' : '← Back'}
             </button>
           )}
