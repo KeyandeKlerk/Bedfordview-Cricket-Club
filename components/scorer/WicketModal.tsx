@@ -3,6 +3,7 @@ import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useState, type CSSProperties } from 'react'
 import type { BallEvent, DismissalType, MatchPlayer } from '@/lib/cricket/types'
 import { allowedDismissals, wicketBallFields, type WicketDelivery, type WicketRunsType } from '@/lib/cricket/wicketBall'
+import { dismissalShortText } from '@/lib/cricket/localScorecard'
 
 interface Props {
   strikerId: string
@@ -11,6 +12,8 @@ interface Props {
   isFreeHit: boolean
   playerName: (id: string) => string
   getBallsFaced: (playerId: string) => number
+  /** The bowler of this ball, for the read-back on the confirm button ("Out — c Botha b Adams"). */
+  bowlerId: string
   onConfirm: (args: {
     dismissalType: DismissalType
     dismissedPlayerId: string
@@ -62,6 +65,7 @@ export default function WicketModal({
   isFreeHit,
   playerName,
   getBallsFaced,
+  bowlerId,
   onConfirm,
   onClose,
 }: Props) {
@@ -109,6 +113,17 @@ export default function WicketModal({
   }
 
   const keeperId = fieldingPlayers.find(p => p.is_keeper)?.id ?? null
+
+  /** The confirm button reads the dismissal back, worded as on the scorecard. */
+  function readBack(withSecond: boolean): string {
+    const sub = (on: boolean, name: string) => (on ? name.trim() || null : null)
+    return `Out — ${dismissalShortText({
+      dismissal_type: selectedType, bowler_id: bowlerId,
+      fielder_id: substituteMode ? null : fielderId, fielder_substitute_name: sub(substituteMode, substituteName),
+      fielder2_id: withSecond && !substitute2Mode ? fielder2Id : null,
+      fielder2_substitute_name: withSecond ? sub(substitute2Mode, substitute2Name) : null,
+    } as BallEvent, playerName)}`
+  }
 
   function handleSelectType(type: DismissalType) {
     setSelectedType(type)
@@ -439,7 +454,7 @@ export default function WicketModal({
                   opacity: (!substituteMode && !fielderId) ? 0.4 : 1,
                 }}
               >
-                {selectedType === 'run_out' ? 'Next →' : 'Confirm Wicket'}
+                {selectedType === 'run_out' ? 'Next →' : (!substituteMode && !fielderId) ? 'Choose the fielder' : readBack(false)}
               </button>
             </div>
           </>
@@ -512,7 +527,7 @@ export default function WicketModal({
                 onClick={handleConfirmFielder2}
                 style={{ flex: 2, padding: '14px', borderRadius: 8, cursor: 'pointer', fontSize: 15, fontWeight: 700, minHeight: 52, background: 'rgba(184,240,0,0.15)', border: '1px solid var(--lime)', color: 'var(--lime)' }}
               >
-                {fielder2Id || (substitute2Mode && substitute2Name.trim()) ? 'Confirm Wicket' : 'Skip — no second fielder'}
+                {fielder2Id || (substitute2Mode && substitute2Name.trim()) ? readBack(true) : 'Skip — no second fielder'}
               </button>
             </div>
           </>

@@ -1345,6 +1345,10 @@ function ScorerShellInner({
     const st = state.batterStats[p.id]
     return !st || (st.dismissalType === 'retired_hurt' && !st.isOut)
   })
+  // Suggest the next in the batting order who has not batted (a retired-hurt batter resuming is never suggested).
+  const suggestedBatterId = newBatterCandidates
+    .filter(p => !state.batterStats[p.id] && p.batting_position != null)
+    .sort((a, b) => a.batting_position! - b.batting_position!)[0]?.id ?? null
   // Nobody left to come in (e.g. the rest retired hurt): never trap the scorer in the picker — offer End Innings.
   // Only once the batting side is known: an empty list on reload (players not loaded yet) is not "nobody left".
   const noBatterAvailable = wantsNewBatter && battingSideSize > 0 && newBatterCandidates.length === 0
@@ -1380,6 +1384,23 @@ function ScorerShellInner({
   const prevBowlerId = state.legalBalls >= 6
     ? state.completedOvers[Math.floor(state.legalBalls / 6) - 1]?.[0]?.bowler_id
     : undefined
+  // End of over N (N ≥ 2): suggest the bowler of over N − 1 (the one bowling from this end), when they may bowl.
+  const oversDone = Math.floor(state.legalBalls / 6)
+  const endBowlerId = oversDone >= 2 ? state.completedOvers[oversDone - 2]?.[0]?.bowler_id ?? null : null
+  const suggestedBowlerId = endBowlerId && endBowlerId !== prevBowlerId && !bowlerBlocked[endBowlerId]
+    && bowlingCandidates.some(p => p.id === endBowlerId) ? endBowlerId : null
+  // Under each bowler: figures (once they have bowled) and, with a per-bowler limit, the overs left.
+  const bowlerDetails: Record<string, string> = {}
+  for (const p of bowlingCandidates) {
+    const bs = state.bowlerStats[p.id]
+    const parts: string[] = []
+    if (bs) parts.push(`${bs.overs.replace(/\.0$/, '')}-${bs.maidens}-${bs.runs}-${bs.wickets}`)
+    if (maxOvers != null) {
+      const left = Math.max(0, maxOvers * 6 - (bs?.legalBalls ?? 0))
+      parts.push(`${Math.floor(left / 6)}${left % 6 ? `.${left % 6}` : ''} left`)
+    }
+    if (parts.length) bowlerDetails[p.id] = parts.join(' · ')
+  }
   // Undo / correct / end / declare / complete / abandon / penalty-to-fielding are online-only and need the
   // queue empty (they act on the server's balls, not on balls still waiting to sync).
   const onlineOnlyReason: string | null = readOnlyReason
@@ -2306,6 +2327,7 @@ function ScorerShellInner({
           isFreeHit={freeHit}
           playerName={playerName}
           getBallsFaced={(id) => state.batterStats[id]?.balls ?? 0}
+          bowlerId={effectiveBowlerId ?? ''}
           onConfirm={async (args) => {
             await submitBall({
               ...args.ballFields,
@@ -2327,6 +2349,9 @@ function ScorerShellInner({
           purpose="new_batter"
           players={newBatterCandidates}
           playerName={playerName}
+          preselectedId={suggestedBatterId}
+          subtitle="Next in the order first"
+          confirmLabel={name => `Send in ${name}`}
           footer={undoControl}
           excludeIds={[state.currentStrikerId, state.currentNonStrikerId].filter(Boolean) as string[]}
           onSelect={(id) => { setPendingNewBatterId(id); setShowNewBatter(false) }}
@@ -2348,6 +2373,9 @@ function ScorerShellInner({
           previousBowlerId={prevBowlerId}
           blocked={bowlerBlocked}
           excludeIds={[]}
+          preselectedId={suggestedBowlerId}
+          details={bowlerDetails}
+          confirmLabel={name => `${name} to bowl`}
           footer={undoControl}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowChangeBowler(false) }}
           onClose={() => setShowChangeBowler(false)}
@@ -2362,6 +2390,8 @@ function ScorerShellInner({
           previousBowlerId={prevBowlerId}
           blocked={bowlerBlocked}
           excludeIds={state.currentBowlerId ? [state.currentBowlerId] : []}
+          details={bowlerDetails}
+          confirmLabel={name => `${name} to bowl`}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowInjuryBowler(false) }}
           onClose={() => setShowInjuryBowler(false)}
         />

@@ -13,6 +13,7 @@ import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { FlushHooks } from '@/lib/offline/queue'
 import { club, cricket, fakeDb, queue, resetScorerMocks, scoring } from './scorerMocks'
 import { RUN_WORDS } from '../RunButtons'
+import { pickPlayer } from './pickPlayer'
 
 vi.mock('@/lib/db/scoring', async () => (await import('./scorerMocks')).scoring)
 vi.mock('@/lib/offline/queue', async () => (await import('./scorerMocks')).queue)
@@ -494,9 +495,8 @@ describe('professional annotations', () => {
     const skip = screen.queryAllByRole('button', { name: /^skip$/i })[0]
     if (skip) await act(async () => { fireEvent.click(skip) })
     const picker = await screen.findByRole('dialog', { name: 'Select Bowler' })
-    await act(async () => {
-      fireEvent.click([...picker.querySelectorAll('button')].find(b => b.textContent?.includes('Opp 2'))!)
-    })
+    pickPlayer(picker, 'Opp 2') // outside act: the confirm reads the tapped row's state
+    await act(async () => {})
     expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
 
     // First ball of the next over: its annotation panel opens.
@@ -778,10 +778,9 @@ describe('review fixes', () => {
         initialBalls={BALLS} allPlayers={PLAYERS} availablePlayers={[]} />)
     })
     fireEvent.click(screen.getByText('Set Up Innings 2 →'))
-    for (const [label, title, pick] of [['Select Opening Batter 1…', 'Select Next Batter', 0], ['Select Opening Batter 2…', 'Select Next Batter', 0], ['Select Opening Bowler…', 'Select Bowler', 0]] as const) {
+    for (const [label, title] of [['Select Opening Batter 1…', 'Select Next Batter'], ['Select Opening Batter 2…', 'Select Next Batter'], ['Select Opening Bowler…', 'Select Bowler']] as const) {
       fireEvent.click(screen.getByText(label))
-      const panel = screen.getByText(title).parentElement!
-      fireEvent.click(Array.from(panel.querySelectorAll('button')).filter(b => !b.disabled && b.textContent !== 'Cancel')[pick])
+      pickPlayer(screen.getByRole('dialog', { name: title }))
     }
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
     await act(async () => { fireEvent.click(runButton(1)) })

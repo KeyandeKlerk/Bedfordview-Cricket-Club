@@ -186,6 +186,7 @@ export default function InningsBreakFlow({
           players={battingPlayers}
           playerName={playerName}
           excludeIds={[opener2].filter(Boolean) as string[]}
+          confirmLabel={name => `${name} to open`}
           onSelect={id => { setOpener1(id); setSelectingFor(null) }}
           onClose={() => setSelectingFor(null)}
         />
@@ -196,6 +197,7 @@ export default function InningsBreakFlow({
           players={battingPlayers}
           playerName={playerName}
           excludeIds={[opener1].filter(Boolean) as string[]}
+          confirmLabel={name => `${name} to open`}
           onSelect={id => { setOpener2(id); setSelectingFor(null) }}
           onClose={() => setSelectingFor(null)}
         />
@@ -205,6 +207,7 @@ export default function InningsBreakFlow({
           purpose="change_bowler"
           players={bowlingPlayers}
           playerName={playerName}
+          confirmLabel={name => `${name} to bowl`}
           onSelect={id => { setOpeningBowler(id); setSelectingFor(null) }}
           onClose={() => setSelectingFor(null)}
         />
