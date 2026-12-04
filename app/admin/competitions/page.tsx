@@ -19,6 +19,7 @@ interface Competition {
   overs_per_innings: number
   xi_size: number
   last_man_stands: boolean
+  free_hit_on_no_ball: boolean
   max_overs_per_bowler: number | null
   match_format: MatchFormat
   is_active: boolean
@@ -36,7 +37,7 @@ export default function AdminCompetitionsPage() {
   const [editId, setEditId]               = useState<string | null>(null)
   const [form, setForm]                   = useState({
     name: '', season_id: '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior',
-    xi_size: '11', last_man_stands: false, max_overs_per_bowler: '',
+    xi_size: '11', last_man_stands: false, free_hit_on_no_ball: true, max_overs_per_bowler: '',
   })
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
@@ -61,7 +62,7 @@ export default function AdminCompetitionsPage() {
     if (!c) {
       const active = seasons.find(s => s.is_active)
       setForm({ name: '', season_id: active?.id ?? '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior',
-        xi_size: '11', last_man_stands: false, max_overs_per_bowler: '' })
+        xi_size: '11', last_man_stands: false, free_hit_on_no_ball: true, max_overs_per_bowler: '' })
       setEditId('new')
     } else {
       setForm({
@@ -69,6 +70,7 @@ export default function AdminCompetitionsPage() {
         overs_per_innings: String(c.overs_per_innings), match_format: c.match_format as string,
         category: c.category ?? 'senior',
         xi_size: String(c.xi_size ?? 11), last_man_stands: !!c.last_man_stands,
+        free_hit_on_no_ball: c.free_hit_on_no_ball !== false,
         max_overs_per_bowler: c.max_overs_per_bowler != null ? String(c.max_overs_per_bowler) : '',
       })
       setEditId(c.id)
@@ -90,6 +92,7 @@ export default function AdminCompetitionsPage() {
       overs_per_innings: parseInt(form.overs_per_innings) || 20,
       xi_size: xi,
       last_man_stands: form.last_man_stands,
+      free_hit_on_no_ball: form.free_hit_on_no_ball,
       max_overs_per_bowler: maxOvers,
       match_format: form.match_format as MatchFormat,
       category: form.category,
@@ -193,6 +196,11 @@ export default function AdminCompetitionsPage() {
                   onChange={e => setForm(prev => ({ ...prev, last_man_stands: e.target.checked }))} />
                 Last man stands
               </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, minHeight: 44 }}>
+                <input type="checkbox" checked={form.free_hit_on_no_ball}
+                  onChange={e => setForm(prev => ({ ...prev, free_hit_on_no_ball: e.target.checked }))} />
+                Free hit after no-ball
+              </label>
             </div>
             {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 8 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 10 }}>
@@ -224,7 +232,9 @@ export default function AdminCompetitionsPage() {
                         {c.category === 'junior' ? 'Junior' : 'Senior'}
                       </span>
                     </td>
-                    <td style={{ color: 'var(--muted)', fontSize: 13 }}>{c.match_format} · {c.type}</td>
+                    <td style={{ color: 'var(--muted)', fontSize: 13 }}>
+                      {c.match_format} · {c.type}{c.free_hit_on_no_ball === false ? ' · no free hits' : ''}
+                    </td>
                     <td style={{ color: 'var(--muted)' }}>{c.overs_per_innings}</td>
                     <td>
                       <span className={`badge ${c.is_active ? 'badge-lime' : 'badge-muted'}`}>

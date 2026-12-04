@@ -81,14 +81,15 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
           padding: '28px 24px',
           width: '100%',
           maxWidth: 400,
+          maxHeight: '100%', overflowY: 'auto',
         }}
         ref={dialogRef} role="dialog" aria-modal="true" aria-label="Hand over scoring" tabIndex={-1} onClick={e => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+          <div style={{ minWidth: 0, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>
             Hand Over Scoring
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>×</button>
+          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1, minWidth: 44, minHeight: 44, flexShrink: 0 }}>×</button>
         </div>
 
         <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 20, lineHeight: 1.6 }}>
@@ -108,7 +109,7 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
                 key={s.user_id}
                 onClick={() => setSelected(s.user_id)}
                 style={{
-                  padding: '12px 16px',
+                  padding: '12px 16px', minHeight: 44,
                   borderRadius: 8,
                   border: `1px solid ${selected === s.user_id ? 'rgba(59,130,246,0.5)' : 'rgba(59,130,246,0.15)'}`,
                   background: selected === s.user_id ? 'rgba(37,99,235,0.15)' : 'transparent',
@@ -132,14 +133,14 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
         <div style={{ display: 'flex', gap: 10 }}>
           <button
             onClick={onClose}
-            style={{ flex: 1, padding: '11px', borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
+            style={{ flex: 1, padding: '11px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}
           >
             Cancel
           </button>
           <button
             onClick={handleConfirm}
             disabled={!selected || submitting}
-            style={{ flex: 2, padding: '11px', borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: !selected || submitting ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: !selected || submitting ? 0.5 : 1 }}
+            style={{ flex: 2, padding: '11px', minHeight: 44, borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: !selected || submitting ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: !selected || submitting ? 0.5 : 1 }}
           >
             {submitting ? 'Sending…' : 'Hand Over'}
           </button>
