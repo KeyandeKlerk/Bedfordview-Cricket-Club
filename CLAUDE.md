@@ -190,7 +190,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - `/match/[id]/live` → `/matches/[id]`; `/match/[id]/score` → `/admin/matches/[id]/score`; `/admin/profile/claim` → `/claim-profile`
 
 ### Notification Bell
-`components/layout/NotificationBell.tsx` — keyed on the auth user id; `subscribeNotifications` Realtime + unread count.
+`components/layout/NotificationBell.tsx` — keyed on the auth user id; `subscribeNotifications` Realtime + unread count. Rendered by `Nav` for any signed-in user, in one row with the menu button (`tests/e2e/admin/nav-phone.spec.ts`); the scorer page has no nav, so no bell.
 
 ### API Routes
 - `GET /api/orders/export?from&to` — orders CSV (shop/admin; dates validated). Everything else is RPCs from the browser or server actions.

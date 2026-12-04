@@ -7,6 +7,7 @@ import { clearOfflineScorerData } from '@/components/scorer/useOfflineShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches } from '@/lib/db/cricket'
 import { useSession } from '@/components/layout/SessionProvider'
+import NotificationBell from '@/components/layout/NotificationBell'
 
 const NAV_LINKS = [
   { href: '/fixtures', label: 'Fixtures' },
@@ -314,6 +315,7 @@ export default function Nav({ club }: NavProps) {
           box-shadow: 0 4px 14px var(--blue-glow);
         }
 
+        .nav-end { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
         /* Hamburger */
         .nav-hamburger {
           display: none;
@@ -537,9 +539,13 @@ export default function Nav({ club }: NavProps) {
             )}
           </div>
 
-          <button className={`nav-hamburger${menuOpen ? ' open' : ''}`} onClick={() => setMenuOpen(o => !o)} aria-label="Menu" aria-expanded={menuOpen}>
-            <span /><span /><span />
-          </button>
+          {/* Bell and burger share one row, so they never overlap; the bell is keyed on the auth user id. */}
+          <div className="nav-end">
+            {session.userId && <NotificationBell userId={session.userId} />}
+            <button className={`nav-hamburger${menuOpen ? ' open' : ''}`} onClick={() => setMenuOpen(o => !o)} aria-label="Menu" aria-expanded={menuOpen}>
+              <span /><span /><span />
+            </button>
+          </div>
         </div>
       </nav>
 
