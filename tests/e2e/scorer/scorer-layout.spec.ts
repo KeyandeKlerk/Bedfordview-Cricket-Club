@@ -193,6 +193,16 @@ test('rotating with the Wide pop-up open keeps it open', async ({ page }) => {
 })
 
 /** RPCs the page calls while `run` runs, apart from the lock heartbeat (it may fall due at any moment). */
+/**
+ * A ball whose record_ball call has completed: ball() waits for the header, which updates before the request goes
+ * out, so a check that no RPC runs afterwards could otherwise catch this ball's own save.
+ */
+async function ballSaved(page: Page, runs: string, score: string, overs: string) {
+  const saved = page.waitForResponse(r => /\/rest\/v1\/rpc\/record_ball/.test(r.url()))
+  await ball(page, runs, score, overs)
+  await saved
+}
+
 async function rpcsDuring(page: Page, run: () => Promise<void>): Promise<string[]> {
   const seen: string[] = []
   const onRequest = (req: { url(): string }) => {
@@ -209,7 +219,7 @@ test('upright, the Scorecard opens as a dialog and closing it leaves the pad liv
   await openScorer(page, match.id)
   await page.setViewportSize({ width: 390, height: 844 })
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
-  await ball(page, '4', '4/0', '0.1')
+  await ballSaved(page, '4', '4/0', '0.1')
 
   const dialog = page.getByRole('dialog', { name: 'Scorecard' })
   const rpcs = await rpcsDuring(page, async () => {
@@ -254,7 +264,7 @@ test('a tablet sideways: the Scorecard tab shows the card beside a live pad', as
   await openScorer(page, match.id)
   await page.setViewportSize({ width: 1024, height: 768 })
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
-  await ball(page, '4', '4/0', '0.1')
+  await ballSaved(page, '4', '4/0', '0.1')
 
   const tabs = page.getByRole('tablist')
   const panel = page.getByRole('tabpanel', { name: 'Scorecard' })

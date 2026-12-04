@@ -64,6 +64,9 @@
   "overrides": {
     "@sentry/bundler-plugins": {
       "glob": "^14.0.6"
+    },
+    "isomorphic-dompurify": {
+      "jsdom": "^26.1.0"
     }
   }
 }
