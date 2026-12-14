@@ -1,0 +1,25 @@
+# Uptime check (P3-7): every 15 minutes, GET /api/health on each club in fleet/clubs/*.json. A failing run makes
+# GitHub notify the repo's watchers (Settings > Notifications > Actions: failed workflows). Needs no secrets.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: node scripts/uptime.mjs

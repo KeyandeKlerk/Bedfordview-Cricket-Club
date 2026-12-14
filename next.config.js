@@ -32,4 +32,19 @@ const nextConfig = {
   },
 }
 
-module.exports = nextConfig
+// Source-map upload (P3-7): only when an auth token and org/project are present (the operator's CI / Vercel build
+// env), so every other build is unchanged. Maps are uploaded to Sentry and deleted from the build output, so they
+// are never served to browsers.
+const sentryUpload = process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+
+module.exports = sentryUpload
+  ? require('@sentry/nextjs/config').withSentryConfig(nextConfig, {
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      silent: !process.env.CI,
+      telemetry: false,
+      widenClientFileUpload: true,
+      sourcemaps: { deleteSourcemapsAfterUpload: true },
+    })
+  : nextConfig

@@ -108,6 +108,15 @@ Nightly encrypted logical backups of every club run in `.github/workflows/backup
 environment: `SUPABASE_DB_URL_<SLUG>` and the operator's age public key `BACKUP_AGE_RECIPIENT`); also turn on PITR
 per club project. Restores: [docs/RESTORE_RUNBOOK.md](docs/RESTORE_RUNBOOK.md).
 
+### Uptime
+
+`.github/workflows/uptime.yml` runs every 15 minutes (no secrets): `scripts/uptime.mjs` requests
+`https://<club host>/api/health` for every `fleet/clubs/*.json` (the club's `domain`, else `cc-<slug>.vercel.app`),
+retries a failure once, and fails the run with a per-club UP/DOWN summary, so GitHub emails the repo's watchers
+(Settings > Notifications > Actions > failed workflows only). `GET /api/health` returns 200 `{status:"ok"}` after an
+anonymous read of `club_settings`, or 503 when the database is unreachable (5s timeout); never cached, no data.
+Try one club: `node scripts/uptime.mjs --club <slug>`.
+
 ## 5. Manual provisioning (fallback)
 
 1. **Project** — create it in the Supabase dashboard; note the ref, URL, anon and service-role keys.
@@ -134,6 +143,7 @@ per club project. Restores: [docs/RESTORE_RUNBOOK.md](docs/RESTORE_RUNBOOK.md).
 | `NEXT_PUBLIC_CLUB_SLUG` | all | The manifest slug; tags Sentry events |
 | `NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL` | optional | Shown to club admins when a plan feature is off |
 | `NEXT_PUBLIC_SENTRY_DSN` | optional | Sentry error tracking (off without it); `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` defaults to 0 |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | optional, build only | All three set: `next build` uploads source maps to Sentry (`withSentryConfig` in `next.config.js`) and deletes them from the output so browsers never get them. Any missing: build unchanged. Never `NEXT_PUBLIC_` |
 | `CSP_REPORT_ONLY` | optional | `1` sends the Content-Security-Policy report-only (provisioning sets it for a new club's first rollout; remove once the browser console shows no reports) |
 | `DEPLOYMENT_KIND` | demo only | `demo` |
 
