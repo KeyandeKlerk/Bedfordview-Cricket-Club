@@ -13,7 +13,7 @@
       "shop": true,
       "juniors": true,
       "analytics": true,
-      "professional_scoring": false
+      "professional_scoring": true
     },
     "trialDays": 30
   },
