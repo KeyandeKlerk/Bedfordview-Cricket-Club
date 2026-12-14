@@ -174,7 +174,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired']::text[];
+  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired','gallery_photo_visible','gallery_object_visible','public_gallery_people_rows']::text[];
 $$;
 
 create function tests.make_persona(kind text)
@@ -425,6 +425,13 @@ as $$
     when 'declare_innings' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'end_innings' then $a$gen_random_uuid(), 'reason', gen_random_uuid()$a$
     when 'fulfil_order' then $a$gen_random_uuid()$a$
+    when 'add_gallery_photo' then $a$gen_random_uuid(), gen_random_uuid(), 'alt', null::text, 10, 10$a$
+    when 'delete_gallery_album' then $a$gen_random_uuid()$a$
+    when 'delete_gallery_photo' then $a$gen_random_uuid()$a$
+    when 'reorder_gallery_photos' then $a$gen_random_uuid(), '{}'::uuid[]$a$
+    when 'save_gallery_album' then $a$null::uuid, 'Title', null::text, current_date, null::uuid, false$a$
+    when 'set_gallery_photos_published' then $a$'{}'::uuid[], true$a$
+    when 'update_gallery_photo' then $a$gen_random_uuid(), 'alt', null::text, '{}'::uuid[]$a$
     when 'give_consent' then $a$gen_random_uuid(), 'photo', 'v1'$a$
     when 'grant_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
     when 'invite_dependant_claim' then $a$gen_random_uuid(), 'invitee@test.local'$a$

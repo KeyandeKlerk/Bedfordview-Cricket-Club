@@ -11,6 +11,7 @@ import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
 import type { BallEvent } from '@/lib/cricket/types'
 import { matchMetadata } from '@/lib/share/metadata'
 import MatchShare from '@/components/share/MatchShare'
+import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -432,6 +433,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
               {match.result_text && <div className="result-outcome">{match.result_text}</div>}
             </div>
             <MatchShare match={match} />
+            <MatchPhotosLink matchId={match.id} />
           </div>
         </div>
 

@@ -12,12 +12,12 @@ describe('admin sections', () => {
     expect(keys(['admin'])).toEqual(ADMIN_SECTIONS.map((s) => s.key).sort())
     expect(keys(['admin'])).toEqual(expect.arrayContaining([
       'users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries',
-      'competitions', 'players', 'availability', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
+      'competitions', 'players', 'availability', 'gallery', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
     ]))
   })
 
   it('coach_sections', () => {
-    expect(keys(['coach'])).toEqual(['availability', 'matches', 'players', 'selection'])
+    expect(keys(['coach'])).toEqual(['availability', 'gallery', 'matches', 'players', 'selection'])
   })
 
   it('scorer_only_scoring', () => {
@@ -45,6 +45,9 @@ describe('admin sections', () => {
   it('canAccessPath follows the map', () => {
     expect(canAccessPath(['coach'], '/admin/players')).toBe(true)
     expect(canAccessPath(['coach'], '/admin/users')).toBe(false)
+    expect(canAccessPath(['coach'], '/admin/gallery/abc')).toBe(true)
+    expect(canAccessPath(['scorer'], '/admin/gallery')).toBe(false)
+    expect(canAccessPath(['shop'], '/admin/gallery')).toBe(false)
     expect(canAccessPath(['scorer'], '/admin/matches/1/score')).toBe(true)
     expect(canAccessPath(['scorer'], '/admin/matches/1/select')).toBe(false)
     expect(canAccessPath(['admin'], '/admin/audit')).toBe(true)

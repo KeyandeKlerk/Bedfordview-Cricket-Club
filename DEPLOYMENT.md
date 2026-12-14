@@ -95,7 +95,7 @@ contract in a later release), because each club is migrated before its new build
 A demo is a club manifest with `"demo": true`. Provisioning additionally sets `club_entitlements.is_demo` and
 `DEPLOYMENT_KIND=demo` (the app shows a demo banner with the persona logins and turns off account invites/deletes).
 
-`.github/workflows/demo-reset.yml` runs nightly (02:00 UTC) in the `demo` environment with secret `DEMO_DB_URL`:
+`.github/workflows/demo-reset.yml` runs nightly (02:00 UTC) in the `demo` environment with secret `DEMO_DB_URL` (optionally `DEMO_SUPABASE_URL` + `DEMO_SERVICE_ROLE_KEY`, so the reset also empties the `gallery` and `payment-proofs` storage buckets):
 `scripts/reset-demo.mjs` refuses without `DEPLOYMENT_KIND=demo`, and `private.reset_demo()` refuses unless
 `is_demo` is set. It wipes club data and auth users, then applies `supabase/seed.sql` and
 `supabase/demo/after-seed.sql` (Riverside branding). Run the first reset by hand after provisioning
