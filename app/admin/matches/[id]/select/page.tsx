@@ -6,10 +6,11 @@ import { ReorderSection } from './_components/ReorderSection'
 import { PlayerList } from './_components/PlayerList'
 import { StickyFooter } from './_components/StickyFooter'
 import { OverrideModal } from './_components/OverrideModal'
+import AnnouncedXi from '@/components/share/AnnouncedXi'
 
 export default function SelectXIPage() {
   const s = useSelectXI()
-  const { error, loading, selectedCount, xiSize, overrideTarget, toastMsg } = s
+  const { error, loading, selectedCount, xiSize, overrideTarget, toastMsg, match, players } = s
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 100 }}>
@@ -28,6 +29,9 @@ export default function SelectXIPage() {
 
         {/* ── REORDER SECTION (visible once the XI is full) ── */}
         {!loading && selectedCount === xiSize && <ReorderSection s={s} />}
+
+        {/* ── SHARE THE ANNOUNCED TEAM (public names only) ── */}
+        {match && <AnnouncedXi match={match} showList={false} refreshKey={players.filter(p => p.announced).length} />}
 
         {/* ── PLAYER LIST ── */}
         <PlayerList s={s} />

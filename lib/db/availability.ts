@@ -158,3 +158,26 @@ export async function membershipStatus(db: Db, playerIds: string[]): Promise<Mem
   if (playerIds.length === 0) return []
   return unwrap(await db.from('player_membership_status').select('*').in('player_id', playerIds).order('player_id').range(0, Math.max(99, playerIds.length - 1)))
 }
+
+export type AnnouncedXiEntry = { player_id: string; name: string | null; role: string; position: number | null; status: string }
+
+/**
+ * The announced picks for a match with public display names, for anyone (anon included): `public_selections` +
+ * `public_players`, so junior display rules apply. A name is null when the public view hides the player.
+ * Withdrawn picks are left out.
+ */
+export async function getAnnouncedXi(db: Db, matchId: string): Promise<AnnouncedXiEntry[]> {
+  const picks = unwrap(await db.from('public_selections').select('match_id, player_id, status, position, role')
+    .eq('match_id', matchId).order('position').order('player_id').range(0, 99))
+  const live = picks.filter((p) => p.player_id && p.status !== 'withdrawn')
+  if (live.length === 0) return []
+  const people = unwrap(await db.from('public_players').select('id, display_name').in('id', live.map((p) => p.player_id as string)).range(0, 99))
+  const names = new Map(people.map((p) => [p.id as string, p.display_name as string | null]))
+  return live.map((p) => ({
+    player_id: p.player_id as string,
+    name: names.get(p.player_id as string) ?? null,
+    role: (p.role ?? 'player') as string,
+    position: p.position ?? null,
+    status: (p.status ?? 'selected') as string,
+  }))
+}
