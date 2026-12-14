@@ -24,6 +24,8 @@ export function useAvailabilityDetail() {
   const [allPlayers, setAllPlayers] = useState<ActivePlayer[]>([])
   const [matches, setMatches] = useState<Match[]>([])
   const [selections, setSelections] = useState<Record<string, boolean>>({})
+  // Which linked match the responses are shown for (null = the first one).
+  const [pickedMatchId, setPickedMatchId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -101,8 +103,10 @@ export function useAvailabilityDetail() {
     setUnlinkingId(null)
   }
 
-  // Build merged player rows: all active players + their response if any
-  const { playerRows, sortedRows } = buildPlayerRows(allPlayers, responses)
+  // Responses are per match: show the picked (default first) match's effective answers.
+  const shownMatch = matches.find(m => m.id === pickedMatchId) ?? matches[0] ?? null
+  const shownMatchId = shownMatch?.id ?? null
+  const { playerRows, sortedRows } = buildPlayerRows(allPlayers, responses, shownMatchId)
 
   // Summary counts
   const counts = countStatuses(playerRows)
@@ -110,7 +114,7 @@ export function useAvailabilityDetail() {
   const open = window_ ? isOpen(window_.deadline) : false
 
   return {
-    readOnly, ro, windowId, window_, setWindow, responses, setResponses, allPlayers, setAllPlayers, matches, setMatches, selections, setSelections, loading, setLoading, error, setError, showLinkPanel, setShowLinkPanel, unlinkableMatches, setUnlinkableMatches, linkPanelLoading, setLinkPanelLoading, linkPanelError, setLinkPanelError, linkingId, setLinkingId, unlinkingId, setUnlinkingId, showAllUnlinked, setShowAllUnlinked, openLinkPanel, handleLink, handleUnlink, sortedRows, counts, open
+    readOnly, ro, windowId, window_, setWindow, responses, setResponses, allPlayers, setAllPlayers, matches, setMatches, shownMatch, setPickedMatchId, selections, setSelections, loading, setLoading, error, setError, showLinkPanel, setShowLinkPanel, unlinkableMatches, setUnlinkableMatches, linkPanelLoading, setLinkPanelLoading, linkPanelError, setLinkPanelError, linkingId, setLinkingId, unlinkingId, setUnlinkingId, showAllUnlinked, setShowAllUnlinked, openLinkPanel, handleLink, handleUnlink, sortedRows, counts, open
   }
 }
 

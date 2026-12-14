@@ -10,7 +10,7 @@ import { getMatch } from '@/lib/db/cricket'
 import { getClubSettings } from '@/lib/db/club'
 import { listPlayersAdmin } from '@/lib/db/people'
 import {
-  announceSelection as announceSelectionRpc, getSelection, getWindowResponses, membershipStatus,
+  announceSelection as announceSelectionRpc, getSelection, getMatchAvailability, membershipStatus,
   saveSelection as saveSelectionRpc,
 } from '@/lib/db/availability'
 import { buildPicks, eligibleForCategory, missingOverrides } from '@/lib/selection'
@@ -50,7 +50,8 @@ export function useSelectXI() {
         const [settings, selection, avail] = await Promise.all([
           getClubSettings(db),
           getSelection(db, matchId),
-          m.availability_window_id ? getWindowResponses(db, m.availability_window_id) : Promise.resolve([]),
+          // This match's answer: their per-match response, else their whole-window one.
+          getMatchAvailability(db, matchId),
         ])
         setRequireMembership(settings.require_membership_for_selection)
 

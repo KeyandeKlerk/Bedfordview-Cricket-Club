@@ -39,6 +39,12 @@ export type Database = {
       foreignKeyName: "articles_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "articles_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     }
@@ -243,6 +249,12 @@ isOneToOne: false
       foreignKeyName: "innings_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "innings_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     },{
@@ -278,6 +290,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "match_players_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
       foreignKeyName: "match_players_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
@@ -443,6 +461,12 @@ isOneToOne: false
       foreignKeyName: "opposition_players_first_match_id_fkey"
       columns: ["first_match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "opposition_players_first_match_id_fkey"
+      columns: ["first_match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     },{
@@ -533,23 +557,41 @@ isOneToOne: false
       foreignKeyName: "penalty_awards_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "penalty_awards_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     }
                   ]
                 },"player_availability": {
                   Row: {
-                    "note": string | null,"player_id": string,"status": string,"submitted_at": string,"submitted_by": string | null,"updated_at": string,"window_id": string
+                    "id": string,"match_id": string | null,"note": string | null,"player_id": string,"status": string,"submitted_at": string,"submitted_by": string | null,"updated_at": string,"window_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "note"?: string | null,"player_id": string,"status": string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id": string
+                    "id"?: string,"match_id"?: string | null,"note"?: string | null,"player_id": string,"status": string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id": string
                   }
                   Update: {
-                    "note"?: string | null,"player_id"?: string,"status"?: string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id"?: string
+                    "id"?: string,"match_id"?: string | null,"note"?: string | null,"player_id"?: string,"status"?: string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "player_availability_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "player_availability_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "matches"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "player_availability_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
@@ -728,6 +770,12 @@ isOneToOne: true
                   }
                   Relationships: [
                     {
+      foreignKeyName: "selections_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
       foreignKeyName: "selections_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
@@ -946,7 +994,39 @@ isOneToOne: false
       foreignKeyName: "innings_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "innings_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"match_availability": {
+                  Row: {
+                    "match_id": string,"note": string | null,"player_id": string,"status": string,"submitted_at": string,"whole_window": boolean | null,"window_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_reliability"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_availability_window_id_fkey"
+      columns: ["window_id"]
+isOneToOne: false
+      referencedRelation: "availability_windows"
       referencedColumns: ["id"]
     }
                   ]
@@ -1367,6 +1447,9 @@ isOneToOne: false
                            },
 "submit_enquiry":
 { Args: { "email": string,"message": string,"name": string,"phone": string,"subject": string }; Returns: string
+                           },
+"submit_match_availability":
+{ Args: { "match_id": string,"note": string,"player_id": string,"status": string,"window_id": string }; Returns: undefined
                            },
 "undo_last_ball":
 { Args: { "innings_id": string,"session_id": string }; Returns: string

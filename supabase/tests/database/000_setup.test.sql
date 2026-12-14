@@ -444,6 +444,7 @@ as $$
     when 'start_innings' then $a$gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid()$a$
     when 'start_match' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb, 'home'::public.team_side, 'bat'::public.toss_decision$a$
     when 'submit_availability' then $a$gen_random_uuid(), gen_random_uuid(), 'available', null::text$a$
+    when 'submit_match_availability' then $a$gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'available', null::text$a$
     when 'submit_claim' then $a$gen_random_uuid(), null::text$a$
     when 'submit_enquiry' then $a$'Name', 'enquirer@test.local', null::text, 'Subject', 'Message'$a$
     when 'undo_last_ball' then $a$gen_random_uuid(), gen_random_uuid()$a$

@@ -1,10 +1,20 @@
 import { STATUS_ORDER } from './types'
 import type { ActivePlayer, AvailabilityResponse, AvailStatus, PlayerRow } from './types'
 
-/** Merge all active players with their response (if any), sorted by status. */
-export function buildPlayerRows(allPlayers: ActivePlayer[], responses: AvailabilityResponse[]) {
+/**
+ * The answer that counts for a player: with a match, their answer for that match, else their whole-window answer
+ * (`match_id` null); without a match, only the whole-window answer.
+ */
+export function effectiveResponse(responses: AvailabilityResponse[], playerId: string, matchId: string | null): AvailabilityResponse | null {
+  const mine = responses.filter(r => r.player_id === playerId)
+  const own = matchId ? mine.find(r => r.match_id === matchId) : undefined
+  return own ?? mine.find(r => r.match_id == null) ?? null
+}
+
+/** Merge all active players with their response for the match (if any), sorted by status. */
+export function buildPlayerRows(allPlayers: ActivePlayer[], responses: AvailabilityResponse[], matchId: string | null = null) {
   const playerRows: PlayerRow[] = allPlayers.map(player => {
-    const response = responses.find(r => r.player_id === player.id) ?? null
+    const response = effectiveResponse(responses, player.id, matchId)
     const status: AvailStatus = response ? response.status : 'no_response'
     return { player, response, status }
   })
