@@ -37,8 +37,27 @@ export function itemsText(o: Order): string {
   return o.items.map(li => `${li.product?.name || 'Item'}${li.size ? ` (${li.size})` : ''} ×${li.qty}`).join(', ')
 }
 
+/** "1 200,50", "R1200" or "1200.5" → 120050 / 120000 / 120050 cents; null for anything that is not a plain non-negative amount. */
+export function parseRandsToCents(text: string): number | null {
+  const t = text.replace(/[\s\u00a0]/g, '').replace(/^R/i, '').replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null
+  const cents = Math.round(Number(t) * 100)
+  return Number.isSafeInteger(cents) && cents <= 2_000_000_000 ? cents : null
+}
+
+export function centsToRandsText(cents: number): string {
+  return (cents / 100).toFixed(2)
+}
+
+export const METHOD_LABEL: Record<string, string> = { eft: 'EFT', cash: 'Cash', card: 'Card', other: 'Other' }
+
+/** An order still awaiting payment that the buyer has already sent proof for: the shop's "check the bank" queue. */
+export function hasProofPending(o: Pick<Order, 'status' | 'proof_uploaded_at'>): boolean {
+  return o.status === 'pending_payment' && o.proof_uploaded_at !== null
+}
+
 export const ACTION_COPY: Record<OrderAction, { label: string; prompt: string; confirm: string; field: string | null }> = {
-  pay:    { label: 'Mark Paid', prompt: 'Payment reference', confirm: 'Confirm paid', field: 'e.g. EFT ref' },
+  pay:    { label: 'Mark Paid', prompt: 'Bank reference', confirm: 'Confirm paid', field: 'e.g. EFT ref' },
   fulfil: { label: 'Fulfil', prompt: '', confirm: 'Confirm fulfil', field: null },
   cancel: { label: 'Cancel', prompt: 'Reason', confirm: 'Confirm cancel', field: 'Why is it cancelled?' },
   refund: { label: 'Refund', prompt: 'Reason', confirm: 'Confirm refund', field: 'Why is it refunded?' },

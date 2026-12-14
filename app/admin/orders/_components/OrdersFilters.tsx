@@ -2,7 +2,7 @@ import { STATUS_LABEL } from '../_lib/orders'
 import type { OrdersState } from '../_lib/useOrders'
 
 export function OrdersFilters({ o }: { o: OrdersState }) {
-  const { setPage, statusFilter, typeFilter, dateFrom, setDateFrom, dateTo, setDateTo, searchInput, handleSearchChange, applyFilter } = o
+  const { setPage, proofOnly, setProofOnly, proofCount, statusFilter, typeFilter, dateFrom, setDateFrom, dateTo, setDateTo, searchInput, handleSearchChange, applyFilter } = o
   return (
       <div className="filters-bar">
         <div className="filter-tabs">
@@ -15,6 +15,15 @@ export function OrdersFilters({ o }: { o: OrdersState }) {
               {s === 'all' ? 'All' : STATUS_LABEL[s]}
             </button>
           ))}
+        </div>
+        <div className="filter-tabs">
+          <button
+            className={`filter-tab${proofOnly ? ' active' : ''}`}
+            aria-pressed={proofOnly}
+            onClick={() => { setProofOnly(!proofOnly); setPage(1) }}
+          >
+            Proof uploaded ({proofCount})
+          </button>
         </div>
         <div className="filter-tabs">
           {[['all', 'All Types'], ['kit', 'Kit'], ['membership', 'Membership']].map(([val, lbl]) => (

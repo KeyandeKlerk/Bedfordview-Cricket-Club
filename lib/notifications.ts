@@ -19,6 +19,8 @@ export function notificationLink(type: string, data: Data | null | undefined): s
     const id = str(d.match_id)
     return id ? `/matches/${id}` : null
   }
+  // Staff are sent to the orders list when a buyer uploads proof of payment.
+  if (type === 'order_proof') return '/admin/orders'
   if (type.startsWith('order_')) {
     const id = str(d.order_id)
     return id ? `/shop/order/${id}` : null

@@ -481,14 +481,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "amount_total_cents": number,"cancelled_at": string | null,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string | null,"fulfilled_at": string | null,"guest_token_hash": string | null,"id": string,"paid_at": string | null,"payment_ref": string | null,"player_id": string | null,"reference": string,"refunded_at": string | null,"shipping_address": string | null,"status": string,"status_note": string | null,"updated_at": string,"user_id": string | null
+                    "amount_total_cents": number,"cancelled_at": string | null,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string | null,"fulfilled_at": string | null,"guest_token_hash": string | null,"id": string,"paid_at": string | null,"payment_amount_cents": number | null,"payment_date": string | null,"payment_method": string | null,"payment_note": string | null,"payment_ref": string | null,"player_id": string | null,"proof_content_type": string | null,"proof_path": string | null,"proof_uploaded_at": string | null,"reference": string,"refunded_at": string | null,"shipping_address": string | null,"status": string,"status_note": string | null,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_total_cents": number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email": string,"customer_name": string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"reference": string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "amount_total_cents": number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email": string,"customer_name": string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_amount_cents"?: number | null,"payment_date"?: string | null,"payment_method"?: string | null,"payment_note"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"proof_content_type"?: string | null,"proof_path"?: string | null,"proof_uploaded_at"?: string | null,"reference": string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "amount_total_cents"?: number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"reference"?: string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "amount_total_cents"?: number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_amount_cents"?: number | null,"payment_date"?: string | null,"payment_method"?: string | null,"payment_note"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"proof_content_type"?: string | null,"proof_path"?: string | null,"proof_uploaded_at"?: string | null,"reference"?: string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1121,6 +1121,9 @@ isOneToOne: false
 "announce_selection":
 { Args: { "match_id": string }; Returns: number
                            },
+"attach_payment_proof":
+{ Args: { "file_path": string,"order_id": string,"token": string }; Returns: Json
+                           },
 "award_penalty_runs":
 { Args: { "match_id": string,"reason": string,"runs": number,"session_id": string,"to_side": Database["public"]['Enums']["team_side"] }; Returns: undefined
                            },
@@ -1257,7 +1260,7 @@ isOneToOne: false
 { Args: { "ids": (string)[] }; Returns: number
                            },
 "mark_order_paid":
-{ Args: { "order_id": string,"payment_ref": string }; Returns: undefined
+{ Args: { "amount_cents"?: number,"order_id": string,"override_note"?: string,"paid_on"?: string,"payment_method"?: string,"payment_ref"?: string }; Returns: undefined
                            },
 "my_capabilities":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["capability"])[]
@@ -1325,6 +1328,9 @@ isOneToOne: false
                            },
 "request_handover":
 { Args: { "match_id": string,"to_user_id": string }; Returns: undefined
+                           },
+"request_payment_proof_upload":
+{ Args: { "content_type": string,"order_id": string,"size_bytes": number,"token": string }; Returns: Json
                            },
 "retry_email":
 { Args: { "email_id": string }; Returns: undefined

@@ -80,7 +80,7 @@ and `age`).
 
 - `select jobname from cron.job order by 1;` lists `audit-retention`, `availability-deadline-reminders`,
   `billing-suspend-after-grace`, `email-dispatch`, `membership-expiry`, `membership-renewal-reminders`,
-  `rate-limit-cleanup`, `scoring-session-reaper`.
+  `payment-proof-cleanup`, `rate-limit-cleanup`, `scoring-session-reaper`.
 - Sign in as the club admin; open `/admin/setup`, `/admin/settings` (Email delivery shows **On** once B5 is done).
 - Open `/results` and a scorecard; `/live` loads.
 - Place and cancel a test order, or ask the shop admin to.

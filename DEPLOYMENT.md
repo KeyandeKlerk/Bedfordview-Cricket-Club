@@ -164,6 +164,16 @@ select private.disable_email();  -- turn it off again
 Club admins see delivery status and failed emails (with **Retry**) under **Admin → Settings → Email delivery**.
 Members turn notification emails off on `/notifications`; order emails are always sent.
 
+## Payments (EFT, no gateway)
+
+Orders are paid by EFT; there is no payment-gateway integration yet. Buyers can upload proof of payment (PDF, JPEG or
+PNG, 5 MB) from their order page (signed-in members) or their order link (guests) into the private `payment-proofs`
+bucket (created by migration `20261205000100_payments`; nothing to configure). Only the buyer and shop/admin staff can
+read a file (signed links that expire after 5 minutes), and shop/admin are notified (in-app and email). Shop staff
+mark an order paid under **Admin -> Orders** with the amount received, date, method and bank reference (a different
+amount needs a note), and the buyer is emailed a receipt through the outbox. **Reconciliation** on the same page lists
+payments by payment date with totals and orders unpaid for N days; **Export payments CSV** is the same list.
+
 ## Changing a club's plan
 
 Plan, features and billing status live in `club_entitlements`, writable by the service role only (club admins see

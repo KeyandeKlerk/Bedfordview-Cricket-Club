@@ -174,7 +174,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase']::text[];
+  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired']::text[];
 $$;
 
 create function tests.make_persona(kind text)
@@ -412,6 +412,7 @@ as $$
     when 'acquire_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'add_dependant' then $a$'Dee', 'Pendant', current_date - 3650, 'parent'$a$
     when 'amend_match_setup' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb$a$
+    when 'attach_payment_proof' then $a$gen_random_uuid(), null::text, 'x/y.png'$a$
     when 'announce_selection' then $a$gen_random_uuid()$a$
     when 'award_penalty_runs' then $a$gen_random_uuid(), 'home'::public.team_side, 1, 'reason', gen_random_uuid()$a$
     when 'cancel_claim' then $a$gen_random_uuid()$a$
@@ -430,6 +431,7 @@ as $$
     when 'mark_order_paid' then $a$gen_random_uuid(), 'ref'$a$
     when 'record_ball' then $a$jsonb_build_object('id', gen_random_uuid(), 'innings_id', gen_random_uuid()), 1, gen_random_uuid()$a$
     when 'refund_order' then $a$gen_random_uuid(), 'reason'$a$
+    when 'request_payment_proof_upload' then $a$gen_random_uuid(), null::text, 'image/png', 1000$a$
     when 'renew_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'request_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'revise_innings' then $a$gen_random_uuid(), 10, null::int, false, gen_random_uuid()$a$

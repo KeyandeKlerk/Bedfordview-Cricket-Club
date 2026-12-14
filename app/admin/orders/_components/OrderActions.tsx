@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
-import { cancelOrder, fulfilOrder, markOrderPaid, refundOrder, type AdminOrder as Order } from '@/lib/db/commerce'
+import { cancelOrder, fulfilOrder, refundOrder, type AdminOrder as Order } from '@/lib/db/commerce'
 import { ACTION_COPY, actionsFor, type OrderAction } from '../_lib/orders'
+import { MarkPaidForm } from './MarkPaidForm'
 
 /** Order transition buttons with an inline confirm step (reference / reason) instead of dialogs. */
 export function OrderActions({ order, isAdmin, readOnly, onDone, onError, variant }: {
@@ -22,14 +23,17 @@ export function OrderActions({ order, isAdmin, readOnly, onDone, onError, varian
     setBusy(true)
     try {
       const db = createBrowserDb()
-      if (action === 'pay') await markOrderPaid(db, order.id, text.trim())
-      else if (action === 'fulfil') await fulfilOrder(db, order.id)
+      if (action === 'fulfil') await fulfilOrder(db, order.id)
       else if (action === 'cancel') await cancelOrder(db, order.id, text.trim())
       else await refundOrder(db, order.id, text.trim())
       setPending(null); setText('')
       onDone(order.id)
     } catch (e) { onError(toDbError(e).message) }
     setBusy(false)
+  }
+
+  if (pending === 'pay') {
+    return <MarkPaidForm order={order} readOnly={readOnly} variant={variant} onCancel={() => setPending(null)} onDone={onDone} onError={onError} />
   }
 
   if (pending) {
@@ -46,7 +50,7 @@ export function OrderActions({ order, isAdmin, readOnly, onDone, onError, varian
             style={{ minWidth: 140 }}
           />
         )}
-        <button className={`${cls} ${pending === 'fulfil' ? 'fulfill' : pending === 'pay' ? 'pay' : 'cancel'}`} onClick={() => run(pending)} disabled={busy || readOnly} title={hint}>
+        <button className={`${cls} ${pending === 'fulfil' ? 'fulfill' : 'cancel'}`} onClick={() => run(pending)} disabled={busy || readOnly} title={hint}>
           {busy ? '...' : copy.confirm}
         </button>
         <button className={cls} onClick={() => { setPending(null); setText('') }} disabled={busy}>Back</button>

@@ -6,6 +6,7 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { getOrderByToken, type OrderView } from '@/lib/db/commerce'
 import { toDbError } from '@/lib/db/errors'
 import OrderConfirmation from '@/components/shop/OrderConfirmation'
+import PaymentProofCard from '@/components/shop/PaymentProofCard'
 
 type State = { kind: 'loading' } | { kind: 'ok'; view: OrderView } | { kind: 'missing' } | { kind: 'error'; message: string }
 
@@ -51,6 +52,7 @@ function GuestOrder() {
       shippingAddress={order.shipping_address}
       bank={{ name: bank.name, accountName: bank.account_name, accountNumber: bank.account_number, branchCode: bank.branch_code }}
       currency={currency}
+      proofSlot={<PaymentProofCard orderId={order.id} token={token} status={order.status} uploadedAt={order.proof_uploaded_at} />}
     />
   )
 }

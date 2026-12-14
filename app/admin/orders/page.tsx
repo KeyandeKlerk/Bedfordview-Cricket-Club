@@ -7,6 +7,7 @@ import { OrdersFilters } from './_components/OrdersFilters'
 import { OrderCards } from './_components/OrderCards'
 import { OrdersTable } from './_components/OrdersTable'
 import { OrdersPagination } from './_components/OrdersPagination'
+import { ReconciliationPanel } from './_components/ReconciliationPanel'
 
 export default function AdminOrdersPage() {
   const o = useOrders()
@@ -28,17 +29,23 @@ export default function AdminOrdersPage() {
 
         <OrdersStats o={o} />
 
-        {/* Filters */}
-        <OrdersFilters o={o} />
+        {o.view === 'reconcile' ? (
+          <ReconciliationPanel o={o} />
+        ) : (
+          <>
+            {/* Filters */}
+            <OrdersFilters o={o} />
 
-        {/* Mobile card list (shown below 768px) */}
-        <OrderCards o={o} />
+            {/* Mobile card list (shown below 768px) */}
+            <OrderCards o={o} />
 
-        {/* Desktop table (hidden below 768px) */}
-        <OrdersTable o={o} />
+            {/* Desktop table (hidden below 768px) */}
+            <OrdersTable o={o} />
 
-        {/* Pagination */}
-        <OrdersPagination o={o} />
+            {/* Pagination */}
+            <OrdersPagination o={o} />
+          </>
+        )}
       </div>
     </div>
   )

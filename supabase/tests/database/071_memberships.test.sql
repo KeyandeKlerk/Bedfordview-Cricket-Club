@@ -174,7 +174,7 @@ select is((select status from public.memberships where order_id = pg_temp.oid('m
 -- concurrent payment and refund for the same player cannot deadlock.
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
-    where p.oid in ('private.mark_order_paid_impl(uuid, text)'::regprocedure, 'private.refund_order_impl(uuid, text)'::regprocedure)
+    where p.oid in ('private.mark_order_paid_impl(uuid, text, text, int, date, text)'::regprocedure, 'private.refund_order_impl(uuid, text)'::regprocedure)
       and not (strpos(p.prosrc, 'pg_advisory_xact_lock') between 1 and strpos(p.prosrc, 'for update'))),
   null,
   'membership_advisory_lock_precedes_row_locks');

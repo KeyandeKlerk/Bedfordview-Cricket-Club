@@ -21,7 +21,7 @@ export type CreatedOrder = { orderId: string; reference: string; guestAccessToke
 /** Shape returned by `get_order_by_token` (guest order confirmation page). */
 export type OrderView = {
   order: Pick<Order, 'id' | 'reference' | 'status' | 'customer_name' | 'customer_email' | 'shipping_address' | 'amount_total_cents' |
-    'payment_ref' | 'created_at' | 'paid_at' | 'fulfilled_at' | 'cancelled_at' | 'refunded_at'>
+    'payment_ref' | 'created_at' | 'paid_at' | 'payment_date' | 'proof_uploaded_at' | 'fulfilled_at' | 'cancelled_at' | 'refunded_at'>
   items: { product_id: string; name: string; size: string | null; qty: number; unit_price_cents: number }[]
   bank: { name: string | null; account_name: string | null; account_number: string | null; branch_code: string | null }
   currency: string
@@ -30,12 +30,26 @@ export type OrderView = {
 export type OrderCsvRow = {
   reference: string; created: string; status: string; customer: string; email: string; phone: string
   shipping_address: string; total: string; payment_ref: string; items: string
+  payment_method: string; payment_date: string; amount_received: string; payment_note: string; proof_uploaded: string
 }
+
+export type PaymentMethod = 'eft' | 'cash' | 'card' | 'other'
+export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: 'eft', label: 'EFT' }, { value: 'cash', label: 'Cash' }, { value: 'card', label: 'Card' }, { value: 'other', label: 'Other' },
+]
+/** What the shop records when marking an order paid (everything defaults on the server: EFT, the order total, today). */
+export type PaymentDetails = { method?: PaymentMethod; amountCents?: number; paidOn?: string; overrideNote?: string }
+
+/** Proof-of-payment files: PDF, JPEG or PNG, at most 5 MB (the bucket enforces the same). */
+export const PROOF_MAX_BYTES = 5 * 1024 * 1024
+export const PROOF_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const
+const PROOF_BUCKET = 'payment-proofs'
 
 const PRODUCT_COLUMNS = 'id, name, description, category, membership_tier, price_cents, sizes, image_path, is_active, created_at, updated_at'
 const ORDER_COLUMNS =
   'id, reference, user_id, player_id, customer_name, customer_email, customer_phone, shipping_address, status, ' +
-  'amount_total_cents, payment_ref, status_note, paid_at, fulfilled_at, cancelled_at, refunded_at, created_at'
+  'amount_total_cents, payment_ref, status_note, paid_at, fulfilled_at, cancelled_at, refunded_at, created_at, ' +
+  'payment_method, payment_amount_cents, payment_date, payment_note, proof_path, proof_content_type, proof_uploaded_at'
 const ORDER_WITH_ITEMS = `${ORDER_COLUMNS}, items:order_items(id, order_id, product_id, size, qty, unit_price_cents, product:products(name))`
 const CSV_PAGE = 500
 
@@ -121,8 +135,55 @@ export async function listOrdersAdminWithItems(db: Db, opts?: PageOpts & { statu
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as AdminOrder[]
 }
 
-export async function markOrderPaid(db: Db, id: string, paymentRef: string): Promise<void> {
-  unwrap(await db.rpc('mark_order_paid', { order_id: id, payment_ref: paymentRef }))
+/** Shop/admin. `details` defaults to an EFT payment of the full total today; a different amount needs `overrideNote` (AMOUNT_MISMATCH). */
+export async function markOrderPaid(db: Db, id: string, paymentRef: string, details: PaymentDetails = {}): Promise<void> {
+  unwrap(await db.rpc('mark_order_paid', {
+    order_id: id,
+    payment_ref: paymentRef,
+    ...(details.method ? { payment_method: details.method } : {}),
+    ...(details.amountCents !== undefined ? { amount_cents: details.amountCents } : {}),
+    ...(details.paidOn ? { paid_on: details.paidOn } : {}),
+    ...(details.overrideNote ? { override_note: details.overrideNote } : {}),
+  }))
+}
+
+// ── proof of payment ────────────────────────────────────────────────────────
+
+/** Error text for a file that cannot be uploaded as proof, or null when it is acceptable. */
+export function validateProofFile(file: { type: string; size: number }): string | null {
+  if (!(PROOF_TYPES as readonly string[]).includes(file.type)) return 'Choose a PDF, JPEG or PNG file.'
+  if (file.size < 1) return 'That file is empty.'
+  if (file.size > PROOF_MAX_BYTES) return 'The file is too large (5 MB at most).'
+  return null
+}
+
+/**
+ * Uploads proof of payment for an order awaiting payment and records it on the order (replacing an earlier file).
+ * Signed-in buyers pass `orderId`; guests pass `orderId` and their order `token`. Use the browser client so the
+ * rate limit keys on the visitor. Steps: an RPC authorises and issues a one-use upload ticket, the file goes to the
+ * private bucket (only a ticketed path is writable), a second RPC attaches it and notifies staff.
+ */
+export async function uploadPaymentProof(db: Db, args: { orderId: string; token?: string | null; file: File }): Promise<{ uploadedAt: string; path: string }> {
+  const invalid = validateProofFile(args.file)
+  if (invalid) throw new DbError('INVALID_INPUT', invalid)
+  const token = args.token ?? null
+  const ticket = unwrap(await db.rpc('request_payment_proof_upload', {
+    order_id: args.orderId, token: token as string, content_type: args.file.type, size_bytes: args.file.size,
+  })) as { path: string }
+  const up = await db.storage.from(PROOF_BUCKET).upload(ticket.path, args.file, { contentType: args.file.type, upsert: false })
+  if (up.error) throw toDbError(up.error)
+  const done = unwrap(await db.rpc('attach_payment_proof', { order_id: args.orderId, token: token as string, file_path: ticket.path })) as
+    { previous_path: string | null; uploaded_at: string }
+  // A replaced file is now retired: the only kind of object the bucket lets a buyer delete. Best effort.
+  if (done.previous_path) await db.storage.from(PROOF_BUCKET).remove([done.previous_path]).catch(() => undefined)
+  return { uploadedAt: done.uploaded_at, path: ticket.path }
+}
+
+/** A short-lived link to a proof file the caller can read (the buyer of the order, or shop/admin). */
+export async function getProofUrl(db: Db, path: string): Promise<string> {
+  const { data, error } = await db.storage.from(PROOF_BUCKET).createSignedUrl(path, 300)
+  if (error || !data) throw toDbError(error ?? new DbError('NOT_FOUND'))
+  return data.signedUrl
 }
 
 export async function fulfilOrder(db: Db, id: string): Promise<void> {
@@ -173,15 +234,25 @@ export function orderRangeBounds(range: { from: string; to: string }): { from: s
   return { from: range.from, to: range.to, toExclusive: false }
 }
 
-/** Flat rows for an orders export (`from`/`to` are ISO dates or timestamps on created_at; a date-only `to` includes that whole day). Pass cells through formatCsvRow. */
-export async function ordersCsvRows(db: Db, range: { from: string; to: string }): Promise<OrderCsvRow[]> {
+/**
+ * Flat rows for an orders export (`from`/`to` are ISO dates or timestamps on created_at; a date-only `to` includes that
+ * whole day). With `basis: 'paid'` the dates are payment dates (YYYY-MM-DD, inclusive) and only paid orders match: the
+ * reconciliation export. Pass cells through formatCsvRow.
+ */
+export async function ordersCsvRows(db: Db, range: { from: string; to: string; basis?: 'created' | 'paid' }): Promise<OrderCsvRow[]> {
   const b = orderRangeBounds(range)
   const out: OrderCsvRow[] = []
   for (let page = 0; ; page++) {
-    const base = db.from('orders').select(ORDER_WITH_ITEMS).gte('created_at', b.from)
+    const from = page * CSV_PAGE
     const rows = unwrap(
-      await (b.toExclusive ? base.lt('created_at', b.to) : base.lte('created_at', b.to))
-        .order('created_at').order('id').range(page * CSV_PAGE, page * CSV_PAGE + CSV_PAGE - 1),
+      await (range.basis === 'paid'
+        ? db.from('orders').select(ORDER_WITH_ITEMS).gte('payment_date', range.from.slice(0, 10)).lte('payment_date', range.to.slice(0, 10))
+            .order('payment_date').order('id').range(from, from + CSV_PAGE - 1)
+        : (() => {
+            const base = db.from('orders').select(ORDER_WITH_ITEMS).gte('created_at', b.from)
+            return (b.toExclusive ? base.lt('created_at', b.to) : base.lte('created_at', b.to))
+              .order('created_at').order('id').range(from, from + CSV_PAGE - 1)
+          })()),
     ) as unknown as OrderWithItems[]
     for (const o of rows) {
       out.push({
@@ -195,6 +266,11 @@ export async function ordersCsvRows(db: Db, range: { from: string; to: string })
         total: (o.amount_total_cents / 100).toFixed(2),
         payment_ref: o.payment_ref ?? '',
         items: o.items.map((i) => `${i.qty} x ${i.product?.name ?? 'item'}${i.size ? ` (${i.size})` : ''}`).join('; '),
+        payment_method: o.payment_method ?? '',
+        payment_date: o.payment_date ?? '',
+        amount_received: o.payment_amount_cents === null ? '' : (o.payment_amount_cents / 100).toFixed(2),
+        payment_note: o.payment_note ?? '',
+        proof_uploaded: o.proof_uploaded_at ?? '',
       })
     }
     if (rows.length < CSV_PAGE) break
