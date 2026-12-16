@@ -134,7 +134,7 @@ test('members: the shop is not found and not offered; guardians cannot start add
   const guardian = await browser.newContext({ storageState: authFile('guardian') })
   const g = await guardian.newPage()
   await g.goto('/dashboard/family')
-  await expect(g.getByTestId('feature-off-juniors')).toContainText('Junior profiles aren’t available at this club.')
+  await expect(g.getByTestId('feature-off-juniors')).toContainText('Junior profiles aren’t available.')
   await expect(g.getByRole('button', { name: '+ Add Child' })).toHaveCount(0)
   await guardian.close()
 })

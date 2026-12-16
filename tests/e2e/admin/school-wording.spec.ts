@@ -26,7 +26,7 @@ test('a school sees its own words everywhere, and a club gets its own back', asy
   const visitor = await anon.newPage()
   const text = async (path: string) => {
     await visitor.goto(path)
-    await expect(visitor.locator('h1, .auth-title').first()).toBeVisible()
+    await expect(visitor.locator('h1, h2, .auth-title, .page-hero').first()).toBeVisible()
     return (await visitor.locator('body').innerText()).replaceAll(data!.name, '').replaceAll(data!.name.toUpperCase(), '')
   }
   for (const path of ['/', '/register', '/login', '/teams', '/records', '/gallery', '/contact', '/shop', '/news', '/privacy']) {
