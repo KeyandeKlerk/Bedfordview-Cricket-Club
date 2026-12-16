@@ -1,7 +1,7 @@
 -- Deferred minors part 1 (20261204000500): club/billing, capabilities negatives, people/claims, commerce, content,
 -- audit attribution, availability reliability, and parsing meta-tests.
 begin;
-select plan(52);
+select plan(49);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -147,15 +147,7 @@ select is((select membership_tier from public.order_items where order_id = pg_te
 select ok((select updated_at is not null from public.orders where id = pg_temp.oid('kit')), 'orders_updated_at_selectable');
 select tests.clear_authentication();
 
--- Lifecycle needs the shop feature
-update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":false,"juniors":true}';
-select tests.authenticate_as_persona('shop');
-select tests.expect_error(format($$select public.mark_order_paid(%L, 'x')$$, pg_temp.oid('kit')), 'FEATURE_DISABLED');
-select tests.expect_error(format($$select public.cancel_order(%L, 'x')$$, pg_temp.oid('kit')), 'FEATURE_DISABLED');
-select tests.authenticate_as_persona('admin');
-select tests.expect_error(format($$select public.refund_order(%L, 'x')$$, pg_temp.oid('kit')), 'FEATURE_DISABLED');
-select tests.clear_authentication();
-update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":true,"juniors":true}';
+-- The lifecycle with the shop off is covered in 320_modules.
 
 -- MFA applies to the shop capability on lifecycle RPCs
 update public.club_settings set require_admin_mfa = true;
