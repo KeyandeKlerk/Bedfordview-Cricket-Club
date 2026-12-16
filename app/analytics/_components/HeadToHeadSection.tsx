@@ -31,14 +31,14 @@ export function HeadToHeadSection({ a }: { a: AnalyticsState }) {
                   <tr key={i}>
                     <td style={{ textAlign: 'left' }}>{h.name}</td>
                     <td>{h.matches}</td>
-                    <td style={{ color: '#4ade80' }}>{h.wins}</td>
-                    <td style={{ color: '#f87171' }}>{h.matches - h.wins}</td>
+                    <td style={{ color: 'rgb(var(--c-green-bright))' }}>{h.wins}</td>
+                    <td style={{ color: 'rgb(var(--c-red-bright))' }}>{h.matches - h.wins}</td>
                     <td>
-                      <span className="key-val" style={{ color: h.winRate >= 50 ? '#4ade80' : '#f87171' }}>
+                      <span className="key-val" style={{ color: h.winRate >= 50 ? 'rgb(var(--c-green-bright))' : 'rgb(var(--c-red-bright))' }}>
                         {h.winRate}%
                       </span>
                     </td>
-                    <td style={{ textAlign: 'left', color: 'rgba(147,197,253,0.5)', fontSize: 11, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <td style={{ textAlign: 'left', color: 'rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)))', fontSize: 11, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {h.lastResult || '\u2014'}
                     </td>
                   </tr>

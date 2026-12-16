@@ -38,7 +38,7 @@ export default function ScorerTopBar({
   const line: React.ReactNode[] = []
   if (chase) line.push(<span key="chase">{chase}</span>)
   else if (runRate) line.push(<span key="rr" style={{ color: 'var(--muted)', fontWeight: 600 }}>Run rate <strong style={{ color: 'var(--text)' }}>{runRate}</strong></span>)
-  if (freeHit) line.push(<span key="fh" style={{ color: '#fbbf24', fontWeight: 800 }}>Free hit next ball</span>)
+  if (freeHit) line.push(<span key="fh" style={{ color: 'rgb(var(--c-amber))', fontWeight: 800 }}>Free hit next ball</span>)
   if (lastOver) line.push(<span key="lo" style={{ color: 'var(--red)', fontWeight: 700 }}>Last over</span>)
 
   return (
@@ -58,7 +58,7 @@ export default function ScorerTopBar({
         </Link>
         {syncText && (
           <span data-testid="bar-status" style={{ fontSize: 'var(--sf-label)', color: 'var(--muted)', ...ellipsis }}>
-            <span style={{ color: '#22c55e' }}>●</span> Online · {syncText}
+            <span style={{ color: 'rgb(var(--c-green))' }}>●</span> Online · {syncText}
           </span>
         )}
       </div>

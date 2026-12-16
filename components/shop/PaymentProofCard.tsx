@@ -49,7 +49,7 @@ export default function PaymentProofCard({ orderId, token = null, status, upload
       <div className="order-card-head"><div className="order-card-title">Proof of payment</div></div>
       <div style={{ padding: '14px 16px' }}>
         {at ? (
-          <p data-testid="proof-status" style={{ fontSize: 13, color: '#86efac', margin: '0 0 10px' }}>
+          <p data-testid="proof-status" style={{ fontSize: 13, color: 'rgb(var(--c-green-soft))', margin: '0 0 10px' }}>
             Proof received {new Date(at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}.
             {pending ? ' We will confirm your payment.' : ''}
           </p>
@@ -77,7 +77,7 @@ export default function PaymentProofCard({ orderId, token = null, status, upload
         {path && (
           <button type="button" className="action-btn" onClick={view} style={{ marginTop: 8, width: '100%' }}>View uploaded proof</button>
         )}
-        {error && <p role="alert" data-testid="proof-error" style={{ color: '#fca5a5', fontSize: 13, margin: '10px 0 0' }}>{error}</p>}
+        {error && <p role="alert" data-testid="proof-error" style={{ color: 'rgb(var(--c-red-soft))', fontSize: 13, margin: '10px 0 0' }}>{error}</p>}
       </div>
     </div>
   )

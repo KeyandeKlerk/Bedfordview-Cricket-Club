@@ -66,7 +66,7 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
     <div
       style={{
         position: 'fixed', inset: 0, zIndex: 999,
-        background: 'rgba(5,12,26,0.88)',
+        background: 'rgb(var(--c-scrim) / calc(0.88 * var(--scrim-k)))',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
         backdropFilter: 'blur(4px)',
       }}
@@ -74,7 +74,7 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
     >
       <DialogFrame label={isNew ? 'Add product' : 'Edit product'} onClose={onClose} style={{
         background: 'var(--panel)',
-        border: '1px solid rgba(59,130,246,0.25)',
+        border: '1px solid rgb(var(--c-blue-mid) / 0.25)',
         borderRadius: '20px 20px 0 0',
         padding: '20px 20px 32px',
         width: '100%',
@@ -85,13 +85,13 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
       }}>
         <div style={{
           position: 'absolute', top: 0, left: 0, right: 0, height: 3,
-          background: 'linear-gradient(90deg, #2563eb, #38bdf8, transparent)',
+          background: 'linear-gradient(90deg, #2563eb, rgb(var(--c-sky)), transparent)',
           borderRadius: '20px 20px 0 0',
         }} />
         {/* Drag handle */}
         <div style={{
           width: 36, height: 4, borderRadius: 2,
-          background: 'rgba(59,130,246,0.3)',
+          background: 'rgb(var(--c-blue-mid) / 0.3)',
           margin: '8px auto 16px',
         }} />
 
@@ -179,7 +179,7 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
               style={{ marginTop: 8, fontSize: 12 }}
             />
             {uploading && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Uploading…</div>}
-            {uploadError && <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 4 }}>{uploadError}</div>}
+            {uploadError && <div style={{ fontSize: 12, color: 'rgb(var(--c-red-soft))', marginTop: 4 }}>{uploadError}</div>}
           </div>
 
           {form.category === 'kit' && (
@@ -195,9 +195,9 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
                     style={{
                       padding: '10px 16px',
                       borderRadius: 8,
-                      border: `1px solid ${form.sizes?.includes(s) ? 'rgba(96,165,250,0.5)' : 'var(--border)'}`,
-                      background: form.sizes?.includes(s) ? 'rgba(37,99,235,0.2)' : 'rgba(255,255,255,0.02)',
-                      color: form.sizes?.includes(s) ? '#93c5fd' : 'var(--muted)',
+                      border: `1px solid ${form.sizes?.includes(s) ? 'rgb(var(--c-blue-bright) / 0.5)' : 'var(--border)'}`,
+                      background: form.sizes?.includes(s) ? 'rgba(37,99,235,0.2)' : 'rgb(var(--c-veil) / 0.02)',
+                      color: form.sizes?.includes(s) ? 'rgb(var(--c-ink-soft))' : 'var(--muted)',
                       fontFamily: 'var(--font-display)',
                       fontSize: 13, fontWeight: 700,
                       cursor: 'pointer',
@@ -232,8 +232,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
               onClick={() => setForm(prev => ({ ...prev, is_active: !prev.is_active }))}
               style={{
                 width: 44, height: 24, borderRadius: 12,
-                background: form.is_active ? '#2563eb' : 'rgba(255,255,255,0.1)',
-                border: `1px solid ${form.is_active ? 'rgba(96,165,250,0.5)' : 'var(--border)'}`,
+                background: form.is_active ? '#2563eb' : 'rgb(var(--c-veil) / 0.1)',
+                border: `1px solid ${form.is_active ? 'rgb(var(--c-blue-bright) / 0.5)' : 'var(--border)'}`,
                 cursor: 'pointer',
                 position: 'relative',
                 transition: 'background 0.2s',
@@ -257,9 +257,9 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
 
           {(priceError ?? error) && (
             <div style={{
-              background: 'rgba(239,68,68,0.1)',
-              border: '1px solid rgba(239,68,68,0.28)',
-              color: '#fca5a5',
+              background: 'rgb(var(--c-red) / 0.1)',
+              border: '1px solid rgb(var(--c-red) / 0.28)',
+              color: 'rgb(var(--c-red-soft))',
               padding: '10px 14px',
               borderRadius: 8,
               fontSize: 13,
@@ -276,7 +276,7 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
               style={{
                 flex: 1, padding: 12, borderRadius: 9,
                 border: '1px solid var(--border)',
-                background: 'rgba(255,255,255,0.03)',
+                background: 'rgb(var(--c-veil) / 0.03)',
                 color: 'var(--muted)',
                 cursor: 'pointer',
                 fontFamily: 'var(--font-display)',

@@ -46,13 +46,13 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         .order-hero::before {
           content: '';
           position: absolute; inset: 0;
-          background: radial-gradient(ellipse at 50% 60%, rgba(34,197,94,0.08) 0%, transparent 60%);
+          background: radial-gradient(ellipse at 50% 60%, rgb(var(--c-green) / 0.08) 0%, transparent 60%);
           pointer-events: none;
         }
         .order-success-icon {
           width: 56px; height: 56px; border-radius: 50%;
-          background: rgba(34,197,94,0.15);
-          border: 1px solid rgba(34,197,94,0.35);
+          background: rgb(var(--c-green) / 0.15);
+          border: 1px solid rgb(var(--c-green) / 0.35);
           display: flex; align-items: center; justify-content: center;
           margin: 0 auto 16px;
         }
@@ -60,7 +60,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
           font-family: var(--font-display);
           font-size: 11px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase;
-          color: #86efac; margin-bottom: 10px;
+          color: rgb(var(--c-green-soft)); margin-bottom: 10px;
         }
         .order-ref {
           font-family: monospace;
@@ -90,7 +90,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         }
 
         .order-card {
-          background: rgba(5,18,42,0.7);
+          background: rgb(var(--c-card) / 0.7);
           border: 1px solid var(--border);
           border-radius: 14px;
           overflow: hidden;
@@ -100,11 +100,11 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         .order-card::before {
           content: '';
           position: absolute; top: 0; left: 0; right: 0; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.3), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.3), transparent);
         }
         .order-card-head {
           padding: 14px 16px;
-          border-bottom: 1px solid rgba(59,130,246,0.08);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.08);
         }
         .order-card-title {
           font-family: var(--font-display);
@@ -118,7 +118,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         .item-row {
           display: flex; justify-content: space-between; align-items: flex-start;
           padding: 12px 0;
-          border-bottom: 1px solid rgba(59,130,246,0.06);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.06);
           gap: 12px;
         }
         .item-row:last-child { border-bottom: none; }
@@ -130,12 +130,12 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         .item-price {
           font-family: var(--font-display);
           font-size: 14px; font-weight: 700;
-          color: #60a5fa; flex-shrink: 0;
+          color: rgb(var(--c-blue-bright)); flex-shrink: 0;
         }
         .items-total {
           display: flex; justify-content: space-between; align-items: center;
           padding: 14px 16px;
-          border-top: 1px solid rgba(59,130,246,0.12);
+          border-top: 1px solid rgb(var(--c-blue-mid) / 0.12);
           background: rgba(37,99,235,0.04);
         }
         .items-total-label {
@@ -147,13 +147,13 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         .items-total-value {
           font-family: var(--font-display);
           font-size: 22px; font-weight: 800;
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
         }
 
         /* Bank details card */
         .bank-card {
           background: linear-gradient(135deg, rgba(37,99,235,0.1) 0%, rgba(14,165,233,0.06) 100%);
-          border: 1px solid rgba(59,130,246,0.28);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.28);
           border-radius: 14px;
           padding: 20px 18px;
           margin-bottom: 16px;
@@ -173,7 +173,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         .bank-row {
           display: flex; justify-content: space-between; align-items: baseline;
           padding: 10px 0;
-          border-bottom: 1px solid rgba(59,130,246,0.08);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.08);
           gap: 8px;
         }
         .bank-row:last-child { border-bottom: none; }
@@ -194,7 +194,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         .reference-block {
           margin-top: 16px;
           background: rgba(37,99,235,0.12);
-          border: 1px solid rgba(59,130,246,0.35);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.35);
           border-radius: 10px;
           padding: 16px;
           text-align: center;
@@ -207,7 +207,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
           font-family: monospace;
           font-size: clamp(18px, 4vw, 26px);
           font-weight: 800;
-          color: #93c5fd;
+          color: rgb(var(--c-ink-soft));
           letter-spacing: 0.06em;
           word-break: break-all;
           margin-bottom: 14px;
@@ -222,7 +222,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
           display: inline-flex; align-items: center; justify-content: center; gap: 8px;
           padding: 13px 20px; border-radius: 9px;
           border: 1px solid var(--border);
-          background: rgba(255,255,255,0.02);
+          background: rgb(var(--c-veil) / 0.02);
           color: var(--muted);
           font-family: var(--font-display);
           font-size: 13px; font-weight: 700;
@@ -230,7 +230,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
           min-height: 48px;
           text-decoration: none;
         }
-        .action-btn:hover { border-color: rgba(59,130,246,0.3); color: var(--text); }
+        .action-btn:hover { border-color: rgb(var(--c-blue-mid) / 0.3); color: var(--text); }
 
         @media print {
           .no-print { display: none !important; }
@@ -238,8 +238,8 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
         }
       
         .pending-note {
-          background: rgba(245,158,11,0.08);
-          border: 1px solid rgba(245,158,11,0.25);
+          background: rgb(var(--c-gold) / 0.08);
+          border: 1px solid rgb(var(--c-gold) / 0.25);
           border-radius: 12px;
           padding: 16px;
           margin-bottom: 16px;
@@ -249,18 +249,18 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
           display: inline-block; padding: 3px 10px; border-radius: 10px;
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase;
-          background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); color: #fbbf24;
+          background: rgb(var(--c-gold) / 0.12); border: 1px solid rgb(var(--c-gold) / 0.3); color: rgb(var(--c-amber));
           margin-bottom: 12px;
         }
-        .status-pill.done { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.3); color: #86efac; }
-        .status-pill.void { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.28); color: #fca5a5; }
+        .status-pill.done { background: rgb(var(--c-green) / 0.12); border-color: rgb(var(--c-green) / 0.3); color: rgb(var(--c-green-soft)); }
+        .status-pill.void { background: rgb(var(--c-red) / 0.1); border-color: rgb(var(--c-red) / 0.28); color: rgb(var(--c-red-soft)); }
 `}</style>
 
       <div className="order-page">
         <div className="order-hero">
           <div className="container" style={{ position: 'relative', zIndex: 1 }}>
             <div className="order-success-icon">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--c-green))" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12"/>
               </svg>
             </div>
@@ -282,7 +282,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
                   <div className="pending-note">
                     <span style={{ fontSize: 20, flexShrink: 0 }}>⏳</span>
                     <div>
-                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: '#fbbf24', marginBottom: 4, fontSize: 14 }}>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'rgb(var(--c-amber))', marginBottom: 4, fontSize: 14 }}>
                         Pending Activation
                       </div>
                       <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>
@@ -349,7 +349,7 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
                   </div>
                   <div className="bank-row" style={{ borderBottom: 'none' }}>
                     <span className="bank-label">Amount</span>
-                    <span className="bank-value" style={{ color: '#60a5fa', fontSize: 16 }}>{fmt(p.totalCents)}</span>
+                    <span className="bank-value" style={{ color: 'rgb(var(--c-blue-bright))', fontSize: 16 }}>{fmt(p.totalCents)}</span>
                   </div>
 
                   <div className="reference-block">

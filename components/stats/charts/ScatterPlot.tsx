@@ -22,22 +22,22 @@ export default function ScatterPlot({ innings }: { innings: BattingInning[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', overflow: 'visible' }}>
         {yTicks.map(v => (
           <g key={v}>
-            <line x1={PAD.left} y1={toY(v)} x2={PAD.left + iW} y2={toY(v)} stroke="rgba(59,130,246,0.08)" strokeWidth="1" />
-            <text x={PAD.left - 4} y={toY(v) + 3} fill="rgba(147,197,253,0.3)" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="end">{v}</text>
+            <line x1={PAD.left} y1={toY(v)} x2={PAD.left + iW} y2={toY(v)} stroke="rgb(var(--c-blue-mid) / 0.08)" strokeWidth="1" />
+            <text x={PAD.left - 4} y={toY(v) + 3} fill="rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="end">{v}</text>
           </g>
         ))}
         {xTicks.map(v => (
           <g key={v}>
-            <line x1={toX(v)} y1={PAD.top} x2={toX(v)} y2={PAD.top + iH} stroke="rgba(59,130,246,0.08)" strokeWidth="1" />
-            <text x={toX(v)} y={H - 14} fill="rgba(147,197,253,0.3)" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="middle">{v}</text>
+            <line x1={toX(v)} y1={PAD.top} x2={toX(v)} y2={PAD.top + iH} stroke="rgb(var(--c-blue-mid) / 0.08)" strokeWidth="1" />
+            <text x={toX(v)} y={H - 14} fill="rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="middle">{v}</text>
           </g>
         ))}
-        <line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={PAD.top + iH} stroke="rgba(59,130,246,0.2)" strokeWidth="1" />
-        <line x1={PAD.left} y1={PAD.top + iH} x2={PAD.left + iW} y2={PAD.top + iH} stroke="rgba(59,130,246,0.2)" strokeWidth="1" />
-        <line x1={toX(0)} y1={toY(0)} x2={toX(diagEnd)} y2={toY(diagEnd)} stroke="rgba(56,189,248,0.25)" strokeWidth="1" strokeDasharray="4,3" />
-        <text x={toX(diagEnd)} y={toY(diagEnd) - 5} fill="rgba(56,189,248,0.4)" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="end">SR=100</text>
-        <text x={8} y={PAD.top + iH / 2} fill="rgba(147,197,253,0.3)" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="middle" transform={`rotate(-90,8,${PAD.top + iH / 2})`}>Runs</text>
-        <text x={PAD.left + iW / 2} y={H - 2} fill="rgba(147,197,253,0.3)" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="middle">Balls</text>
+        <line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={PAD.top + iH} stroke="rgb(var(--c-blue-mid) / 0.2)" strokeWidth="1" />
+        <line x1={PAD.left} y1={PAD.top + iH} x2={PAD.left + iW} y2={PAD.top + iH} stroke="rgb(var(--c-blue-mid) / 0.2)" strokeWidth="1" />
+        <line x1={toX(0)} y1={toY(0)} x2={toX(diagEnd)} y2={toY(diagEnd)} stroke="rgb(var(--c-sky) / 0.25)" strokeWidth="1" strokeDasharray="4,3" />
+        <text x={toX(diagEnd)} y={toY(diagEnd) - 5} fill="rgb(var(--c-sky) / 0.4)" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="end">SR=100</text>
+        <text x={8} y={PAD.top + iH / 2} fill="rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="middle" transform={`rotate(-90,8,${PAD.top + iH / 2})`}>Runs</text>
+        <text x={PAD.left + iW / 2} y={H - 2} fill="rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="middle">Balls</text>
         {valid.map((inn, i) => {
           const x = toX(inn.balls_faced!)
           const y = toY(inn.runs!)
@@ -45,15 +45,15 @@ export default function ScatterPlot({ innings }: { innings: BattingInning[] }) {
           const notOut = !inn.dismissal_type
           return (
             <circle key={i} cx={x} cy={y} r={big ? 5 : 3}
-              fill={big ? '#fbbf24' : notOut ? 'rgba(74,222,128,0.75)' : 'rgba(59,130,246,0.65)'}
-              stroke={big ? 'rgba(245,158,11,0.5)' : 'none'} strokeWidth="1.5" />
+              fill={big ? 'rgb(var(--c-amber))' : notOut ? 'rgb(var(--c-green-bright) / 0.75)' : 'rgb(var(--c-blue-mid) / 0.65)'}
+              stroke={big ? 'rgb(var(--c-gold) / 0.5)' : 'none'} strokeWidth="1.5" />
           )
         })}
       </svg>
-      <div style={{ display: 'flex', gap: 14, padding: '6px 0 0', fontSize: 10, fontFamily: 'Outfit,sans-serif', color: 'rgba(147,197,253,0.4)' }}>
-        <span><span style={{ color: '#fbbf24' }}>●</span> 50+</span>
-        <span><span style={{ color: 'rgba(74,222,128,0.75)' }}>●</span> Not out</span>
-        <span><span style={{ color: 'rgba(59,130,246,0.65)' }}>●</span> Dismissed</span>
+      <div style={{ display: 'flex', gap: 14, padding: '6px 0 0', fontSize: 10, fontFamily: 'Outfit,sans-serif', color: 'rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)))' }}>
+        <span><span style={{ color: 'rgb(var(--c-amber))' }}>●</span> 50+</span>
+        <span><span style={{ color: 'rgb(var(--c-green-bright) / 0.75)' }}>●</span> Not out</span>
+        <span><span style={{ color: 'rgb(var(--c-blue-mid) / 0.65)' }}>●</span> Dismissed</span>
       </div>
     </div>
   )

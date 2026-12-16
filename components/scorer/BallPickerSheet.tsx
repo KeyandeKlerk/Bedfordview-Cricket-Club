@@ -35,7 +35,7 @@ export default function BallPickerSheet({ balls, playerName, onPick, onClose }: 
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 190, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
       onClick={onClose}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Choose a ball to correct" tabIndex={-1} onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: 520, maxHeight: '80dvh', overflowY: 'auto', background: '#0a1628', border: '1px solid rgba(59,130,246,0.25)', borderRadius: '14px 14px 0 0', padding: '20px 16px' }}>
+        style={{ width: '100%', maxWidth: 520, maxHeight: '80dvh', overflowY: 'auto', background: 'rgb(var(--c-surface))', border: '1px solid rgb(var(--c-blue-mid) / 0.25)', borderRadius: '14px 14px 0 0', padding: '20px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>Correct a ball</div>
           <button onClick={onClose} aria-label="Close" style={{ minWidth: 44, minHeight: 44, background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>

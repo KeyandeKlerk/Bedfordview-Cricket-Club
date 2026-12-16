@@ -183,7 +183,7 @@ export default function PlayersPage() {
           display: flex;
           align-items: center;
           gap: 10px;
-          background: rgba(255,255,255,0.04);
+          background: rgb(var(--c-veil) / 0.04);
           border: 1px solid var(--border);
           border-radius: 2px;
           padding: 10px 14px;
@@ -223,8 +223,8 @@ export default function PlayersPage() {
 
         /* SUCCESS BANNER */
         .success-banner {
-          background: rgba(184,240,0,0.08);
-          border: 1px solid rgba(184,240,0,0.3);
+          background: rgb(var(--c-lime) / 0.08);
+          border: 1px solid rgb(var(--c-lime) / 0.3);
           border-radius: 4px;
           padding: 20px 24px;
           margin-bottom: 28px;
@@ -279,7 +279,7 @@ export default function PlayersPage() {
           vertical-align: middle;
         }
         .pl-table tr:last-child td { border-bottom: none; }
-        .pl-table tr:hover td { background: rgba(255,255,255,0.02); }
+        .pl-table tr:hover td { background: rgb(var(--c-veil) / 0.02); }
         .pl-name { font-weight: 600; }
         .pl-email { color: var(--muted); font-size: 12px; margin-top: 2px; }
         .pl-inactive { opacity: 0.45; }
@@ -302,8 +302,8 @@ export default function PlayersPage() {
         .role-select:disabled { opacity: 0.5; cursor: default; }
 
         .error-box {
-          background: rgba(224,60,46,0.12);
-          border: 1px solid rgba(224,60,46,0.3);
+          background: rgb(var(--c-red-brick) / 0.12);
+          border: 1px solid rgb(var(--c-red-brick) / 0.3);
           color: var(--red);
           padding: 12px 16px;
           border-radius: 2px;

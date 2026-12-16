@@ -49,7 +49,7 @@ export function ProductsStyles() {
       }
       .prod-section-line { flex: 1; height: 1px; background: var(--border); }
       .prod-card {
-        background: rgba(255,255,255,0.02);
+        background: rgb(var(--c-veil) / 0.02);
         border: 1px solid var(--border);
         border-radius: 12px;
         padding: 16px 18px;
@@ -57,7 +57,7 @@ export function ProductsStyles() {
         display: flex; align-items: center; gap: 14px;
         transition: border-color 0.18s;
       }
-      .prod-card:hover { border-color: rgba(59,130,246,0.3); }
+      .prod-card:hover { border-color: rgb(var(--c-blue-mid) / 0.3); }
       .prod-card.inactive { opacity: 0.55; }
       .prod-card-info { flex: 1; min-width: 0; }
       .prod-card-name {
@@ -68,7 +68,7 @@ export function ProductsStyles() {
       .prod-card-price {
         font-family: var(--font-display);
         font-size: 13px; font-weight: 600;
-        color: #60a5fa;
+        color: rgb(var(--c-blue-bright));
       }
       .prod-card-meta {
         display: flex; align-items: center; gap: 8px;
@@ -77,11 +77,11 @@ export function ProductsStyles() {
       .size-chip {
         padding: 2px 8px; border-radius: 4px;
         background: rgba(37,99,235,0.12);
-        border: 1px solid rgba(59,130,246,0.22);
+        border: 1px solid rgb(var(--c-blue-mid) / 0.22);
         font-family: var(--font-display);
         font-size: 9px; font-weight: 700;
         letter-spacing: 0.08em; text-transform: uppercase;
-        color: #60a5fa;
+        color: rgb(var(--c-blue-bright));
       }
       .prod-card-actions {
         display: flex; gap: 8px; flex-shrink: 0;
@@ -90,7 +90,7 @@ export function ProductsStyles() {
         display: inline-flex; align-items: center; gap: 4px;
         padding: 7px 12px; border-radius: 8px;
         border: 1px solid var(--border);
-        background: rgba(255,255,255,0.02);
+        background: rgb(var(--c-veil) / 0.02);
         color: var(--muted);
         font-family: var(--font-display);
         font-size: 11px; font-weight: 700;
@@ -99,18 +99,18 @@ export function ProductsStyles() {
         white-space: nowrap;
       }
       .prod-action-btn:hover {
-        border-color: rgba(59,130,246,0.3);
+        border-color: rgb(var(--c-blue-mid) / 0.3);
         background: rgba(37,99,235,0.08);
         color: var(--text);
       }
       .prod-action-btn.danger {
-        color: rgba(252,165,165,0.7);
-        border-color: rgba(239,68,68,0.15);
+        color: rgb(var(--c-red-soft) / 0.7);
+        border-color: rgb(var(--c-red) / 0.15);
       }
       .prod-action-btn.danger:hover {
-        background: rgba(239,68,68,0.1);
-        border-color: rgba(239,68,68,0.35);
-        color: #fca5a5;
+        background: rgb(var(--c-red) / 0.1);
+        border-color: rgb(var(--c-red) / 0.35);
+        color: rgb(var(--c-red-soft));
       }
       .toggle-btn {
         width: 38px; height: 22px; border-radius: 11px;
@@ -126,9 +126,9 @@ export function ProductsStyles() {
         box-shadow: 0 1px 4px rgba(0,0,0,0.3);
       }
       .error-banner {
-        background: rgba(239,68,68,0.1);
-        border: 1px solid rgba(239,68,68,0.28);
-        color: #fca5a5;
+        background: rgb(var(--c-red) / 0.1);
+        border: 1px solid rgb(var(--c-red) / 0.28);
+        color: rgb(var(--c-red-soft));
         padding: 12px 16px; border-radius: 8px;
         font-size: 13px; margin-bottom: 16px;
         display: flex; align-items: center; gap: 8px;

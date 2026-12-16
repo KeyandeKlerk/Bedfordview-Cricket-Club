@@ -31,12 +31,12 @@ export default function LiveNowStrip({ teamId }: { teamId?: string }) {
         .live-now { display: grid; gap: 8px; margin: 0 0 20px; }
         .live-now-card {
           display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px;
-          border: 1px solid rgba(239,68,68,0.4); background: rgba(239,68,68,0.08); color: inherit; text-decoration: none;
+          border: 1px solid rgb(var(--c-red) / 0.4); background: rgb(var(--c-red) / 0.08); color: inherit; text-decoration: none;
         }
-        .live-now-card:hover { border-color: rgba(239,68,68,0.7); }
-        .live-now-card:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
-        .live-now-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #f87171; display: inline-flex; align-items: center; gap: 6px; }
-        .live-now-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+        .live-now-card:hover { border-color: rgb(var(--c-red) / 0.7); }
+        .live-now-card:focus-visible { outline: 2px solid rgb(var(--c-sky)); outline-offset: 2px; }
+        .live-now-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: rgb(var(--c-red-bright)); display: inline-flex; align-items: center; gap: 6px; }
+        .live-now-dot { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--c-red)); }
         .live-now-teams { flex: 1; font-weight: 600; min-width: 0; }
         .live-now-comp { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
         .live-now-cta { font-size: 13px; color: var(--muted); white-space: nowrap; }

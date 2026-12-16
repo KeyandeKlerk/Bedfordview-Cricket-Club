@@ -27,7 +27,7 @@ export function OrdersTable({ o }: { o: OrdersState }) {
               Array.from({ length: 5 }).map((_, i) => <OrderSkeleton key={i} />)
             ) : pageOrders.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '48px 24px', color: 'rgba(147,197,253,0.35)', fontSize: 14 }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '48px 24px', color: 'rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)))', fontSize: 14 }}>
                   No orders found.
                 </td>
               </tr>
@@ -52,7 +52,7 @@ export function OrdersTable({ o }: { o: OrdersState }) {
                   <td style={{ maxWidth: 200, color: 'var(--muted)', fontSize: 12 }}>
                     {itemsSummary.length > 60 ? itemsSummary.slice(0, 60) + '...' : itemsSummary}
                   </td>
-                  <td style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: '#60a5fa', whiteSpace: 'nowrap' }}>
+                  <td style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'rgb(var(--c-blue-bright))', whiteSpace: 'nowrap' }}>
                     {formatPrice(order.amount_total_cents)}
                   </td>
                   <td>
@@ -82,7 +82,7 @@ export function OrdersTable({ o }: { o: OrdersState }) {
                               <span style={{ color: 'var(--text)' }}>
                                 {li.product?.name || 'Item'}{li.size ? ` (${li.size})` : ''} ×{li.qty}
                               </span>
-                              <span style={{ color: '#60a5fa', fontWeight: 600 }}>
+                              <span style={{ color: 'rgb(var(--c-blue-bright))', fontWeight: 600 }}>
                                 {formatPrice(li.unit_price_cents * li.qty)}
                               </span>
                             </div>

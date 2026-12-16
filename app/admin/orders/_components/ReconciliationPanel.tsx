@@ -32,7 +32,7 @@ export function ReconciliationPanel({ o }: { o: OrdersState }) {
           <div className="stat-card-label">Order totals</div>
         </div>
         <div className="stat-card">
-          <div className="stat-card-value" style={recon.varianceCents !== 0 ? { color: '#fbbf24' } : undefined}>{formatPrice(recon.varianceCents)}</div>
+          <div className="stat-card-value" style={recon.varianceCents !== 0 ? { color: 'rgb(var(--c-amber))' } : undefined}>{formatPrice(recon.varianceCents)}</div>
           <div className="stat-card-label">Variance</div>
           <div className="stat-card-sub">{recon.mismatches} differ{recon.mismatches === 1 ? 's' : ''} from the total</div>
         </div>
@@ -63,7 +63,7 @@ export function ReconciliationPanel({ o }: { o: OrdersState }) {
                 <td>{r.customer_name}</td>
                 <td>{METHOD_LABEL[r.payment_method ?? ''] ?? r.payment_method}</td>
                 <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{r.payment_ref ?? ''}</td>
-                <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: r.payment_amount_cents !== r.amount_total_cents ? '#fbbf24' : '#60a5fa' }}>{formatPrice(r.payment_amount_cents ?? 0)}</td>
+                <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: r.payment_amount_cents !== r.amount_total_cents ? 'rgb(var(--c-amber))' : 'rgb(var(--c-blue-bright))' }}>{formatPrice(r.payment_amount_cents ?? 0)}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{formatPrice(r.amount_total_cents)}</td>
                 <td style={{ color: 'var(--muted)', fontSize: 12 }}>{r.payment_note ?? ''}</td>
               </tr>
@@ -94,7 +94,7 @@ export function ReconciliationPanel({ o }: { o: OrdersState }) {
                 <td>{r.customer_name}<div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.customer_email}</div></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{formatDate(r.created_at)}</td>
                 <td>{ageDays(r.created_at, now)} days</td>
-                <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: '#60a5fa' }}>{formatPrice(r.amount_total_cents)}</td>
+                <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'rgb(var(--c-blue-bright))' }}>{formatPrice(r.amount_total_cents)}</td>
                 <td>{r.proof_uploaded_at ? <ProofBadge order={r} /> : <span style={{ color: 'var(--muted)' }}>none</span>}</td>
               </tr>
             ))}

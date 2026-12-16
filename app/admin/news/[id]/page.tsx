@@ -192,7 +192,7 @@ export default function ArticleEditorPage() {
         }
         .editor-title-h {
           font-family: 'Syne', sans-serif;
-          font-size: 24px; font-weight: 800; color: #f0f8ff; letter-spacing: -0.02em;
+          font-size: 24px; font-weight: 800; color: rgb(var(--c-ink-strong)); letter-spacing: -0.02em;
           min-width: 0; flex: 1;
         }
         .editor-actions { display: flex; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
@@ -202,24 +202,24 @@ export default function ArticleEditorPage() {
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 700;
           letter-spacing: 0.12em; text-transform: uppercase;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           margin-bottom: 7px;
         }
         .field input, .field select, .field textarea {
           width: 100%; box-sizing: border-box;
-          background: rgba(10,22,40,0.6);
-          border: 1px solid rgba(59,130,246,0.2);
+          background: rgb(var(--c-surface) / 0.6);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
           border-radius: 8px;
           padding: 10px 14px;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           font-family: 'Outfit', sans-serif; font-size: 14px;
           outline: none; transition: border-color 0.15s;
         }
         .field input:focus, .field select:focus, .field textarea:focus {
-          border-color: rgba(59,130,246,0.5);
+          border-color: rgb(var(--c-blue-mid) / 0.5);
         }
         .field textarea { min-height: 360px; resize: vertical; font-size: 13px; line-height: 1.7; }
-        .field select option { background: #050c1a; }
+        .field select option { background: rgb(var(--c-bg)); }
         .match-row {
           display: flex; gap: 10px; align-items: flex-end;
         }
@@ -229,16 +229,16 @@ export default function ArticleEditorPage() {
           font-family: 'Outfit', sans-serif;
           font-size: 12px; font-weight: 700;
           padding: 10px 16px; border-radius: 8px;
-          background: rgba(56,189,248,0.1);
-          border: 1px solid rgba(56,189,248,0.3);
-          color: #38bdf8; cursor: pointer;
+          background: rgb(var(--c-sky) / 0.1);
+          border: 1px solid rgb(var(--c-sky) / 0.3);
+          color: rgb(var(--c-sky)); cursor: pointer;
           transition: all 0.15s; white-space: nowrap;
         }
-        .generate-btn:hover:not(:disabled) { background: rgba(56,189,248,0.2); }
+        .generate-btn:hover:not(:disabled) { background: rgb(var(--c-sky) / 0.2); }
         .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; }
         .save-msg {
           font-family: 'Outfit', sans-serif; font-size: 12px;
-          color: rgba(147,197,253,0.6); margin-top: 12px;
+          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k))); margin-top: 12px;
         }
         .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } .match-row { flex-direction: column; } }
@@ -282,7 +282,7 @@ export default function ArticleEditorPage() {
                 onChange={e => setScheduleAt(e.target.value)}
               />
               {isScheduleInPast && (
-                <div className="save-msg" style={{ color: '#f87171', marginTop: 6 }}>
+                <div className="save-msg" style={{ color: 'rgb(var(--c-red-bright))', marginTop: 6 }}>
                   Pick a time in the future.
                 </div>
               )}

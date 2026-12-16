@@ -1,4 +1,5 @@
 'use client'
+import ThemeToggle from '@/components/layout/ThemeToggle'
 import DialogFrame from '@/components/ui/DialogFrame'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -224,7 +225,7 @@ function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
       padding: '0 20px', borderBottom: '1px solid var(--border)',
-      background: 'rgba(5,12,26,0.95)',
+      background: 'rgb(var(--c-bg) / 0.95)',
     }}>
       <Link href="/admin/matches" style={{
         color: 'var(--muted)', fontSize: 13, textDecoration: 'none',
@@ -832,11 +833,11 @@ function ScorerShellInner({
    */
   function statusBanners(scoring = false) {
     const lockBanner = club.readOnly ? (
-      <div data-testid="read-only-banner" style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
+      <div data-testid="read-only-banner" style={{ background: 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
         {READ_ONLY_HINT}
       </div>
     ) : (lock.status === 'held_by_other' || lock.status === 'lost' || lock.status === 'error') ? (
-      <div data-testid="lock-banner" style={{ background: 'rgba(224,60,46,0.12)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
+      <div data-testid="lock-banner" style={{ background: 'rgb(var(--c-red-brick) / 0.12)', borderBottom: '1px solid var(--red)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
         <div style={{ fontWeight: 700, marginBottom: 6 }}>
           {lock.self
             ? 'You are scoring this match in another tab or on another device. You are viewing it read-only here.'
@@ -871,7 +872,7 @@ function ScorerShellInner({
     ) : null
 
     const chip = (queueCount > 0 || attention) ? (
-      <div data-testid="sync-chip" style={{ background: attention ? 'rgba(224,60,46,0.12)' : 'rgba(255,200,0,0.1)', borderBottom: `1px solid ${attention ? 'var(--red)' : 'var(--gold)'}`, padding: '8px 20px', textAlign: 'center', fontSize: 13, color: attention ? 'var(--text)' : 'var(--gold)', fontWeight: 600 }}>
+      <div data-testid="sync-chip" style={{ background: attention ? 'rgb(var(--c-red-brick) / 0.12)' : 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: `1px solid ${attention ? 'var(--red)' : 'var(--gold)'}`, padding: '8px 20px', textAlign: 'center', fontSize: 13, color: attention ? 'var(--text)' : 'var(--gold)', fontWeight: 600 }}>
         <span>{queueCount} unsynced</span>
         {attention && <span style={{ color: 'var(--red)' }}> · needs attention</span>}
         {!attention && queueCount > 0 && (lock.status === 'lost' || lock.status === 'held_by_other') && (
@@ -918,7 +919,7 @@ function ScorerShellInner({
     // holds the match and the unsynced balls can only be discarded): then the full chip shows.
     const chipHasActions = !!attention || lock.status === 'lost' || lock.status === 'held_by_other'
     const offlineLine = !online && !chipHasActions && (scoring || queueCount > 0 || unconfirmed) ? (
-      <div data-testid="offline-banner" role="status" style={{ background: 'rgba(224,60,46,0.15)', borderBottom: '1px solid var(--red)', padding: '8px 16px', textAlign: 'center', fontSize: 13, color: 'var(--red)', fontWeight: 600, letterSpacing: '0.02em' }}>
+      <div data-testid="offline-banner" role="status" style={{ background: 'rgb(var(--c-red-brick) / 0.15)', borderBottom: '1px solid var(--red)', padding: '8px 16px', textAlign: 'center', fontSize: 13, color: 'var(--red)', fontWeight: 600, letterSpacing: '0.02em' }}>
         OFFLINE
         {queueCount > 0 && <> · <span data-testid="sync-chip">{queueCount} unsynced</span></>}
         {' · '}
@@ -928,7 +929,7 @@ function ScorerShellInner({
       </div>
     ) : null
     const offlineNote = !offlineLine && unconfirmed ? (
-      <div data-testid="offline-note" role="status" style={{ background: 'rgba(56,189,248,0.1)', borderBottom: '1px solid var(--sky, #38bdf8)', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
+      <div data-testid="offline-note" role="status" style={{ background: 'rgb(var(--c-sky) / 0.1)', borderBottom: '1px solid var(--sky, rgb(var(--c-sky)))', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
         Offline — keep scoring. Balls are saved on this device and sync when the connection returns.
       </div>
     ) : null
@@ -1045,7 +1046,7 @@ function ScorerShellInner({
 
         {/* Summary pill — confirms the selection before proceeding */}
         {tossWonBy && tossDecision && (
-          <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 20, fontSize: 14, color: 'var(--text)' }}>
+          <div style={{ background: 'rgb(var(--c-blue-mid) / 0.08)', border: '1px solid rgb(var(--c-blue-mid) / 0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 20, fontSize: 14, color: 'var(--text)' }}>
             {tossWonBy === match.our_team_side ? ourName : 'Opposition'} won the toss and elected to <strong>{tossDecision}</strong>.
           </div>
         )}
@@ -1894,16 +1895,16 @@ function ScorerShellInner({
       <>
         {statusBanners()}
         <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 20px 48px' }}>
-          <section aria-label="Result" style={{ ...reviewCard, textAlign: 'center', borderColor: 'rgba(34,197,94,0.4)' }}>
+          <section aria-label="Result" style={{ ...reviewCard, textAlign: 'center', borderColor: 'rgb(var(--c-green) / 0.4)' }}>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>Result</div>
-            {result && <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, margin: '4px 0', color: '#22c55e' }}>{result}</div>}
+            {result && <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, margin: '4px 0', color: 'rgb(var(--c-green))' }}>{result}</div>}
             <div style={{ color: 'var(--muted)', fontSize: 14 }}>
               {chasing} {state.totalRuns}/{state.wickets} ({state.oversDisplay} ov){target != null ? ` · target ${target}` : ''}
             </div>
             <div style={{ color: 'var(--dim)', fontSize: 12, marginTop: 6 }}>Published when you finish the match.</div>
           </section>
           {!inningsOver && (
-            <p role="alert" style={{ ...reviewCard, borderColor: 'rgba(251,191,36,0.5)', color: '#fbbf24', fontSize: 13 }}>
+            <p role="alert" style={{ ...reviewCard, borderColor: 'rgb(var(--c-amber) / 0.5)', color: 'rgb(var(--c-amber))', fontSize: 13 }}>
               This chase hasn’t reached a natural end (target, all out or last over). The innings is closed and can’t be
               reopened: finishing publishes this result.
             </p>
@@ -1952,12 +1953,12 @@ function ScorerShellInner({
       }
       .scorer-wicket-btn {
         width: 100%; padding: 0; border-radius: 10px;
-        background: rgba(224,60,46,0.18); border: 1px solid var(--red);
+        background: rgb(var(--c-red-brick) / 0.18); border: 1px solid var(--red);
         color: var(--red); font-family: var(--font-body); font-weight: 800;
         font-size: clamp(11px, min(2.2dvh, 1.6vw), 17px); cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase;
         display: flex; align-items: center; justify-content: center; gap: 8px;
         min-height: 44px; touch-action: manipulation; overflow: hidden; line-height: 1.1; text-align: center;
-        box-shadow: 0 0 0 1px rgba(224,60,46,0.3), 0 4px 16px rgba(224,60,46,0.12);
+        box-shadow: 0 0 0 1px rgb(var(--c-red-brick) / 0.3), 0 4px 16px rgb(var(--c-red-brick) / 0.12);
       }
       /* Upright the button is a quarter of the screen width: size the label to fit it (it wraps on a free hit). */
       @media not all and (min-width: 640px) and (min-aspect-ratio: 6/5) {
@@ -1965,7 +1966,7 @@ function ScorerShellInner({
       }
       .scorer-undo-key {
         width: 100%; min-height: 44px; border-radius: 10px; background: transparent;
-        border: 1px solid rgba(224,60,46,0.4); color: var(--red); font-family: var(--font-body); font-weight: 600;
+        border: 1px solid rgb(var(--c-red-brick) / 0.4); color: var(--red); font-family: var(--font-body); font-weight: 600;
         font-size: clamp(11px, 1.8dvh, 14px); display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 2px; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
       }
@@ -1978,7 +1979,7 @@ function ScorerShellInner({
       }
       .scorer-saving-badge {
         position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none;
-        padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid rgba(59,130,246,0.3);
+        padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid rgb(var(--c-blue-mid) / 0.3);
         font-size: 12px; color: var(--blue-mid); font-weight: 600; letter-spacing: 0.02em;
       }
     `}</style>
@@ -1987,18 +1988,18 @@ function ScorerShellInner({
         banners={<>
           {statusBanners(true)}
           {authWarning && (
-            <div style={{ background: 'rgba(255,200,0,0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
+            <div style={{ background: 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
               Session expired — please refresh and log in again
             </div>
           )}
           {error && (
-            <div style={{ margin: '4px 16px', background: 'rgba(224,60,46,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <div style={{ margin: '4px 16px', background: 'rgb(var(--c-red-brick) / 0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               <span style={{ flex: 1, lineHeight: 1.5 }}>{error}</span>
               <button onClick={() => setError(null)} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0, opacity: 0.7 }} aria-label="Dismiss error">×</button>
             </div>
           )}
           {notice && (
-            <div style={{ margin: '4px 16px', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <div style={{ margin: '4px 16px', background: 'rgb(var(--c-blue-mid) / 0.08)', border: '1px solid rgb(var(--c-blue-mid) / 0.3)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               <span style={{ flex: 1, lineHeight: 1.5 }}>{notice}</span>
               <button onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0 }} aria-label="Dismiss notice">×</button>
             </div>
@@ -2105,7 +2106,7 @@ function ScorerShellInner({
             maxHeight: '80dvh', overflowY: 'auto',
           }}>
             <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 4px' }}>
-              <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.18)' }} />
+              <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgb(var(--c-veil) / 0.18)' }} />
             </div>
 
             {matchOptionsSheet === 'menu' && (
@@ -2115,64 +2116,67 @@ function ScorerShellInner({
                   <button aria-label="Close match options" onClick={() => setMatchOptionsSheet(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', minWidth: 44, minHeight: 44, flexShrink: 0, lineHeight: 1 }}>×</button>
                 </div>
 
+                {/* The scorer page has no site menu; light mode is easier to read in bright sun. */}
+                <ThemeToggle label style={{ display: 'flex', alignItems: 'center', width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'transparent', border: '1px solid var(--border-bright)', color: 'var(--text)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }} />
+
                 {/* Rare, so it lives here rather than on the pad. Off whenever the pad couldn't record a ball. */}
                 <button
                   onClick={() => { setShowPenaltyModal(true); setMatchOptionsSheet(null) }}
                   disabled={penaltyOff}
-                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgba(255,200,0,0.08)', border: '1px solid rgba(255,200,0,0.4)', color: 'var(--gold)', fontSize: 14, fontWeight: 700, cursor: penaltyOff ? 'not-allowed' : 'pointer', textAlign: 'left', opacity: penaltyOff ? 0.4 : 1 }}
+                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgb(var(--c-yellow-2) / 0.08)', border: '1px solid rgb(var(--c-yellow-2) / 0.4)', color: 'var(--gold)', fontSize: 14, fontWeight: 700, cursor: penaltyOff ? 'not-allowed' : 'pointer', textAlign: 'left', opacity: penaltyOff ? 0.4 : 1 }}
                 >
                   Penalty runs (5) →
                 </button>
                 <button
                   onClick={() => { setEndEarlyReason(''); setEndEarlyOtherText(''); setMatchOptionsSheet('end_innings') }}
-                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgba(251,146,60,0.1)', border: '1px solid rgba(251,146,60,0.45)', color: '#fb923c', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
+                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgb(var(--c-orange-soft) / 0.1)', border: '1px solid rgb(var(--c-orange-soft) / 0.45)', color: 'rgb(var(--c-orange-soft))', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
                 >
                   End innings early →
                 </button>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
                   <button onClick={() => { setShowDeclareConfirm(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(59,130,246,0.3)', color: 'var(--blue-mid)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-blue-mid) / 0.3)', color: 'var(--blue-mid)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                     Declare
                   </button>
                   <button onClick={() => { setShowAbandonFlow(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(224,60,46,0.25)', color: 'var(--red)', cursor: 'pointer', fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-red-brick) / 0.25)', color: 'var(--red)', cursor: 'pointer', fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
                     Abandon
                   </button>
                   <button onClick={() => { setNewOversInput(String(oversPerInnings)); setShowEditFormat(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                     Edit overs
                   </button>
                   <button onClick={() => { setShowCorrectBowler(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                     Correct bowler
                   </button>
                   <button onClick={() => { setShowInjuryBowler(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                     Bowler injured
                   </button>
                   {lastBall && (
                     <button onClick={() => { setCorrectingBall(lastBall); setMatchOptionsSheet(null) }}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                       Edit last ball
                     </button>
                   )}
                   {balls.length > 0 && (
                     <button onClick={() => { setShowBallPicker(true); setMatchOptionsSheet(null) }}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                       Correct a ball
                     </button>
                   )}
                   {innings?.innings_number === 2 && (
                     <button onClick={() => { void openDlsDialog(); setMatchOptionsSheet(null) }}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                       Revise target (DLS)
                     </button>
                   )}
                   {/* Unsynced balls would be stranded on this device once someone else holds the lock. */}
                   <button onClick={() => { setShowHandover(true); setMatchOptionsSheet(null) }} disabled={!!onlineOnlyReason}
                     title={onlineOnlyReason ?? undefined}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--sky)', cursor: onlineOnlyReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600, opacity: onlineOnlyReason ? 0.4 : 1 }}>
+                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: onlineOnlyReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600, opacity: onlineOnlyReason ? 0.4 : 1 }}>
                     Hand over scoring
                   </button>
                 </div>
@@ -2184,14 +2188,14 @@ function ScorerShellInner({
 
             {matchOptionsSheet === 'end_innings' && (
               <>
-                <div style={{ fontWeight: 700, fontSize: 15, color: '#fb923c', marginBottom: 4, paddingTop: 4 }}>End innings early?</div>
+                <div style={{ fontWeight: 700, fontSize: 15, color: 'rgb(var(--c-orange-soft))', marginBottom: 4, paddingTop: 4 }}>End innings early?</div>
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
                   {state.oversDisplay} ov · {state.wickets} wkts · {state.totalRuns} runs
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Reason</div>
                 {(['Rain / bad light', 'Opposition conceded', 'Overs reduced (D/L)', 'Other'] as const).map(r => (
                   <button key={r} onClick={() => setEndEarlyReason(r)}
-                    style={{ display: 'block', width: '100%', minHeight: 44, textAlign: 'left', padding: '9px 10px', marginBottom: 5, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 500, background: endEarlyReason === r ? 'rgba(251,146,60,0.15)' : 'var(--surface)', border: endEarlyReason === r ? '1px solid rgba(251,146,60,0.55)' : '1px solid var(--border)', color: endEarlyReason === r ? '#fb923c' : 'var(--text)' }}>
+                    style={{ display: 'block', width: '100%', minHeight: 44, textAlign: 'left', padding: '9px 10px', marginBottom: 5, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 500, background: endEarlyReason === r ? 'rgb(var(--c-orange-soft) / 0.15)' : 'var(--surface)', border: endEarlyReason === r ? '1px solid rgb(var(--c-orange-soft) / 0.55)' : '1px solid var(--border)', color: endEarlyReason === r ? 'rgb(var(--c-orange-soft))' : 'var(--text)' }}>
                     {r}
                   </button>
                 ))}
@@ -2212,7 +2216,7 @@ function ScorerShellInner({
                   </button>
                   <button onClick={async () => { setMatchOptionsSheet(null); await handleEndInnings(endEarlyReason === 'Other' ? endEarlyOtherText.trim().slice(0, 200) : endEarlyReason) }}
                     disabled={!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim()) || !!onlineOnlyReason}
-                    style={{ flex: 2, padding: '10px', minHeight: 44, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: (!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim())) ? 'rgba(251,146,60,0.05)' : 'rgba(251,146,60,0.18)', border: '1px solid rgba(251,146,60,0.45)', color: '#fb923c', opacity: (!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim())) ? 0.5 : 1 }}>
+                    style={{ flex: 2, padding: '10px', minHeight: 44, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: (!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim())) ? 'rgb(var(--c-orange-soft) / 0.05)' : 'rgb(var(--c-orange-soft) / 0.18)', border: '1px solid rgb(var(--c-orange-soft) / 0.45)', color: 'rgb(var(--c-orange-soft))', opacity: (!endEarlyReason || (endEarlyReason === 'Other' && !endEarlyOtherText.trim())) ? 0.5 : 1 }}>
                     Confirm End
                   </button>
                 </div>
@@ -2275,7 +2279,7 @@ function ScorerShellInner({
                 setManualTarget('')
                 setShowReviseDlsDialog(false)
               }}
-                style={{ flex: 2, padding: '10px', minHeight: 44, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.45)', color: 'var(--sky)' }}>
+                style={{ flex: 2, padding: '10px', minHeight: 44, borderRadius: 7, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgb(var(--c-sky) / 0.15)', border: '1px solid rgb(var(--c-sky) / 0.45)', color: 'var(--sky)' }}>
                 Apply new target
               </button>
             </div>
@@ -2303,7 +2307,7 @@ function ScorerShellInner({
                 onClick={() => void handleDeclare()}
                 disabled={!!onlineOnlyReason}
                 title={onlineOnlyReason ?? undefined}
-                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: 'rgba(59,130,246,0.15)', border: '1px solid #3b82f6', color: '#3b82f6', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: 'rgb(var(--c-blue-mid) / 0.15)', border: '1px solid rgb(var(--c-blue-mid))', color: 'rgb(var(--c-blue-mid))', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
               >
                 Declare
               </button>
@@ -2315,7 +2319,7 @@ function ScorerShellInner({
       {/* Abandon match modal */}
       {showAbandonFlow && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
-          <DialogFrame label="Abandon match" onClose={() => setShowAbandonFlow(false)} style={{ maxWidth: 400, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid rgba(224,60,46,0.4)', borderRadius: 16, padding: 28 }}>
+          <DialogFrame label="Abandon match" onClose={() => setShowAbandonFlow(false)} style={{ maxWidth: 400, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid rgb(var(--c-red-brick) / 0.4)', borderRadius: 16, padding: 28 }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--red)', marginBottom: 16 }}>Abandon Match?</h2>
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Reason</div>
@@ -2326,7 +2330,7 @@ function ScorerShellInner({
                     onClick={() => setAbandonReason(reason)}
                     style={{
                       padding: '10px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 14, textAlign: 'left',
-                      background: abandonReason === reason ? 'rgba(224,60,46,0.12)' : 'var(--surface)',
+                      background: abandonReason === reason ? 'rgb(var(--c-red-brick) / 0.12)' : 'var(--surface)',
                       border: abandonReason === reason ? '1px solid var(--red)' : '1px solid var(--border)',
                       color: abandonReason === reason ? 'var(--red)' : 'var(--text)',
                     }}
@@ -2346,7 +2350,7 @@ function ScorerShellInner({
               <button
                 onClick={() => void handleAbandon()}
                 disabled={!abandonReason || !online}
-                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: abandonReason ? 'rgba(224,60,46,0.15)' : 'transparent', border: '1px solid var(--red)', color: 'var(--red)', cursor: abandonReason ? 'pointer' : 'not-allowed', fontSize: 14, fontWeight: 700, opacity: abandonReason ? 1 : 0.4 }}
+                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: abandonReason ? 'rgb(var(--c-red-brick) / 0.15)' : 'transparent', border: '1px solid var(--red)', color: 'var(--red)', cursor: abandonReason ? 'pointer' : 'not-allowed', fontSize: 14, fontWeight: 700, opacity: abandonReason ? 1 : 0.4 }}
               >
                 Confirm Abandon
               </button>
@@ -2392,7 +2396,7 @@ function ScorerShellInner({
                   setInnings(prev => prev ? { ...prev, total_overs_override: v } : prev)
                   setShowEditFormat(false)
                 }}
-                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: 'rgba(56,189,248,0.15)', border: '1px solid var(--sky)', color: 'var(--sky)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+                style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: 'rgb(var(--c-sky) / 0.15)', border: '1px solid var(--sky)', color: 'var(--sky)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
               >
                 Update overs
               </button>

@@ -76,7 +76,7 @@ export function GeneralInsights({ p }: { p: ProfileState }) {
                   </div>
                 )
               })() : (
-                <div style={{ fontSize: 10, color: 'rgba(147,197,253,0.3)', marginTop: 6, fontFamily: 'Outfit,sans-serif' }}>
+                <div style={{ fontSize: 10, color: 'rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))', marginTop: 6, fontFamily: 'Outfit,sans-serif' }}>
                   No availability data
                 </div>
               )}

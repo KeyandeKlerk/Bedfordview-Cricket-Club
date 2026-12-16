@@ -28,8 +28,8 @@ export function OpeningSection({ a }: { a: AnalyticsState }) {
                 {openingPartnerships.map((p, i) => (
                   <tr key={i}>
                     <td style={{ textAlign: 'left' }}>
-                      <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 700, fontSize: 12, color: '#e2eeff' }}>{p.p1}</div>
-                      <div style={{ fontFamily: 'Outfit,sans-serif', fontSize: 11, color: 'rgba(147,197,253,0.45)' }}>&amp; {p.p2}</div>
+                      <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 700, fontSize: 12, color: 'rgb(var(--c-ink))' }}>{p.p1}</div>
+                      <div style={{ fontFamily: 'Outfit,sans-serif', fontSize: 11, color: 'rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)))' }}>&amp; {p.p2}</div>
                     </td>
                     <td>{p.innings}</td>
                     <td><span className="key-val">{p.avg}</span></td>

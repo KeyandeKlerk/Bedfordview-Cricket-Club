@@ -32,7 +32,7 @@ export default function GuardianInvites({ onAnswered }: { onAnswered?: () => voi
   if (invites.length === 0 && !done) return null
   return (
     <section aria-label="Please confirm your child" style={{ margin: '16px 0', display: 'grid', gap: 12 }}>
-      {done && <div role="status" style={{ padding: '12px 14px', borderRadius: 8, fontSize: 14, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.4)', color: '#4ade80' }}>{done}</div>}
+      {done && <div role="status" style={{ padding: '12px 14px', borderRadius: 8, fontSize: 14, background: 'rgb(var(--c-green) / 0.12)', border: '1px solid rgb(var(--c-green) / 0.4)', color: 'rgb(var(--c-green-bright))' }}>{done}</div>}
       {invites.map((i) => <Invite key={i.player_id} invite={i} onAnswered={answered} />)}
     </section>
   )

@@ -26,11 +26,11 @@ function computeBestFigures(rows: BowlingScorecard[]): string {
 // ── Score chip color ───────────────────────────────────────────────────────────
 
 function scoreChipStyle(runs: number | null): { bg: string; color: string } {
-  if (runs == null) return { bg: 'rgba(59,130,246,0.08)', color: 'rgba(147,197,253,0.5)' }
-  if (runs >= 50) return { bg: 'rgba(34,197,94,0.15)', color: '#4ade80' }
-  if (runs >= 25) return { bg: 'rgba(245,158,11,0.15)', color: '#fbbf24' }
-  if (runs < 10)  return { bg: 'rgba(239,68,68,0.13)', color: '#f87171' }
-  return { bg: 'rgba(59,130,246,0.10)', color: 'rgba(147,197,253,0.75)' }
+  if (runs == null) return { bg: 'rgb(var(--c-blue-mid) / 0.08)', color: 'rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)))' }
+  if (runs >= 50) return { bg: 'rgb(var(--c-green) / 0.15)', color: 'rgb(var(--c-green-bright))' }
+  if (runs >= 25) return { bg: 'rgb(var(--c-gold) / 0.15)', color: 'rgb(var(--c-amber))' }
+  if (runs < 10)  return { bg: 'rgb(var(--c-red) / 0.13)', color: 'rgb(var(--c-red-bright))' }
+  return { bg: 'rgb(var(--c-blue-mid) / 0.10)', color: 'rgb(var(--c-ink-soft) / calc(0.75 * var(--ink-k)))' }
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
@@ -198,28 +198,28 @@ export default async function PlayerProfilePage({
           color: var(--sky);
           padding: 3px 10px;
           border-radius: 5px;
-          background: rgba(56,189,248,0.10);
-          border: 1px solid rgba(56,189,248,0.25);
+          background: rgb(var(--c-sky) / 0.10);
+          border: 1px solid rgb(var(--c-sky) / 0.25);
         }
         .pp-stats-link {
           font-family: var(--font-display);
           font-size: 12px;
           font-weight: 700;
           letter-spacing: 0.04em;
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           display: inline-flex;
           align-items: center;
           gap: 4px;
           transition: color 0.15s;
           padding: 6px 14px;
           border-radius: 6px;
-          border: 1px solid rgba(96,165,250,0.25);
+          border: 1px solid rgb(var(--c-blue-bright) / 0.25);
           background: rgba(37,99,235,0.06);
           margin-top: 4px;
         }
         .pp-stats-link:hover {
           color: var(--sky);
-          border-color: rgba(56,189,248,0.4);
+          border-color: rgb(var(--c-sky) / 0.4);
           background: rgba(37,99,235,0.12);
         }
 
@@ -269,7 +269,7 @@ export default async function PlayerProfilePage({
           position: absolute;
           top: 0; left: 0; right: 0;
           height: 2px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.5), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.5), transparent);
         }
         .pp-card-label {
           font-family: var(--font-display);
@@ -354,9 +354,9 @@ export default async function PlayerProfilePage({
         }
         .pp-chip-bowling {
           min-width: 52px;
-          background: rgba(56,189,248,0.10);
+          background: rgb(var(--c-sky) / 0.10);
           color: var(--sky);
-          border: 1px solid rgba(56,189,248,0.22);
+          border: 1px solid rgb(var(--c-sky) / 0.22);
         }
 
         /* ── No data ── */
@@ -516,7 +516,7 @@ export default async function PlayerProfilePage({
                     <span
                       key={inning.innings_id ?? i}
                       className="pp-chip"
-                      style={{ background: style.bg, color: style.color, border: `1px solid ${style.color}33` }}
+                      style={{ background: style.bg, color: style.color, border: `1px solid color-mix(in srgb, ${style.color} 20%, transparent)` }}
                       title={inning.dismissal_type ?? 'not out'}
                     >
                       {runs == null ? '—' : runs}

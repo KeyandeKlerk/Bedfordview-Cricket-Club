@@ -68,12 +68,12 @@ export default function AdminNewsPage() {
         .news-admin-title {
           font-family: 'Syne', sans-serif;
           font-size: 28px; font-weight: 800;
-          color: #f0f8ff; letter-spacing: -0.02em;
+          color: rgb(var(--c-ink-strong)); letter-spacing: -0.02em;
         }
         .article-list { display: flex; flex-direction: column; gap: 12px; }
         .article-row {
-          background: rgba(5,18,42,0.7);
-          border: 1px solid rgba(59,130,246,0.14);
+          background: rgb(var(--c-card) / 0.7);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.14);
           border-radius: 12px;
           padding: 14px 16px;
           display: flex; flex-direction: column; gap: 10px;
@@ -88,13 +88,13 @@ export default function AdminNewsPage() {
         .article-row-title {
           font-family: 'Syne', sans-serif;
           font-size: 15px; font-weight: 700;
-          color: #e2eeff; letter-spacing: -0.01em;
+          color: rgb(var(--c-ink)); letter-spacing: -0.01em;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
           max-width: 100%;
         }
         .article-row-meta {
           font-family: 'Outfit', sans-serif;
-          font-size: 11px; color: rgba(147,197,253,0.45);
+          font-size: 11px; color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)));
           margin-top: 4px;
         }
         .article-row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -102,40 +102,40 @@ export default function AdminNewsPage() {
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 600;
           padding: 5px 12px; border-radius: 6px;
-          border: 1px solid rgba(59,130,246,0.3);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.3);
           background: rgba(37,99,235,0.08);
-          color: #60a5fa; cursor: pointer;
+          color: rgb(var(--c-blue-bright)); cursor: pointer;
           transition: all 0.15s; text-decoration: none;
           display: inline-flex; align-items: center;
         }
-        .btn-sm:hover { background: rgba(37,99,235,0.18); border-color: rgba(59,130,246,0.5); }
-        .btn-sm-green { border-color: rgba(34,197,94,0.3); background: rgba(34,197,94,0.08); color: #4ade80; }
-        .btn-sm-green:hover { background: rgba(34,197,94,0.18); border-color: rgba(34,197,94,0.5); }
-        .btn-sm-red { border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08); color: #f87171; }
-        .btn-sm-red:hover { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); }
-        .btn-sm-sky { border-color: rgba(56,189,248,0.3); background: rgba(56,189,248,0.08); color: #38bdf8; }
-        .btn-sm-sky:hover { background: rgba(56,189,248,0.18); border-color: rgba(56,189,248,0.5); }
+        .btn-sm:hover { background: rgba(37,99,235,0.18); border-color: rgb(var(--c-blue-mid) / 0.5); }
+        .btn-sm-green { border-color: rgb(var(--c-green) / 0.3); background: rgb(var(--c-green) / 0.08); color: rgb(var(--c-green-bright)); }
+        .btn-sm-green:hover { background: rgb(var(--c-green) / 0.18); border-color: rgb(var(--c-green) / 0.5); }
+        .btn-sm-red { border-color: rgb(var(--c-red) / 0.3); background: rgb(var(--c-red) / 0.08); color: rgb(var(--c-red-bright)); }
+        .btn-sm-red:hover { background: rgb(var(--c-red) / 0.18); border-color: rgb(var(--c-red) / 0.5); }
+        .btn-sm-sky { border-color: rgb(var(--c-sky) / 0.3); background: rgb(var(--c-sky) / 0.08); color: rgb(var(--c-sky)); }
+        .btn-sm-sky:hover { background: rgb(var(--c-sky) / 0.18); border-color: rgb(var(--c-sky) / 0.5); }
         .badge-published {
           font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
           padding: 2px 7px; border-radius: 4px;
-          background: rgba(34,197,94,0.12); color: #4ade80;
-          border: 1px solid rgba(34,197,94,0.2);
+          background: rgb(var(--c-green) / 0.12); color: rgb(var(--c-green-bright));
+          border: 1px solid rgb(var(--c-green) / 0.2);
         }
         .badge-draft {
           font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
           padding: 2px 7px; border-radius: 4px;
-          background: rgba(234,179,8,0.1); color: #fbbf24;
-          border: 1px solid rgba(234,179,8,0.2);
+          background: rgb(var(--c-yellow) / 0.1); color: rgb(var(--c-amber));
+          border: 1px solid rgb(var(--c-yellow) / 0.2);
         }
         .badge-scheduled {
           font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
           padding: 2px 7px; border-radius: 4px;
-          background: rgba(56,189,248,0.1); color: #38bdf8;
-          border: 1px solid rgba(56,189,248,0.2);
+          background: rgb(var(--c-sky) / 0.1); color: rgb(var(--c-sky));
+          border: 1px solid rgb(var(--c-sky) / 0.2);
         }
         .empty-state {
           text-align: center; padding: 60px 0;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           font-family: 'Outfit', sans-serif; font-size: 14px;
         }
       `}</style>

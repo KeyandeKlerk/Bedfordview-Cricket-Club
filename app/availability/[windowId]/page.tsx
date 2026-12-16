@@ -185,7 +185,7 @@ export default function AvailabilityPage() {
   if (actablePlayers.length === 0) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, padding: 24 }}>
       <div style={{ fontSize: 40 }}>⚠️</div>
-      <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: '#f0f8ff', textAlign: 'center' }}>
+      <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'rgb(var(--c-ink-strong))', textAlign: 'center' }}>
         No Player Profile
       </div>
       <div style={{ fontSize: 14, color: 'var(--muted)', textAlign: 'center', maxWidth: 300 }}>
@@ -210,23 +210,23 @@ export default function AvailabilityPage() {
     available: {
       label: 'Available',
       emoji: '✅',
-      bg: 'rgba(34,197,94,0.05)',
-      border: 'rgba(34,197,94,0.25)',
-      activeBg: 'rgba(34,197,94,0.15)',
+      bg: 'rgb(var(--c-green) / 0.05)',
+      border: 'rgb(var(--c-green) / 0.25)',
+      activeBg: 'rgb(var(--c-green) / 0.15)',
     },
     tentative: {
       label: 'Tentative',
       emoji: '❓',
-      bg: 'rgba(234,179,8,0.05)',
-      border: 'rgba(234,179,8,0.25)',
-      activeBg: 'rgba(234,179,8,0.15)',
+      bg: 'rgb(var(--c-yellow) / 0.05)',
+      border: 'rgb(var(--c-yellow) / 0.25)',
+      activeBg: 'rgb(var(--c-yellow) / 0.15)',
     },
     unavailable: {
       label: 'Unavailable',
       emoji: '❌',
-      bg: 'rgba(239,68,68,0.05)',
-      border: 'rgba(239,68,68,0.25)',
-      activeBg: 'rgba(239,68,68,0.15)',
+      bg: 'rgb(var(--c-red) / 0.05)',
+      border: 'rgb(var(--c-red) / 0.25)',
+      activeBg: 'rgb(var(--c-red) / 0.15)',
     },
   }
 
@@ -235,7 +235,7 @@ export default function AvailabilityPage() {
       <style>{`
         .avail-wrap { min-height: 100vh; padding-bottom: 60px; }
         .avail-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
           border-bottom: 1px solid var(--border);
           padding: calc(var(--nav-h) + 32px) 0 32px;
           margin-bottom: 32px;
@@ -248,7 +248,7 @@ export default function AvailabilityPage() {
         .avail-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
         .avail-title {
           font-family: var(--font-display); font-size: clamp(22px,4vw,36px);
-          font-weight: 800; color: #f0f8ff; margin: 0 0 8px;
+          font-weight: 800; color: rgb(var(--c-ink-strong)); margin: 0 0 8px;
         }
         .avail-dates { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
         .deadline-pill {
@@ -261,11 +261,11 @@ export default function AvailabilityPage() {
         }
         .player-tab {
           padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
-          border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+          border: 1px solid var(--border); background: rgb(var(--c-veil) / 0.02);
           color: var(--muted); cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s;
         }
         .player-tab.active {
-          border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.12); color: #93c5fd;
+          border-color: rgb(var(--c-blue-mid) / 0.5); background: rgb(var(--c-blue-mid) / 0.12); color: rgb(var(--c-ink-soft));
         }
         .status-btn {
           width: 100%; padding: 20px 16px; border-radius: 14px;
@@ -279,7 +279,7 @@ export default function AvailabilityPage() {
         .status-btn .emoji { font-size: 28px; flex-shrink: 0; }
         .saved-banner {
           padding: 16px 20px; border-radius: 12px; margin-bottom: 24px;
-          background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.25);
+          background: rgb(var(--c-blue-mid) / 0.08); border: 1px solid rgb(var(--c-blue-mid) / 0.25);
           font-size: 14px; color: var(--muted);
         }
         .note-toggle {
@@ -289,43 +289,43 @@ export default function AvailabilityPage() {
         }
         .note-area {
           width: 100%; min-height: 80px; resize: vertical;
-          background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+          background: rgb(var(--c-veil) / 0.03); border: 1px solid var(--border);
           border-radius: 10px; color: var(--text); font-size: 14px;
           padding: 12px; font-family: inherit; box-sizing: border-box;
           margin-bottom: 16px;
         }
-        .note-area:focus { outline: none; border-color: rgba(59,130,246,0.5); }
+        .note-area:focus { outline: none; border-color: rgb(var(--c-blue-mid) / 0.5); }
         .expired-banner {
           padding: 20px; border-radius: 12px; margin-bottom: 24px; text-align: center;
-          background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3);
-          font-size: 14px; color: #fca5a5;
+          background: rgb(var(--c-red) / 0.08); border: 1px solid rgb(var(--c-red) / 0.3);
+          font-size: 14px; color: rgb(var(--c-red-soft));
         }
         .matches-section {
           margin-bottom: 28px;
         }
         .ma-wrap { display: flex; flex-direction: column; gap: 12px; }
         .ma-progress { font-size: 12px; color: var(--muted); }
-        .ma-card { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255,255,255,0.02); }
+        .ma-card { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: rgb(var(--c-veil) / 0.02); }
         .ma-card-head { margin-bottom: 10px; }
-        .ma-card-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: #f0f8ff; }
+        .ma-card-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: rgb(var(--c-ink-strong)); }
         .ma-card-meta, .ma-hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
         .ma-hint { margin: 8px 0 0; }
         .ma-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
         .ma-option {
           min-height: 48px; padding: 6px 4px; border-radius: 10px; cursor: pointer; border: 2px solid var(--border);
-          background: rgba(255,255,255,0.02); color: #f0f8ff; font-size: 12px; font-weight: 700;
+          background: rgb(var(--c-veil) / 0.02); color: rgb(var(--c-ink-strong)); font-size: 12px; font-weight: 700;
           display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.15;
         }
         .ma-option:disabled { opacity: 0.5; cursor: not-allowed; }
-        .ma-option.active.ma-available { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.7); }
-        .ma-option.active.ma-tentative { background: rgba(234,179,8,0.15); border-color: rgba(234,179,8,0.7); }
-        .ma-option.active.ma-unavailable { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.7); }
+        .ma-option.active.ma-available { background: rgb(var(--c-green) / 0.15); border-color: rgb(var(--c-green) / 0.7); }
+        .ma-option.active.ma-tentative { background: rgb(var(--c-yellow) / 0.15); border-color: rgb(var(--c-yellow) / 0.7); }
+        .ma-option.active.ma-unavailable { background: rgb(var(--c-red) / 0.15); border-color: rgb(var(--c-red) / 0.7); }
         .ma-note { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
         .ma-note-input {
           flex: 1 1 140px; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 10px; border-radius: 10px;
-          background: rgba(255,255,255,0.03); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 14px;
+          background: rgb(var(--c-veil) / 0.03); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 14px;
         }
-        .ma-note-input:focus { outline: none; border-color: rgba(59,130,246,0.5); }
+        .ma-note-input:focus { outline: none; border-color: rgb(var(--c-blue-mid) / 0.5); }
         .ma-note-save { min-height: 44px; }
         .matches-label {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
@@ -336,7 +336,7 @@ export default function AvailabilityPage() {
         .match-row {
           display: flex; align-items: center; gap: 12px;
           padding: 12px 14px; border-radius: 10px;
-          background: rgba(255,255,255,0.02); border: 1px solid var(--border);
+          background: rgb(var(--c-veil) / 0.02); border: 1px solid var(--border);
           margin-bottom: 8px;
         }
         .match-row-info { flex: 1; min-width: 0; }
@@ -361,9 +361,9 @@ export default function AvailabilityPage() {
             <div
               className="deadline-pill"
               style={{
-                background: countdown.urgent ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.06)',
-                border: `1px solid ${countdown.urgent ? 'rgba(239,68,68,0.4)' : 'var(--border)'}`,
-                color: countdown.urgent ? '#fca5a5' : 'var(--muted)',
+                background: countdown.urgent ? 'rgb(var(--c-red) / 0.15)' : 'rgb(var(--c-veil) / 0.06)',
+                border: `1px solid ${countdown.urgent ? 'rgb(var(--c-red) / 0.4)' : 'var(--border)'}`,
+                color: countdown.urgent ? 'rgb(var(--c-red-soft))' : 'var(--muted)',
               }}
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -407,12 +407,12 @@ export default function AvailabilityPage() {
 
           {!multi && saved && !isExpired && (
             <div className="saved-banner">
-              <strong style={{ color: '#93c5fd' }}>Response saved.</strong> You can change it anytime before the deadline.
+              <strong style={{ color: 'rgb(var(--c-ink-soft))' }}>Response saved.</strong> You can change it anytime before the deadline.
             </div>
           )}
 
           {error && (
-            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 16 }}>
+            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.3)', color: 'rgb(var(--c-red-soft))', fontSize: 13, marginBottom: 16 }}>
               {error}
             </div>
           )}
@@ -475,14 +475,14 @@ export default function AvailabilityPage() {
                   style={{
                     background: isActive ? cfg.activeBg : cfg.bg,
                     borderColor: isActive ? cfg.border.replace('0.25', '0.7') : cfg.border,
-                    color: '#f0f8ff',
+                    color: 'rgb(var(--c-ink-strong))',
                     opacity: isExpired ? 0.5 : 1,
                   }}
                 >
                   <span className="emoji">{isLoading ? '…' : cfg.emoji}</span>
                   <span>{cfg.label}</span>
                   {isActive && (
-                    <svg style={{ marginLeft: 'auto', flexShrink: 0 }} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#86efac" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg style={{ marginLeft: 'auto', flexShrink: 0 }} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--c-green-soft))" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12"/>
                     </svg>
                   )}
@@ -526,8 +526,8 @@ export default function AvailabilityPage() {
           )}
 
           {existing?.note && !showNote && (
-            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>
-              <span style={{ color: '#93c5fd', fontWeight: 600 }}>Your note: </span>
+            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgb(var(--c-veil) / 0.03)', border: '1px solid var(--border)', fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>
+              <span style={{ color: 'rgb(var(--c-ink-soft))', fontWeight: 600 }}>Your note: </span>
               {existing.note}
             </div>
           )}

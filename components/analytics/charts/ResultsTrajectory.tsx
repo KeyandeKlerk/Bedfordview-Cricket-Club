@@ -24,8 +24,8 @@ export default function ResultsTrajectory({ results }: { results: Array<{ isWin:
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%' }}>
         <defs>
           <linearGradient id="trajGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4ade80" />
-            <stop offset="100%" stopColor="#4ade80" stopOpacity="0" />
+            <stop offset="0%" stopColor="rgb(var(--c-green-bright))" />
+            <stop offset="100%" stopColor="rgb(var(--c-green-bright))" stopOpacity="0" />
           </linearGradient>
         </defs>
         <polygon
@@ -33,15 +33,15 @@ export default function ResultsTrajectory({ results }: { results: Array<{ isWin:
           fill="url(#trajGrad)"
           opacity="0.15"
         />
-        <polyline points={poly} fill="none" stroke="#4ade80" strokeWidth="2" strokeLinejoin="round" />
+        <polyline points={poly} fill="none" stroke="rgb(var(--c-green-bright))" strokeWidth="2" strokeLinejoin="round" />
         {points.map((p, i) => (
           <circle
             key={i}
             cx={p.x}
             cy={p.y}
             r="3"
-            fill={results[i].isWin ? '#4ade80' : results[i].isTie ? '#fbbf24' : '#f87171'}
-            stroke="#050c1a"
+            fill={results[i].isWin ? 'rgb(var(--c-green-bright))' : results[i].isTie ? 'rgb(var(--c-amber))' : 'rgb(var(--c-red-bright))'}
+            stroke="rgb(var(--c-bg))"
             strokeWidth="1.5"
           />
         ))}

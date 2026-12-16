@@ -42,7 +42,7 @@ const STATUS_ORDER = ['in_progress', 'innings_break', 'upcoming', 'completed', '
 function MatchSkeleton() {
   return (
     <div style={{
-      background: 'rgba(255,255,255,0.02)',
+      background: 'rgb(var(--c-veil) / 0.02)',
       border: '1px solid var(--border)',
       borderRadius: 12,
       padding: '16px 18px',
@@ -51,12 +51,12 @@ function MatchSkeleton() {
       flexDirection: 'column',
       gap: 8,
     }}>
-      <div style={{ height: 14, width: '55%', background: 'rgba(59,130,246,0.07)', borderRadius: 4 }} />
-      <div style={{ height: 12, width: '35%', background: 'rgba(59,130,246,0.05)', borderRadius: 4 }} />
+      <div style={{ height: 14, width: '55%', background: 'rgb(var(--c-blue-mid) / 0.07)', borderRadius: 4 }} />
+      <div style={{ height: 12, width: '35%', background: 'rgb(var(--c-blue-mid) / 0.05)', borderRadius: 4 }} />
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-        <div style={{ height: 34, width: 64, background: 'rgba(59,130,246,0.05)', borderRadius: 7 }} />
-        <div style={{ height: 34, width: 56, background: 'rgba(59,130,246,0.05)', borderRadius: 7 }} />
-        <div style={{ height: 34, width: 60, background: 'rgba(59,130,246,0.05)', borderRadius: 7 }} />
+        <div style={{ height: 34, width: 64, background: 'rgb(var(--c-blue-mid) / 0.05)', borderRadius: 7 }} />
+        <div style={{ height: 34, width: 56, background: 'rgb(var(--c-blue-mid) / 0.05)', borderRadius: 7 }} />
+        <div style={{ height: 34, width: 60, background: 'rgb(var(--c-blue-mid) / 0.05)', borderRadius: 7 }} />
       </div>
     </div>
   )
@@ -173,7 +173,7 @@ export default function AdminMatchesPage() {
           display: inline-flex; align-items: center; gap: 6px;
           padding: 8px 14px; border-radius: 8px;
           border: 1px solid var(--border);
-          background: rgba(255,255,255,0.02);
+          background: rgb(var(--c-veil) / 0.02);
           color: var(--muted);
           font-family: var(--font-display);
           font-size: 11px; font-weight: 700;
@@ -182,25 +182,25 @@ export default function AdminMatchesPage() {
           min-height: 36px;
         }
         .am-filter-btn:hover {
-          border-color: rgba(59,130,246,0.3);
+          border-color: rgb(var(--c-blue-mid) / 0.3);
           color: var(--text);
           background: rgba(37,99,235,0.06);
         }
         .am-filter-btn.active {
-          border-color: rgba(59,130,246,0.5);
+          border-color: rgb(var(--c-blue-mid) / 0.5);
           background: rgba(37,99,235,0.14);
-          color: #93c5fd;
+          color: rgb(var(--c-ink-soft));
         }
         .am-filter-count {
           display: inline-flex; align-items: center; justify-content: center;
           width: 18px; height: 18px; border-radius: 50%;
-          background: rgba(59,130,246,0.2);
-          font-size: 9px; font-weight: 800; color: #60a5fa;
+          background: rgb(var(--c-blue-mid) / 0.2);
+          font-size: 9px; font-weight: 800; color: rgb(var(--c-blue-bright));
         }
 
         /* ── MATCH CARD ── */
         .am-match-card {
-          background: rgba(255,255,255,0.02);
+          background: rgb(var(--c-veil) / 0.02);
           border: 1px solid var(--border);
           border-radius: 12px;
           margin-bottom: 8px;
@@ -209,16 +209,16 @@ export default function AdminMatchesPage() {
           position: relative;
         }
         .am-match-card.live {
-          border-color: rgba(239,68,68,0.3);
-          background: rgba(239,68,68,0.03);
+          border-color: rgb(var(--c-red) / 0.3);
+          background: rgb(var(--c-red) / 0.03);
         }
         .am-match-card.live::before {
           content: '';
           position: absolute; top: 0; left: 0; right: 0; height: 3px;
-          background: linear-gradient(90deg, #ef4444, #f97316, transparent);
+          background: linear-gradient(90deg, rgb(var(--c-red)), rgb(var(--c-orange)), transparent);
         }
         .am-match-card:hover {
-          border-color: rgba(59,130,246,0.3);
+          border-color: rgb(var(--c-blue-mid) / 0.3);
           background: rgba(37,99,235,0.04);
         }
         .am-card-main {
@@ -230,13 +230,13 @@ export default function AdminMatchesPage() {
           text-align: center;
           padding: 8px 12px; border-radius: 8px;
           background: rgba(37,99,235,0.1);
-          border: 1px solid rgba(59,130,246,0.18);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
           min-width: 52px;
         }
         .am-card-day {
           font-family: var(--font-display);
           font-size: 20px; font-weight: 800; line-height: 1;
-          color: #93c5fd;
+          color: rgb(var(--c-ink-soft));
         }
         .am-card-month {
           font-size: 9px; font-weight: 700;
@@ -276,32 +276,32 @@ export default function AdminMatchesPage() {
           cursor: pointer; transition: all 0.15s;
           text-decoration: none;
           border: 1px solid var(--border);
-          background: rgba(255,255,255,0.02);
+          background: rgb(var(--c-veil) / 0.02);
           color: var(--muted);
           min-height: 36px;
         }
         .am-action-btn:hover {
-          border-color: rgba(59,130,246,0.3);
+          border-color: rgb(var(--c-blue-mid) / 0.3);
           background: rgba(37,99,235,0.08);
           color: var(--text);
         }
         .am-action-btn.score {
           background: rgba(37,99,235,0.14);
-          border-color: rgba(59,130,246,0.35);
-          color: #93c5fd;
+          border-color: rgb(var(--c-blue-mid) / 0.35);
+          color: rgb(var(--c-ink-soft));
         }
         .am-action-btn.score:hover {
           background: rgba(37,99,235,0.25);
-          border-color: rgba(96,165,250,0.5);
+          border-color: rgb(var(--c-blue-bright) / 0.5);
         }
         .am-action-btn.danger {
-          color: rgba(252,165,165,0.7);
-          border-color: rgba(239,68,68,0.15);
+          color: rgb(var(--c-red-soft) / 0.7);
+          border-color: rgb(var(--c-red) / 0.15);
         }
         .am-action-btn.danger:hover {
-          background: rgba(239,68,68,0.1);
-          border-color: rgba(239,68,68,0.35);
-          color: #fca5a5;
+          background: rgb(var(--c-red) / 0.1);
+          border-color: rgb(var(--c-red) / 0.35);
+          color: rgb(var(--c-red-soft));
         }
 
         /* ── GROUP HEADER ── */
@@ -322,8 +322,8 @@ export default function AdminMatchesPage() {
         /* ── EMPTY STATE ── */
         .am-empty {
           text-align: center; padding: 48px 24px;
-          color: rgba(147,197,253,0.35); font-size: 14px;
-          border: 1px dashed rgba(59,130,246,0.14);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k))); font-size: 14px;
+          border: 1px dashed rgb(var(--c-blue-mid) / 0.14);
           border-radius: 12px; line-height: 1.8;
         }
         .am-empty-icon {
@@ -332,9 +332,9 @@ export default function AdminMatchesPage() {
 
         /* ── ERROR BANNER ── */
         .am-error {
-          background: rgba(239,68,68,0.1);
-          border: 1px solid rgba(239,68,68,0.28);
-          color: #fca5a5;
+          background: rgb(var(--c-red) / 0.1);
+          border: 1px solid rgb(var(--c-red) / 0.28);
+          color: rgb(var(--c-red-soft));
           padding: 12px 16px; border-radius: 8px;
           font-size: 13px; margin-bottom: 16px;
           display: flex; align-items: center; gap: 8px;
@@ -343,14 +343,14 @@ export default function AdminMatchesPage() {
         /* ── DELETE MODAL ── */
         .am-modal-overlay {
           position: fixed; inset: 0; z-index: 999;
-          background: rgba(5,12,26,0.85);
+          background: rgb(var(--c-scrim) / calc(0.85 * var(--scrim-k)));
           display: flex; align-items: center; justify-content: center;
           padding: 20px;
           backdrop-filter: blur(4px);
         }
         .am-modal {
           background: var(--panel);
-          border: 1px solid rgba(239,68,68,0.3);
+          border: 1px solid rgb(var(--c-red) / 0.3);
           border-radius: 16px;
           padding: 28px 24px;
           max-width: 400px; width: 100%;
@@ -359,7 +359,7 @@ export default function AdminMatchesPage() {
         .am-modal::before {
           content: '';
           position: absolute; top: 0; left: 0; right: 0; height: 3px;
-          background: linear-gradient(90deg, #ef4444, transparent);
+          background: linear-gradient(90deg, rgb(var(--c-red)), transparent);
           border-radius: 16px 16px 0 0;
         }
         .am-modal-icon {
@@ -376,9 +376,9 @@ export default function AdminMatchesPage() {
           line-height: 1.6; margin-bottom: 8px;
         }
         .am-modal-warning {
-          font-size: 12px; color: rgba(252,165,165,0.7);
-          background: rgba(239,68,68,0.07);
-          border: 1px solid rgba(239,68,68,0.18);
+          font-size: 12px; color: rgb(var(--c-red-soft) / 0.7);
+          background: rgb(var(--c-red) / 0.07);
+          border: 1px solid rgb(var(--c-red) / 0.18);
           border-radius: 7px; padding: 9px 12px;
           margin-bottom: 22px; line-height: 1.5;
         }
@@ -386,26 +386,26 @@ export default function AdminMatchesPage() {
         .am-modal-cancel {
           flex: 1; padding: 12px; border-radius: 9px;
           border: 1px solid var(--border);
-          background: rgba(255,255,255,0.03);
+          background: rgb(var(--c-veil) / 0.03);
           color: var(--muted); cursor: pointer;
           font-family: var(--font-display);
           font-size: 13px; font-weight: 700;
           transition: all 0.15s; min-height: 44px;
         }
-        .am-modal-cancel:hover { border-color: rgba(59,130,246,0.3); color: var(--text); }
+        .am-modal-cancel:hover { border-color: rgb(var(--c-blue-mid) / 0.3); color: var(--text); }
         .am-modal-confirm {
           flex: 1; padding: 12px; border-radius: 9px;
-          background: rgba(239,68,68,0.15);
-          border: 1px solid rgba(239,68,68,0.35);
-          color: #fca5a5; cursor: pointer;
+          background: rgb(var(--c-red) / 0.15);
+          border: 1px solid rgb(var(--c-red) / 0.35);
+          color: rgb(var(--c-red-soft)); cursor: pointer;
           font-family: var(--font-display);
           font-size: 13px; font-weight: 700;
           transition: all 0.15s; min-height: 44px;
         }
         .am-modal-confirm:hover:not(:disabled) {
-          background: rgba(239,68,68,0.25);
-          border-color: rgba(239,68,68,0.55);
-          color: #fff;
+          background: rgb(var(--c-red) / 0.25);
+          border-color: rgb(var(--c-red) / 0.55);
+          color: rgb(var(--c-ink-strong));
         }
         .am-modal-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -597,7 +597,7 @@ function MatchCard({ m, onDelete, onResult, isCoach, isAdmin, readOnly }: { m: M
         </div>
         <div className="am-card-status">
           {isLive && (
-            <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 8px rgba(239,68,68,0.8)', animation: 'blink 1.2s ease-in-out infinite' }} />
+            <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: 'rgb(var(--c-red))', boxShadow: '0 0 8px rgb(var(--c-red) / 0.8)', animation: 'blink 1.2s ease-in-out infinite' }} />
           )}
           <span className={`badge ${STATUS_CLASS[m.status] ?? 'badge-muted'}`}>
             {STATUS_LABEL[m.status] ?? m.status}

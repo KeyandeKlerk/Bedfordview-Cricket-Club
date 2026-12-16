@@ -82,7 +82,7 @@ export default function LearnerImportPage() {
         .li-table { width: 100%; border-collapse: collapse; font-size: 14px; }
         .li-table th, .li-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
         .li-table th { font-size: 12px; color: var(--muted); }
-        .li-bad { background: rgba(239,68,68,0.08); }
+        .li-bad { background: rgb(var(--c-red) / 0.08); }
       `}</style>
       <div className="page-hero"><div className="container">
         <div className="section-label"><Link href="/admin/players">{w.People}</Link></div>
@@ -92,14 +92,14 @@ export default function LearnerImportPage() {
 
       <div className="container" style={{ maxWidth: 900, paddingTop: 32 }}>
         {result && (
-          <div className="li-panel" role="status" style={{ borderColor: 'rgba(34,197,94,0.5)' }}>
-            <strong style={{ color: '#4ade80' }}>Imported.</strong>
+          <div className="li-panel" role="status" style={{ borderColor: 'rgb(var(--c-green) / 0.5)' }}>
+            <strong style={{ color: 'rgb(var(--c-green-bright))' }}>Imported.</strong>
             <ul style={{ margin: '8px 0 12px', paddingLeft: 20, lineHeight: 1.7 }}>
               <li>{plural(result.added, `new ${w.person}`, `new ${w.people}`)} added{result.matched > 0 ? `, ${result.matched} already here` : ''}</li>
               {result.squads > 0 && <li>{plural(result.squads, 'place', 'places')} in a squad filled</li>}
               <li>{plural(result.invited, 'guardian invitation', 'guardian invitations')} recorded, {plural(result.emailed, 'email', 'emails')} sent</li>
             </ul>
-            {result.invited > 0 && result.emailed === 0 && <p style={{ color: 'var(--amber, #fbbf24)', fontSize: 14 }}>No emails went out: email is not set up here. Guardians can still sign up with the address you gave and confirm on their dashboard.</p>}
+            {result.invited > 0 && result.emailed === 0 && <p style={{ color: 'var(--amber, rgb(var(--c-amber)))', fontSize: 14 }}>No emails went out: email is not set up here. Guardians can still sign up with the address you gave and confirm on their dashboard.</p>}
             <Link href="/admin/players/guardians" className="btn btn-primary">See who still has to agree</Link>
           </div>
         )}

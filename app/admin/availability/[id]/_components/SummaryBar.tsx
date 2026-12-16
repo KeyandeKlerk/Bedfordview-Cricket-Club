@@ -32,7 +32,7 @@ export function SummaryBar({ av }: { av: DetailState }) {
       {loading ? (
         <div className="avd-summary" style={{ paddingTop: 18 }}>
           {[1,2,3,4].map(i => (
-            <div key={i} style={{ height: 44, flex: 1, minWidth: 90, background: 'rgba(59,130,246,0.05)', borderRadius: 10 }} />
+            <div key={i} style={{ height: 44, flex: 1, minWidth: 90, background: 'rgb(var(--c-blue-mid) / 0.05)', borderRadius: 10 }} />
           ))}
         </div>
       ) : (

@@ -12,12 +12,12 @@ export function MatchList({ av }: { av: DetailState }) {
         <>
           {[1,2].map(i => (
             <div key={i} style={{
-              background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)',
+              background: 'rgb(var(--c-veil) / 0.02)', border: '1px solid var(--border)',
               borderRadius: 12, padding: '16px 18px', marginBottom: 10,
             }}>
-              <div style={{ height: 15, width: '48%', background: 'rgba(59,130,246,0.07)', borderRadius: 4, marginBottom: 8 }} />
-              <div style={{ height: 12, width: '35%', background: 'rgba(59,130,246,0.05)', borderRadius: 4, marginBottom: 14 }} />
-              <div style={{ height: 36, width: 120, background: 'rgba(59,130,246,0.06)', borderRadius: 8 }} />
+              <div style={{ height: 15, width: '48%', background: 'rgb(var(--c-blue-mid) / 0.07)', borderRadius: 4, marginBottom: 8 }} />
+              <div style={{ height: 12, width: '35%', background: 'rgb(var(--c-blue-mid) / 0.05)', borderRadius: 4, marginBottom: 14 }} />
+              <div style={{ height: 36, width: 120, background: 'rgb(var(--c-blue-mid) / 0.06)', borderRadius: 8 }} />
             </div>
           ))}
         </>
@@ -59,12 +59,12 @@ export function MatchList({ av }: { av: DetailState }) {
                 <span
                   className="avd-match-sel-dot"
                   style={{
-                    background: hasSelections ? '#22c55e' : 'rgba(147,197,253,0.25)',
-                    boxShadow: hasSelections ? '0 0 6px rgba(34,197,94,0.6)' : 'none',
+                    background: hasSelections ? 'rgb(var(--c-green))' : 'rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k)))',
+                    boxShadow: hasSelections ? '0 0 6px rgb(var(--c-green) / 0.6)' : 'none',
                   }}
                 />
                 {hasSelections ? (
-                  <span style={{ color: '#86efac', fontSize: 12, fontWeight: 600 }}>XI selected</span>
+                  <span style={{ color: 'rgb(var(--c-green-soft))', fontSize: 12, fontWeight: 600 }}>XI selected</span>
                 ) : (
                   <span style={{ color: 'var(--muted)', fontSize: 12 }}>XI not selected yet</span>
                 )}
@@ -88,7 +88,7 @@ export function MatchList({ av }: { av: DetailState }) {
                 </Link>
                 {canChange(match) && <button
                   className="btn btn-ghost"
-                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.25)' }}
+                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: 'rgb(var(--c-red-soft))', borderColor: 'rgb(var(--c-red) / 0.25)' }}
                   onClick={() => handleUnlink(match.id)}
                   disabled={unlinkingId === match.id || readOnly}
                   title={readOnly ? READ_ONLY_HINT : undefined}

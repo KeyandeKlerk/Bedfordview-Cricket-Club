@@ -23,21 +23,21 @@ function QualityBar({ row, hasExcellent }: { row: QualityRow; hasExcellent: bool
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>{row.label}</div>
       <div style={{ display: 'flex', height: 20, borderRadius: 4, overflow: 'hidden' }}>
         {hasExcellent && (row.excellent ?? 0) > 0 && (
-          <div title={`Excellent: ${row.excellent}`} style={{ flex: row.excellent, background: '#22c55e' }} />
+          <div title={`Excellent: ${row.excellent}`} style={{ flex: row.excellent, background: 'rgb(var(--c-green))' }} />
         )}
         {row.good > 0 && (
-          <div title={`Good: ${row.good}`} style={{ flex: row.good, background: '#3b82f6' }} />
+          <div title={`Good: ${row.good}`} style={{ flex: row.good, background: 'rgb(var(--c-blue-mid))' }} />
         )}
         {row.poor > 0 && (
-          <div title={`Poor: ${row.poor}`} style={{ flex: row.poor, background: '#ef4444' }} />
+          <div title={`Poor: ${row.poor}`} style={{ flex: row.poor, background: 'rgb(var(--c-red))' }} />
         )}
       </div>
       <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
         {hasExcellent && (
-          <div style={{ fontSize: 11, color: '#22c55e' }}>Excellent {pct(row.excellent ?? 0)}</div>
+          <div style={{ fontSize: 11, color: 'rgb(var(--c-green))' }}>Excellent {pct(row.excellent ?? 0)}</div>
         )}
-        <div style={{ fontSize: 11, color: '#3b82f6' }}>Good {pct(row.good)}</div>
-        <div style={{ fontSize: 11, color: '#ef4444' }}>Poor {pct(row.poor)}</div>
+        <div style={{ fontSize: 11, color: 'rgb(var(--c-blue-mid))' }}>Good {pct(row.good)}</div>
+        <div style={{ fontSize: 11, color: 'rgb(var(--c-red))' }}>Poor {pct(row.poor)}</div>
         <div style={{ fontSize: 11, color: 'var(--dim)', marginLeft: 'auto' }}>{row.total} balls</div>
       </div>
     </div>

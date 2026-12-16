@@ -176,7 +176,7 @@ export default function AdminAlbumPage() {
         </div>
 
         {error && <p role="alert" style={{ color: 'var(--red)', margin: 0 }}>{error}</p>}
-        {notice && <p role="status" style={{ color: '#7dd3fc', margin: 0 }}>{notice}</p>}
+        {notice && <p role="status" style={{ color: 'rgb(var(--c-sky-soft))', margin: 0 }}>{notice}</p>}
 
         {photos.length > 0 && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

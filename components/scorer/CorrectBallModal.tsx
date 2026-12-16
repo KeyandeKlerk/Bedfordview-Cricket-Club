@@ -119,8 +119,8 @@ export default function CorrectBallModal({
     >
       <div
         style={{
-          background: '#0a1628',
-          border: '1px solid rgba(59,130,246,0.25)',
+          background: 'rgb(var(--c-surface))',
+          border: '1px solid rgb(var(--c-blue-mid) / 0.25)',
           borderRadius: 14,
           padding: '28px 24px',
           width: '100%',
@@ -219,9 +219,9 @@ export default function CorrectBallModal({
                 style={{
                   padding: '5px 12px', minHeight: 44,
                   borderRadius: 6,
-                  border: `1px solid ${extrasType === e ? 'rgba(59,130,246,0.6)' : 'rgba(59,130,246,0.15)'}`,
+                  border: `1px solid ${extrasType === e ? 'rgb(var(--c-blue-mid) / 0.6)' : 'rgb(var(--c-blue-mid) / 0.15)'}`,
                   background: extrasType === e ? 'rgba(37,99,235,0.2)' : 'transparent',
-                  color: extrasType === e ? '#93c5fd' : 'var(--muted)',
+                  color: extrasType === e ? 'rgb(var(--c-ink-soft))' : 'var(--muted)',
                   fontSize: 12, fontWeight: 600, cursor: 'pointer',
                 }}
               >
@@ -245,9 +245,9 @@ export default function CorrectBallModal({
                   style={{
                     width: 44, height: 44,
                     borderRadius: 6,
-                    border: `1px solid ${extrasRuns === n ? 'rgba(59,130,246,0.6)' : 'rgba(59,130,246,0.15)'}`,
+                    border: `1px solid ${extrasRuns === n ? 'rgb(var(--c-blue-mid) / 0.6)' : 'rgb(var(--c-blue-mid) / 0.15)'}`,
                     background: extrasRuns === n ? 'rgba(37,99,235,0.2)' : 'transparent',
-                    color: extrasRuns === n ? '#93c5fd' : 'var(--muted)',
+                    color: extrasRuns === n ? 'rgb(var(--c-ink-soft))' : 'var(--muted)',
                     fontFamily: 'var(--font-display)',
                     fontSize: 14, fontWeight: 800, cursor: 'pointer',
                   }}
@@ -273,9 +273,9 @@ export default function CorrectBallModal({
                   style={{
                     width: 44, height: 44,
                     borderRadius: 6,
-                    border: `1px solid ${runsOffBat === n ? 'rgba(59,130,246,0.6)' : 'rgba(59,130,246,0.15)'}`,
+                    border: `1px solid ${runsOffBat === n ? 'rgb(var(--c-blue-mid) / 0.6)' : 'rgb(var(--c-blue-mid) / 0.15)'}`,
                     background: runsOffBat === n ? 'rgba(37,99,235,0.2)' : 'transparent',
-                    color: runsOffBat === n ? '#93c5fd' : 'var(--muted)',
+                    color: runsOffBat === n ? 'rgb(var(--c-ink-soft))' : 'var(--muted)',
                     fontFamily: 'var(--font-display)',
                     fontSize: 14, fontWeight: 800, cursor: 'pointer',
                   }}
@@ -326,7 +326,7 @@ export default function CorrectBallModal({
             onClick={handleSave}
             disabled={saving || !!disabledReason}
             title={disabledReason ?? undefined}
-            style={{ flex: 2, padding: '11px', minHeight: 44, borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: saving || disabledReason ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: saving || disabledReason ? 0.5 : 1 }}
+            style={{ flex: 2, padding: '11px', minHeight: 44, borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgb(var(--c-blue-mid) / 0.4)', color: 'rgb(var(--c-ink-soft))', cursor: saving || disabledReason ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: saving || disabledReason ? 0.5 : 1 }}
           >
             {saving ? 'Saving…' : 'Save Correction'}
           </button>
@@ -341,14 +341,14 @@ const labelStyle: React.CSSProperties = {
   minWidth: 0,
 }
 const selectStyle: React.CSSProperties = {
-  width: '100%', minWidth: 0, minHeight: 44, borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(59,130,246,0.25)', color: 'var(--text)',
+  width: '100%', minWidth: 0, minHeight: 44, borderRadius: 8, background: 'var(--surface)', border: '1px solid rgb(var(--c-blue-mid) / 0.25)', color: 'var(--text)',
   fontSize: 14, padding: '0 10px', textTransform: 'none', letterSpacing: 0,
 }
 function chipStyle(selected: boolean): React.CSSProperties {
   return {
     minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600,
-    border: `1px solid ${selected ? 'rgba(59,130,246,0.6)' : 'rgba(59,130,246,0.15)'}`,
-    background: selected ? 'rgba(37,99,235,0.2)' : 'transparent', color: selected ? '#93c5fd' : 'var(--muted)',
+    border: `1px solid ${selected ? 'rgb(var(--c-blue-mid) / 0.6)' : 'rgb(var(--c-blue-mid) / 0.15)'}`,
+    background: selected ? 'rgba(37,99,235,0.2)' : 'transparent', color: selected ? 'rgb(var(--c-ink-soft))' : 'var(--muted)',
   }
 }
 /** Option ids for a picker: the given players plus the current value if it is not among them. */

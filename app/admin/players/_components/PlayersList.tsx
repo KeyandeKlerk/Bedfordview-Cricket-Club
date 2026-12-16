@@ -39,7 +39,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
           </select>
         </div>
 
-        {listError && <div role="alert" style={{ fontSize: 12, color: '#fca5a5', marginBottom: 12 }}>{listError}</div>}
+        {listError && <div role="alert" style={{ fontSize: 12, color: 'rgb(var(--c-red-soft))', marginBottom: 12 }}>{listError}</div>}
 
         {loading ? (
           <>{[...Array(5)].map((_, i) => <PlayerSkeleton key={i} />)}</>

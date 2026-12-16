@@ -138,8 +138,8 @@ export default function PublicMatchPage() {
         .live-page { padding-top: var(--nav-h); min-height: 100vh; padding-bottom: 80px; }
 
         .score-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
-          border-bottom: 1px solid rgba(59,130,246,0.15);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.15);
           padding: 36px 0;
           margin-bottom: 28px;
           position: relative; overflow: hidden;
@@ -156,37 +156,37 @@ export default function PublicMatchPage() {
           font-family: 'Syne', sans-serif;
           font-size: clamp(56px, 10vw, 80px);
           font-weight: 800;
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           line-height: 1;
           letter-spacing: -0.03em;
         }
-        .score-big-wkts { color: rgba(147,197,253,0.35); }
+        .score-big-wkts { color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k))); }
 
         .score-status {
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           margin-bottom: 12px;
           display: flex; align-items: center; gap: 8px;
         }
         .score-detail {
           font-family: 'Outfit', sans-serif;
           font-size: 13px;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           margin-top: 10px;
         }
         .score-target {
           font-family: 'Syne', sans-serif;
           font-weight: 700;
-          color: #fbbf24;
+          color: rgb(var(--c-amber));
           margin-top: 6px;
           font-size: 14px;
         }
 
         .sc-block {
-          background: rgba(5,18,42,0.7);
-          border: 1px solid rgba(59,130,246,0.12);
+          background: rgb(var(--c-card) / 0.7);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.12);
           border-radius: 12px;
           overflow: hidden;
           margin-bottom: 20px;
@@ -197,16 +197,16 @@ export default function PublicMatchPage() {
           content: '';
           position: absolute; top: 0; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.3), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.3), transparent);
         }
         .sc-block-header {
           padding: 12px 20px;
-          background: rgba(10,22,40,0.5);
-          border-bottom: 1px solid rgba(59,130,246,0.08);
+          background: rgb(var(--c-surface) / 0.5);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.08);
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           text-transform: uppercase; letter-spacing: 0.18em;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
         }
 
         .sc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -214,25 +214,25 @@ export default function PublicMatchPage() {
           font-family: 'Outfit', sans-serif;
           font-size: 9px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           text-align: right; padding: 8px 12px;
-          border-bottom: 1px solid rgba(59,130,246,0.08);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.08);
         }
         .sc-table th:first-child { text-align: left; }
         .sc-table td {
           padding: 10px 12px;
-          border-bottom: 1px solid rgba(59,130,246,0.05);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.05);
           text-align: right;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           font-family: 'Outfit', sans-serif;
         }
-        .sc-table td:first-child { text-align: left; color: #e2eeff; font-weight: 600; }
+        .sc-table td:first-child { text-align: left; color: rgb(var(--c-ink)); font-weight: 600; }
         .sc-table tbody tr:last-child td { border-bottom: none; }
         .sc-table tbody tr:hover { background: rgba(37,99,235,0.04); }
 
-        .score-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: #e2eeff; margin: 0 0 8px; }
+        .score-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: rgb(var(--c-ink)); margin: 0 0 8px; }
 
-        .big-num { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: #60a5fa; }
+        .big-num { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: rgb(var(--c-blue-bright)); }
 
         /* Hide less critical columns on small screens */
         @media (max-width: 500px) {
@@ -271,7 +271,7 @@ export default function PublicMatchPage() {
                 {match.status !== 'completed' && activeInnings?.target && (activeInnings.target - state.totalRuns) > 0 && (
                   <div className="score-target">
                     Need {activeInnings.target - state.totalRuns} off {(((match.overs_per_innings ?? 0) * 6) - state.legalBalls)} balls
-                    {activeInnings.is_dls && <span title="DLS Standard Edition (approximate)" style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: '#7dd3fc', background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 4, padding: '1px 5px', verticalAlign: 'middle' }}>DLS</span>}
+                    {activeInnings.is_dls && <span title="DLS Standard Edition (approximate)" style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'rgb(var(--c-sky-soft))', background: 'rgb(var(--c-sky) / 0.15)', border: '1px solid rgb(var(--c-sky) / 0.35)', borderRadius: 4, padding: '1px 5px', verticalAlign: 'middle' }}>DLS</span>}
                   </div>
                 )}
                 <MatchShare match={match} refreshKey={`${state.totalRuns}-${state.wickets}-${state.legalBalls}`} />
@@ -304,7 +304,7 @@ export default function PublicMatchPage() {
           {/* Current over */}
           {state.currentOverBalls.length > 0 && (
             <div style={{ marginBottom: 24 }}>
-              <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(147,197,253,0.4)', marginBottom: 8 }}>This over</div>
+              <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)))', marginBottom: 8 }}>This over</div>
               <OverDots balls={state.currentOverBalls} />
             </div>
           )}
@@ -346,7 +346,7 @@ export default function PublicMatchPage() {
                     <tr key={b.matchPlayerId}>
                       <td>
                         <div>{b.name}</div>
-                        <div style={{ fontSize: 10, color: 'rgba(147,197,253,0.3)', marginTop: 2 }}>{dismissalText.get(b.matchPlayerId) ?? (b.isOut ? 'out' : 'not out')}</div>
+                        <div style={{ fontSize: 10, color: 'rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))', marginTop: 2 }}>{dismissalText.get(b.matchPlayerId) ?? (b.isOut ? 'out' : 'not out')}</div>
                       </td>
                       <td><span className="big-num">{b.runs}</span></td>
                       <td>{b.balls}</td>
@@ -358,9 +358,9 @@ export default function PublicMatchPage() {
                 </tbody>
               </table>
             </div>
-            <div style={{ padding: '10px 16px', borderTop: '1px solid rgba(59,130,246,0.08)', fontSize: 12, fontFamily: 'Outfit, sans-serif', display: 'flex', justifyContent: 'space-between', background: 'rgba(10,22,40,0.3)' }}>
-              <span style={{ color: 'rgba(147,197,253,0.4)' }}>Extras</span>
-              <span style={{ color: '#93c5fd', fontWeight: 600 }}>
+            <div style={{ padding: '10px 16px', borderTop: '1px solid rgb(var(--c-blue-mid) / 0.08)', fontSize: 12, fontFamily: 'Outfit, sans-serif', display: 'flex', justifyContent: 'space-between', background: 'rgb(var(--c-surface) / 0.3)' }}>
+              <span style={{ color: 'rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)))' }}>Extras</span>
+              <span style={{ color: 'rgb(var(--c-ink-soft))', fontWeight: 600 }}>
                 {state.extras.total} (b {state.extras.bye}, lb {state.extras.leg_bye}, wd {state.extras.wide}, nb {state.extras.no_ball})
               </span>
             </div>
@@ -378,7 +378,7 @@ export default function PublicMatchPage() {
                       <td>{b.name}</td>
                       <td>{b.overs}</td>
                       <td>{b.runs}</td>
-                      <td><span className="big-num" style={{ color: '#fca5a5' }}>{b.wickets}</span></td>
+                      <td><span className="big-num" style={{ color: 'rgb(var(--c-red-soft))' }}>{b.wickets}</span></td>
                       <td className="sc-hide">{b.wides}</td>
                       <td className="sc-hide">{b.noBalls}</td>
                       <td>{b.economy}</td>
@@ -391,8 +391,8 @@ export default function PublicMatchPage() {
 
           {/* Fall of wickets */}
           {state.fallOfWickets.length > 0 && (
-            <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: 12, color: 'rgba(147,197,253,0.45)', marginBottom: 24 }}>
-              <strong style={{ color: 'rgba(147,197,253,0.3)', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 10 }}>Fall of wickets: </strong>
+            <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: 12, color: 'rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)))', marginBottom: 24 }}>
+              <strong style={{ color: 'rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 10 }}>Fall of wickets: </strong>
               {state.fallOfWickets.map(f => (
                 <span key={f.wicketNumber} style={{ marginRight: 12 }}>
                   {f.wicketNumber}/{f.runs} ({playerNameMap.get(f.matchPlayerId) ?? '?'}, {f.over} ov)
@@ -415,13 +415,13 @@ export default function PublicMatchPage() {
                       display: 'flex',
                       gap: 14,
                       padding: '10px 16px',
-                      borderBottom: '1px solid rgba(59,130,246,0.05)',
+                      borderBottom: '1px solid rgb(var(--c-blue-mid) / 0.05)',
                       alignItems: 'flex-start',
                     }}>
                       <span style={{
                         fontFamily: 'Outfit, monospace',
                         fontSize: 11,
-                        color: 'rgba(147,197,253,0.3)',
+                        color: 'rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))',
                         flexShrink: 0,
                         paddingTop: 2,
                         minWidth: 32,
@@ -432,10 +432,10 @@ export default function PublicMatchPage() {
                         fontFamily: 'Outfit, sans-serif',
                         fontSize: 13,
                         color: isWicket
-                          ? '#fca5a5'
+                          ? 'rgb(var(--c-red-soft))'
                           : isBoundary
-                            ? '#60a5fa'
-                            : 'rgba(147,197,253,0.65)',
+                            ? 'rgb(var(--c-blue-bright))'
+                            : 'rgb(var(--c-ink-soft) / calc(0.65 * var(--ink-k)))',
                         lineHeight: 1.5,
                       }}>
                         {ballText(b)}

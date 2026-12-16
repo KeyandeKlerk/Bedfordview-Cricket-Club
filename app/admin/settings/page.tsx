@@ -201,12 +201,12 @@ export default function ClubSettingsPage() {
           font-size: 13px; font-weight: 700; margin-right: 8px; margin-bottom: 8px;
         }
         .success-banner {
-          background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4);
-          color: #4ade80; border-radius: 4px; padding: 10px 14px;
+          background: rgb(var(--c-green) / 0.12); border: 1px solid rgb(var(--c-green) / 0.4);
+          color: rgb(var(--c-green-bright)); border-radius: 4px; padding: 10px 14px;
           font-size: 13px; margin-bottom: 16px;
         }
         .error-banner {
-          background: rgba(239,68,68,0.08); border: 1px solid var(--red);
+          background: rgb(var(--c-red) / 0.08); border: 1px solid var(--red);
           color: var(--red); border-radius: 4px; padding: 10px 14px;
           font-size: 13px; margin-bottom: 16px;
         }
@@ -486,7 +486,7 @@ export default function ClubSettingsPage() {
                 <button type="submit" className="btn btn-primary" disabled={saving || uploading || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
                   {saving ? 'Saving…' : 'Save Settings'}
                 </button>
-                {success && <span style={{ fontSize: 13, color: '#4ade80' }}>Saved.</span>}
+                {success && <span style={{ fontSize: 13, color: 'rgb(var(--c-green-bright))' }}>Saved.</span>}
               </div>
             </form>
           )}

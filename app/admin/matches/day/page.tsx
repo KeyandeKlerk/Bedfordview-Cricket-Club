@@ -117,7 +117,7 @@ export default function FixtureDayPage() {
         .fd-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 12px; }
         .fd-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 700; }
         .fd-tick input { width: 20px; height: 20px; flex-shrink: 0; }
-        .fd-note { font-size: 12px; color: var(--amber, #fbbf24); margin: 4px 0 0; }
+        .fd-note { font-size: 12px; color: var(--amber, rgb(var(--c-amber))); margin: 4px 0 0; }
       `}</style>
       <div className="page-hero"><div className="container">
         <div className="section-label"><Link href="/admin/matches">Matches</Link></div>

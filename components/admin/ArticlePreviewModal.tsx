@@ -39,16 +39,16 @@ export default function ArticlePreviewModal({
 
   return (
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Article preview" tabIndex={-1}
-      style={{ position: 'fixed', inset: 0, background: '#050c1a', zIndex: 300, overflowY: 'auto' }}>
+      style={{ position: 'fixed', inset: 0, background: 'rgb(var(--c-bg))', zIndex: 300, overflowY: 'auto' }}>
       <div
         style={{
           position: 'sticky', top: 0, zIndex: 301,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '12px 20px',
           background: 'rgba(37,99,235,0.95)',
-          borderBottom: '1px solid rgba(59,130,246,0.4)',
+          borderBottom: '1px solid rgb(var(--c-blue-mid) / 0.4)',
           fontFamily: 'Outfit, sans-serif', fontSize: 13, fontWeight: 700,
-          color: '#f0f8ff', letterSpacing: '0.05em', textTransform: 'uppercase',
+          color: '#fff', letterSpacing: '0.05em', textTransform: 'uppercase',
         }}
       >
         <span>Preview — not saved or published</span>
@@ -58,7 +58,7 @@ export default function ArticlePreviewModal({
           onClick={onClose}
           style={{
             background: 'none', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 6,
-            color: '#f0f8ff', fontSize: 13, fontWeight: 700, padding: '6px 12px', cursor: 'pointer',
+            color: '#fff', fontSize: 13, fontWeight: 700, padding: '6px 12px', cursor: 'pointer',
             textTransform: 'none', letterSpacing: 'normal',
           }}
         >

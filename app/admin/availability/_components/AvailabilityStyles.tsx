@@ -41,8 +41,8 @@ export function AvailabilityStyles() {
 
       /* ── CREATE FORM PANEL ── */
       .av-form-panel {
-        background: rgba(6,15,34,0.95);
-        border: 1px solid rgba(59,130,246,0.22);
+        background: rgb(var(--c-bg-deep) / 0.95);
+        border: 1px solid rgb(var(--c-blue-mid) / 0.22);
         border-radius: 14px;
         padding: 24px 20px;
         margin-bottom: 24px;
@@ -74,9 +74,9 @@ export function AvailabilityStyles() {
         display: flex; gap: 10px; flex-wrap: wrap;
       }
       .av-form-error {
-        background: rgba(239,68,68,0.1);
-        border: 1px solid rgba(239,68,68,0.28);
-        color: #fca5a5;
+        background: rgb(var(--c-red) / 0.1);
+        border: 1px solid rgb(var(--c-red) / 0.28);
+        color: rgb(var(--c-red-soft));
         padding: 10px 14px; border-radius: 8px;
         font-size: 13px; margin-bottom: 16px;
         display: flex; align-items: center; gap: 8px;
@@ -98,7 +98,7 @@ export function AvailabilityStyles() {
 
       /* ── WINDOW CARD ── */
       .av-card {
-        background: rgba(255,255,255,0.02);
+        background: rgb(var(--c-veil) / 0.02);
         border: 1px solid var(--border);
         border-radius: 12px;
         padding: 18px 18px 14px;
@@ -107,17 +107,17 @@ export function AvailabilityStyles() {
         position: relative;
       }
       .av-card.open {
-        border-color: rgba(34,197,94,0.2);
-        background: rgba(34,197,94,0.02);
+        border-color: rgb(var(--c-green) / 0.2);
+        background: rgb(var(--c-green) / 0.02);
       }
       .av-card.open::before {
         content: '';
         position: absolute; top: 0; left: 0; right: 0; height: 2px;
-        background: linear-gradient(90deg, rgba(34,197,94,0.5), rgba(56,189,248,0.3), transparent);
+        background: linear-gradient(90deg, rgb(var(--c-green) / 0.5), rgb(var(--c-sky) / 0.3), transparent);
         border-radius: 12px 12px 0 0;
       }
       .av-card:hover {
-        border-color: rgba(59,130,246,0.3);
+        border-color: rgb(var(--c-blue-mid) / 0.3);
         background: rgba(37,99,235,0.03);
       }
       .av-card-header {
@@ -152,24 +152,24 @@ export function AvailabilityStyles() {
 
       /* status badges */
       .badge-green {
-        background: rgba(34,197,94,0.12);
-        color: #86efac;
-        border: 1px solid rgba(34,197,94,0.3);
+        background: rgb(var(--c-green) / 0.12);
+        color: rgb(var(--c-green-soft));
+        border: 1px solid rgb(var(--c-green) / 0.3);
       }
 
       /* ── EMPTY STATE ── */
       .av-empty {
         text-align: center; padding: 48px 24px;
-        color: rgba(147,197,253,0.35); font-size: 14px;
-        border: 1px dashed rgba(59,130,246,0.14);
+        color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k))); font-size: 14px;
+        border: 1px dashed rgb(var(--c-blue-mid) / 0.14);
         border-radius: 12px; line-height: 1.8;
       }
 
       /* ── ERROR BANNER ── */
       .av-error {
-        background: rgba(239,68,68,0.1);
-        border: 1px solid rgba(239,68,68,0.28);
-        color: #fca5a5;
+        background: rgb(var(--c-red) / 0.1);
+        border: 1px solid rgb(var(--c-red) / 0.28);
+        color: rgb(var(--c-red-soft));
         padding: 12px 16px; border-radius: 8px;
         font-size: 13px; margin-bottom: 16px;
         display: flex; align-items: center; gap: 8px;
@@ -186,18 +186,18 @@ export function AvailabilityStyles() {
         display: flex; align-items: center; gap: 10px;
         padding: 9px 11px; border-radius: 8px; cursor: pointer;
         border: 1px solid var(--border);
-        background: rgba(255,255,255,0.02);
+        background: rgb(var(--c-veil) / 0.02);
         margin-bottom: 6px; transition: all 0.13s; user-select: none;
         width: 100%; text-align: left; color: inherit; font: inherit;
       }
       .av-match-row-info, .av-match-row-vs, .av-match-row-meta { display: block; }
       .av-match-row-meta { display: flex; }
-      .av-match-row:focus-visible { outline: 2px solid var(--sky, #38bdf8); outline-offset: 2px; }
+      .av-match-row:focus-visible { outline: 2px solid var(--sky, rgb(var(--c-sky))); outline-offset: 2px; }
       .av-match-row.selected {
-        border-color: rgba(59,130,246,0.55);
+        border-color: rgb(var(--c-blue-mid) / 0.55);
         background: rgba(37,99,235,0.08);
       }
-      .av-match-row:hover { border-color: rgba(59,130,246,0.35); }
+      .av-match-row:hover { border-color: rgb(var(--c-blue-mid) / 0.35); }
       .av-match-check {
         width: 17px; height: 17px; border-radius: 4px; flex-shrink: 0;
         border: 2px solid var(--border);

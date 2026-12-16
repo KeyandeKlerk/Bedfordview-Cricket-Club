@@ -82,36 +82,36 @@ export default function FixturesContent({ initialCategory = 'all', initialTeam =
         }
         .cat-btn {
           padding: 8px 18px; border-radius: 20px;
-          border: 1px solid rgba(59,130,246,0.2);
-          background: transparent; color: rgba(147,197,253,0.55);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
+          background: transparent; color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
           font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 600;
           cursor: pointer; transition: all 0.15s; min-height: 38px;
           touch-action: manipulation; display: flex; align-items: center; gap: 6px;
         }
-        .cat-btn:hover { border-color: rgba(59,130,246,0.4); color: rgba(147,197,253,0.85); }
-        .cat-btn.active-all  { background: rgba(37,99,235,0.18); border-color: rgba(59,130,246,0.5); color: #93c5fd; }
-        .cat-btn.active-senior { background: rgba(37,99,235,0.18); border-color: rgba(59,130,246,0.5); color: #93c5fd; }
-        .cat-btn.active-junior { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+        .cat-btn:hover { border-color: rgb(var(--c-blue-mid) / 0.4); color: rgb(var(--c-ink-soft) / calc(0.85 * var(--ink-k))); }
+        .cat-btn.active-all  { background: rgba(37,99,235,0.18); border-color: rgb(var(--c-blue-mid) / 0.5); color: rgb(var(--c-ink-soft)); }
+        .cat-btn.active-senior { background: rgba(37,99,235,0.18); border-color: rgb(var(--c-blue-mid) / 0.5); color: rgb(var(--c-ink-soft)); }
+        .cat-btn.active-junior { background: rgb(var(--c-emerald) / 0.15); border-color: rgb(var(--c-emerald) / 0.4); color: rgb(var(--c-emerald-soft)); }
         .cat-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-        .cat-dot-senior { background: #3b82f6; }
-        .cat-dot-junior { background: #10b981; }
+        .cat-dot-senior { background: rgb(var(--c-blue-mid)); }
+        .cat-dot-junior { background: rgb(var(--c-emerald)); }
 
         .month-group { margin-bottom: 48px; }
         .month-label {
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.25em; text-transform: uppercase;
-          color: #38bdf8; margin-bottom: 14px;
+          color: rgb(var(--c-sky)); margin-bottom: 14px;
           display: flex; align-items: center; gap: 12px;
         }
         .month-label::after {
           content: ''; flex: 1; height: 1px;
-          background: linear-gradient(90deg, rgba(59,130,246,0.2), transparent);
+          background: linear-gradient(90deg, rgb(var(--c-blue-mid) / 0.2), transparent);
         }
 
         .fixture-card {
-          background: rgba(5,18,42,0.7);
-          border: 1px solid rgba(59,130,246,0.12);
+          background: rgb(var(--c-card) / 0.7);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.12);
           border-radius: 12px; margin-bottom: 10px;
           display: flex; overflow: hidden;
           transition: border-color 0.2s, background 0.2s, transform 0.15s;
@@ -119,11 +119,11 @@ export default function FixturesContent({ initialCategory = 'all', initialTeam =
         }
         .fixture-card::before {
           content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.25), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.25), transparent);
         }
-        .fixture-card:hover { border-color: rgba(96,165,250,0.3); background: rgba(37,99,235,0.07); transform: translateY(-1px); }
-        .fixture-accent { width: 4px; background: linear-gradient(180deg, #2563eb, #38bdf8); flex-shrink: 0; }
-        .fixture-accent-junior { background: linear-gradient(180deg, #10b981, #34d399); }
+        .fixture-card:hover { border-color: rgb(var(--c-blue-bright) / 0.3); background: rgba(37,99,235,0.07); transform: translateY(-1px); }
+        .fixture-accent { width: 4px; background: linear-gradient(180deg, #2563eb, rgb(var(--c-sky))); flex-shrink: 0; }
+        .fixture-accent-junior { background: linear-gradient(180deg, rgb(var(--c-emerald)), rgb(var(--c-emerald-bright))); }
 
         .fixture-body {
           flex: 1; padding: 18px 20px; min-width: 0;
@@ -132,19 +132,19 @@ export default function FixturesContent({ initialCategory = 'all', initialTeam =
         .fixture-left { flex: 1; min-width: 0; }
         .fixture-teams {
           font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 800;
-          color: #e2eeff; margin-bottom: 8px; letter-spacing: -0.02em;
+          color: rgb(var(--c-ink)); margin-bottom: 8px; letter-spacing: -0.02em;
           display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
         }
         .fixture-vs {
           font-family: 'Outfit', sans-serif; font-size: 11px; font-weight: 600;
-          color: #38bdf8; padding: 2px 7px; border-radius: 4px;
-          background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.2);
+          color: rgb(var(--c-sky)); padding: 2px 7px; border-radius: 4px;
+          background: rgb(var(--c-sky) / 0.1); border: 1px solid rgb(var(--c-sky) / 0.2);
           flex-shrink: 0;
         }
         .fixture-meta { display: flex; gap: 14px; flex-wrap: wrap; }
         .fixture-meta-item {
           display: flex; align-items: center; gap: 5px;
-          font-family: 'Outfit', sans-serif; font-size: 12px; color: rgba(147,197,253,0.55);
+          font-family: 'Outfit', sans-serif; font-size: 12px; color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
         }
         .fixture-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
         .format-badge {
@@ -152,22 +152,22 @@ export default function FixturesContent({ initialCategory = 'all', initialTeam =
           font-family: 'Outfit', sans-serif; font-size: 10px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase; white-space: nowrap;
         }
-        .format-t20 { background: rgba(37,99,235,0.15); border: 1px solid rgba(59,130,246,0.3); color: #93c5fd; }
-        .format-od  { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.25); color: #fbbf24; }
+        .format-t20 { background: rgba(37,99,235,0.15); border: 1px solid rgb(var(--c-blue-mid) / 0.3); color: rgb(var(--c-ink-soft)); }
+        .format-od  { background: rgb(var(--c-gold) / 0.1); border: 1px solid rgb(var(--c-gold) / 0.25); color: rgb(var(--c-amber)); }
         .team-pill {
           font-family: 'Outfit', sans-serif; font-size: 9px; font-weight: 700;
           letter-spacing: 0.12em; text-transform: uppercase;
           padding: 2px 7px; border-radius: 4px; white-space: nowrap;
         }
-        .team-pill-senior { background: rgba(37,99,235,0.1); color: rgba(147,197,253,0.6); border: 1px solid rgba(59,130,246,0.15); }
-        .team-pill-junior { background: rgba(16,185,129,0.1); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.2); }
+        .team-pill-senior { background: rgba(37,99,235,0.1); color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k))); border: 1px solid rgb(var(--c-blue-mid) / 0.15); }
+        .team-pill-junior { background: rgb(var(--c-emerald) / 0.1); color: rgb(var(--c-emerald-soft)); border: 1px solid rgb(var(--c-emerald) / 0.2); }
 
         .empty-page { padding: 60px 0; text-align: center; }
         .empty-page-title {
           font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800;
-          color: rgba(147,197,253,0.3); margin-bottom: 10px; letter-spacing: -0.01em;
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k))); margin-bottom: 10px; letter-spacing: -0.01em;
         }
-        .empty-page p { font-family: 'Outfit', sans-serif; font-size: 14px; color: rgba(147,197,253,0.3); }
+        .empty-page p { font-family: 'Outfit', sans-serif; font-size: 14px; color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k))); }
 
         @media (max-width: 480px) {
           .fixture-body { flex-direction: column; align-items: flex-start; padding: 14px 16px; gap: 10px; }

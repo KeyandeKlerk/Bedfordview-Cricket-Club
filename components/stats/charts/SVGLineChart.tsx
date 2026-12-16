@@ -27,8 +27,8 @@ export default function SVGLineChart({ data, label }: {
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', overflow: 'visible' }}>
         <defs>
           <linearGradient id="grad-season-line" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3b82f6" />
-            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+            <stop offset="0%" stopColor="rgb(var(--c-blue-mid))" />
+            <stop offset="100%" stopColor="rgb(var(--c-blue-mid))" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 0.5, 1].map(pct => (
@@ -36,7 +36,7 @@ export default function SVGLineChart({ data, label }: {
             key={pct}
             x1={PAD.left} y1={PAD.top + (1 - pct) * innerH}
             x2={W - PAD.right} y2={PAD.top + (1 - pct) * innerH}
-            stroke="rgba(59,130,246,0.1)" strokeWidth="1"
+            stroke="rgb(var(--c-blue-mid) / 0.1)" strokeWidth="1"
           />
         ))}
         <polygon
@@ -47,18 +47,18 @@ export default function SVGLineChart({ data, label }: {
         <polyline
           points={polyline}
           fill="none"
-          stroke="#3b82f6"
+          stroke="rgb(var(--c-blue-mid))"
           strokeWidth="2"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
         {points.map((p, i) => (
           <g key={i}>
-            <circle cx={p.x} cy={p.y} r="4" fill="#3b82f6" stroke="#050c1a" strokeWidth="2" />
-            <text x={p.x} y={p.y - 9} textAnchor="middle" fill="#93c5fd" fontSize="9" fontFamily="Syne, sans-serif" fontWeight="700">
+            <circle cx={p.x} cy={p.y} r="4" fill="rgb(var(--c-blue-mid))" stroke="rgb(var(--c-bg))" strokeWidth="2" />
+            <text x={p.x} y={p.y - 9} textAnchor="middle" fill="rgb(var(--c-ink-soft))" fontSize="9" fontFamily="Syne, sans-serif" fontWeight="700">
               {p.val}
             </text>
-            <text x={p.x} y={H - 4} textAnchor="middle" fill="rgba(147,197,253,0.4)" fontSize="8" fontFamily="Outfit, sans-serif">
+            <text x={p.x} y={H - 4} textAnchor="middle" fill="rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)))" fontSize="8" fontFamily="Outfit, sans-serif">
               {p.season}
             </text>
           </g>

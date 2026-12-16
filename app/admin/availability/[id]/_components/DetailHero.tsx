@@ -13,7 +13,7 @@ export function DetailHero({ av }: { av: DetailState }) {
           </Link>
           <div className="avd-eyebrow">Availability</div>
           {loading ? (
-            <div style={{ height: 36, width: '55%', background: 'rgba(59,130,246,0.07)', borderRadius: 6, marginBottom: 10 }} />
+            <div style={{ height: 36, width: '55%', background: 'rgb(var(--c-blue-mid) / 0.07)', borderRadius: 6, marginBottom: 10 }} />
           ) : window_ ? (
             <>
               <div className="avd-title">{window_.title}</div>

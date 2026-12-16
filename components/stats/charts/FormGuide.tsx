@@ -10,11 +10,11 @@ export default function FormGuide({ innings, average }: { innings: BattingInning
         {shown.map((inn, i) => {
           const runs = inn.runs ?? 0
           const isOut = !!inn.dismissal_type
-          const color = (runs === 0 && isOut) ? '#ef4444'
-            : runs >= 100 ? '#fbbf24'
-            : runs >= 50 ? '#38bdf8'
-            : (average && runs >= Number(average)) ? '#4ade80'
-            : 'rgba(59,130,246,0.55)'
+          const color = (runs === 0 && isOut) ? 'rgb(var(--c-red))'
+            : runs >= 100 ? 'rgb(var(--c-amber))'
+            : runs >= 50 ? 'rgb(var(--c-sky))'
+            : (average && runs >= Number(average)) ? 'rgb(var(--c-green-bright))'
+            : 'rgb(var(--c-blue-mid) / 0.55)'
           const height = Math.max((runs / maxRuns) * 84, runs === 0 ? 6 : 3)
           return (
             <div key={i} className="form-bar-wrap" title={`${runs}${!isOut ? '*' : ''} vs ${inn.opposition_name ?? '?'} — ${inn.match_date ? new Date(inn.match_date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) : ''}`}>
@@ -26,11 +26,11 @@ export default function FormGuide({ innings, average }: { innings: BattingInning
         })}
       </div>
       <div className="form-legend">
-        <span style={{ color: '#fbbf24' }}>■</span> 100+&nbsp;&nbsp;
-        <span style={{ color: '#38bdf8' }}>■</span> 50+&nbsp;&nbsp;
-        <span style={{ color: '#4ade80' }}>■</span> Above avg&nbsp;&nbsp;
-        <span style={{ color: 'rgba(59,130,246,0.55)' }}>■</span> Below avg&nbsp;&nbsp;
-        <span style={{ color: '#ef4444' }}>■</span> Duck
+        <span style={{ color: 'rgb(var(--c-amber))' }}>■</span> 100+&nbsp;&nbsp;
+        <span style={{ color: 'rgb(var(--c-sky))' }}>■</span> 50+&nbsp;&nbsp;
+        <span style={{ color: 'rgb(var(--c-green-bright))' }}>■</span> Above avg&nbsp;&nbsp;
+        <span style={{ color: 'rgb(var(--c-blue-mid) / 0.55)' }}>■</span> Below avg&nbsp;&nbsp;
+        <span style={{ color: 'rgb(var(--c-red))' }}>■</span> Duck
       </div>
     </div>
   )

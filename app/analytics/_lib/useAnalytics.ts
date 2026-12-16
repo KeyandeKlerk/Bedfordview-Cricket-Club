@@ -148,9 +148,9 @@ export function useAnalytics() {
     const bccBat = batting.filter(b => bccBattingInningsIds.has(b.innings_id!))
     const totalRuns = bccBat.reduce((s, b) => s + (b.runs ?? 0), 0) || 1
     const tiers = [
-      { label: 'Top 3', min: 1, max: 3, color: '#38bdf8' },
-      { label: 'Middle Order (4-7)', min: 4, max: 7, color: '#3b82f6' },
-      { label: 'Lower Order (8-11)', min: 8, max: 11, color: '#6366f1' },
+      { label: 'Top 3', min: 1, max: 3, color: 'rgb(var(--c-sky))' },
+      { label: 'Middle Order (4-7)', min: 4, max: 7, color: 'rgb(var(--c-blue-mid))' },
+      { label: 'Lower Order (8-11)', min: 8, max: 11, color: 'rgb(var(--c-indigo))' },
     ]
     return tiers.map(t => {
       const rows = bccBat.filter(

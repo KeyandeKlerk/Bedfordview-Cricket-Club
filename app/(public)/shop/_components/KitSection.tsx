@@ -105,7 +105,7 @@ export function KitSection({ shop }: { shop: ShopState }) {
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 11, color: 'var(--muted)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 2 }}>
           {cartCount} item{cartCount !== 1 ? 's' : ''}
         </div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: '#60a5fa' }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'rgb(var(--c-blue-bright))' }}>
           {formatPrice(cartTotal)}
         </div>
       </div>

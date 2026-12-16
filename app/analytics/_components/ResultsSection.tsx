@@ -47,7 +47,7 @@ export function ResultsSection({ a }: { a: AnalyticsState }) {
           ))}
         </div>
         {results.length >= 2 && (
-          <div style={{ borderTop: '1px solid rgba(59,130,246,0.08)' }}>
+          <div style={{ borderTop: '1px solid rgb(var(--c-blue-mid) / 0.08)' }}>
             <ResultsTrajectory results={results} />
           </div>
         )}

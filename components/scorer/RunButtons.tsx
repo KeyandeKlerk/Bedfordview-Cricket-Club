@@ -39,9 +39,9 @@ function RunBtn({ r, disabled, onClick, fill, ack }: { r: number; disabled?: boo
           ? '2px solid var(--gold)'
           : '1px solid var(--border)',
         background: isFour
-          ? 'rgba(59,130,246,0.18)'
+          ? 'rgb(var(--c-blue-mid) / 0.18)'
           : isSix
-          ? 'rgba(255,200,0,0.15)'
+          ? 'rgb(var(--c-yellow-2) / 0.15)'
           : 'var(--surface)',
         color: isFour
           ? 'var(--lime)'

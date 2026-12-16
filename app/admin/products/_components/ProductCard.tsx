@@ -42,7 +42,7 @@ export function ProductCard({
           onClick={onToggle}
           aria-label={product.is_active ? 'Deactivate' : 'Activate'}
           {...ro}
-          style={{ background: product.is_active ? '#2563eb' : 'rgba(255,255,255,0.1)' }}
+          style={{ background: product.is_active ? '#2563eb' : 'rgb(var(--c-veil) / 0.1)' }}
         >
           <span className="knob" style={{ left: product.is_active ? 20 : 2 }} />
         </button>

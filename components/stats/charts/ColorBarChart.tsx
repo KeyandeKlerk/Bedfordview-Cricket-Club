@@ -11,8 +11,8 @@ export default function ColorBarChart({ items, maxVal }: {
             <div className="bar-fill" style={{
               width: maxVal > 0 ? `${(item.value / maxVal) * 100}%` : '0%',
               background: item.color
-                ? `linear-gradient(90deg, ${item.color}cc, ${item.color})`
-                : 'linear-gradient(90deg, #2563eb, #38bdf8)',
+                ? item.color
+                : 'linear-gradient(90deg, #2563eb, rgb(var(--c-sky)))',
             }} />
           </div>
           <div className="bar-value">{item.value}{item.sublabel ? ` ${item.sublabel}` : ''}</div>

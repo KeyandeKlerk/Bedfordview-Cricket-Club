@@ -141,7 +141,7 @@ export function BowlingTab({ p }: { p: ProfileState }) {
                         <tr key={`${s.season_id}_${(s as any).team_category}`}>
                           <td>{s.seasons?.name ?? s.season_id}</td>
                           {hasMultipleCategories && categoryFilter === 'all' && (
-                            <td style={{ textTransform: 'capitalize', fontSize: 11, color: 'rgba(147,197,253,0.4)' }}>
+                            <td style={{ textTransform: 'capitalize', fontSize: 11, color: 'rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)))' }}>
                               {(s as any).team_category?.slice(0, 3) ?? '—'}
                             </td>
                           )}
@@ -240,7 +240,7 @@ export function BowlingTab({ p }: { p: ProfileState }) {
                       {visibleBowlLog.map((inn, i) => (
                         <tr key={i}>
                           <td style={{ textAlign: 'left' }}>{formatDate(inn.match_date)}</td>
-                          <td style={{ textAlign: 'left', color: 'rgba(147,197,253,0.55)' }}>
+                          <td style={{ textAlign: 'left', color: 'rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)))' }}>
                             {inn.opposition_name ?? '—'}
                           </td>
                           <td>{overs(inn.legal_balls)}</td>

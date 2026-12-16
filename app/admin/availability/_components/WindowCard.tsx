@@ -204,7 +204,7 @@ export function WindowCard({
             </div>
             <div className="av-card-meta-row">
               <span className="av-card-meta-icon">&#9201;</span>
-              <span style={{ color: open ? 'rgba(147,197,253,0.75)' : 'rgba(147,197,253,0.4)' }}>
+              <span style={{ color: open ? 'rgb(var(--c-ink-soft) / calc(0.75 * var(--ink-k)))' : 'rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)))' }}>
                 {open ? 'Closes' : 'Closed'} {formatDeadline(w.deadline)}
               </span>
             </div>
@@ -215,11 +215,11 @@ export function WindowCard({
             </div>
           )}
           {confirmDelete ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', background: 'rgba(239,68,68,0.07)', border: '1px solid rgba(239,68,68,0.22)', borderRadius: 8 }}>
-              <span style={{ fontSize: 13, color: '#fca5a5', flex: 1 }}>Delete this window and all responses?</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', background: 'rgb(var(--c-red) / 0.07)', border: '1px solid rgb(var(--c-red) / 0.22)', borderRadius: 8 }}>
+              <span style={{ fontSize: 13, color: 'rgb(var(--c-red-soft))', flex: 1 }}>Delete this window and all responses?</span>
               <button
                 className="btn"
-                style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, background: 'rgba(239,68,68,0.18)', color: '#fca5a5', border: '1px solid rgba(239,68,68,0.35)' }}
+                style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, background: 'rgb(var(--c-red) / 0.18)', color: 'rgb(var(--c-red-soft))', border: '1px solid rgb(var(--c-red) / 0.35)' }}
                 onClick={handleDelete}
                 disabled={deleting || readOnly}
                 title={readOnly ? READ_ONLY_HINT : undefined}
@@ -252,7 +252,7 @@ export function WindowCard({
               {isAdmin && (
                 <button
                   className="btn btn-ghost"
-                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.25)' }}
+                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: 'rgb(var(--c-red-soft))', borderColor: 'rgb(var(--c-red) / 0.25)' }}
                   onClick={() => { setEditError(null); setConfirmDelete(true) }}
                   {...roProps}
                 >

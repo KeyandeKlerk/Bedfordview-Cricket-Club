@@ -22,11 +22,11 @@ export function AdvancedTab({ p }: { p: ProfileState }) {
               const pct = (n: number) => total > 0 ? ((n / total) * 100).toFixed(1) : '0'
               const segments: Array<{ label: string; value: number; color: string }> = [
                 { label: 'Dots', value: si.dots ?? 0, color: 'var(--muted)' },
-                { label: '1s', value: si.singles ?? 0, color: '#3b82f6' },
+                { label: '1s', value: si.singles ?? 0, color: 'rgb(var(--c-blue-mid))' },
                 { label: '2s', value: si.twos ?? 0, color: '#0ea5e9' },
-                { label: '3s', value: si.threes ?? 0, color: '#06b6d4' },
-                { label: '4s', value: si.fours ?? 0, color: '#f59e0b' },
-                { label: '6s', value: si.sixes ?? 0, color: '#22c55e' },
+                { label: '3s', value: si.threes ?? 0, color: 'rgb(var(--c-cyan))' },
+                { label: '4s', value: si.fours ?? 0, color: 'rgb(var(--c-gold))' },
+                { label: '6s', value: si.sixes ?? 0, color: 'rgb(var(--c-green))' },
               ].filter(s => s.value > 0)
               return (
                 <div className="profile-panel">

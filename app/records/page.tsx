@@ -55,7 +55,7 @@ export default async function RecordsPage({
           border-bottom: 1px solid var(--border);
           position: relative;
           overflow: hidden;
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
         }
         .records-hero::before {
           content: '';
@@ -69,7 +69,7 @@ export default async function RecordsPage({
           position: absolute;
           bottom: -1px; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.4), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.4), transparent);
         }
         .records-hero-inner { position: relative; z-index: 1; }
         .records-eyebrow {
@@ -90,7 +90,7 @@ export default async function RecordsPage({
           font-family: var(--font-display);
           font-size: clamp(40px, 7vw, 72px);
           font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.03em;
           line-height: 1;
           margin-bottom: 14px;
@@ -98,28 +98,28 @@ export default async function RecordsPage({
         .records-hero-sub {
           font-family: var(--font-body);
           font-size: 15px;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           max-width: 480px;
           margin-bottom: 28px;
         }
         .cat-filter { display: flex; gap: 8px; flex-wrap: wrap; }
         .cat-btn {
           padding: 8px 18px; border-radius: 20px;
-          border: 1px solid rgba(59,130,246,0.2);
-          background: transparent; color: rgba(147,197,253,0.55);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
+          background: transparent; color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
           font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 600;
           text-decoration: none;
           transition: all 0.15s; min-height: 38px;
           display: inline-flex; align-items: center; gap: 6px;
         }
-        .cat-btn:hover { border-color: rgba(59,130,246,0.4); color: rgba(147,197,253,0.85); }
-        .cat-btn.active-all { background: rgba(37,99,235,0.18); border-color: rgba(59,130,246,0.5); color: #93c5fd; }
-        .cat-btn.active-senior { background: rgba(37,99,235,0.18); border-color: rgba(59,130,246,0.5); color: #93c5fd; }
-        .cat-btn.active-junior { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+        .cat-btn:hover { border-color: rgb(var(--c-blue-mid) / 0.4); color: rgb(var(--c-ink-soft) / calc(0.85 * var(--ink-k))); }
+        .cat-btn.active-all { background: rgba(37,99,235,0.18); border-color: rgb(var(--c-blue-mid) / 0.5); color: rgb(var(--c-ink-soft)); }
+        .cat-btn.active-senior { background: rgba(37,99,235,0.18); border-color: rgb(var(--c-blue-mid) / 0.5); color: rgb(var(--c-ink-soft)); }
+        .cat-btn.active-junior { background: rgb(var(--c-emerald) / 0.15); border-color: rgb(var(--c-emerald) / 0.4); color: rgb(var(--c-emerald-soft)); }
         .cat-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-        .cat-dot-senior { background: #3b82f6; }
-        .cat-dot-junior { background: #10b981; }
-        .cat-dot-all { background: rgba(147,197,253,0.5); }
+        .cat-dot-senior { background: rgb(var(--c-blue-mid)); }
+        .cat-dot-junior { background: rgb(var(--c-emerald)); }
+        .cat-dot-all { background: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k))); }
 
         /* ── BODY ── */
         .records-body { padding: 52px 0; }
@@ -136,8 +136,8 @@ export default async function RecordsPage({
 
         /* ── CARD ── */
         .rec-card {
-          background: rgba(5,18,42,0.7);
-          border: 1px solid rgba(59,130,246,0.14);
+          background: rgb(var(--c-card) / 0.7);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.14);
           border-radius: 14px;
           overflow: hidden;
           position: relative;
@@ -147,15 +147,15 @@ export default async function RecordsPage({
           position: absolute;
           top: 0; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.35), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.35), transparent);
           pointer-events: none;
         }
 
         /* ── CARD HEADER ── */
         .rec-header {
           padding: 16px 22px;
-          background: rgba(6,15,34,0.7);
-          border-bottom: 1px solid rgba(59,130,246,0.1);
+          background: rgb(var(--c-bg-deep) / 0.7);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.1);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -166,12 +166,12 @@ export default async function RecordsPage({
           font-family: var(--font-display);
           font-size: 9px; font-weight: 700;
           letter-spacing: 0.22em; text-transform: uppercase;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
         }
         .rec-header-title {
           font-family: var(--font-display);
           font-size: 16px; font-weight: 800;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           letter-spacing: -0.01em;
         }
         .rec-header-icon {
@@ -186,7 +186,7 @@ export default async function RecordsPage({
           align-items: center;
           gap: 14px;
           padding: 13px 22px;
-          border-bottom: 1px solid rgba(59,130,246,0.07);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.07);
           transition: background 0.15s;
         }
         .rec-row:last-child { border-bottom: none; }
@@ -194,25 +194,25 @@ export default async function RecordsPage({
 
         /* Gold highlight for top row */
         .rec-row--top {
-          background: rgba(245,158,11,0.05);
-          border-bottom: 1px solid rgba(245,158,11,0.1);
+          background: rgb(var(--c-gold) / 0.05);
+          border-bottom: 1px solid rgb(var(--c-gold) / 0.1);
         }
-        .rec-row--top:hover { background: rgba(245,158,11,0.09); }
+        .rec-row--top:hover { background: rgb(var(--c-gold) / 0.09); }
 
         .rec-rank {
           font-family: var(--font-display);
           font-size: 12px; font-weight: 700;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           width: 20px;
           text-align: center;
           flex-shrink: 0;
         }
-        .rec-row--top .rec-rank { color: #f59e0b; }
+        .rec-row--top .rec-rank { color: rgb(var(--c-gold)); }
 
         .rec-name {
           font-family: var(--font-display);
           font-size: 14px; font-weight: 700;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           letter-spacing: -0.01em;
           flex: 1;
           min-width: 0;
@@ -220,7 +220,7 @@ export default async function RecordsPage({
           text-overflow: ellipsis;
           white-space: nowrap;
         }
-        .rec-row--top .rec-name { color: #fff; }
+        .rec-row--top .rec-name { color: rgb(var(--c-ink-strong)); }
 
         .rec-stats {
           display: flex;
@@ -238,32 +238,32 @@ export default async function RecordsPage({
         .rec-stat-val {
           font-family: var(--font-display);
           font-size: 15px; font-weight: 800;
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           line-height: 1;
         }
-        .rec-row--top .rec-stat-val { color: #fbbf24; }
+        .rec-row--top .rec-stat-val { color: rgb(var(--c-amber)); }
         .rec-stat-lbl {
           font-family: var(--font-body);
           font-size: 9px; font-weight: 600;
           letter-spacing: 0.12em; text-transform: uppercase;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
         }
 
         /* Secondary stats (avg, hs) — slightly dimmer */
         .rec-stat--secondary .rec-stat-val {
           font-size: 13px;
-          color: rgba(147,197,253,0.65);
+          color: rgb(var(--c-ink-soft) / calc(0.65 * var(--ink-k)));
           font-weight: 700;
         }
         .rec-row--top .rec-stat--secondary .rec-stat-val {
-          color: rgba(251,191,36,0.7);
+          color: rgb(var(--c-amber) / 0.7);
         }
 
         /* ── FEATURED ROW (Highest Score card) ── */
         .rec-featured {
           padding: 20px 22px 16px;
-          border-bottom: 1px solid rgba(59,130,246,0.07);
-          background: rgba(56,189,248,0.04);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.07);
+          background: rgb(var(--c-sky) / 0.04);
           position: relative;
         }
         .rec-featured::before {
@@ -271,13 +271,13 @@ export default async function RecordsPage({
           position: absolute;
           left: 0; top: 0; bottom: 0;
           width: 3px;
-          background: linear-gradient(180deg, var(--sky), rgba(56,189,248,0.3));
+          background: linear-gradient(180deg, var(--sky), rgb(var(--c-sky) / 0.3));
           border-radius: 0 2px 2px 0;
         }
         .rec-featured-name {
           font-family: var(--font-display);
           font-size: 20px; font-weight: 800;
-          color: #fff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.02em;
           margin-bottom: 4px;
         }
@@ -292,7 +292,7 @@ export default async function RecordsPage({
         .rec-featured-meta {
           font-family: var(--font-body);
           font-size: 11px;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           letter-spacing: 0.08em;
           text-transform: uppercase;
           font-weight: 600;
@@ -304,7 +304,7 @@ export default async function RecordsPage({
           align-items: center;
           gap: 14px;
           padding: 11px 22px;
-          border-bottom: 1px solid rgba(59,130,246,0.07);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.07);
           transition: background 0.15s;
         }
         .rec-hs-row:last-child { border-bottom: none; }
@@ -313,7 +313,7 @@ export default async function RecordsPage({
         .rec-hs-rank {
           font-family: var(--font-display);
           font-size: 12px; font-weight: 700;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           width: 20px;
           text-align: center;
           flex-shrink: 0;
@@ -321,20 +321,20 @@ export default async function RecordsPage({
         .rec-hs-name {
           font-family: var(--font-display);
           font-size: 14px; font-weight: 700;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           flex: 1; min-width: 0;
           overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
         .rec-hs-score {
           font-family: var(--font-display);
           font-size: 18px; font-weight: 800;
-          color: #38bdf8;
+          color: rgb(var(--c-sky));
           flex-shrink: 0;
         }
         .rec-hs-avg {
           font-family: var(--font-body);
           font-size: 12px;
-          color: rgba(147,197,253,0.45);
+          color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)));
           flex-shrink: 0;
           min-width: 52px;
           text-align: right;
@@ -346,47 +346,47 @@ export default async function RecordsPage({
           align-items: center;
           gap: 14px;
           padding: 11px 22px;
-          border-bottom: 1px solid rgba(59,130,246,0.07);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.07);
           transition: background 0.15s;
         }
         .rec-bowl-row:last-child { border-bottom: none; }
         .rec-bowl-row:hover { background: rgba(37,99,235,0.05); }
         .rec-bowl-row--top {
-          background: rgba(245,158,11,0.05);
-          border-bottom: 1px solid rgba(245,158,11,0.1);
+          background: rgb(var(--c-gold) / 0.05);
+          border-bottom: 1px solid rgb(var(--c-gold) / 0.1);
         }
-        .rec-bowl-row--top:hover { background: rgba(245,158,11,0.09); }
+        .rec-bowl-row--top:hover { background: rgb(var(--c-gold) / 0.09); }
 
         .rec-bowl-rank {
           font-family: var(--font-display);
           font-size: 12px; font-weight: 700;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           width: 20px; text-align: center; flex-shrink: 0;
         }
-        .rec-bowl-row--top .rec-bowl-rank { color: #f59e0b; }
+        .rec-bowl-row--top .rec-bowl-rank { color: rgb(var(--c-gold)); }
 
         .rec-bowl-name {
           font-family: var(--font-display);
           font-size: 14px; font-weight: 700;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           flex: 1; min-width: 0;
           overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
-        .rec-bowl-row--top .rec-bowl-name { color: #fff; }
+        .rec-bowl-row--top .rec-bowl-name { color: rgb(var(--c-ink-strong)); }
 
         .rec-bowl-figures {
           font-family: var(--font-display);
           font-size: 18px; font-weight: 800;
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           flex-shrink: 0;
           letter-spacing: -0.01em;
         }
-        .rec-bowl-row--top .rec-bowl-figures { color: #fbbf24; }
+        .rec-bowl-row--top .rec-bowl-figures { color: rgb(var(--c-amber)); }
 
         .rec-bowl-detail {
           font-family: var(--font-body);
           font-size: 11px;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
           flex-shrink: 0;
           text-align: right;
           min-width: 52px;
@@ -398,7 +398,7 @@ export default async function RecordsPage({
           text-align: center;
           font-family: var(--font-body);
           font-size: 13px;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
         }
 
         /* ── MOBILE ── */

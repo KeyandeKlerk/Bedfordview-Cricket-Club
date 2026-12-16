@@ -67,23 +67,23 @@ export default function ShotTypeBreakdown({ balls }: ShotTypeBreakdownProps) {
               <span style={{ color: 'var(--text)' }}>{SHOT_LABELS[r.shot as ShotType]}</span>
               <span style={{ color: 'var(--muted)' }}>{r.total} balls</span>
             </div>
-            <div style={{ display: 'flex', height: 14, borderRadius: 3, overflow: 'hidden', background: 'rgba(15,23,42,0.4)' }}>
-              <div title={`Dots: ${r.dots}`} style={{ width: w(r.dots), background: 'rgba(148,163,184,0.35)', transition: 'width 0.3s' }} />
-              <div title={`Singles: ${r.singles}`} style={{ width: w(r.singles), background: '#3b82f6', transition: 'width 0.3s' }} />
-              <div title={`Fours: ${r.boundaries}`} style={{ width: w(r.boundaries), background: '#f59e0b', transition: 'width 0.3s' }} />
-              <div title={`Sixes: ${r.sixes}`} style={{ width: w(r.sixes), background: '#22c55e', transition: 'width 0.3s' }} />
-              <div title={`Dismissals: ${r.dismissals}`} style={{ width: w(r.dismissals), background: '#ef4444', transition: 'width 0.3s' }} />
+            <div style={{ display: 'flex', height: 14, borderRadius: 3, overflow: 'hidden', background: 'rgb(var(--c-slate-5) / 0.4)' }}>
+              <div title={`Dots: ${r.dots}`} style={{ width: w(r.dots), background: 'rgb(var(--c-slate) / 0.35)', transition: 'width 0.3s' }} />
+              <div title={`Singles: ${r.singles}`} style={{ width: w(r.singles), background: 'rgb(var(--c-blue-mid))', transition: 'width 0.3s' }} />
+              <div title={`Fours: ${r.boundaries}`} style={{ width: w(r.boundaries), background: 'rgb(var(--c-gold))', transition: 'width 0.3s' }} />
+              <div title={`Sixes: ${r.sixes}`} style={{ width: w(r.sixes), background: 'rgb(var(--c-green))', transition: 'width 0.3s' }} />
+              <div title={`Dismissals: ${r.dismissals}`} style={{ width: w(r.dismissals), background: 'rgb(var(--c-red))', transition: 'width 0.3s' }} />
             </div>
           </div>
         )
       })}
       <div style={{ display: 'flex', gap: 16, marginTop: 12 }}>
         {[
-          { label: 'Dot', color: 'rgba(148,163,184,0.6)' },
-          { label: 'Single', color: '#3b82f6' },
-          { label: 'Four', color: '#f59e0b' },
-          { label: 'Six', color: '#22c55e' },
-          { label: 'Wicket', color: '#ef4444' },
+          { label: 'Dot', color: 'rgb(var(--c-slate) / 0.6)' },
+          { label: 'Single', color: 'rgb(var(--c-blue-mid))' },
+          { label: 'Four', color: 'rgb(var(--c-gold))' },
+          { label: 'Six', color: 'rgb(var(--c-green))' },
+          { label: 'Wicket', color: 'rgb(var(--c-red))' },
         ].map(l => (
           <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11 }}>
             <div style={{ width: 10, height: 10, borderRadius: 2, background: l.color }} />
