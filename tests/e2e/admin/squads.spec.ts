@@ -23,7 +23,7 @@ test('a squad is asked for availability, a junior plays up, visitors see the jun
   // The coach puts Pat in the squad; on a phone nothing runs off the side.
   await coach.setViewportSize({ width: 375, height: 700 })
   await coach.goto(`/admin/squads?team=${team.id}`)
-  await expect(coach.getByLabel('Team', { exact: true })).toHaveValue(team.id)
+  await expect(coach.getByRole('combobox', { name: 'Team' })).toHaveValue(team.id)
   await coach.getByRole('checkbox', { name: /Pat Player/ }).check()
   await coach.getByRole('button', { name: 'Save squad' }).click()
   await expect(coach.getByText('Saved: 1 player.')).toBeVisible()
@@ -39,7 +39,7 @@ test('a squad is asked for availability, a junior plays up, visitors see the jun
   await coach.getByLabel('Window End').fill(day(13).slice(0, 10))
   await coach.getByLabel('Response Deadline').fill(day(9).slice(0, 16))
   await coach.getByRole('radio', { name: 'Chosen teams' }).check()
-  await coach.getByRole('checkbox', { name: team.name }).check()
+  await coach.getByRole('checkbox', { name: team.name, exact: true }).check()
   await expect(coach.getByText('1 player will be asked.')).toBeVisible()
   await coach.getByRole('button', { name: 'Create Window' }).click()
   await expect(coach.getByText(`Asked: ${team.name}`)).toBeVisible()
