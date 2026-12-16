@@ -46,7 +46,11 @@ describe('who is listed for a request', () => {
   it('everyone asked who can answer, through a login or a guardian, and anyone who did answer', () => {
     expect(listedPlayers(pool, { asked: null, guarded: new Set(['child']), answered: new Set(['answered']) }).map(p => p.id)).toEqual(['login', 'child', 'answered', 'other'])
   })
-  it('only the teams asked, plus anyone who answered anyway', () => {
-    expect(listedPlayers(pool, { asked: new Set(['login', 'child', 'unreachable']), guarded: new Set(['child']), answered: new Set(['other']) }).map(p => p.id)).toEqual(['login', 'child', 'other'])
+  it('everyone in the teams asked, plus anyone who answered anyway', () => {
+    expect(listedPlayers(pool, { asked: new Set(['login', 'child', 'unreachable']), guarded: new Set(['child']), answered: new Set(['other']) }).map(p => p.id)).toEqual(['login', 'child', 'unreachable', 'other'])
+  })
+  it('marks those asked who have no login or guardian', () => {
+    const listed = listedPlayers(pool, { asked: new Set(['login', 'unreachable']), guarded: new Set(), answered: new Set() })
+    expect(listed.filter(p => p.unreachable).map(p => p.id)).toEqual(['unreachable'])
   })
 })

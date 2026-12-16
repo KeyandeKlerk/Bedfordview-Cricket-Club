@@ -12,11 +12,15 @@ export function askedLabel(teamIds: string[] | null, teams: TeamName[]): string 
 /** Everyone (null), or the squads of chosen teams. */
 export function AudiencePicker({ teams, squads, value, onChange }: {
   teams: TeamName[]
-  squads: SquadRow[]
+  /** Null until they are loaded. */
+  squads: SquadRow[] | null
   value: string[] | null
   onChange: (teamIds: string[] | null) => void
 }) {
-  const asked = new Set(squads.filter(s => value?.includes(s.team_id)).map(s => s.player_id)).size
+  const count = (rows: SquadRow[]) => new Set(rows.map(s => s.player_id)).size
+  const rows = (squads ?? []).filter(s => value?.includes(s.team_id))
+  const asked = count(rows)
+  const unreachable = count(rows.filter(s => !s.reachable))
   const row = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14, cursor: 'pointer' } as const
   return (
     <fieldset style={{ border: 0, padding: 0, margin: '16px 0' }}>
@@ -34,8 +38,8 @@ export function AudiencePicker({ teams, squads, value, onChange }: {
               {t.name}
             </label>
           ))}
-          {value.length > 0 && (asked > 0
-            ? <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0' }}>{asked} {asked === 1 ? 'player' : 'players'} will be asked.</p>
+          {squads && value.length > 0 && (asked > 0
+            ? <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0' }}>{asked} {asked === 1 ? 'player' : 'players'} will be asked.{unreachable > 0 && ` ${unreachable} of them ${unreachable === 1 ? 'has' : 'have'} no login or guardian, so will not get it.`}</p>
             : <p role="alert" style={{ fontSize: 13, color: '#fbbf24', margin: '4px 0 0' }}>These teams have no squad for this season yet, so nobody will be asked. Add players under Squads first.</p>)}
         </>
       )}

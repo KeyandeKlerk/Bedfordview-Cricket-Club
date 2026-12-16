@@ -24,14 +24,14 @@ describe('squads', () => {
 
   it('a coach saves and reads a squad, with a junior in a senior team', async () => {
     const coach = await signInAs('coach')
-    expect(await saveSquad(coach, teamId, seasonId, [me, kid])).toBe(2)
+    expect(await saveSquad(coach, teamId, seasonId, [me, kid], [])).toBe(2)
     expect((await listTeamSquad(coach, teamId, seasonId)).sort()).toEqual([me, kid].sort())
     await serviceDb().from('players').update({ is_active: false }).eq('id', kid)
     try {
       // Only active players are asked, so only they are counted.
-      expect((await listSeasonSquads(coach, seasonId)).filter(r => r.team_id === teamId)).toEqual([{ team_id: teamId, player_id: me }])
+      expect((await listSeasonSquads(coach, seasonId)).filter(r => r.team_id === teamId)).toEqual([{ team_id: teamId, player_id: me, reachable: true }])
     } finally { await serviceDb().from('players').update({ is_active: true }).eq('id', kid) }
-    await expect(saveSquad(await signInAs('player'), teamId, seasonId, [])).rejects.toSatisfy(e => isDbError(e, 'FORBIDDEN'))
+    await expect(saveSquad(await signInAs('player'), teamId, seasonId, [], [])).rejects.toSatisfy(e => isDbError(e, 'FORBIDDEN'))
   })
 
   it('a request to the team asks its squad and nobody else', async () => {

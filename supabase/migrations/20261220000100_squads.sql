@@ -19,7 +19,9 @@ grant select on public.team_players to authenticated;
 grant select, insert, update, delete on public.team_players to service_role;
 select private.attach_audit('public.team_players');
 
-create function private.save_squad_impl(team_id uuid, season_id uuid, player_ids uuid[])
+-- `expected` is the squad the caller was looking at: only the difference is applied, so two coaches do not undo each
+-- other. Without it the list replaces the squad.
+create function private.save_squad_impl(team_id uuid, season_id uuid, player_ids uuid[], expected uuid[])
 returns int
 language plpgsql
 security definer
@@ -50,17 +52,19 @@ begin
     perform private.raise_error('INVALID_INPUT', 'A player is not eligible for this team.');
   end if;
   delete from public.team_players tp
-   where tp.team_id = tm.id and tp.season_id = save_squad_impl.season_id and tp.player_id <> all (wanted);
+   where tp.team_id = tm.id and tp.season_id = save_squad_impl.season_id and tp.player_id <> all (wanted)
+     and (expected is null or tp.player_id = any (expected));
   insert into public.team_players (team_id, season_id, player_id)
-  select tm.id, save_squad_impl.season_id, x from unnest(wanted) x on conflict do nothing;
-  return cardinality(wanted);
+  select tm.id, save_squad_impl.season_id, x from unnest(wanted) x
+   where expected is null or x <> all (expected) on conflict do nothing;
+  return (select count(*) from public.team_players tp where tp.team_id = tm.id and tp.season_id = save_squad_impl.season_id);
 end;
 $$;
-create function public.save_squad(team_id uuid, season_id uuid, player_ids uuid[])
+create function public.save_squad(team_id uuid, season_id uuid, player_ids uuid[], expected uuid[] default null)
 returns int language sql security invoker set search_path = ''
-as $$ select private.save_squad_impl(team_id, season_id, player_ids); $$;
-revoke all on function private.save_squad_impl(uuid, uuid, uuid[]), public.save_squad(uuid, uuid, uuid[]) from public, anon;
-grant execute on function private.save_squad_impl(uuid, uuid, uuid[]), public.save_squad(uuid, uuid, uuid[]) to authenticated;
+as $$ select private.save_squad_impl(team_id, season_id, player_ids, expected); $$;
+revoke all on function private.save_squad_impl(uuid, uuid, uuid[], uuid[]), public.save_squad(uuid, uuid, uuid[], uuid[]) from public, anon;
+grant execute on function private.save_squad_impl(uuid, uuid, uuid[], uuid[]), public.save_squad(uuid, uuid, uuid[], uuid[]) to authenticated;
 
 -- ══ Who a request for availability goes to ════════════════════════════════════════════════════════
 alter table public.availability_windows add column team_ids uuid[];
@@ -114,8 +118,24 @@ as $$
     join public.players p on p.is_active and p.archived_at is null
    where w.id = window_asks.window_id
      and (w.team_ids is null
-          or exists (select 1 from public.team_players tp
+          or exists (select 1 from public.team_players tp join public.teams tm on tm.id = tp.team_id and (tm.category = 'senior' or p.is_junior)
                       where tp.player_id = p.id and tp.season_id = w.season_id and tp.team_id = any (w.team_ids)));
+$$;
+
+-- Whether a match of a window is one this (asked) player answers for: their own team's, or a team's that was not asked.
+-- Mirrored by askedMatches in lib/availability-asked.ts.
+create function private.match_asks(match_id uuid, player_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select w.team_ids is null or m.team_id <> all (w.team_ids)
+         or exists (select 1 from public.team_players tp
+                     where tp.player_id = match_asks.player_id and tp.season_id = w.season_id and tp.team_id = m.team_id)
+    from public.matches m join public.availability_windows w on w.id = m.availability_window_id
+   where m.id = match_asks.match_id;
 $$;
 
 -- The same rule for the screens, under the reader's own access: staff see everyone, a member only those they may act for.
@@ -124,7 +144,7 @@ select w.id as window_id, p.id as player_id
   from public.availability_windows w
   join public.players p on p.is_active and p.archived_at is null
  where w.team_ids is null
-    or exists (select 1 from public.team_players tp
+    or exists (select 1 from public.team_players tp join public.teams tm on tm.id = tp.team_id and (tm.category = 'senior' or p.is_junior)
                 where tp.player_id = p.id and tp.season_id = w.season_id and tp.team_id = any (w.team_ids));
 revoke all on public.window_asked_players from anon;
 grant select on public.window_asked_players to authenticated, service_role;
@@ -171,9 +191,9 @@ begin
      where w.deadline > now() and w.deadline <= now() + interval '24 hours'
        and not exists (select 1 from public.player_availability a
                         where a.window_id = w.id and a.player_id = p.id and a.match_id is null)
-       and (not exists (select 1 from public.matches m where m.availability_window_id = w.id and m.status = 'upcoming')
+       and (not exists (select 1 from public.matches m where m.availability_window_id = w.id and m.status = 'upcoming' and private.match_asks(m.id, p.id))
             or exists (select 1 from public.matches m
-                        where m.availability_window_id = w.id and m.status = 'upcoming'
+                        where m.availability_window_id = w.id and m.status = 'upcoming' and private.match_asks(m.id, p.id)
                           and not exists (select 1 from public.player_availability a
                                            where a.window_id = w.id and a.player_id = p.id and a.match_id = m.id)))
   loop

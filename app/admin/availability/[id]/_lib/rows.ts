@@ -12,13 +12,15 @@ export function effectiveResponse(responses: AvailabilityResponse[], playerId: s
 }
 
 /**
- * Who the coach sees for a request: the players it asked who can answer (their own login, or a guardian's), and anyone
- * who answered anyway. `asked` null = everyone.
+ * Who the coach sees for a request: everyone in the teams it asked, marked when they have no login or guardian to answer
+ * with, and anyone who answered anyway. `asked` null = sent to everyone: only those who can answer.
  */
 export function listedPlayers<T extends { id: string; user_id: string | null }>(
   pool: T[], by: { asked: Set<string> | null; guarded: Set<string>; answered: Set<string> },
-): T[] {
-  return pool.filter(p => by.answered.has(p.id) || ((!by.asked || by.asked.has(p.id)) && (!!p.user_id || by.guarded.has(p.id))))
+): (T & { unreachable: boolean })[] {
+  return pool
+    .map(p => ({ ...p, unreachable: !p.user_id && !by.guarded.has(p.id) }))
+    .filter(p => by.answered.has(p.id) || (by.asked ? by.asked.has(p.id) : !p.unreachable))
 }
 
 /** Merge all active players with their response for the match (if any), sorted by status. */

@@ -32,7 +32,7 @@ beforeEach(() => {
   m.confirm.mockResolvedValue(true)
   for (const k of Object.keys(squads)) delete squads[k]
   m.listSquad.mockImplementation(async (_db: unknown, team: string, season: string) => squads[`${team}:${season}`] ?? [])
-  m.saveSquad.mockImplementation(async (_db: unknown, _t: string, _s: string, ids: string[]) => ids.length)
+  m.saveSquad.mockImplementation(async (_db: unknown, t: string, s: string, ids: string[]) => { squads[`${t}:${s}`] = ids; return ids.length })
   m.listPlayersAdmin.mockImplementation(async (_db: unknown, o: { status: string; page: number }) => o.page ? [] : o.status === 'active'
     ? [pl('z', 'Zane'), pl('a', 'Adam'), pl('k', 'Kim', { is_junior: true })]
     : [pl('in', 'Ines', { is_active: false }), pl('new', 'Newby', { is_active: false })])
@@ -51,6 +51,7 @@ it('ticks players by first name for a team in the current season, and saves them
   await userEvent.click(screen.getByRole('button', { name: 'Save squad' }))
   expect(m.saveSquad.mock.calls[0].slice(1, 3)).toEqual(['first', 's2'])
   expect([...m.saveSquad.mock.calls[0][3]].sort()).toEqual(['a', 'z'])
+  expect(m.saveSquad.mock.calls[0][4]).toEqual(['z']) // what this page was showing, so the server can merge
   expect(await screen.findByRole('status')).toHaveTextContent('2 players')
 })
 
@@ -109,4 +110,37 @@ it('is read only while the club is suspended', async () => {
   m.readOnly = true
   render(<Page />)
   expect(await screen.findByRole('checkbox', { name: /Adam/ })).toBeDisabled()
+})
+
+it('the team and season cannot change while a save is under way', async () => {
+  let finish = () => {}
+  m.saveSquad.mockImplementation(() => new Promise<number>(r => { finish = () => r(1) }))
+  render(<Page />)
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Adam/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save squad' }))
+  expect(screen.getByLabelText('Team')).toBeDisabled()
+  expect(screen.getByLabelText('Season')).toBeDisabled()
+  finish()
+  await waitFor(() => expect(screen.getByLabelText('Team')).toBeEnabled())
+})
+
+it('after a save, shows the squad as the server has it, another coach\'s players included', async () => {
+  m.saveSquad.mockImplementation(async () => { squads['first:s2'] = ['a', 'z']; return 2 })
+  render(<Page />)
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Adam/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save squad' }))
+  expect(await screen.findByText('Saved: 2 players.')).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: /Zane/ })).toBeChecked()
+})
+
+it('a link for another team does not move a page with unsaved ticks to it', async () => {
+  m.team = 'first'
+  const { rerender } = render(<Page />)
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Adam/ }))
+  m.team = 'kids'
+  const reads = m.listPlayersAdmin.mock.calls.length
+  rerender(<Page />)
+  expect(m.listPlayersAdmin.mock.calls).toHaveLength(reads)
+  expect(screen.getByLabelText('Team')).toHaveValue('first')
+  expect(screen.getByRole('checkbox', { name: /Adam/ })).toBeChecked()
 })

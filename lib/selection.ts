@@ -19,6 +19,11 @@ export function playsUp(p: { is_junior: boolean }, category: string | null | und
   return p.is_junior && category !== 'junior'
 }
 
+/** Whether this selection involves juniors: the coach's own safeguarding checks matter. */
+export function picksJuniors(category: string | null | undefined, players: { is_junior: boolean; selected: boolean }[]): boolean {
+  return category === 'junior' || players.some((p) => p.selected && p.is_junior)
+}
+
 const AVAIL_ORDER: Record<string, number> = { available: 0, tentative: 1, no_response: 2, unavailable: 3 }
 type PoolPlayer = { in_squad: boolean; selected: boolean; avail_status: string; last_name: string }
 /** The selection list: the team's squad, then everyone else; in each, picked players, then by availability and name. */

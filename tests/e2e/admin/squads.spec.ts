@@ -51,10 +51,7 @@ test('a squad is asked for availability, a junior plays up, visitors see the jun
   await expect(player.getByText(title)).toBeVisible()
   await player.goto('/notifications')
   await expect(player.getByText(`Availability requested: ${title}`)).toBeVisible()
-  await guardian.goto('/notifications')
-  await expect(guardian.getByRole('heading', { name: /notifications/i }).first()).toBeVisible()
-  await expect(guardian.getByText(title)).toHaveCount(0)
-  await guardian.goto('/dashboard')
+  await guardian.goto('/dashboard') // rendered on the server, so complete once loaded
   await expect(guardian.getByText(title)).toHaveCount(0)
 
   // The coach adds the junior: now the guardian is asked, and answers for them.

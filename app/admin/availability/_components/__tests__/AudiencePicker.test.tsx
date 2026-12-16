@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { AudiencePicker, askedLabel } from '../AudiencePicker'
 
 const teams = [{ id: 'a', name: 'First XI' }, { id: 'b', name: 'U13 A' }]
-const squads = [{ team_id: 'a', player_id: 'p1' }, { team_id: 'a', player_id: 'p2' }, { team_id: 'b', player_id: 'p2' }]
+const squads = [{ team_id: 'a', player_id: 'p1', reachable: true }, { team_id: 'a', player_id: 'p2', reachable: true }, { team_id: 'b', player_id: 'p2', reachable: true }]
 
 it('asks everyone unless teams are chosen', async () => {
   const onChange = vi.fn()
@@ -29,4 +29,15 @@ it('names who a sent request went to', () => {
   expect(askedLabel(null, teams)).toBe('Everyone')
   expect(askedLabel(['b', 'a'], teams)).toBe('First XI, U13 A')
   expect(askedLabel([], teams)).toBe('Nobody: its teams were deleted')
+})
+
+it('says how many of them have no way to see the request', () => {
+  render(<AudiencePicker teams={teams} squads={[...squads, { team_id: 'a', player_id: 'p3', reachable: false }]} value={['a']} onChange={vi.fn()} />)
+  expect(screen.getByText(/3 players will be asked/)).toHaveTextContent('1 of them has no login or guardian, so will not get it')
+})
+
+it('says nothing about numbers until the squads are loaded', () => {
+  render(<AudiencePicker teams={teams} squads={null} value={['a']} onChange={vi.fn()} />)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByText(/will be asked/)).toBeNull()
 })

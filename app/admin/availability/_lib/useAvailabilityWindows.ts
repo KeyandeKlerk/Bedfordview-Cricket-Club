@@ -16,7 +16,7 @@ export function useAvailabilityWindows() {
   const [windows, setWindows] = useState<AvailabilityWindow[]>([])
   const [seasons, setSeasons] = useState<Season[]>([])
   const [teams, setTeams] = useState<TeamWithEntries[]>([])
-  const [squads, setSquads] = useState<SquadRow[]>([])
+  const [squads, setSquads] = useState<{ season: string; rows: SquadRow[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -50,7 +50,7 @@ export function useAvailabilityWindows() {
     if (!formSeason) return
     let stale = false
     listSeasonSquads(createBrowserDb(), formSeason)
-      .then(rows => { if (!stale) setSquads(rows) })
+      .then(rows => { if (!stale) setSquads({ season: formSeason, rows }) })
       .catch(e => { if (!stale) setFormError(toDbError(e).message) })
     return () => { stale = true }
   }, [formSeason])
@@ -115,7 +115,7 @@ export function useAvailabilityWindows() {
   const activeWindows = windows.filter(w => new Date(w.deadline) > now)
   const pastWindows   = windows.filter(w => new Date(w.deadline) <= now)
   return {
-    readOnly, ro, windows, setWindows, teams, squads, seasons, setSeasons, loading, setLoading, showForm, setShowForm, form, setForm, saving, setSaving, error, setError, formError, setFormError, formMatches, setFormMatches, formMatchesLoading, setFormMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, loadFormMatches, handleCreate, now, activeWindows, pastWindows
+    readOnly, ro, windows, setWindows, teams, squads: squads?.season === form.season_id ? squads.rows : null, seasons, setSeasons, loading, setLoading, showForm, setShowForm, form, setForm, saving, setSaving, error, setError, formError, setFormError, formMatches, setFormMatches, formMatchesLoading, setFormMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, loadFormMatches, handleCreate, now, activeWindows, pastWindows
   }
 }
 

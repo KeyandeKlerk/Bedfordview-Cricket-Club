@@ -1911,7 +1911,7 @@ isOneToOne: false
 { Args: { "match_id": string,"picks": Json }; Returns: number
                            },
 "save_squad":
-{ Args: { "player_ids": (string)[],"season_id": string,"team_id": string }; Returns: number
+{ Args: { "expected"?: (string)[],"player_ids": (string)[],"season_id": string,"team_id": string }; Returns: number
                            },
 "set_email_notifications":
 { Args: { "enabled": boolean }; Returns: undefined

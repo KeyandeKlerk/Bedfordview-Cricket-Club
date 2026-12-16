@@ -8,10 +8,11 @@ import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { listSeasons } from '@/lib/db/club'
 import { listGuardedPlayerIds, listPlayersAdmin, type Player } from '@/lib/db/people'
-import { listAskedPlayerIds } from '@/lib/db/squads'
+import { askedMatches } from '@/lib/availability-asked'
+import { listAskedPlayerIds, listSeasonSquads, type SquadRow } from '@/lib/db/squads'
 import { getSelection, getWindow, getWindowResponses, listUnlinkedUpcomingMatches, listWindowMatches, setMatchesWindow } from '@/lib/db/availability'
 import { isOpen } from './format'
-import { buildPlayerRows, countStatuses, listedPlayers } from './rows'
+import { buildPlayerRows, countStatuses, effectiveResponse, listedPlayers } from './rows'
 import type { AvailabilityWindow, AvailabilityResponse, ActivePlayer, Match } from './types'
 
 export function useAvailabilityDetail() {
@@ -22,6 +23,7 @@ export function useAvailabilityDetail() {
 
   const [window_, setWindow] = useState<AvailabilityWindow | null>(null)
   const [responses, setResponses] = useState<AvailabilityResponse[]>([])
+  const [squads, setSquads] = useState<SquadRow[]>([])
   const [allPlayers, setAllPlayers] = useState<ActivePlayer[]>([])
   const [matches, setMatches] = useState<Match[]>([])
   const [selections, setSelections] = useState<Record<string, boolean>>({})
@@ -52,12 +54,13 @@ export function useAvailabilityDetail() {
           pool.push(...rows)
           if (rows.length < PAGE_SIZE) break
         }
-        const [responseRows, matchRows, seasons, guarded, asked] = await Promise.all([
+        const [responseRows, matchRows, seasons, guarded, asked, squadRows] = await Promise.all([
           getWindowResponses(db, windowId), listWindowMatches(db, windowId), listSeasons(db),
-          listGuardedPlayerIds(db), win.team_ids ? listAskedPlayerIds(db, windowId) : null,
+          listGuardedPlayerIds(db), win.team_ids ? listAskedPlayerIds(db, windowId) : null, win.team_ids ? listSeasonSquads(db, win.season_id) : [],
         ])
         setWindow({ ...win, season: seasons.find(x => x.id === win.season_id) ?? null })
         setResponses(responseRows as AvailabilityResponse[])
+        setSquads(squadRows)
         setAllPlayers(listedPlayers(pool, { asked: asked && new Set(asked), guarded: new Set(guarded), answered: new Set(responseRows.map(r => r.player_id)) }))
         setMatches(matchRows)
         const picks = await Promise.all(matchRows.map(async m => [m.id, (await getSelection(db, m.id)).length > 0] as const))
@@ -108,7 +111,10 @@ export function useAvailabilityDetail() {
   // Responses are per match: show the picked (default first) match's effective answers.
   const shownMatch = matches.find(m => m.id === pickedMatchId) ?? matches[0] ?? null
   const shownMatchId = shownMatch?.id ?? null
-  const { playerRows, sortedRows } = buildPlayerRows(allPlayers, responses, shownMatchId)
+  // For one match of a request to several teams: those asked about it, and anyone who answered for it.
+  const askedHere = allPlayers.filter(p => !shownMatch || effectiveResponse(responses, p.id, shownMatch.id)
+    || askedMatches([shownMatch], window_?.team_ids ?? null, new Set(squads.filter(s => s.player_id === p.id).map(s => s.team_id))).length > 0)
+  const { playerRows, sortedRows } = buildPlayerRows(askedHere, responses, shownMatchId)
 
   // Summary counts
   const counts = countStatuses(playerRows)

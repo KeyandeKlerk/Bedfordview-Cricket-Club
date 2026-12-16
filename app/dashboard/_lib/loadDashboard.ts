@@ -3,7 +3,8 @@ import { createServerDb } from '@/lib/supabase/server'
 import { getSession, hasCapability } from '@/lib/db/session'
 import { getMyPlayer, hasPendingClaim, listPlayersAdmin } from '@/lib/db/people'
 import { listFixtures, listLiveMatches, listResults } from '@/lib/db/cricket'
-import { listAsked } from '@/lib/db/squads'
+import { askedMatches } from '@/lib/availability-asked'
+import { listAsked, listPlayerTeams } from '@/lib/db/squads'
 import { getMyAvailability, listWindowMatches, listWindows, membershipStatus } from '@/lib/db/availability'
 import { getClubSettings, getEntitlements, listCompetitions, listOpponents, listSeasons, listTeams } from '@/lib/db/club'
 import { listOrdersAdmin } from '@/lib/db/commerce'
@@ -94,15 +95,17 @@ export async function loadDashboard() {
   const responseMap: Record<string, string> = {}
   if (session.playerId) {
     await Promise.all(windows.map(async w => {
-      const [rows, ms] = await Promise.all([
+      const [rows, all, squads] = await Promise.all([
         getMyAvailability(db, w.id).catch(() => []),
         listWindowMatches(db, w.id).catch(() => []),
+        w.team_ids ? listPlayerTeams(db, w.season_id, [session.playerId!]).catch(() => []) : [],
       ])
+      const ms = askedMatches(all, w.team_ids, new Set(squads.map(r => r.team_id)))
       const mine = rows.filter(r => r.player_id === session.playerId)
       const whole = mine.find(r => r.match_id == null)
       const perMatch = ms.map(m => mine.find(r => r.match_id === m.id) ?? whole)
       const answered = perMatch.filter(Boolean)
-      if (ms.length === 0 || ms.length === 1) { const one = whole ?? mine[0]; if (one) responseMap[w.id] = one.status; return }
+      if (ms.length === 0 || ms.length === 1) { const one = perMatch[0] ?? whole; if (one) responseMap[w.id] = one.status; return }
       if (answered.length === 0) return
       if (answered.length < ms.length) { responseMap[w.id] = 'partial'; return }
       const first = answered[0]!.status

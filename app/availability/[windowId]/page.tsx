@@ -11,7 +11,8 @@ import {
 } from '@/lib/db/availability'
 import { MatchAnswerCards } from './_components/MatchAnswerCards'
 import { listMyDependants } from '@/lib/db/people'
-import { listAsked } from '@/lib/db/squads'
+import { askedMatches } from '@/lib/availability-asked'
+import { listAsked, listPlayerTeams } from '@/lib/db/squads'
 import { toDbError } from '@/lib/db/errors'
 
 type Window = AvailabilityWindow
@@ -51,12 +52,16 @@ export default function AvailabilityPage() {
   const { readOnly } = useClubStatus()
 
   const [window, setWindow] = useState<Window | null>(null)
-  const [matches, setMatches] = useState<WindowMatch[]>([])
+  const [allMatches, setMatches] = useState<WindowMatch[]>([])
+  const [squadRows, setSquadRows] = useState<{ player_id: string; team_id: string }[]>([])
   const [actablePlayers, setActablePlayers] = useState<ActablePlayer[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
   const [rows, setRows] = useState<PlayerAvailability[]>([]) // own + dependants' rows: whole-window (match_id null) and per match
   const [busy, setBusy] = useState<{ matchId: string | null; status: Status } | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  // Only the matches the chosen player is asked about. Some hidden = every answer is given per match, never for all of them.
+  const matches = askedMatches(allMatches, window?.team_ids ?? null, new Set(squadRows.filter(r => r.player_id === selectedPlayerId).map(r => r.team_id)))
+  const perMatch = matches.length > 0 && matches.length < allMatches.length
   const [notAsked, setNotAsked] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<Status | null>(null)
@@ -86,7 +91,10 @@ export default function AvailabilityPage() {
 
         // Sent to some teams only: answer for those who were asked. If that is nobody here, say so but still take an answer.
         if (win.team_ids && players.length) {
-          const asked = new Set((await listAsked(db, [win.id], players.map(p => p.id))).map(r => r.player_id))
+          const ids = players.map(p => p.id)
+          const [askedRows, teamRows] = await Promise.all([listAsked(db, [win.id], ids), listPlayerTeams(db, win.season_id, ids)])
+          setSquadRows(teamRows)
+          const asked = new Set(askedRows.map(r => r.player_id))
           if (asked.size) players = players.filter(p => asked.has(p.id))
           else setNotAsked(true)
         }
@@ -154,8 +162,11 @@ export default function AvailabilityPage() {
     if (!selectedPlayerId || !window) return
     setSaving(status); setError(null)
     try {
-      await submitAvailability(createBrowserDb(), windowId, selectedPlayerId, status, note.trim() || undefined)
-      applyRow(selectedPlayerId, null, status, note.trim() || null)
+      const only = perMatch ? matches[0].id : null
+      const db = createBrowserDb()
+      if (only) await submitMatchAvailability(db, windowId, selectedPlayerId, only, status, note.trim() || undefined)
+      else await submitAvailability(db, windowId, selectedPlayerId, status, note.trim() || undefined)
+      applyRow(selectedPlayerId, only, status, note.trim() || null)
     } catch (e) {
       const err = toDbError(e)
       setError(err.message)
@@ -189,8 +200,8 @@ export default function AvailabilityPage() {
   const isExpired = countdown.expired
   const myRows = rows.filter(r => r.player_id === selectedPlayerId)
   const multi = matches.length >= 2
-  // One match (or none): a single question. The whole-window answer, else the one match's own answer.
-  const existingRow = myRows.find(r => r.match_id == null) ?? (matches.length === 1 ? myRows.find(r => r.match_id === matches[0].id) : undefined)
+  // One match (or none): a single question. The one match's own answer, else the whole-window answer.
+  const existingRow = (matches.length === 1 ? myRows.find(r => r.match_id === matches[0].id) : undefined) ?? myRows.find(r => r.match_id == null)
   const existing: ExistingResponse | undefined = existingRow ? { status: existingRow.status as Status, note: existingRow.note } : undefined
   const saved = existing?.status ?? null
 
@@ -389,7 +400,7 @@ export default function AvailabilityPage() {
 
           {multi && !isExpired && (
             <div className="saved-banner" role="status" aria-live="polite">
-              {savedMsg ?? 'Answer for each match, or use All matches. You can change them anytime before the deadline.'}
+              {savedMsg ?? (perMatch ? 'Answer for each match.' : 'Answer for each match, or use All matches.') + ' You can change them anytime before the deadline.'}
             </div>
           )}
 
@@ -436,6 +447,7 @@ export default function AvailabilityPage() {
             <MatchAnswerCards
               key={selectedPlayerId ?? ''}
               matches={matches}
+              offerAll={!perMatch}
               shortName={club.shortName}
               rows={myRows}
               disabled={isExpired}

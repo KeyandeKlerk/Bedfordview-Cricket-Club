@@ -1,6 +1,6 @@
 -- Squads, juniors playing up, and availability asked of chosen teams (roadmap 2.2).
 begin;
-select plan(40);
+select plan(48);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -40,12 +40,18 @@ select is((select count(*)::int from public.team_players where team_id = pg_temp
 select public.save_squad(pg_temp.tv('first'), pg_temp.tv('s2'), array[tests.player_id('other_player')]);
 select is((select count(*)::int from public.team_players where team_id = pg_temp.tv('first') and season_id = pg_temp.tv('s1')), 2, 'seasons_are_apart');
 select throws_ok(format($$insert into public.team_players values (%L, %L, %L)$$, pg_temp.tv('first'), pg_temp.tv('s1'), tests.player_id('other_player')), '42501', null, 'only_through_the_rpc');
+-- Two coaches with the page open: the second save keeps what the first one added, and removes only what it unticked.
+select public.save_squad(pg_temp.tv('gone'), pg_temp.tv('s2'), array[tests.player_id('player')]);
+select public.save_squad(pg_temp.tv('gone'), pg_temp.tv('s2'), array[tests.player_id('player'), tests.player_id('other_player')], array[tests.player_id('player')]);
+select is(public.save_squad(pg_temp.tv('gone'), pg_temp.tv('s2'), array[pg_temp.tv('kidone')], array[tests.player_id('player')]), 2, 'a_save_from_an_old_page_merges');
+select ok(exists (select 1 from public.team_players where team_id = pg_temp.tv('gone') and season_id = pg_temp.tv('s2') and player_id = tests.player_id('other_player')), 'the_other_coachs_addition_stays');
+select ok(not exists (select 1 from public.team_players where team_id = pg_temp.tv('gone') and season_id = pg_temp.tv('s2') and player_id = tests.player_id('player')), 'what_this_coach_unticked_goes');
 select tests.authenticate_as_persona('scorer');
 select tests.expect_error(format($$select public.save_squad(%L, %L, '{}')$$, pg_temp.tv('first'), pg_temp.tv('s1')), 'FORBIDDEN');
 select tests.authenticate_as_persona('player');
 select is((select count(*)::int from public.team_players), 2, 'a_player_sees_only_their_own_squads');
 select tests.authenticate_as('parent');
-select is((select count(*)::int from public.team_players), 3, 'a_parent_sees_their_childrens_squads');
+select is((select count(*)::int from public.team_players), 4, 'a_parent_sees_their_childrens_squads');
 select tests.authenticate_as_anon();
 select throws_ok($$select count(*) from public.team_players$$, '42501', null, 'visitors_see_no_squads');
 select tests.clear_authentication();
@@ -89,6 +95,40 @@ do $$ begin execute pg_temp.ask('w_all', null); end $$;
 select is(pg_temp.told('other_player', 'availability_window'), 1, 'a_request_to_everyone_reaches_everyone');
 select is((select coalesce(sum(total_windows), 0)::int from public.player_reliability where player_id = tests.player_id('player')), 0, 'silence_is_not_counted_in_reliability');
 
+-- ══ Several teams in one request: each player is asked about their own team's matches ══════════════════
+select tests.clear_authentication();
+create function pg_temp.chased() returns int language sql stable as $$
+  select count(*)::int from public.notifications n where n.user_id = tests.user_id('parent') and n.type = 'availability_reminder' and n.idempotency_key like '%' || pg_temp.tv('w_two') || '%' $$;
+insert into public.opponents (canonical_name) values ('Window Opp');
+insert into public.matches (season_id, team_id, opponent_id, match_date, availability_window_id)
+select pg_temp.tv('s1'), pg_temp.tv(k), o.id, now() + interval '2 days', pg_temp.tv('w_two') from unnest(array['first', 'kids', 'kids']) k, public.opponents o where o.canonical_name = 'Window Opp';
+insert into t select 'wm_kids' || row_number() over (order by m.id), m.id from public.matches m where m.availability_window_id = pg_temp.tv('w_two') and m.team_id = pg_temp.tv('kids');
+insert into t select 'wm_first', m.id from public.matches m where m.availability_window_id = pg_temp.tv('w_two') and m.team_id = pg_temp.tv('first');
+delete from public.notifications;
+select tests.authenticate_as('parent');
+select public.submit_match_availability(pg_temp.tv('w_two'), pg_temp.tv('kidtwo'), pg_temp.tv('wm_kids1'), 'available', null);
+select public.submit_availability(pg_temp.tv('w_two'), pg_temp.tv('kidone'), 'available', null);
+select tests.clear_authentication();
+select private.send_availability_reminders();
+select is(pg_temp.chased(), 1, 'one_own_match_unanswered_is_reminded');
+delete from public.notifications;
+select tests.authenticate_as('parent');
+select public.submit_match_availability(pg_temp.tv('w_two'), pg_temp.tv('kidtwo'), pg_temp.tv('wm_kids2'), 'available', null);
+select tests.clear_authentication();
+select private.send_availability_reminders();
+select is(pg_temp.chased(), 0, 'another_teams_match_is_not_chased');
+update public.matches set availability_window_id = null where id in (pg_temp.tv('wm_kids1'), pg_temp.tv('wm_kids2'));
+delete from public.player_availability where player_id = pg_temp.tv('kidtwo');
+select private.send_availability_reminders();
+select is(pg_temp.chased(), 1, 'with_no_match_of_their_own_the_general_question_is_chased');
+-- A child who is no longer a junior cannot play for the junior team, so it does not ask them.
+update public.players set is_junior = false where id = pg_temp.tv('kidtwo');
+select ok(pg_temp.tv('kidtwo') not in (select private.window_asks(pg_temp.tv('w_two'))), 'someone_who_no_longer_qualifies_is_not_asked');
+select is((select count(*)::int from public.window_asked_players where window_id = pg_temp.tv('w_two') and player_id = pg_temp.tv('kidtwo')), 0, 'and_the_screens_agree');
+update public.players set is_junior = true where id = pg_temp.tv('kidtwo');
+delete from public.matches where id in (pg_temp.tv('wm_first'), pg_temp.tv('wm_kids1'), pg_temp.tv('wm_kids2'));
+
+select tests.authenticate_as_persona('coach');
 -- ══ Teams that go ═════════════════════════════════════════════════════════════════════════════════
 select public.save_squad(pg_temp.tv('gone'), pg_temp.tv('s1'), array[tests.player_id('player'), pg_temp.tv('kidtwo')]);
 do $$ begin execute pg_temp.ask('w_gone', array[pg_temp.tv('gone'), pg_temp.tv('first')]); execute pg_temp.ask('w_kids', array[pg_temp.tv('kids')]); end $$;
@@ -114,9 +154,10 @@ update public.club_settings set junior_display = 'hidden';
 select tests.authenticate_as_persona('coach');
 select lives_ok(pg_temp.pick('m_first', pg_temp.tv('kidone')), 'a_junior_plays_for_a_senior_team');
 select tests.expect_error(pg_temp.pick('m_colts', tests.player_id('player')), 'INVALID_INPUT');
+select public.save_selection(pg_temp.tv('m_first'), jsonb_build_array(jsonb_build_object('player_id', pg_temp.tv('kidone')), jsonb_build_object('player_id', tests.player_id('player'))));
 select public.announce_selection(pg_temp.tv('m_first'));
 select tests.authenticate_as_anon();
-select is((select count(*)::int from public.public_selections where match_id = pg_temp.tv('m_first')), 0, 'a_hidden_junior_stays_hidden_in_a_senior_side');
+select is((select array_agg(player_id) from public.public_selections where match_id = pg_temp.tv('m_first')), array[tests.player_id('player')], 'a_hidden_junior_stays_hidden_in_a_senior_side');
 select tests.clear_authentication();
 
 -- ══ Personal data and the module switch ═══════════════════════════════════════════════════════════

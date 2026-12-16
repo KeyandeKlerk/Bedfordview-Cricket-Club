@@ -3,7 +3,8 @@ import { allPages, pageRange } from './paging'
 import type { Db } from './types'
 
 /** Squads per team and season, and who a request for availability goes to. */
-export type SquadRow = { team_id: string; player_id: string }
+/** `reachable`: has a login, or a guardian who answers for them. */
+export type SquadRow = { team_id: string; player_id: string; reachable: boolean }
 export type AskedRow = { window_id: string; player_id: string }
 
 /** Player ids in one team's squad, archived and inactive players included. */
@@ -19,16 +20,23 @@ export async function listTeamSquad(db: Db, teamId: string, seasonId: string): P
 export async function listSeasonSquads(db: Db, seasonId: string): Promise<SquadRow[]> {
   const rows = await allPages(async (page) => {
     const [a, b] = pageRange({ page })
-    return unwrap(await db.from('team_players').select('team_id, player_id, player:players!inner(is_active, archived_at)')
+    return unwrap(await db.from('team_players').select('team_id, player_id, player:players!inner(user_id, is_active, archived_at, guardians:player_guardians(guardian_user_id))')
       .eq('season_id', seasonId).eq('player.is_active', true).is('player.archived_at', null)
       .order('team_id').order('player_id').range(a, b))
   })
-  return rows.map(({ team_id, player_id }) => ({ team_id, player_id }))
+  return rows.map(({ team_id, player_id, player }) => ({ team_id, player_id, reachable: !!player.user_id || player.guardians.length > 0 }))
 }
 
-/** Replaces the squad; returns its size. */
-export async function saveSquad(db: Db, teamId: string, seasonId: string, playerIds: string[]): Promise<number> {
-  return unwrap(await db.rpc('save_squad', { team_id: teamId, season_id: seasonId, player_ids: playerIds }))
+/** Saves the changes against `loaded`, the squad the coach was looking at, so another coach's changes stay; returns the new size. */
+export async function saveSquad(db: Db, teamId: string, seasonId: string, playerIds: string[], loaded: string[]): Promise<number> {
+  return unwrap(await db.rpc('save_squad', { team_id: teamId, season_id: seasonId, player_ids: playerIds, expected: loaded }))
+}
+
+/** The teams these players are in this season (staff, or a member's own players). */
+export async function listPlayerTeams(db: Db, seasonId: string, playerIds: string[]): Promise<{ player_id: string; team_id: string }[]> {
+  if (!playerIds.length) return []
+  return unwrap(await db.from('team_players').select('player_id, team_id').eq('season_id', seasonId).in('player_id', playerIds)
+    .order('player_id').order('team_id').range(0, 999))
 }
 
 export async function listAskedPlayerIds(db: Db, windowId: string): Promise<string[]> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPicks, comparePool, eligibleForCategory, playsUp, missingOverrides, needsMembershipOverride, type PickCandidate } from '../selection'
+import { buildPicks, comparePool, eligibleForCategory, picksJuniors, playsUp, missingOverrides, needsMembershipOverride, type PickCandidate } from '../selection'
 
 const p = (id: string, o: Partial<PickCandidate> = {}): PickCandidate =>
   ({ id, is_junior: false, selected: true, position: null, is_member: true, override_reason: null, ...o })
@@ -16,6 +16,12 @@ describe('selection helpers', () => {
     expect(playsUp({ is_junior: true }, 'senior')).toBe(true)
     expect(playsUp({ is_junior: true }, 'junior')).toBe(false)
     expect(playsUp({ is_junior: false }, 'senior')).toBe(false)
+  })
+
+  it('a junior team, or a picked junior in any team, calls for the safeguarding warning', () => {
+    expect(picksJuniors('junior', [])).toBe(true)
+    expect(picksJuniors('senior', [{ is_junior: true, selected: false }])).toBe(false)
+    expect(picksJuniors('senior', [{ is_junior: true, selected: true }])).toBe(true)
   })
 
   it('lists the squad first; inside each group picked, then available, then by name', () => {

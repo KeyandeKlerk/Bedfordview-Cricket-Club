@@ -4,14 +4,14 @@ import { PlayerRowSkeleton } from './PlayerRowSkeleton'
 import type { DetailState } from '../_lib/useAvailabilityDetail'
 
 export function PlayerResponses({ av }: { av: DetailState }) {
-  const { allPlayers, loading, sortedRows, matches } = av
+  const { loading, sortedRows, matches } = av
   return (
     <>
       <div className="avd-section-header">
         <span className="avd-section-label">Player Responses</span>
         <div className="avd-section-line" />
         {!loading && (
-          <span className="badge badge-muted">{allPlayers.length}</span>
+          <span className="badge badge-muted">{sortedRows.length}</span>
         )}
       </div>
 
@@ -21,7 +21,7 @@ export function PlayerResponses({ av }: { av: DetailState }) {
         </div>
       ) : sortedRows.length === 0 ? (
         <div className="avd-empty" style={{ marginBottom: 36 }}>
-          No active players found with linked accounts.
+          Nobody to show. Either no player who was asked has a login yet, or the teams asked have no squad.
         </div>
       ) : (
         <div className="avd-player-list">
@@ -42,6 +42,9 @@ export function PlayerResponses({ av }: { av: DetailState }) {
                   </div>
                   {response && response.match_id == null && matches.length > 1 && (
                     <div className="avd-player-sub">Answered for all matches</div>
+                  )}
+                  {!response && player.unreachable && (
+                    <div className="avd-player-sub">No login or guardian: ask them yourself</div>
                   )}
                   {response?.note && (
                     <div className="avd-player-sub" title={response.note}>

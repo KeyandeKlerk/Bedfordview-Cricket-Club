@@ -17,7 +17,8 @@ const players = (n: number) => `${n} ${n === 1 ? 'player' : 'players'}`
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(x => b.has(x))
 
 export default function SquadsPage() {
-  const wantedTeam = useSearchParams().get('team')
+  const params = useSearchParams()
+  const [wantedTeam] = useState(() => params.get('team')) // only where to start: a later link must not drop unsaved ticks
   const { readOnly } = useClubStatus()
   const [confirmDialog, confirm] = useConfirm()
   const [teams, setTeams] = useState<TeamWithEntries[]>([])
@@ -25,8 +26,7 @@ export default function SquadsPage() {
   const [pool, setPool] = useState<Player[]>([])
   const [teamId, setTeamId] = useState('')
   const [seasonId, setSeasonId] = useState('')
-  const [saved, setSaved] = useState<Set<string> | null>(null) // null = not read (yet), so it must not be saved over
-  const [previous, setPrevious] = useState<string[]>([])
+  const [loaded, setLoaded] = useState<{ key: string; now: string[]; previous: string[] } | null>(null)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -54,6 +54,10 @@ export default function SquadsPage() {
   const at = seasons.findIndex(s => s.id === seasonId)
   const before = at >= 0 ? seasons[at + 1] : undefined
   const beforeId = before?.id
+  const key = `${teamId}:${seasonId}`
+  // Null = this team's squad is not read (yet), so it must not be saved over.
+  const saved = loaded?.key === key ? new Set(loaded.now) : null
+  const previous = loaded?.key === key ? loaded.previous : []
 
   useEffect(() => {
     if (!teamId || !seasonId) return
@@ -62,7 +66,7 @@ export default function SquadsPage() {
     Promise.all([listTeamSquad(db, teamId, seasonId), beforeId ? listTeamSquad(db, teamId, beforeId) : []])
       .then(([now, then]) => {
         if (stale) return
-        setSaved(new Set(now)); setTicked(new Set(now)); setPrevious(then)
+        setLoaded({ key: `${teamId}:${seasonId}`, now, previous: then }); setTicked(new Set(now))
       })
       .catch(e => { if (!stale) setError(toDbError(e).message) })
     return () => { stale = true }
@@ -77,7 +81,7 @@ export default function SquadsPage() {
 
   async function leaveFor(go: () => void) {
     if (saved && !same(ticked, saved) && !(await confirm({ message: 'Leave without saving this squad?', confirmLabel: 'Leave', danger: true }))) return
-    setSaved(null); setTicked(new Set()); setPrevious([]); setError(null); setMessage(null); setSearch('')
+    setLoaded(null); setTicked(new Set()); setError(null); setMessage(null); setSearch('')
     go()
   }
 
@@ -91,11 +95,16 @@ export default function SquadsPage() {
   }
 
   async function save() {
+    if (!loaded || loaded.key !== key) return
     setBusy(true); setError(null); setMessage(null)
     try {
-      const n = await saveSquad(createBrowserDb(), teamId, seasonId, picked)
-      setSaved(new Set(picked)); setTicked(new Set(picked))
+      const db = createBrowserDb()
+      const n = await saveSquad(db, teamId, seasonId, picked, loaded.now)
+      setLoaded({ ...loaded, now: picked })
       setMessage(`Saved: ${players(n)}.`)
+      // Another coach may have changed it too: show what the server has.
+      const now = await listTeamSquad(db, teamId, seasonId)
+      setLoaded({ ...loaded, now }); setTicked(new Set(now))
     } catch (e) { setError(toDbError(e).message) }
     setBusy(false)
   }
@@ -125,12 +134,12 @@ export default function SquadsPage() {
           <>
             <div className="sq-pick">
               <label>Team
-                <select className="sq-field" value={teamId} onChange={e => { const v = e.target.value; void leaveFor(() => setTeamId(v)) }}>
+                <select className="sq-field" value={teamId} disabled={busy} onChange={e => { const v = e.target.value; void leaveFor(() => setTeamId(v)) }}>
                   {teams.map(t => <option key={t.id} value={t.id}>{t.name}{t.category === 'junior' ? ' (junior)' : ''}</option>)}
                 </select>
               </label>
               <label>Season
-                <select className="sq-field" value={seasonId} onChange={e => { const v = e.target.value; void leaveFor(() => setSeasonId(v)) }}>
+                <select className="sq-field" value={seasonId} disabled={busy} onChange={e => { const v = e.target.value; void leaveFor(() => setSeasonId(v)) }}>
                   {seasons.map(s => <option key={s.id} value={s.id}>{s.name}{s.is_active ? ' (current)' : ''}</option>)}
                 </select>
               </label>
