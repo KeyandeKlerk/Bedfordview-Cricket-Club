@@ -1,11 +1,11 @@
 'use client'
 import { Suspense, useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { getOrderByToken, type OrderView } from '@/lib/db/commerce'
 import { toDbError } from '@/lib/db/errors'
 import OrderConfirmation from '@/components/shop/OrderConfirmation'
+import ShopLink from '@/components/shop/ShopLink'
 import PaymentProofCard from '@/components/shop/PaymentProofCard'
 
 type State = { kind: 'loading' } | { kind: 'ok'; view: OrderView } | { kind: 'missing' } | { kind: 'error'; message: string }
@@ -16,7 +16,7 @@ function Notice({ title, body }: { title: string; body: string }) {
       <div className="container" style={{ textAlign: 'center', padding: '96px 16px' }}>
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>{title}</div>
         <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 24 }}>{body}</p>
-        <Link href="/shop" className="btn btn-primary">Back to the shop</Link>
+        <ShopLink className="btn btn-primary">Back to the shop</ShopLink>
       </div>
     </div>
   )

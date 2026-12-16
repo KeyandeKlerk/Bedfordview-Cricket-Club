@@ -1,5 +1,4 @@
 'use client'
-import FeatureUnavailable from '@/components/FeatureUnavailable'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { useProducts } from './_lib/useProducts'
 import { ProductsStyles } from './_components/ProductsStyles'
@@ -9,7 +8,7 @@ import { ProductModal } from './_components/ProductModal'
 import { DeleteModal } from './_components/DeleteModal'
 
 export default function AdminProductsPage() {
-  const { readOnly, shopOff, loading, editTarget, setEditTarget, isNew, setIsNew, deleteTarget, setDeleteTarget, saving, deleting, saveError, setSaveError, deleteError, setDeleteError, pageError, handleToggleActive, handleSave, handleDelete, kitProducts, membershipProducts } = useProducts()
+  const { readOnly, loading, editTarget, setEditTarget, isNew, setIsNew, deleteTarget, setDeleteTarget, saving, deleting, saveError, setSaveError, deleteError, setDeleteError, pageError, handleToggleActive, handleSave, handleDelete, kitProducts, membershipProducts } = useProducts()
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
@@ -35,7 +34,6 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="container" style={{ paddingTop: 8 }}>
-        {shopOff && <div style={{ marginBottom: 12 }}><FeatureUnavailable feature="shop" /></div>}
         {pageError && (
           <div className="error-banner">
             <span>⚠</span> {pageError}

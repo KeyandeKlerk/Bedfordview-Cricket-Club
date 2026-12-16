@@ -5,16 +5,10 @@ import { useClubStatus } from '@/components/layout/SessionProvider'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { deleteProduct, listProductsAdmin, upsertProduct, type Product } from '@/lib/db/commerce'
-import { getEntitlements, hasFeature } from '@/lib/db/club'
 import { productInput } from './products'
 
 export function useProducts() {
   const { readOnly } = useClubStatus()
-  // Products can still be managed when the shop is off; staff are told why customers can't buy (P3-4).
-  const [shopOff, setShopOff] = useState(false)
-  useEffect(() => {
-    getEntitlements(createBrowserDb()).then(e => setShopOff(!hasFeature(e, 'shop'))).catch(() => {})
-  }, [])
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [editTarget, setEditTarget] = useState<Partial<Product> | null>(null)
@@ -91,7 +85,7 @@ export function useProducts() {
   const membershipProducts = products.filter(p => p.category === 'membership')
 
   return {
-    readOnly, shopOff, setShopOff, products, setProducts, loading, setLoading, editTarget, setEditTarget, isNew, setIsNew, deleteTarget, setDeleteTarget, saving, setSaving, deleting, setDeleting, saveError, setSaveError, deleteError, setDeleteError, pageError, setPageError, loadProducts, handleToggleActive, handleSave, handleDelete, kitProducts, membershipProducts
+    readOnly, products, setProducts, loading, setLoading, editTarget, setEditTarget, isNew, setIsNew, deleteTarget, setDeleteTarget, saving, setSaving, deleting, setDeleting, saveError, setSaveError, deleteError, setDeleteError, pageError, setPageError, loadProducts, handleToggleActive, handleSave, handleDelete, kitProducts, membershipProducts
   }
 }
 
