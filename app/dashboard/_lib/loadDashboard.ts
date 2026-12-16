@@ -73,7 +73,7 @@ export async function loadDashboard() {
   const membership = session.playerId ? (await membershipStatus(db, [session.playerId]))[0] ?? null : null
 
   // Pending order count for shop badge
-  const pendingOrderCount = isShopRole ? (await listOrdersAdmin(db, { status: 'pending_eft' })).length : 0
+  const pendingOrderCount = isShopRole ? (await listOrdersAdmin(db, { status: 'pending_payment' })).length : 0
 
   // Open availability windows + this player's responses
   const nowMs = Date.now()

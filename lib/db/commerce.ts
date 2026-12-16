@@ -7,7 +7,8 @@ type Tables = Database['public']['Tables']
 export type Product = Tables['products']['Row']
 /** Orders expose every column except `guest_token_hash` (column-level grant). */
 export type Order = Omit<Tables['orders']['Row'], 'guest_token_hash'>
-export type OrderStatus = Order['status']
+/** Mirrors the check constraint on orders.status (the generated type is only `string`). */
+export type OrderStatus = 'pending_payment' | 'paid' | 'fulfilled' | 'cancelled' | 'refunded'
 export type OrderItem = Tables['order_items']['Row']
 export type OrderWithItems = Order & { items: (OrderItem & { product: { name: string } | null })[] }
 export type Membership = Tables['memberships']['Row']
