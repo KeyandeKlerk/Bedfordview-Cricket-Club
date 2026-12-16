@@ -1,11 +1,12 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ readOnly: false, coached: null as string[] | null, team: '', confirm: vi.fn(), listSquad: vi.fn(), saveSquad: vi.fn(), listPlayersAdmin: vi.fn() }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(m.team ? { team: m.team } : {}) }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: m.readOnly }), useSession: () => ({ coachedTeamIds: m.coached }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClubStatus: () => ({ readOnly: m.readOnly }), useSession: () => ({ coachedTeamIds: m.coached }) }))
 vi.mock('@/components/ui/ConfirmDialog', () => ({ useConfirm: () => [null, m.confirm] }))
 vi.mock('@/lib/db/people', () => ({ listPlayersAdmin: m.listPlayersAdmin }))
 vi.mock('@/lib/db/squads', () => ({ listTeamSquad: m.listSquad, saveSquad: m.saveSquad }))

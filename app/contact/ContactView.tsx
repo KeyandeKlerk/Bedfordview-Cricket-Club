@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { submitEnquiry } from '@/lib/db/content'
 import { toDbError } from '@/lib/db/errors'
@@ -19,6 +19,7 @@ const SOCIAL: Record<string, { icon: string; label: string }> = {
 }
 
 export default function ContactView({ email, address, socialLinks }: { email: string | null; address: string | null; socialLinks: [string, string][] }) {
+  const w = useWords()
   const { readOnly } = useClubStatus()
   const [form, setForm] = useState<FormState>({ name: '', email: '', phone: '', subject: '', message: '', hp_ref: '' })
   const [submitState, setSubmitState] = useState<SubmitState>('idle')
@@ -209,7 +210,7 @@ export default function ContactView({ email, address, socialLinks }: { email: st
         <div className="contact-grid">
           {/* LEFT: Club Info */}
           <div className="card contact-info">
-            <div className="contact-info-header">Club Information</div>
+            <div className="contact-info-header">{w.Org} Information</div>
 
             {email ? (
               <div className="contact-item">

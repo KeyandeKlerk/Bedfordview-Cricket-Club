@@ -5,10 +5,12 @@ import { AuthLogo } from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError, userMessage } from '@/lib/db/errors'
 import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
+import { useWords } from '@/components/layout/SessionProvider'
 
 const MIN_PASSWORD = 10
 
 export default function RegisterPage() {
+  const w = useWords()
   const uid = useId()
   const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm_password: '' })
   const [loading, setLoading] = useState(false)
@@ -305,7 +307,7 @@ export default function RegisterPage() {
                 <div className="success-title">Check your email</div>
                 <p className="success-sub">
                   We sent a confirmation link to <strong>{form.email}</strong>. Click it to activate your account.
-                  Once confirmed, you can create your player profile or register your child from your dashboard.
+                  Once confirmed, you can create your {w.person} profile or register your child from your dashboard.
                 </p>
                 <Link href="/login" className="btn btn-primary" style={{ display: 'inline-flex' }}>
                   Sign In
@@ -313,9 +315,9 @@ export default function RegisterPage() {
               </div>
             ) : (
               <>
-                <div className="auth-title">Join the Club</div>
+                <div className="auth-title">{w.join}</div>
                 <div className="auth-sub">
-                  Already a member? <Link href="/login">Sign in →</Link>
+                  {w.haveAccount} <Link href="/login">Sign in →</Link>
                 </div>
 
                 {error && <div className="error-box">{error}</div>}

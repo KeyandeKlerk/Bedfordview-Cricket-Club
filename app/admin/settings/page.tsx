@@ -8,7 +8,7 @@ import { refreshClubBranding } from './actions'
 import EmailDelivery from '@/components/admin/EmailDelivery'
 import ImageUploadField from './_components/ImageUploadField'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useModules } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { getClubSettings, getEntitlements, hasFeature, updateClubSettings, type ClubSettings, type Entitlements } from '@/lib/db/club'
@@ -16,7 +16,7 @@ import { MODULES, moduleOn, operatorContactEmail, upgradeMailto } from '@/lib/mo
 import { SOCIAL_KEYS, SOCIAL_LABELS, socialLinksToForm, validateSocialLinks, type SocialKey } from '@/lib/club/social-links'
 
 interface Form {
-  name: string; short_name: string
+  name: string; short_name: string; client_type: string
   primary_colour: string; secondary_colour: string; bg_colour: string
   logo_url: string; favicon_url: string
   default_scoring_mode: string
@@ -35,7 +35,7 @@ interface Form {
 
 function toForm(s: ClubSettings): Form {
   return {
-    name: s.name, short_name: s.short_name,
+    name: s.name, short_name: s.short_name, client_type: s.client_type,
     primary_colour: s.primary_colour, secondary_colour: s.secondary_colour, bg_colour: '#050c1a',
     logo_url: s.logo_url ?? '', favicon_url: s.favicon_url ?? '',
     default_scoring_mode: s.default_scoring_mode,
@@ -63,6 +63,7 @@ const JUNIOR_OPTIONS = [
 ]
 
 export default function ClubSettingsPage() {
+  const w = useWords()
   const uid = useId()
   const { readOnly } = useClubStatus()
   const membershipsOn = moduleOn(useModules(), 'memberships')
@@ -99,7 +100,7 @@ export default function ClubSettingsPage() {
     setSaving(true)
     try {
       const saved = await updateClubSettings(createBrowserDb(), {
-        name: form.name.trim(), short_name: form.short_name.trim(),
+        name: form.name.trim(), short_name: form.short_name.trim(), client_type: form.client_type,
         primary_colour: form.primary_colour, secondary_colour: form.secondary_colour,
         logo_url: blank(form.logo_url), favicon_url: blank(form.favicon_url),
         default_scoring_mode: form.default_scoring_mode,
@@ -217,7 +218,7 @@ export default function ClubSettingsPage() {
         <div className="page-hero">
           <div className="container">
             <div className="section-label">Admin</div>
-            <h1>Club Settings</h1>
+            <h1>{w.Org} Settings</h1>
           </div>
         </div>
 
@@ -230,15 +231,23 @@ export default function ClubSettingsPage() {
               {error   && <div className="error-banner" role="alert">{error}</div>}
 
               <div className="settings-section">
-                <div className="settings-section-title">Club Identity</div>
+                <div className="settings-section-title">{w.Org} Identity</div>
                 <div className="settings-grid">
                   <div>
-                    <label className="field-label" htmlFor="s-name">Club Name</label>
+                    <label className="field-label" htmlFor="s-name">{w.Org} Name</label>
                     <input id="s-name" className="settings-input" placeholder="e.g. Riverside Cricket Club" value={form.name} maxLength={100} onChange={e => set('name', e.target.value)} />
                   </div>
                   <div>
                     <label className="field-label" htmlFor="s-short">Short Name / Abbreviation</label>
                     <input id="s-short" className="settings-input" placeholder="e.g. ABC CC" value={form.short_name} maxLength={10} onChange={e => set('short_name', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="s-type">This site is for</label>
+                    <select id="s-type" className="settings-input" value={form.client_type} onChange={e => set('client_type', e.target.value)}>
+                      <option value="club">A club</option>
+                      <option value="school">A school</option>
+                    </select>
+                    <div style={{ color: 'var(--muted)', fontSize: 12, marginTop: 6 }}>Changes the words only: a school reads “school” and “learner”.</div>
                   </div>
                 </div>
               </div>
@@ -283,7 +292,7 @@ export default function ClubSettingsPage() {
                       </div>
                     )}
                     <span style={{ fontWeight: 700, fontSize: 14, color: '#ffffff' }}>
-                      {form.name || 'Club Name'}
+                      {form.name || `${w.Org} Name`}
                     </span>
                     <div className="preview-nav-links">
                       {['Fixtures', 'Results', 'Squad'].map(l => (
@@ -302,7 +311,7 @@ export default function ClubSettingsPage() {
                       className="preview-stat"
                       style={{ background: form.primary_colour, color: '#ffffff' }}
                     >
-                      {form.short_name || 'Club'} 142/6
+                      {form.short_name || w.Org} 142/6
                     </span>
                     <span
                       className="preview-stat"
@@ -326,7 +335,7 @@ export default function ClubSettingsPage() {
                     {(['club', 'professional'] as const).map(mode => (
                       <button key={mode} type="button" aria-pressed={form.default_scoring_mode === mode} className={form.default_scoring_mode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
                         onClick={() => set('default_scoring_mode', mode)} style={{ flex: 1, justifyContent: 'center' }}>
-                        {mode === 'club' ? 'Club' : 'Professional'}
+                        {mode === 'club' ? w.everydayScoring : 'Professional'}
                       </button>
                     ))}
                   </div>
@@ -380,7 +389,7 @@ export default function ClubSettingsPage() {
                   </label>
                   <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
                     <input type="checkbox" disabled={!membershipsOn} checked={form.require_membership_for_selection} onChange={e => set('require_membership_for_selection', e.target.checked)} />
-                    Require an active membership for selection{membershipsOn ? '' : ' (no effect: memberships aren’t on your club’s plan)'}
+                    Require an active membership for selection{membershipsOn ? '' : ' (no effect: memberships aren’t on your plan)'}
                   </label>
                   <div>
                     <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
@@ -460,7 +469,7 @@ export default function ClubSettingsPage() {
                   <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
                     {MODULES.map(({ key: f, label }) => {
                       const on = ent && hasFeature(ent, f)
-                      const mailto = on ? null : upgradeMailto(f, form.name || 'our club')
+                      const mailto = on ? null : upgradeMailto(f, form.name || `our ${w.org}`)
                       return (
                         <li key={f} data-feature={f} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
                           <span className={`badge ${on ? 'badge-lime' : 'badge-muted'}`}>{on ? 'On' : 'Off'}</span>

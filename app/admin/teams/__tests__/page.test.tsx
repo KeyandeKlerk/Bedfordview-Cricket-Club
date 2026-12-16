@@ -1,11 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const team = (o: object) => ({ short_name: null, age_group: null, is_active: true, sort_order: 0, entries: [], matchCount: 0, ...o })
 const m = vi.hoisted(() => ({ readOnly: false, modules: null as string[] | null, confirm: vi.fn(), db: { listTeams: vi.fn(), createTeam: vi.fn(), updateTeam: vi.fn(), deleteTeam: vi.fn(), mergeTeams: vi.fn(), listCoaches: vi.fn(), coachesAreLimited: vi.fn(), saveTeamCoaches: vi.fn() } }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: m.readOnly }), useModules: () => m.modules }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClubStatus: () => ({ readOnly: m.readOnly }), useModules: () => m.modules }))
 vi.mock('@/components/ui/ConfirmDialog', () => ({ useConfirm: () => [null, m.confirm] }))
 vi.mock('@/lib/db/age-groups', () => ({ getAgeSettings: async () => ({ bands: [{ label: 'U13', under: 13 }], cutoffMonth: 9, cutoffDay: 1 }) }))
 vi.mock('@/lib/db/club', () => m.db)

@@ -9,14 +9,14 @@ export function aboutCards(enabled: EnabledModules): Card[] {
     { icon: '🏆', label: 'Results', text: moduleOn(enabled, 'scoring') ? 'Full scorecards and reports from every completed match.' : 'How every completed match ended.', module: 'matches' },
     { icon: '🏏', label: 'Live scores', text: 'Follow matches ball by ball as they happen.', module: 'scoring' },
     { icon: '🎟️', label: 'Membership', text: 'Join or renew online.', module: 'memberships' },
-    { icon: '🛒', label: 'Shop', text: 'Order club kit and pay by bank transfer.', module: 'shop' },
-    { icon: '📰', label: 'News', text: 'Read the latest from the club.', module: 'media' },
-    { icon: '✉️', label: 'Contact', text: 'Ask us anything about the club.' },
+    { icon: '🛒', label: 'Shop', text: 'Order kit and pay by bank transfer.', module: 'shop' },
+    { icon: '📰', label: 'News', text: 'Read our latest news.', module: 'media' },
+    { icon: '✉️', label: 'Contact', text: 'Ask us anything.' },
   ]
   return cards.filter(c => moduleOn(enabled, c.module)).slice(0, 3)
 }
 
-export default function About({ clubName, clubShort, enabled }: { clubName: string; clubShort: string; enabled: EnabledModules }) {
+export default function About({ clubName, clubShort, enabled, school = false }: { clubName: string; clubShort: string; enabled: EnabledModules; school?: boolean }) {
   const follow = !moduleOn(enabled, 'matches') ? 'Find out what is on, and get involved.'
     : moduleOn(enabled, 'scoring') ? 'Follow every match live, browse the stats, and get involved.' : 'See when we play, how we did, and get involved.'
   return (
@@ -25,7 +25,7 @@ export default function About({ clubName, clubShort, enabled }: { clubName: stri
         <div className="section-label">About {clubShort}</div>
         <h2>More Than Just Cricket</h2>
         <p className="about-lead">
-          {clubName} is a competitive cricket club that plays hard, wins together, and welcomes anyone who shares a passion for the game. {follow}
+          {school ? `Cricket at ${clubName}: we play hard, win together, and welcome` : `${clubName} is a competitive cricket club that plays hard, wins together, and welcomes`} anyone who shares a passion for the game. {follow}
         </p>
         <div className="grid-3" style={{ marginTop: 40 }}>
           {aboutCards(enabled).map(c => (

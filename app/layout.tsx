@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase,
     title: name,
-    description: `Official home of ${name} — news, matches and everything happening at the club.`,
+    description: `Official home of ${name} — news, matches and everything happening here.`,
   }
 }
 
@@ -55,6 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     shortName: settings?.short_name ?? 'CC',
     logoUrl: settings?.logo_url ?? null,
     timezone: settings?.timezone,
+    clientType: settings?.client_type,
   }
   const primaryRgb = hexToRgb(primary)
   const highlightRgb = hexToRgb(highlight)

@@ -4,10 +4,12 @@ import { getSession } from '@/lib/db/session'
 import { loadNavSections } from '@/lib/auth/nav-sections'
 import { getSetupCheckData } from '@/lib/db/setup'
 import { getSetupSteps } from '@/lib/onboarding'
+import { getWords } from '@/lib/wording-server'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminHome() {
+  const w = await getWords()
   const db = await createServerDb()
   const session = await getSession(db)
   const sections = await loadNavSections(db, session.capabilities)
@@ -21,7 +23,7 @@ export default async function AdminHome() {
       {remaining > 0 && (
         <div className="container" style={{ paddingTop: 24 }}>
           <Link href="/admin/setup" data-testid="setup-banner" className="card" style={{ display: 'block', padding: '14px 18px', textDecoration: 'none' }}>
-            <strong style={{ color: 'var(--text)' }}>Finish setting up your club</strong>
+            <strong style={{ color: 'var(--text)' }}>Finish setting up your {w.org}</strong>
             <span style={{ color: 'var(--muted)', marginLeft: 8, fontSize: 14 }}>{steps.length - remaining} of {steps.length} done →</span>
           </Link>
         </div>

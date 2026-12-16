@@ -5,6 +5,7 @@ import { articleCoverUrl, listArticles } from '@/lib/db/content'
 import { categoryLabel } from '@/lib/content/categories'
 import { deriveExcerpt } from '@/lib/content/excerpt'
 import CategoryFilter from './CategoryFilter'
+import { getWords } from '@/lib/wording-server'
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-ZA', {
@@ -17,6 +18,7 @@ export function resolveExcerpt(excerpt: string | null, content: string): string 
 }
 
 export default async function NewsPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+  const w = await getWords()
   const { category } = await searchParams
   const db = await createServerDb()
   const articles = (await listArticles(db, { category }).catch(() => [])).map(a => ({
@@ -118,7 +120,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
         <div className="news-hero">
           <div className="container">
             <div className="news-hero-title">News &amp; Reports</div>
-            <div className="news-hero-sub">Club updates, match reports and announcements</div>
+            <div className="news-hero-sub">{w.Org} updates, match reports and announcements</div>
             <CategoryFilter />
           </div>
         </div>

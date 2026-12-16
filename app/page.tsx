@@ -11,8 +11,10 @@ import About from './_home/About'
 import ClubPreview from './_home/ClubPreview'
 import HomeStyles from './_home/HomeStyles'
 import MatchPreview, { type Row } from './_home/MatchPreview'
+import { getWords } from '@/lib/wording-server'
 
 export default async function HomePage() {
+  const w = await getWords()
   const db = await createServerDb()
   const [config, enabled] = await Promise.all([getClubSettings(db).catch(() => null), getEnabledModules()])
   const matchesOn = moduleOn(enabled, 'matches')
@@ -79,7 +81,7 @@ export default async function HomePage() {
         <div className="hero-content">
           <div className="hero-eyebrow fade-up fade-up-1">
             <div className="hero-eyebrow-line" />
-            <span className="hero-eyebrow-text">Welcome to the club</span>
+            <span className="hero-eyebrow-text">Welcome to the {w.org}</span>
           </div>
           <div className="hero-title fade-up fade-up-1">
             {clubName}
@@ -90,7 +92,7 @@ export default async function HomePage() {
               : `Fixtures, results and everything happening at ${clubName}.`}
           </p>
           <div className="hero-actions fade-up fade-up-3">
-            <Link href="/register" className="btn btn-primary">Join the Club</Link>
+            <Link href="/register" className="btn btn-primary">{w.join}</Link>
             {matchesOn ? <Link href="/fixtures" className="btn btn-ghost">View Fixtures</Link>
               : sellingOn ? <Link href="/shop" className="btn btn-ghost">{shopOn ? 'Visit the Shop' : 'Memberships'}</Link>
               : <Link href="/contact" className="btn btn-ghost">Contact Us</Link>}
@@ -106,7 +108,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <About clubName={clubName} clubShort={clubShort} enabled={enabled} />
+      <About clubName={clubName} clubShort={clubShort} enabled={enabled} school={w.type === 'school'} />
 
       {matchesOn && <MatchPreview upcoming={upcoming} recent={recent} />}
       {!matchesOn && <ClubPreview products={products} articles={articles} shopLabel={shopOn ? 'Shop' : 'Membership'} currency={config?.currency ?? 'ZAR'} timezone={config?.timezone} />}

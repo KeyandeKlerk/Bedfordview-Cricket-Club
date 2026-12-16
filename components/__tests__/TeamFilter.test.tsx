@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -7,7 +8,7 @@ const second = { id: 'second', name: 'Second XI', category: 'senior', is_active:
 const kids = { id: 'kids', name: 'U13 A', category: 'junior', is_active: true }
 const m = vi.hoisted(() => ({ matches: [] as object[], teams: vi.fn(), sub: vi.fn(), stats: { team: vi.fn(), season: vi.fn(), career: vi.fn() } }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClub: () => ({ name: 'Club', shortName: 'CC', timezone: 'Africa/Johannesburg' }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClub: () => ({ name: 'Club', shortName: 'CC', timezone: 'Africa/Johannesburg' }) }))
 vi.mock('@/components/LiveNowStrip', () => ({ default: () => null }))
 vi.mock('@/components/share/FixtureActions', () => ({ default: () => null }))
 vi.mock('@/components/share/SubscribeCalendar', () => ({ default: ({ filter }: { filter?: object }) => { m.sub(filter); return null } }))

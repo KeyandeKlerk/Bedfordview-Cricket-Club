@@ -4,7 +4,7 @@ import { authFile } from '../helpers/personas'
 
 /**
  * guardian_adds_child_pending_then_coach_approves: the guardian adds a child on /dashboard/family (created inactive,
- * "Awaiting club approval"); the coach activates it on /dashboard/players; the guardian then sees it as managed.
+ * "Awaiting approval"); the coach activates it on /dashboard/players; the guardian then sees it as managed.
  */
 test('guardian adds a child → pending → coach approves → active', async ({ page, browser }) => {
   const last = `Kidd${tag()}`
@@ -22,7 +22,7 @@ test('guardian adds a child → pending → coach approves → active', async ({
 
   const card = page.locator('.fam-card', { hasText: `Sky ${last}` })
   await expect(card).toBeVisible()
-  await expect(card).toContainText('Awaiting club approval')
+  await expect(card).toContainText('Awaiting approval')
 
   // Coach approves on the squad page.
   const coachCtx = await browser.newContext({ storageState: authFile('coach') })

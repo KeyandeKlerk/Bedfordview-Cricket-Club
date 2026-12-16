@@ -24,7 +24,7 @@ export default function MySafeguardingPage() {
       </div></div>
       <div className="container" style={{ paddingTop: 32, maxWidth: 760 }}>
         <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 0 }}>
-          People who coach or work with juniors need up-to-date checks. A club admin records them; give your certificates to an admin when you renew.
+          People who coach or work with juniors need up-to-date checks. An admin records them; give your certificates to an admin when you renew.
         </p>
         {error && <p role="alert" style={{ color: 'var(--red)' }}>{error}</p>}
         {!mine && !error && <p>Loading…</p>}

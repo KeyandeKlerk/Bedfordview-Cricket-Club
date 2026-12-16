@@ -2,14 +2,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import {
   exportMyData, getMyPlayer, getPlayerPrivate, giveConsent, listConsents, listMyDependants, updatePlayerPrivate,
   withdrawConsent, type Consent, type Player, type PlayerPrivate,
 } from '@/lib/db/people'
-import { CONSENT_COPY, currentConsent, PRIVACY_NOTICE_VERSION, privacyNoticeDue, type ConsentKind } from '@/lib/privacy'
+import { consentCopy, currentConsent, PRIVACY_NOTICE_VERSION, privacyNoticeDue, type ConsentKind } from '@/lib/privacy'
 import { deleteMyAccountAction } from './actions'
 
 type Subject = { player: Player; self: boolean }
@@ -22,6 +22,7 @@ const DETAIL_FIELDS: [keyof Omit<PlayerPrivate, 'player_id'>, string, string][] 
 
 /** POPIA self-service (P4-2): consents, own details (correction), data export (access), account deletion. */
 export default function PrivacyPage() {
+  const w = useWords()
   const { userId, email } = useSession()
   const { readOnly } = useClubStatus()
   const [subjects, setSubjects] = useState<Subject[]>([])
@@ -87,7 +88,7 @@ export default function PrivacyPage() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `my-club-data-${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `my-data-${new Date().toISOString().slice(0, 10)}.json`
       a.click()
       URL.revokeObjectURL(url)
     })
@@ -143,7 +144,7 @@ export default function PrivacyPage() {
         <div className="pv-title">Consents</div>
         {subjects.length === 0 ? (
           <p className="pv-sub">
-            Consents are recorded per player. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your player profile</Link> or
+            Consents are recorded per {w.person}. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your {w.person} profile</Link> or
             add a child on <Link href="/dashboard/family" style={{ color: 'var(--sky)' }}>Family</Link> first.
           </p>
         ) : subjects.map((s) => {
@@ -164,12 +165,12 @@ export default function PrivacyPage() {
                       disabled={busy === key || (readOnly && !on) || (kind === 'privacy_notice' && on)}
                       title={readOnly && !on ? READ_ONLY_HINT : undefined}
                       onChange={(e) => toggle(s.player.id, kind, e.target.checked)}
-                      aria-label={`${CONSENT_COPY[kind].label}${s.self ? '' : ` for ${s.player.first_name}`}`}
+                      aria-label={`${consentCopy(w.org)[kind].label}${s.self ? '' : ` for ${s.player.first_name}`}`}
                     />
                     <span>
-                      <span className="pv-row-label">{CONSENT_COPY[kind].label}</span>
+                      <span className="pv-row-label">{consentCopy(w.org)[kind].label}</span>
                       <span className="pv-row-help" style={{ display: 'block' }}>
-                        {CONSENT_COPY[kind].help}
+                        {consentCopy(w.org)[kind].help}
                         {kind === 'privacy_notice' && on ? ' Accepted.' : ''}
                       </span>
                     </span>
@@ -205,7 +206,7 @@ export default function PrivacyPage() {
 
       <section className="pv-card">
         <div className="pv-title">Download your data</div>
-        <p className="pv-sub">A JSON file with everything the club holds about you and your children: profile, private details, consents, availability, selections, memberships, orders and notifications.</p>
+        <p className="pv-sub">A JSON file with everything we hold about you and your children: profile, private details, consents, availability, selections, memberships, orders and notifications.</p>
         <button type="button" className="btn btn-ghost" onClick={download} disabled={busy === 'export'}>
           {busy === 'export' ? 'Preparing…' : 'Download my data'}
         </button>
@@ -216,7 +217,7 @@ export default function PrivacyPage() {
         <p className="pv-sub">
           This signs you out for good. Your private details and consents are removed and your player profile is archived.
           Your name stays on past scorecards and statistics, and orders are kept for 7 years as financial records.
-          Children you added stay with the club; ask a coach if they should be removed too.
+          Children you added stay on record; ask a coach if they should be removed too.
         </p>
         <form onSubmit={deleteAccount}>
           <label htmlFor="pv-password">Password for {email}</label>

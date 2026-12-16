@@ -53,7 +53,7 @@ export default function EmailDelivery({ className = 'settings-section' }: { clas
           ) : (
             <>
               <span className="badge badge-muted">Off</span>{' '}
-              Emails are not set up for this club yet; members still see every notification in the app. Your provider
+              Emails are not set up yet; people still see every notification in the app. Your provider
               turns email on.
             </>
           )}

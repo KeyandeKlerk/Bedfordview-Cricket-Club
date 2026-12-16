@@ -18,7 +18,7 @@ describe('selectBanner', () => {
     expect(b?.message).toContain('20 December 2026')
   })
   it('suspended shows to every signed-in user', () => {
-    expect(selectBanner({ signedIn: true, isAdmin: false }, susp)).toEqual({ kind: 'suspended', message: 'This club is read-only' })
+    expect(selectBanner({ signedIn: true, isAdmin: false }, susp)).toEqual({ kind: 'suspended', message: 'This site is read-only' })
   })
 })
 

@@ -33,12 +33,12 @@ describe('ArticleView', () => {
 
   it('shows the category badge when category is set', () => {
     render(<ArticleView {...baseProps} category="club_news" />)
-    expect(screen.getByText('Club News')).toBeInTheDocument()
+    expect(screen.getByText('Latest News')).toBeInTheDocument()
   })
 
   it('omits the category badge when category is null', () => {
     render(<ArticleView {...baseProps} category={null} />)
-    expect(screen.queryByText('Club News')).not.toBeInTheDocument()
+    expect(screen.queryByText('Latest News')).not.toBeInTheDocument()
   })
 
   it('renders the featured image when a URL is set', () => {

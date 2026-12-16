@@ -1,6 +1,6 @@
 # School Wording (roadmap 3.1) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [x]`) syntax.
 
 **Goal:** A school sees "school" and "learner" where a club sees "club" and "player", with no change for clubs.
 
@@ -39,16 +39,16 @@
 
 **Produces:** `type ClientType = 'club' | 'school'`; `wordsFor(type: string | null | undefined): Words` with `org`, `Org`, `person`, `Person`, `people`, `People`, `join`; `getWords(): Promise<Words>`; `useWords(): Words`; manifest field `clientType`.
 
-- [ ] Tests: unknown or missing type = club words; anon reads `client_type`; only `club` / `school` accepted; only an admin changes it; `bootstrap_apply` carries it and keeps it when absent; a manifest with another value is refused.
+- [x] Tests: unknown or missing type = club words; anon reads `client_type`; only `club` / `school` accepted; only an admin changes it; `bootstrap_apply` carries it and keeps it when absent; a manifest with another value is refused.
 
 ### Task 2: Screens
 
 **Files:** the pages and components that say "club" or "member" to a person (home, register, sign in, menu, contact, records, gallery, shop, teams, privacy, dashboard, admin setup, settings, squads, teams, players); `lib/errors.ts`-style shared copy made neutral in `lib/db/errors.ts`, `lib/modules.ts`, `lib/club-status.ts`, `lib/privacy.ts`.
 
-- [ ] A test lists the source lines that still hold a fixed "club" in user-facing text and fails on any not on its short allow-list.
-- [ ] Staff people screens (`/admin/players`, `/dashboard/players`, family, setup step) use `person` / `people`.
+- [x] A test lists the source lines that still hold a fixed "club" in user-facing text and fails on any not on its short allow-list.
+- [x] Staff people screens (`/admin/players`, `/dashboard/players`, family, setup step) use `person` / `people`.
 
 ### Task 3: Journey, docs, review
 
-- [ ] `tests/e2e/admin/school-wording.spec.ts`: an admin switches to school; visitor sees "School" and "Sign up", no "club" on the main public pages; scorecard still says "Batter" and "Bowler"; switching back restores the words. Restores the setting afterwards.
-- [ ] CLAUDE.md, roadmap status, full suites, one fresh review.
+- [x] `tests/e2e/admin/school-wording.spec.ts`: an admin switches to school; visitor sees "School" and "Sign up", no "club" on the main public pages; scorecard still says "Batter" and "Bowler"; switching back restores the words. Restores the setting afterwards.
+- [x] CLAUDE.md, roadmap status, full suites, one fresh review.

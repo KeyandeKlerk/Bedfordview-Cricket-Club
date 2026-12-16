@@ -4,8 +4,10 @@ import NoTeamYet from '@/components/NoTeamYet'
 import { getInitials } from '../_lib/players'
 import { PlayerSkeleton } from './PlayerSkeleton'
 import type { PlayersState } from '../_lib/usePlayersAdmin'
+import { useWords } from '@/components/layout/SessionProvider'
 
 export function PlayersList({ pa }: { pa: PlayersState }) {
+  const w = useWords()
   const { readOnly, ro, roNew, canChange, tab, setTab, pendingCount, loading, hasMore, page, setPage, listError, actioning, setDeactivateTarget, search, setSearch, load, openNew, openEdit, activate, reject, visiblePlayers, ageGroups, bands, ageFilter, setAgeFilter } = pa
   return (
       <div className="container" style={{ paddingTop: 24 }}>
@@ -24,7 +26,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
             <input
               className="ap-search"
               type="search"
-              aria-label="Search players by name" placeholder="Search by name…"
+              aria-label={`Search ${w.people} by name`} placeholder="Search by name…"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -43,9 +45,9 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
           <>{[...Array(5)].map((_, i) => <PlayerSkeleton key={i} />)}</>
         ) : visiblePlayers.length === 0 ? (
           <div className="ap-empty">
-            {tab === 'pending' ? <>No inactive players.</>
+            {tab === 'pending' ? <>No inactive {w.people}.</>
               : search
-              ? <>No players match &ldquo;{search}&rdquo;.</>
+              ? <>No {w.people} match &ldquo;{search}&rdquo;.</>
               : <><button onClick={openNew} {...roNew} style={{ color: 'var(--blue-mid)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Add the first player →</button></>
             }
           </div>
@@ -73,7 +75,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
 
                 <div className="ap-player-actions">
                   {!canChange(p) ? (
-                    <span style={{ fontSize: 12, color: 'var(--muted)' }} title={OTHER_PLAYER_HINT}>Another team’s player</span>
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }} title={OTHER_PLAYER_HINT}>Another team’s {w.person}</span>
                   ) : tab === 'pending' ? (
                     <>
                       <button className="btn btn-primary" style={{ fontSize: 12, padding: '5px 14px', minHeight: 30 }}

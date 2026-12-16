@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { wordsFor } from '@/lib/wording'
 import { render, screen } from '@testing-library/react'
 import FeatureUnavailable from '../FeatureUnavailable'
 import { upgradeMailto } from '@/lib/modules'
 
 const session = { capabilities: [] as string[] }
-vi.mock('@/components/layout/SessionProvider', () => ({
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'),
   useSession: () => ({ userId: 'u', email: null, roles: [], playerId: null, dependantIds: [], coachedTeamIds: null, ...session }),
   useClub: () => ({ name: 'Riverside CC', shortName: 'RCC', logoUrl: null }),
 }))
@@ -24,7 +25,7 @@ describe('FeatureUnavailable (P3-4)', () => {
     vi.stubEnv('NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL', 'ops@provider.test')
     session.capabilities = ['admin']
     render(<FeatureUnavailable feature="analytics" />)
-    expect(screen.getByTestId('feature-off-analytics')).toHaveTextContent('Analytics isn’t on your club’s plan')
+    expect(screen.getByTestId('feature-off-analytics')).toHaveTextContent('Analytics isn’t on your plan')
     const link = screen.getByRole('link', { name: 'ops@provider.test' })
     expect(link).toHaveAttribute('href', 'mailto:ops@provider.test?subject=Add%20Analytics%20for%20Riverside%20CC')
   })
@@ -39,7 +40,7 @@ describe('FeatureUnavailable (P3-4)', () => {
     vi.stubEnv('NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL', 'ops@provider.test')
     session.capabilities = ['shop']
     render(<FeatureUnavailable feature="shop" />)
-    expect(screen.getByTestId('feature-off-shop')).toHaveTextContent('Ask a club admin to add it.')
+    expect(screen.getByTestId('feature-off-shop')).toHaveTextContent('Ask an admin to add it.')
     expect(screen.queryByRole('link')).toBeNull()
   })
 })

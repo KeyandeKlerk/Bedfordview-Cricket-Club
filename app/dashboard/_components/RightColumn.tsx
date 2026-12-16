@@ -69,7 +69,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                   color: '#60a5fa', textDecoration: 'none',
                   transition: 'border-color 0.15s, background 0.15s', minHeight: 40,
                 }}>
-                  Club Statistics <span>→</span>
+                  Statistics <span>→</span>
                 </Link>}
               </div>
             </div>

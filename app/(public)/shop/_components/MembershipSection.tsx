@@ -13,7 +13,7 @@ export function MembershipSection({ shop }: { shop: ShopState }) {
           <div className="container">
             <div className="section-heading">{club.name}</div>
             <div className="section-title">Membership</div>
-            <p className="section-sub">Join {club.shortName} and be part of our cricket family. Season membership includes access to all home matches and club events.</p>
+            <p className="section-sub">Join {club.shortName} and be part of our cricket family. Season membership includes access to all home matches and our events.</p>
 
             {membership?.status === 'active' && (
               <div className="active-mem-banner">

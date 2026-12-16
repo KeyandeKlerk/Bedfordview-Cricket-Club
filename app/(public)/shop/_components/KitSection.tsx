@@ -2,14 +2,16 @@ import { productImageUrl } from '@/lib/db/commerce'
 import { ProductCardSkeleton } from './ProductCardSkeleton'
 import { CartPanel } from './CartPanel'
 import type { ShopState } from '../_lib/useShop'
+import { useWords } from '@/components/layout/SessionProvider'
 
 export function KitSection({ shop }: { shop: ShopState }) {
+  const w = useWords()
   const { db, club, formatPrice, loading, cart, selectedSizes, setCheckoutOpen, kitProducts, selectSize, addToCart, removeFromCart, updateQty, cartTotal, cartCount } = shop
   return (
     <div className="kit-section">
     <div className="container">
       <div style={{ marginBottom: 24 }}>
-        <div className="section-heading">Club Kit</div>
+        <div className="section-heading">{w.Org} Kit</div>
         <div className="section-title">Official Playing Kit</div>
         <p className="section-sub">Official {club.shortName} playing kit — order online, pay by EFT.</p>
       </div>

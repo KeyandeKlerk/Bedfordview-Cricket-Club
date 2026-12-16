@@ -37,7 +37,7 @@ export async function GET(req: Request) {
   try {
     const db = createAnonServerDb()
     const [settings, enabled] = await Promise.all([getClubSettings(db), listEnabledModules(db).catch(() => null)])
-    if (!moduleOn(enabled, 'matches')) return NextResponse.json({ error: 'No fixtures at this club' }, { status: 404, headers: { 'Cache-Control': 'no-store' } })
+    if (!moduleOn(enabled, 'matches')) return NextResponse.json({ error: 'No fixtures here' }, { status: 404, headers: { 'Cache-Control': 'no-store' } })
     const origin = siteOrigin(url.origin)
     const ctx = { clubShortName: settings.short_name, siteOrigin: origin }
     const host = new URL(origin).hostname

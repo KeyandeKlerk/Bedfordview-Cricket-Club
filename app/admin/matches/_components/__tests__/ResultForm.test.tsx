@@ -1,11 +1,12 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DbError } from '@/lib/db/errors'
 
 const m = vi.hoisted(() => ({ record: vi.fn(), get: vi.fn() }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClub: () => ({ shortName: 'BCC' }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClub: () => ({ shortName: 'BCC' }) }))
 vi.mock('@/lib/db/cricket', () => ({ recordMatchResult: m.record, getMatch: m.get }))
 
 import ResultForm, { canEnterResult } from '../ResultForm'

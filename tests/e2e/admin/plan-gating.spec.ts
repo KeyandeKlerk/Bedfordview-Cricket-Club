@@ -39,9 +39,9 @@ test.afterAll(async () => {
 
 test('admin: analytics and shop pages explain the plan; settings lists every feature off', async ({ page }) => {
   await page.goto('/analytics')
-  await expect(page.getByTestId('feature-off-analytics')).toContainText('Analytics isn’t on your club’s plan')
+  await expect(page.getByTestId('feature-off-analytics')).toContainText('Analytics isn’t on your plan')
   await page.goto('/shop')
-  await expect(page.getByTestId('feature-off-shop')).toContainText('isn’t on your club’s plan')
+  await expect(page.getByTestId('feature-off-shop')).toContainText('isn’t on your plan')
   await page.goto('/admin/products')
   await expect(page.getByTestId('feature-off-shop')).toBeVisible()
   await page.goto('/admin/safeguarding')
@@ -62,7 +62,7 @@ test('coach: professional scoring is not offered when creating a match', async (
   const page = await ctx.newPage()
   await page.goto('/admin/matches/new')
   await expect(page.getByRole('button', { name: 'Professional' })).toBeDisabled()
-  await expect(page.getByTestId('feature-off-professional_scoring')).toContainText('Ask a club admin to add it.')
+  await expect(page.getByTestId('feature-off-professional_scoring')).toContainText('Ask an admin to add it.')
   await ctx.close()
 })
 

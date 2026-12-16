@@ -3,7 +3,7 @@ import { useEffect, useState, useId } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useModules, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules, useSession, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
@@ -18,6 +18,7 @@ import FeatureUnavailable from '@/components/FeatureUnavailable'
 const FRIENDLY = 'friendly'
 
 export default function NewMatchPage() {
+  const w = useWords()
   const uid = useId()
   const router = useRouter()
   const session = useSession()
@@ -218,7 +219,7 @@ export default function NewMatchPage() {
               </select>
               {teamsLoaded && teams.length === 0 && !hasNoTeam(session) && (
                 <p data-testid="no-teams" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
-                  No teams yet. {isAdmin ? <><Link href="/admin/teams">Add one in Teams</Link> first.</> : 'Ask a club admin to add one.'}
+                  No teams yet. {isAdmin ? <><Link href="/admin/teams">Add one in Teams</Link> first.</> : 'Ask an admin to add one.'}
                 </p>
               )}
             </div>
@@ -243,7 +244,7 @@ export default function NewMatchPage() {
               {seasonId && competitionsSeason === seasonId && visibleCompetitions.length === 0 && (
                 <p data-testid="no-competitions" style={{ color: 'var(--muted)', fontSize: 12, marginTop: 4 }}>
                   No active {team ? `${team.category} ` : ''}competitions in this season, so this can only be a friendly.{' '}
-                  {isAdmin ? <Link href="/admin/competitions">Add a competition</Link> : 'A club admin can add a competition.'}
+                  {isAdmin ? <Link href="/admin/competitions">Add a competition</Link> : 'An admin can add a competition.'}
                 </p>
               )}
               {selectedComp && (
@@ -301,7 +302,7 @@ export default function NewMatchPage() {
               )}
               {opponentsLoaded && opponents.length === 0 && !isAdmin && (
                 <p data-testid="no-opponents" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
-                  No opponents yet. Ask a club admin to add one.
+                  No opponents yet. Ask an admin to add one.
                 </p>
               )}
             </div>
@@ -378,7 +379,7 @@ export default function NewMatchPage() {
                       disabled={mode === 'professional' && !proOn}
                       style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
                     >
-                      {mode === 'club' ? 'Club' : 'Professional'}
+                      {mode === 'club' ? w.everydayScoring : 'Professional'}
                     </button>
                   ))}
                 </div>

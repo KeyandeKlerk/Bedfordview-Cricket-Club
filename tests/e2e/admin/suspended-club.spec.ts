@@ -12,7 +12,7 @@ import { listWindows } from '@/lib/db/availability'
  */
 test.describe.configure({ mode: 'serial' })
 
-const READ_ONLY_HINT = 'The club is read-only right now'
+const READ_ONLY_HINT = 'The site is read-only right now'
 const SUSPENDED_COPY = 'The club is currently suspended, so changes are disabled.'
 
 let originalStatus = 'trial'
@@ -47,7 +47,7 @@ test('every signed-in persona sees the read-only banner', async ({ browser }) =>
   for (const persona of ['admin', 'coach', 'scorer', 'shop', 'player', 'guardian'] as const) {
     const { ctx, page } = await as(browser, persona)
     await page.goto('/dashboard')
-    await expect(page.locator('[data-club-status="suspended"]'), persona).toHaveText('This club is read-only')
+    await expect(page.locator('[data-club-status="suspended"]'), persona).toHaveText('This site is read-only')
     await ctx.close()
   }
 })

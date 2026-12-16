@@ -4,7 +4,7 @@ import type { AgeBand } from '@/lib/age-groups'
 import { getAgeSettings } from '@/lib/db/age-groups'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import Link from 'next/link'
-import { useClubStatus, useModules } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { READ_ONLY_HINT } from '@/lib/club-status'
@@ -22,6 +22,7 @@ const matches = (n: number) => `${n} ${n === 1 ? 'match' : 'matches'}`
 const competitionNames = (t: TeamWithEntries) => [...new Set(t.entries.map(e => tidy(e.competition.name)))].sort((a, b) => a.localeCompare(b))
 
 export default function AdminTeamsPage() {
+  const w = useWords()
   const { readOnly } = useClubStatus()
   const squadsOn = moduleOn(useModules(), 'team_management')
   const [confirmDialog, confirm] = useConfirm()
@@ -137,7 +138,7 @@ export default function AdminTeamsPage() {
 
       <div className="container" style={{ paddingTop: 32, maxWidth: 900 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
-          <p style={{ color: 'var(--muted)', fontSize: 14, margin: 0 }}>The sides your club puts out. Every match is played by one of them.</p>
+          <p style={{ color: 'var(--muted)', fontSize: 14, margin: 0 }}>The sides your {w.org} puts out. Every match is played by one of them.</p>
           <button className="btn btn-primary" onClick={() => startEdit(null)} {...blocked}>+ Add team</button>
         </div>
 
@@ -152,7 +153,7 @@ export default function AdminTeamsPage() {
         )}
         {without.length > 0 && (
           <div className="team-panel" data-testid="coaches-without-team" style={{ fontSize: 14 }}>
-            <strong>{without.map(c => c.name).join(', ')}</strong> {without.length === 1 ? 'coaches' : 'coach'} no team yet. Your club limits coaches
+            <strong>{without.map(c => c.name).join(', ')}</strong> {without.length === 1 ? 'coaches' : 'coach'} no team yet. Your {w.org} limits coaches
             to their own teams, so {without.length === 1 ? 'this coach' : 'these coaches'} cannot do anything until you choose their team. Use Coaches next to a team.
           </div>
         )}

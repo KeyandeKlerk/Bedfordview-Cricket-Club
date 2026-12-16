@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -6,7 +7,7 @@ const m = vi.hoisted(() => ({ asked: vi.fn(), teams: vi.fn(async (): Promise<obj
 vi.mock('next/navigation', () => ({ useParams: () => ({ windowId: 'w' }), useRouter: () => ROUTER }))
 const ROUTER = { push: () => {} }
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useSession: () => ({ userId: 'u', playerId: 'me' }), useClub: () => ({ name: 'Club' }), useClubStatus: () => ({ readOnly: false }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useSession: () => ({ userId: 'u', playerId: 'me' }), useClub: () => ({ name: 'Club' }), useClubStatus: () => ({ readOnly: false }) }))
 vi.mock('@/lib/db/people', () => ({ listMyDependants: async () => [{ id: 'one', first_name: 'Kid', last_name: 'One', user_id: null }, { id: 'two', first_name: 'Kid', last_name: 'Two', user_id: null }] }))
 vi.mock('@/lib/db/squads', () => ({ listAsked: m.asked, listPlayerTeams: m.teams }))
 vi.mock('@/lib/db/availability', () => ({ getWindow: async () => m.window, listWindowMatches: async () => m.matches, getMyAvailability: async () => [], submitAvailability: vi.fn(), submitMatchAvailability: m.submit }))

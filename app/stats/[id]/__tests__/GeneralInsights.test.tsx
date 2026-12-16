@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import { expect, it, vi } from 'vitest'
 import type { ProfileState } from '../_lib/usePlayerProfile'
 
 const m = vi.hoisted(() => ({ modules: [] as string[] | null }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => m.modules }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => m.modules }))
 
 import { GeneralInsights } from '../_components/GeneralInsights'
 
