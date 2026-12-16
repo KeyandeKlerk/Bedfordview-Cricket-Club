@@ -13,6 +13,8 @@ import {
   announceSelection as announceSelectionRpc, getSelection, getMatchAvailability, membershipStatus,
   saveSelection as saveSelectionRpc,
 } from '@/lib/db/availability'
+import { getAgeSettings, listPlayerAgeGroups } from '@/lib/db/age-groups'
+import { isOverAge, type AgeBand } from '@/lib/age-groups'
 import { buildPicks, eligibleForCategory, missingOverrides } from '@/lib/selection'
 import type { Match, Player } from './types'
 import { AVAIL_ORDER } from './types'
@@ -26,6 +28,8 @@ export function useSelectXI() {
   const [match, setMatch] = useState<Match | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
   const [requireMembership, setRequireMembership] = useState(false)
+  const [bands, setBands] = useState<AgeBand[]>([])
+  const [ageFilter, setAgeFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [announcing, setAnnouncing] = useState(false)
@@ -47,12 +51,15 @@ export function useSelectXI() {
         const m = await getMatch(db, matchId)
         setMatch(m)
 
-        const [settings, selection, avail] = await Promise.all([
+        const [settings, selection, avail, ageSettings, ageMap] = await Promise.all([
           getClubSettings(db),
           getSelection(db, matchId),
           // This match's answer: their per-match response, else their whole-window one.
           getMatchAvailability(db, matchId),
+          getAgeSettings(db),
+          listPlayerAgeGroups(db),
         ])
+        setBands(ageSettings.bands)
         setRequireMembership(settings.require_membership_for_selection)
 
         // Player pool: active players of the competition's category (the RPC rejects the rest).
@@ -81,6 +88,9 @@ export function useSelectXI() {
             batting_style: pl.batting_style,
             bowling_style: pl.bowling_style,
             is_junior: pl.is_junior,
+            age_group: ageMap.get(pl.id)?.age_group ?? null,
+            age_rank: ageMap.get(pl.id)?.age_group_rank ?? null,
+            over_age: isOverAge(ageMap.get(pl.id)?.age_group_rank, m.competition.age_group, ageSettings.bands),
             avail_status: (a?.status as Player['avail_status']) ?? 'no_response',
             avail_note: a?.note ?? null,
             is_member: memberMap.get(pl.id) ?? false,
@@ -241,7 +251,7 @@ export function useSelectXI() {
     : '/admin/matches'
 
   return {
-    matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, setRequireMembership, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
+    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, setRequireMembership, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
   }
 }
 

@@ -4,7 +4,7 @@ import { PlayerSkeleton } from './PlayerSkeleton'
 import type { PlayersState } from '../_lib/usePlayersAdmin'
 
 export function PlayersList({ pa }: { pa: PlayersState }) {
-  const { readOnly, ro, tab, setTab, pendingCount, loading, hasMore, page, setPage, listError, actioning, setDeactivateTarget, search, setSearch, load, openNew, openEdit, activate, reject, visiblePlayers } = pa
+  const { readOnly, ro, tab, setTab, pendingCount, loading, hasMore, page, setPage, listError, actioning, setDeactivateTarget, search, setSearch, load, openNew, openEdit, activate, reject, visiblePlayers, ageGroups, bands, ageFilter, setAgeFilter } = pa
   return (
       <div className="container" style={{ paddingTop: 24 }}>
 
@@ -26,6 +26,12 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
               onChange={e => setSearch(e.target.value)}
             />
           </div>
+          <select className="ap-select" aria-label="Filter by age group" value={ageFilter} onChange={e => setAgeFilter(e.target.value)} style={{ maxWidth: 170 }}>
+            <option value="">All age groups</option>
+            {bands.map(b => <option key={b.label} value={b.label}>{b.label}</option>)}
+            <option value="Senior">Senior</option>
+            <option value="__none">No date of birth</option>
+          </select>
         </div>
 
         {listError && <div role="alert" style={{ fontSize: 12, color: '#fca5a5', marginBottom: 12 }}>{listError}</div>}
@@ -50,6 +56,8 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
                   <div className="ap-player-name">
                     {p.first_name} {p.last_name}
                     {p.is_junior && <span className="ap-player-nick"> (junior)</span>}
+                    {ageGroups.get(p.id)?.age_group && <span className="badge badge-blue" data-testid="age-group" style={{ marginLeft: 8, fontSize: 10 }}>{ageGroups.get(p.id)!.age_group}</span>}
+                    {ageGroups.get(p.id)?.flag_mismatch && <span className="badge badge-gold" data-testid="age-flag-mismatch" style={{ marginLeft: 6, fontSize: 10 }} title="The date of birth and the junior flag disagree">Check junior flag</span>}
                   </div>
                   <div className="ap-player-meta">
                     {p.batting_style && <span>{p.batting_style}</span>}

@@ -1,6 +1,8 @@
 import type { Db } from './types'
 import { getClubSettings, getEntitlements, hasFeature, listCompetitions, listOpponents, listSeasons } from './club'
 import { listPlayersAdmin, listRoles } from './people'
+import { listSafeguardingOverview } from './safeguarding'
+import { isClear } from '@/lib/safeguarding'
 import { listFixtures, listResults } from './cricket'
 import { listWindows } from './availability'
 import type { SetupCheckData } from '@/lib/onboarding'
@@ -38,7 +40,13 @@ export async function getSetupAdminFacts(db: Db): Promise<SetupCheckData['admin'
     listRoles(db),
     getEntitlements(db).catch(() => null),
   ])
+  const juniorsOn = !ent || hasFeature(ent, 'juniors')
+  const safeguardingOk = juniorsOn
+    // A register that could not be read is not "done".
+    ? await listSafeguardingOverview(db).then(r => r.every(s => isClear(s.status)), () => false)
+    : true
   return {
+    juniorsOn, safeguardingOk,
     logoSet: !!settings.logo_url,
     contactSet: !!settings.contact_email?.trim(),
     staffGrants: Math.max(0, roles.length - 1),

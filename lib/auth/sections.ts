@@ -26,6 +26,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('news', 'News', 'admin'),
   s('audit', 'Audit log', 'admin'),
   s('enquiries', 'Enquiries', 'admin'),
+  s('safeguarding', 'Safeguarding', 'admin'),
   s('players', 'Players', 'coach'),
   s('availability', 'Availability', 'coach'),
   s('gallery', 'Gallery', 'coach'),

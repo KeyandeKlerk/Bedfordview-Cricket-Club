@@ -6,6 +6,7 @@ import { ReorderSection } from './_components/ReorderSection'
 import { PlayerList } from './_components/PlayerList'
 import { StickyFooter } from './_components/StickyFooter'
 import { OverrideModal } from './_components/OverrideModal'
+import SafeguardingWarning from '@/components/safeguarding/SafeguardingWarning'
 import AnnouncedXi from '@/components/share/AnnouncedXi'
 
 export default function SelectXIPage() {
@@ -26,6 +27,8 @@ export default function SelectXIPage() {
             <span>{error}</span>
           </div>
         )}
+
+        {match?.competition.category === 'junior' && <SafeguardingWarning context="picking junior teams" />}
 
         {/* ── REORDER SECTION (visible once the XI is full) ── */}
         {!loading && selectedCount === xiSize && <ReorderSection s={s} />}

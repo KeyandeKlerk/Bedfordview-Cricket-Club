@@ -15,7 +15,7 @@ test.beforeAll(async () => {
   matchId = (await createMatch({ xiSize: 2, inDays: 12 })).id
 })
 
-const ADMIN_ONLY = ['users', 'settings', 'setup', 'seasons', 'competitions', 'grounds', 'opponents', 'news', 'audit', 'enquiries'].map((s) => `/admin/${s}`)
+const ADMIN_ONLY = ['users', 'settings', 'setup', 'seasons', 'competitions', 'grounds', 'opponents', 'news', 'audit', 'enquiries', 'safeguarding'].map((s) => `/admin/${s}`)
 const COACH = ['/admin/players', '/admin/availability', '/admin/gallery', '/admin/matches/new', () => `/admin/matches/${matchId}/select`]
 const MATCH_LIST = ['/admin/matches']
 const SCORING = [() => `/admin/matches/${matchId}/score`]
@@ -27,7 +27,7 @@ const all: P[] = [...ADMIN_ONLY, ...COACH, ...MATCH_LIST, ...SCORING, ...SHOP]
 const cases: { persona: Persona; allowed: P[]; nav: string[] }[] = [
   {
     persona: 'admin', allowed: all,
-    nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Competitions', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries',
+    nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Competitions', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries', 'Safeguarding',
       'Players', 'Availability', 'Gallery', 'Matches', 'Orders', 'Products', 'Memberships'],
   },
   { persona: 'coach', allowed: [...COACH, ...MATCH_LIST], nav: ['Players', 'Availability', 'Gallery', 'Matches'] },

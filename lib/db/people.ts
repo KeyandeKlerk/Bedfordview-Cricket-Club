@@ -90,6 +90,11 @@ export async function updatePlayerPrivate(db: Db, playerId: string, patch: Playe
   unwrap(await db.rpc('update_my_player_private', { player_id: playerId, patch: patch as Json }))
 }
 
+/** Admin: set or clear a player's date of birth. RLS refuses anyone else (no row comes back: NOT_FOUND). */
+export async function setPlayerDateOfBirth(db: Db, playerId: string, dateOfBirth: string | null): Promise<void> {
+  unwrap(await db.from('player_private').update({ date_of_birth: dateOfBirth }).eq('player_id', playerId).select('player_id').single())
+}
+
 /** The caller's own linked player (null when none). Includes an inactive (awaiting approval) player. */
 export async function getMyPlayer(db: Db, userId: string): Promise<Player | null> {
   return unwrap(await db.from('players').select(PLAYER_COLUMNS).eq('user_id', userId).maybeSingle()) as unknown as Player | null

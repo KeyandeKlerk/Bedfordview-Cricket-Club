@@ -30,6 +30,8 @@ export function notificationLink(type: string, data: Data | null | undefined): s
     return id ? `/shop?for=${id}` : '/shop'
   }
   if (type === 'claim_reviewed') return '/dashboard'
+  if (type === 'safeguarding_admin') return '/admin/safeguarding'
+  if (type === 'safeguarding_expiring') return '/dashboard/safeguarding'
   return null
 }
 
@@ -42,6 +44,7 @@ const ICONS: [prefix: string, icon: string][] = [
   ['order_', '🛒'],
   ['membership', '⭐'],
   ['claim_reviewed', '🪪'],
+  ['safeguarding', '🛡️'],
 ]
 
 export function notificationIcon(type: string): string {

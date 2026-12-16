@@ -378,7 +378,7 @@ immutable
 as $$
   select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events',
                'list_scorers','my_pending_handover','set_email_notifications','email_delivery_status',
-               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock']::text[];
+               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock','list_safeguarding_overview','my_safeguarding_status']::text[];
 $$;
 
 create function tests.write_rpcs()
@@ -445,6 +445,8 @@ as $$
     when 'retry_email' then $a$gen_random_uuid()$a$
     when 'review_claim' then $a$gen_random_uuid(), true, 'note'$a$
     when 'revoke_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
+    when 'save_safeguarding_check' then $a$null::uuid, gen_random_uuid(), null::text, 'nrso', null::text, current_date, null::date, null::text$a$
+    when 'delete_safeguarding_check' then $a$gen_random_uuid()$a$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$
     when 'set_match_free_hit' then $a$gen_random_uuid(), false, gen_random_uuid()$a$
     when 'rename_opposition_player' then $a$gen_random_uuid(), 'x', 'y'$a$
