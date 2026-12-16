@@ -429,7 +429,10 @@ export default function AdminMatchesPage() {
             {isCoach && (readOnly ? (
               <button className="btn btn-primary" disabled title={READ_ONLY_HINT}>+ New Match</button>
             ) : (
-              <Link href="/admin/matches/new" className="btn btn-primary">+ New Match</Link>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Link href="/admin/matches/day" className="btn btn-ghost">Fixture day</Link>
+                <Link href="/admin/matches/new" className="btn btn-primary">+ New Match</Link>
+              </div>
             ))}
           </div>
         </div>

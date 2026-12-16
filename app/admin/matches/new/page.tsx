@@ -11,11 +11,10 @@ import { hasCapability } from '@/lib/db/session'
 import { createFixture } from '@/lib/db/cricket'
 import { createOpponent, getClubSettings, getEntitlements, hasFeature, listCompetitions, listGrounds, listOpponents, listSeasons, listTeams } from '@/lib/db/club'
 import type { Competition, Ground, Opponent, Season, TeamWithEntries } from '@/lib/db/club'
+import { FRIENDLY, playingConditions } from '@/lib/cricket/fixture-input'
 import NoTeamYet from '@/components/NoTeamYet'
 import { hasNoTeam, ownTeams } from '@/lib/coach-teams'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
-
-const FRIENDLY = 'friendly'
 
 export default function NewMatchPage() {
   const w = useWords()
@@ -146,19 +145,7 @@ export default function NewMatchPage() {
         match_date: new Date(matchDate).toISOString(),
         our_team_side: ourTeamSide,
         free_hit_on_no_ball: freeHit,
-        ...(selectedComp ? {
-          match_format: selectedComp.match_format,
-          overs_per_innings: selectedComp.overs_per_innings,
-          xi_size: selectedComp.xi_size,
-          last_man_stands: selectedComp.last_man_stands,
-          max_overs_per_bowler: selectedComp.max_overs_per_bowler,
-        } : {
-          match_format: overs === 20 ? 't20' as const : 'club' as const,
-          overs_per_innings: overs,
-          xi_size: players,
-          last_man_stands: conditions.lastManStands,
-          max_overs_per_bowler: maxOvers,
-        }),
+        ...playingConditions(selectedComp ?? null, { overs, players, maxOvers, lastManStands: conditions.lastManStands }),
         scoring_mode: scoringMode,
       })
       router.push('/admin/matches')
