@@ -187,7 +187,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 - `/live` — live matches by match status (`in_progress`/`innings_break`), 30s poll, chase target from the server
 - `/teams`, `/teams/[id]` — active teams; one team's next fixtures, results, season record, top batters and bowlers, calendar. `/fixtures`, `/results`, `/stats` take `?team=<id>` (`components/TeamFilter`; unknown = no filter)
 - `/stats`, `/stats/[id]`, `/players/[id]`, `/records`, `/squad` (`public_players`)
-- `/analytics`, `/analytics/match/[id]` — gated by the `analytics` entitlement
+- `/analytics`, `/analytics/match/[id]` — gated by the `analytics` entitlement; in the public menu while the module is on
 - `/fixtures` also has Subscribe (webcal + copy URL, follows the category) and a per-fixture Add to calendar / Share menu (`components/share/FixtureActions`); `/matches/[id]` has the same for upcoming matches plus the announced team (`AnnouncedXi`) and Share result / score once played; `/selection/[matchId]` and the coach's select page share the fixture / announced team. Open Graph tags on `/matches/[id]` and `/results/[id]` (`lib/share/metadata.ts`)
 - `/news`, `/news/[slug]` — articles (cover alt + meta description)
 - `/privacy` — the club's POPIA privacy notice (templated from club settings; `PRIVACY_NOTICE_VERSION` in `lib/privacy.ts`)

@@ -8,13 +8,18 @@ describe('menus follow the modules', () => {
   it('public menu: Shop only when the shop is on', () => {
     expect(hrefs(publicLinks([]))).not.toContain('/shop')
     expect(hrefs(publicLinks(['shop']))).toContain('/shop')
-    expect(publicLinks(null).map(l => l.label)).toEqual(['Fixtures', 'Results', 'Teams', 'Squad', 'Stats', 'Records', 'News', 'Shop', 'Contact'])
+    expect(publicLinks(null).map(l => l.label)).toEqual(['Fixtures', 'Results', 'Teams', 'Squad', 'Stats', 'Records', 'Analytics', 'News', 'Shop', 'Contact'])
   })
 
   it('public menu: with memberships but no shop the same page is called Membership', () => {
     expect(publicLinks(['memberships'])).toContainEqual({ href: '/shop', label: 'Membership' })
     expect(publicLinks(['memberships']).map(l => l.label)).not.toContain('Shop')
     expect(publicLinks(['shop', 'memberships'])).toContainEqual({ href: '/shop', label: 'Shop' })
+  })
+
+  it('public menu: Analytics only when the club has it', () => {
+    expect(hrefs(publicLinks([]))).not.toContain('/analytics')
+    expect(hrefs(publicLinks(['analytics']))).toContain('/analytics')
   })
 
   it('News follows media; availability follows team management', () => {

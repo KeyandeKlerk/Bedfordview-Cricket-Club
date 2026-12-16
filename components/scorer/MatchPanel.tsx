@@ -67,6 +67,9 @@ export default function MatchPanel({
         .match-panel .mp-table thead tr { background: rgba(255,255,255,0.02); }
         .match-panel .mp-table tbody tr { border-top: 1px solid var(--border); }
         .match-panel .mp-num { width: 34px; }
+        /* Runs and overs: the bold figure. The body font, because three digits of the display font need twice the width. */
+        .match-panel .mp-main { width: 42px; }
+        .match-panel td.mp-figure { font-family: var(--font-body); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .match-panel .mp-rate { width: 46px; }
         .match-panel .mp-table thead th { padding-top: 0; padding-bottom: 0; }
         .match-panel .mp-swap {
@@ -78,6 +81,7 @@ export default function MatchPanel({
         .match-panel .mp-section { border-top: 1px solid var(--border); padding: var(--sf-row-pad) 16px; }
         @media (max-width: 400px) {
           .match-panel .mp-num { width: 28px; }
+          .match-panel .mp-main { width: 38px; }
           .match-panel .mp-rate { width: 42px; }
         }
         @media (max-height: 760px) {
@@ -104,7 +108,7 @@ export default function MatchPanel({
         <table className="mp-table" aria-label="Batting">
           <colgroup>
             <col />
-            <col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-rate" />
+            <col className="mp-main" /><col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-rate" />
           </colgroup>
           <thead>
             <tr>
@@ -134,7 +138,7 @@ export default function MatchPanel({
                       {markers(id)}
                     </span>
                   </td>
-                  <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'var(--sf-stat)', color: isStriker ? 'var(--lime)' : 'var(--text)' }}>{b?.runs ?? 0}</td>
+                  <td className="mp-figure" style={{ fontSize: 'var(--sf-stat)', color: isStriker ? 'var(--lime)' : 'var(--text)' }}>{b?.runs ?? 0}</td>
                   <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.balls ?? 0}</td>
                   <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.fours ?? 0}</td>
                   <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.sixes ?? 0}</td>
@@ -163,7 +167,7 @@ export default function MatchPanel({
       <table className="mp-table" aria-label="Bowling">
         <colgroup>
           <col />
-          <col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-rate mp-econ" />
+          <col className="mp-main" /><col className="mp-num" /><col className="mp-num" /><col className="mp-num" /><col className="mp-rate mp-econ" />
         </colgroup>
         <thead>
           <tr>
@@ -181,10 +185,10 @@ export default function MatchPanel({
                   {markers(bowlerId)}
                 </span>
               </td>
-              <td style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--sf-body)' }}>{bowler?.overs ?? '0'}</td>
+              <td className="mp-figure" style={{ fontSize: 'var(--sf-body)' }}>{bowler?.overs ?? '0'}</td>
               <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{bowler?.maidens ?? 0}</td>
               <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{bowler?.runs ?? 0}</td>
-              <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'var(--sf-body)', color: 'var(--text)' }}>{bowler?.wickets ?? 0}</td>
+              <td className="mp-figure" style={{ fontSize: 'var(--sf-body)', color: 'var(--text)' }}>{bowler?.wickets ?? 0}</td>
               <td className="mp-econ" style={{ color: 'var(--muted)', fontSize: 'var(--sf-small)' }}>{bowler && Number.isFinite(bowler.economy) ? bowler.economy.toFixed(2) : '–'}</td>
             </tr>
           ) : (
