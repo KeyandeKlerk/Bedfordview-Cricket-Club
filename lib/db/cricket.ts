@@ -39,7 +39,7 @@ const BALL_COLUMNS =
 const MATCH_COLUMNS =
   'id, season_id, team_id, competition_id, opponent_id, ground_id, match_date, our_team_side, match_format, scoring_mode, ' +
   'overs_per_innings, xi_size, last_man_stands, max_overs_per_bowler, free_hit_on_no_ball, status, toss_won_by, ' +
-  'toss_decision, result_type, winning_side, margin_runs, margin_wickets, result_text, availability_window_id, ' +
+  'toss_decision, result_type, winning_side, margin_runs, margin_wickets, result_text, our_score, their_score, availability_window_id, ' +
   'created_at, updated_at'
 const MATCH_SELECT = `${MATCH_COLUMNS}, opponent:opponents(*), ground:grounds(*), team:teams!inner(*), competition:competitions(*)`
 const BALLS_PAGE_SIZE = 500 // per-match list: a full T20 is ~250-300 deliveries
@@ -209,6 +209,20 @@ export async function deleteFixture(db: Db, id: string): Promise<void> {
 }
 
 // ── aggregates ──────────────────────────────────────────────────────────────
+
+export interface MatchResultInput {
+  result_type: NonNullable<Match['result_type']>
+  /** One of the two, for a win or loss; both empty = the margin is not known. */
+  margin_runs?: number
+  margin_wickets?: number
+  our_score?: string
+  their_score?: string
+}
+
+/** Coach or admin: the result of a match that was not scored here (also corrects one). Returns the result text. */
+export async function recordMatchResult(db: Db, matchId: string, result: MatchResultInput): Promise<string> {
+  return unwrap(await db.rpc('record_match_result', { match_id: matchId, result: { ...result } }))
+}
 
 export async function countWins(db: Db, seasonId?: string): Promise<number> {
   let q = db.from('matches').select('id', { count: 'exact', head: true }).eq('result_type', 'win')

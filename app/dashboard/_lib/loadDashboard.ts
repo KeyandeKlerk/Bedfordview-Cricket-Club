@@ -53,6 +53,8 @@ export async function loadDashboard() {
     opponentCount: opponents.length,
     matchCount: upcomingAll.length + recentAll.length + liveMatches.length,
     windowCount: allWindows.length,
+    matchesOn: moduleOn(enabled, 'matches'),
+    scoringOn: moduleOn(enabled, 'scoring'),
     teamManagementOn: moduleOn(enabled, 'team_management'),
     admin: adminFacts,
   }, { admin: isAdminRole, coach: isCoachRole })

@@ -3,19 +3,30 @@
 // A bundle fills in every switch; anything the manifest states under `features` wins over the bundle.
 
 /** Mirrors private.known_features() and lib/modules.ts (parity-tested). */
-export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors', 'team_management', 'media']
+export const KNOWN_FEATURES = ['matches', 'scoring', 'professional_scoring', 'analytics', 'shop', 'memberships', 'juniors', 'team_management', 'media']
 
-const SCHOOL = ['team_management', 'juniors', 'media']
+/** Mirrors private.module_needs() and `needs` in lib/modules.ts (parity-tested). @type {Record<string, string>} */
+export const MODULE_NEEDS = { scoring: 'matches', professional_scoring: 'scoring', analytics: 'scoring', team_management: 'matches' }
+
+/**
+ * Modules that are on without what they need; the database refuses these.
+ * @param {Record<string, boolean>} features
+ */
+export function missingNeeds(features) {
+  return Object.entries(MODULE_NEEDS).filter(([k, n]) => features[k] === true && features[n] !== true).map(([key, needs]) => ({ key, needs }))
+}
+
+const SCORING = ['matches', 'scoring']
+const SCHOOL = [...SCORING, 'team_management', 'juniors', 'media']
 const CLUB = [...SCHOOL, 'memberships', 'shop']
 
 /**
- * Named starting points. Matches, live scoring and public stats are part of every client until they become modules
- * of their own (roadmap 1.4), so `scoring` adds nothing to them and `store` still shows them.
+ * Named starting points.
  * @type {Record<string, string[]>}
  */
 export const BUNDLES = {
   store: ['shop', 'memberships'],
-  scoring: [],
+  scoring: SCORING,
   school: SCHOOL,
   club: CLUB,
   club_pro: [...CLUB, 'professional_scoring', 'analytics'],

@@ -42,6 +42,7 @@ export default function MatchShare({ match, refreshKey }: { match: MatchWithRefs
   const text = resultShareText({
     id: match.id, match_date: match.match_date, opponent: match.opponent?.canonical_name ?? 'Opposition',
     resultText: match.status === 'completed' ? match.result_text : null, ourSide: match.our_team_side,
+    ourScore: match.our_score, theirScore: match.their_score,
   }, innings, { clubShortName: club.shortName, siteOrigin: origin, timezone: club.timezone })
   return (
     <div className="no-print" style={{ marginTop: 16 }} data-testid="match-share">

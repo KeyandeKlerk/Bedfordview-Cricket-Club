@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase,
     title: name,
-    description: `Official home of ${name} — fixtures, results, stats and live scoring.`,
+    description: `Official home of ${name} — news, matches and everything happening at the club.`,
   }
 }
 

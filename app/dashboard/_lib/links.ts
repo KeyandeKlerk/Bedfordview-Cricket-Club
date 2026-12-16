@@ -4,15 +4,15 @@ export type DashboardLink = { href: string; icon: string; label: string; sub: st
 
 export function getAdminLinks(enabled: EnabledModules): DashboardLink[] {
   const links: DashboardLink[] = [
-    { href: '/admin/matches',      icon: '⚡', label: 'Matches',      sub: 'Manage, score & create' },
+    { href: '/admin/matches',      icon: '⚡', label: 'Matches',      sub: moduleOn(enabled, 'scoring') ? 'Manage, score & create' : 'Fixtures & results', module: 'matches' },
     { href: '/admin/availability', icon: '📅', label: 'Availability', sub: 'Windows & selection', module: 'team_management' },
     { href: '/admin/news',         icon: '📰', label: 'News',         sub: 'Articles & match reports', module: 'media' },
     { href: '/admin/players',      icon: '👤', label: 'Players',      sub: 'Squad, accounts & roles' },
-    { href: '/admin/seasons',      icon: '📆', label: 'Seasons',      sub: 'Manage seasons'          },
-    { href: '/admin/opponents',    icon: '🏏', label: 'Opponents',    sub: 'Opposition clubs'        },
-    { href: '/admin/grounds',      icon: '📍', label: 'Grounds',      sub: 'Match venues'            },
-    { href: '/admin/teams',        icon: '👥', label: 'Teams',        sub: 'The sides you put out'   },
-    { href: '/admin/competitions', icon: '🏆', label: 'Competitions', sub: 'Leagues & cups'          },
+    { href: '/admin/seasons',      icon: '📆', label: 'Seasons',      sub: 'Manage seasons', module: 'matches' },
+    { href: '/admin/opponents',    icon: '🏏', label: 'Opponents',    sub: 'Opposition clubs', module: 'matches' },
+    { href: '/admin/grounds',      icon: '📍', label: 'Grounds',      sub: 'Match venues', module: 'matches' },
+    { href: '/admin/teams',        icon: '👥', label: 'Teams',        sub: 'The sides you put out', module: 'matches' },
+    { href: '/admin/competitions', icon: '🏆', label: 'Competitions', sub: 'Leagues & cups', module: 'matches' },
     { href: '/admin/safeguarding', icon: '🛡️', label: 'Safeguarding', sub: 'Coach & volunteer checks', module: 'juniors' },
     { href: '/admin/settings',     icon: '🎨', label: 'Branding',     sub: 'Logo, colours & name'    },
     { href: '/analytics', icon: '📈', label: 'Analytics', sub: 'Season & match analytics', module: 'analytics' },
@@ -22,7 +22,7 @@ export function getAdminLinks(enabled: EnabledModules): DashboardLink[] {
 
 export function getScorerLinks(enabled: EnabledModules): DashboardLink[] {
   const links: DashboardLink[] = [
-    { href: '/admin/matches',      icon: '⚡', label: 'Matches',      sub: 'View & score matches' },
+    { href: '/admin/matches',      icon: '⚡', label: 'Matches',      sub: moduleOn(enabled, 'scoring') ? 'View & score matches' : 'Fixtures & results', module: 'matches' },
     { href: '/admin/availability', icon: '📅', label: 'Availability', sub: 'Windows & selection', module: 'team_management' },
   ]
   return links.filter(l => moduleOn(enabled, l.module))

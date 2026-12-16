@@ -11,6 +11,7 @@ import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { hasCapability } from '@/lib/db/session'
 import { coachesTeam } from '@/lib/coach-teams'
+import ResultForm, { canEnterResult } from '../_components/ResultForm'
 import { deleteFixture, listMatchesAdmin, type MatchWithRefs as Match } from '@/lib/db/cricket'
 
 function formatDate(d: string) {
@@ -20,6 +21,7 @@ function formatDate(d: string) {
 const STATUS_LABEL: Record<string, string> = {
   upcoming: 'Upcoming',
   in_progress: 'Live',
+  innings_break: 'Live',
   completed: 'Completed',
   abandoned: 'Abandoned',
   cancelled: 'Cancelled',
@@ -28,12 +30,13 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_CLASS: Record<string, string> = {
   upcoming: 'badge-muted',
   in_progress: 'badge-red',
+  innings_break: 'badge-red',
   completed: 'badge-blue',
   abandoned: 'badge-gold',
   cancelled: 'badge-muted',
 }
 
-const STATUS_ORDER = ['in_progress', 'upcoming', 'completed', 'abandoned', 'cancelled']
+const STATUS_ORDER = ['in_progress', 'innings_break', 'upcoming', 'completed', 'abandoned', 'cancelled']
 
 // Skeleton placeholder for loading state
 function MatchSkeleton() {
@@ -69,6 +72,7 @@ export default function AdminMatchesPage() {
   const [matches, setMatches] = useState<Match[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<Match | null>(null)
+  const [resultFor, setResultFor] = useState<Match | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<string>('all')
@@ -489,7 +493,7 @@ export default function AdminMatchesPage() {
           </div>
         ) : filter !== 'all' ? (
           /* Flat list when filtering by a single status */
-          filteredMatches.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach && coachesTeam(session, m.team.id)} isAdmin={isAdmin} readOnly={readOnly} />)
+          filteredMatches.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} onResult={setResultFor} isCoach={isCoach && coachesTeam(session, m.team.id)} isAdmin={isAdmin} readOnly={readOnly} />)
         ) : (
           /* Grouped list when showing all */
           Object.entries(grouped).map(([status, items]) => (
@@ -499,7 +503,7 @@ export default function AdminMatchesPage() {
                 <div className="am-group-line" />
                 <span className={`badge ${STATUS_CLASS[status]}`}>{items.length}</span>
               </div>
-              {items.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach && coachesTeam(session, m.team.id)} isAdmin={isAdmin} readOnly={readOnly} />)}
+              {items.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} onResult={setResultFor} isCoach={isCoach && coachesTeam(session, m.team.id)} isAdmin={isAdmin} readOnly={readOnly} />)}
             </div>
           ))
         )}
@@ -509,6 +513,11 @@ export default function AdminMatchesPage() {
           </div>
         )}
       </div>
+
+      {resultFor && (
+        <ResultForm match={resultFor} readOnly={readOnly} onClose={() => setResultFor(null)}
+          onSaved={m => { setMatches(prev => prev.map(x => x.id === m.id ? m : x)); setResultFor(null) }} />
+      )}
 
       {/* ── DELETE MODAL ── */}
       {deleteTarget && (
@@ -546,15 +555,17 @@ export default function AdminMatchesPage() {
   )
 }
 
-function MatchCard({ m, onDelete, isCoach, isAdmin, readOnly }: { m: Match; onDelete: (m: Match) => void; isCoach: boolean; isAdmin: boolean; readOnly: boolean }) {
+function MatchCard({ m, onDelete, onResult, isCoach, isAdmin, readOnly }: { m: Match; onDelete: (m: Match) => void; onResult: (m: Match) => void; isCoach: boolean; isAdmin: boolean; readOnly: boolean }) {
   const label = m.opponent?.canonical_name ?? 'Unknown'
   const isUpcoming = m.status === 'upcoming'
   const date = new Date(m.match_date)
   const day = date.toLocaleDateString('en-ZA', { day: 'numeric' })
   const month = date.toLocaleDateString('en-ZA', { month: 'short' })
-  const isLive = m.status === 'in_progress'
-  const teamsOn = moduleOn(useModules(), 'team_management')
-  const isScoreable = m.status === 'upcoming' || m.status === 'in_progress'
+  const isLive = m.status === 'in_progress' || m.status === 'innings_break'
+  const modules = useModules()
+  const teamsOn = moduleOn(modules, 'team_management')
+  // With scoring off a match under way can still be finished.
+  const isScoreable = isLive || (m.status === 'upcoming' && moduleOn(modules, 'scoring'))
 
   return (
     <div className={`am-match-card${isLive ? ' live' : ''}`}>
@@ -601,6 +612,11 @@ function MatchCard({ m, onDelete, isCoach, isAdmin, readOnly }: { m: Match; onDe
           <Link href={`/admin/matches/${m.id}/select`} className="am-action-btn">
             Select XI
           </Link>
+        )}
+        {isCoach && canEnterResult(m) && (
+          <button className="am-action-btn" onClick={() => onResult(m)} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
+            {isUpcoming ? 'Enter result' : 'Correct result'}
+          </button>
         )}
         <Link href={`/matches/${m.id}`} className="am-action-btn">
           View

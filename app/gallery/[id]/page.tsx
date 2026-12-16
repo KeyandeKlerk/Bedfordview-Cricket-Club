@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createServerDb } from '@/lib/supabase/server'
 import { getPublicAlbum, listPublicPhotos } from '@/lib/db/gallery'
+import { moduleOn } from '@/lib/modules'
+import { getEnabledModules } from '@/lib/modules-server'
 import GalleryViewer from '@/components/gallery/GalleryViewer'
 
 export const dynamic = 'force-dynamic'
@@ -43,7 +45,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
           <h1>{album.title}</h1>
           <p className="al-sub">
             {formatDate(album.event_date)} · {photos.length} photo{photos.length === 1 ? '' : 's'}
-            {album.match_id && <> · <Link href={`/matches/${album.match_id}`} style={{ color: '#7dd3fc' }}>Match scorecard</Link></>}
+            {album.match_id && moduleOn(await getEnabledModules(), 'matches') && <> · <Link href={`/matches/${album.match_id}`} style={{ color: '#7dd3fc' }}>See the match</Link></>}
           </p>
           {album.description && <p className="al-desc">{album.description}</p>}
         </div>

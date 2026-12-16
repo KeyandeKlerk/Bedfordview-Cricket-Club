@@ -2,6 +2,9 @@ import { createServerDb } from '@/lib/supabase/server'
 import { getSquadPlayer } from '@/lib/db/people'
 import { careerBatting, careerBowling, playerInnings, type PlayerBattingInning, type PlayerBowlingInning } from '@/lib/db/stats'
 import { fmt, overs } from '@/lib/stats/formatters'
+import ModuleGate from '@/components/ModuleGate'
+import { moduleOn } from '@/lib/modules'
+import { getEnabledModules } from '@/lib/modules-server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 
@@ -38,15 +41,18 @@ export default async function PlayerProfilePage({
   params: Promise<{ id: string }>
 }) {
   const { id: playerId } = await params
+  const enabled = await getEnabledModules()
+  if (!moduleOn(enabled, 'matches')) return <ModuleGate module="matches">{null}</ModuleGate>
+  const scoringOn = moduleOn(enabled, 'scoring')
 
   const db = await createServerDb()
   const playerData = await getSquadPlayer(db, playerId).catch(() => null)
   if (!playerData) notFound()
 
   const [careerBatRows, careerBowlRows, log] = await Promise.all([
-    careerBatting(db, { playerId }).catch(() => []),
-    careerBowling(db, { playerId }).catch(() => []),
-    playerInnings(db, playerId).catch(() => ({ batting: [] as PlayerBattingInning[], bowling: [] as PlayerBowlingInning[] })),
+    scoringOn ? careerBatting(db, { playerId }).catch(() => []) : [],
+    scoringOn ? careerBowling(db, { playerId }).catch(() => []) : [],
+    !scoringOn ? { batting: [] as PlayerBattingInning[], bowling: [] as PlayerBowlingInning[] } : playerInnings(db, playerId).catch(() => ({ batting: [] as PlayerBattingInning[], bowling: [] as PlayerBowlingInning[] })),
   ])
 
   // Career rows are per team category; fold them for the profile headline.
@@ -411,9 +417,9 @@ export default async function PlayerProfilePage({
                   )}
                 </div>
 
-                <Link href={`/stats/${player.id}`} className="pp-stats-link">
+                {scoringOn && <Link href={`/stats/${player.id}`} className="pp-stats-link">
                   View Full Stats →
-                </Link>
+                </Link>}
               </div>
             </div>
           </div>
@@ -491,7 +497,7 @@ export default async function PlayerProfilePage({
                 )}
               </div>
             </div>
-          ) : (
+          ) : scoringOn && (
             <div className="pp-empty">
               <div className="pp-empty-icon">🏏</div>
               <div className="pp-empty-text">No match data recorded yet</div>

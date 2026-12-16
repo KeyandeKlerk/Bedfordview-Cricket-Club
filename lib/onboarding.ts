@@ -13,6 +13,10 @@ export interface SetupCheckData {
   opponentCount: number
   matchCount: number
   windowCount: number
+  /** False when the club has no fixtures (no season, team, opponent, player or fixture step). */
+  matchesOn?: boolean
+  /** False when matches are not scored here. */
+  scoringOn?: boolean
   /** False when the club has no availability and selection (the window step is then not shown). */
   teamManagementOn?: boolean
   /** Admin-only facts; undefined when the viewer can't read them (the steps are then not shown). */
@@ -42,13 +46,15 @@ export interface SetupStep {
 export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; coach: boolean } = { admin: true, coach: true }): SetupStep[] {
   const a = data.admin
   const steps: SetupStep[] = []
+  const matchesOn = data.matchesOn !== false
   if (viewer.admin && a) {
     steps.push(
       { key: 'branding', label: 'Add your logo and colours', desc: 'Upload a logo and set club colours in settings.',
         href: '/admin/settings', done: a.logoSet, audience: 'admin' },
       { key: 'contact', label: 'Add a contact email', desc: 'Shown on the contact page and used for enquiries.',
         href: '/admin/settings', done: a.contactSet, audience: 'admin' },
-      { key: 'staff', label: 'Invite coaches and scorers', desc: 'Give your coaches, scorers and shop staff their access.',
+      { key: 'staff', label: matchesOn ? 'Invite coaches and scorers' : 'Invite your helpers',
+        desc: matchesOn ? 'Give your coaches, scorers and shop staff their access.' : 'Give the people who help you run the site their access.',
         href: '/admin/users', done: a.staffGrants > 0, audience: 'admin' },
     )
     if (a.shopOn) {
@@ -60,9 +66,9 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
     steps.push({ key: 'safeguarding', label: 'Record safeguarding checks', desc: 'Police clearance, NRSO and Child Protection Register checks for everyone who coaches juniors.',
       href: '/admin/safeguarding', done: !!a.safeguardingOk, audience: 'admin' })
   }
-  if (viewer.admin) {
+  if (viewer.admin && matchesOn) {
     steps.push(
-      { key: 'season', label: 'Create a season', desc: 'Seasons group matches and power career statistics.',
+      { key: 'season', label: 'Create a season', desc: data.scoringOn === false ? 'Seasons group your matches.' : 'Seasons group matches and power career statistics.',
         href: '/admin/seasons', done: data.seasonCount > 0, audience: 'admin' },
       { key: 'team', label: 'Add your teams', desc: 'The sides you put out; every fixture belongs to one.',
         href: '/admin/teams', done: data.teamCount > 0, audience: 'admin' },
@@ -72,11 +78,11 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
         href: '/admin/opponents', done: data.opponentCount > 0, audience: 'admin' },
     )
   }
-  if (viewer.coach || viewer.admin) {
+  if ((viewer.coach || viewer.admin) && matchesOn) {
     steps.push(
       { key: 'players', label: 'Add players', desc: 'Add your squad (at least 11 for a full XI).',
         href: '/admin/players', done: data.playerCount >= 11, audience: 'coach' },
-      { key: 'fixture', label: 'Create your first fixture', desc: 'Schedule a match so it can be scored.',
+      { key: 'fixture', label: 'Create your first fixture', desc: data.scoringOn === false ? 'Schedule a match so everyone can see it.' : 'Schedule a match so it can be scored.',
         href: '/admin/matches/new', done: data.matchCount > 0, audience: 'coach' },
     )
     if (data.teamManagementOn !== false) {

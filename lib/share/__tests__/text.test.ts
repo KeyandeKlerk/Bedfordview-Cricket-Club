@@ -52,6 +52,14 @@ describe('resultShareText', () => {
   })
 })
 
+describe('a result entered by hand', () => {
+  it('shares the two scores as typed, or only the result', () => {
+    const hand = { ...m, resultText: 'BCC won by 1 run', ourSide: 'home' as const }
+    expect(resultShareText({ ...hand, ourScore: '150/6 (20)', theirScore: '149' }, [], ctx)).toContain('BCC: 150/6 (20)\nWanderers: 149\n✅ BCC won by 1 run')
+    expect(resultShareText(hand, [], ctx)).not.toContain('BCC: ')
+  })
+})
+
 describe('whatsappUrl', () => {
   it('url-encodes the text into wa.me', () => {
     const u = whatsappUrl('a b\nc&d')

@@ -29,7 +29,7 @@ test.beforeAll(async () => {
   const anon = anonDbWithHeaders({ 'x-client-ip': `10.${n()}.${n()}.${n()}` })
   const kit = (await listProducts(anon)).find((p) => p.category === 'kit' && (p.sizes?.length ?? 0) > 0)!
   order = await createOrder(anon, [{ product_id: kit.id, size: kit.sizes![0], qty: 1 }], { name: 'Before Switch', email: 'before@example.com' })
-  const off = { professional_scoring: false, analytics: false, shop: false, memberships: false, juniors: false, team_management: false, media: false }
+  const off = { matches: true, scoring: true, professional_scoring: false, analytics: false, shop: false, memberships: false, juniors: false, team_management: false, media: false }
   await setFeatures(off)
 })
 
@@ -140,7 +140,7 @@ test('members: the shop is not found and not offered; guardians cannot start add
 })
 
 test('switching the shop back on shows on the next page load', async ({ browser }) => {
-  await setFeatures({ professional_scoring: false, analytics: false, shop: true, memberships: true, juniors: false, team_management: false, media: false })
+  await setFeatures({ matches: true, scoring: true, professional_scoring: false, analytics: false, shop: true, memberships: true, juniors: false, team_management: false, media: false })
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const page = await ctx.newPage()
   await page.goto('/')

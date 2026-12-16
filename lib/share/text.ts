@@ -97,7 +97,7 @@ export function oversText(balls: number): string {
 
 /** Result with a score line per innings (`Team 142/6 (20.0)`), the result sentence and the scorecard link. */
 export function resultShareText(
-  m: ShareMatch & { resultText: string | null; ourSide: 'home' | 'away' },
+  m: ShareMatch & { resultText: string | null; ourSide: 'home' | 'away'; ourScore?: string | null; theirScore?: string | null },
   innings: ShareInnings[],
   ctx: ShareContext,
 ): string {
@@ -105,6 +105,11 @@ export function resultShareText(
   for (const i of innings) {
     const team = i.side === m.ourSide ? ctx.clubShortName : m.opponent
     lines.push(`${team}: ${i.runs}/${i.wickets} (${oversText(i.balls)} ov)`)
+  }
+  // A result entered by hand has no innings, only the two scores as typed.
+  if (innings.length === 0) {
+    if (m.ourScore) lines.push(`${ctx.clubShortName}: ${m.ourScore}`)
+    if (m.theirScore) lines.push(`${m.opponent}: ${m.theirScore}`)
   }
   if (m.resultText) lines.push(`✅ ${m.resultText}`)
   lines.push(matchLink(m.id, ctx.siteOrigin))

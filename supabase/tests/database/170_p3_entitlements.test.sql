@@ -8,7 +8,7 @@ select tests.expect_error(format($$select private.bootstrap_club('{"entitlements
 select tests.expect_error($$update public.club_entitlements set features = '{"shop":true,"bogus":false}'$$, 'INVALID_INPUT');
 select tests.expect_error($$update public.club_entitlements set features = '["shop"]'$$, 'INVALID_INPUT');
 select lives_ok($$update public.club_entitlements set features = '{"shop":true,"analytics":false,"juniors":true,"professional_scoring":false}'$$, 'known_features_accepted');
-select is(private.known_features(), array['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors', 'team_management', 'media'], 'known_features_list');
+select is(private.known_features(), array['matches','scoring','professional_scoring', 'analytics', 'shop', 'memberships', 'juniors', 'team_management', 'media'], 'known_features_list');
 
 -- The operator writes as service_role (no EXECUTE on private helpers): the check must still run.
 select tests.authenticate_as_service_role();

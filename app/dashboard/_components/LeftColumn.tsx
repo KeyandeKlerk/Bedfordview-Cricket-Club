@@ -1,22 +1,25 @@
 import Link from 'next/link'
 import CreateProfileCard from '@/components/dashboard/CreateProfileCard'
 import { formatDate } from '../_lib/format'
+import { moduleOn } from '@/lib/modules'
 import type { DashboardData } from '../_lib/loadDashboard'
 
 export function LeftColumn({ d }: { d: DashboardData }) {
-  const { session, isScorerRole, settings, upcomingAll, liveMatch, upcoming, cardState, windows, responseMap } = d
+  const { session, isScorerRole, settings, upcomingAll, liveMatch, upcoming, cardState, windows, responseMap, enabled } = d
+  const matchesOn = moduleOn(enabled, 'matches')
+  const scoringOn = moduleOn(enabled, 'scoring')
   return (
           <div className="db-col-left">
 
             {/* Live match */}
-            {liveMatch && (
+            {liveMatch && (matchesOn || isScorerRole) && (
               <div className="live-card">
                 <div className="live-pill"><span className="live-dot" /> Match in progress</div>
                 <div className="live-teams">
                   {settings.short_name} <span className="live-vs">vs</span> {liveMatch.opponent?.canonical_name ?? 'Unknown'}
                 </div>
                 <div className="live-actions">
-                  <Link href={`/matches/${liveMatch.id}`} className="btn btn-ghost">Watch Live</Link>
+                  {matchesOn && <Link href={`/matches/${liveMatch.id}`} className="btn btn-ghost">Watch Live</Link>}
                   {isScorerRole && (
                     <Link href={`/admin/matches/${liveMatch.id}/score`} className="btn btn-primary">Open Scorer →</Link>
                   )}
@@ -27,7 +30,7 @@ export function LeftColumn({ d }: { d: DashboardData }) {
             {cardState !== 'none' && <CreateProfileCard state={cardState} />}
 
             {/* Upcoming fixtures card */}
-            <div className="db-card">
+            {matchesOn && <div className="db-card">
               <div className="db-card-head">
                 <span className="db-card-title">Upcoming Fixtures</span>
                 <span style={{ fontSize: 11, color: 'var(--muted)' }}>{upcomingAll.length} scheduled</span>
@@ -53,7 +56,7 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                           <span className="format-pill">{m.match_format === 't20' ? 'T20' : 'OD'}</span>
                         </div>
                       </div>
-                      {isScorerRole && (
+                      {isScorerRole && scoringOn && (
                         <Link href={`/admin/matches/${m.id}/score`} className="score-btn">Score →</Link>
                       )}
                     </div>
@@ -61,7 +64,7 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                 ))}
                 {isScorerRole && <Link href="/admin/matches/new" className="all-link">+ New fixture →</Link>}
               </div>
-            </div>
+            </div>}
 
             {/* Availability windows card */}
             {windows.length > 0 && (

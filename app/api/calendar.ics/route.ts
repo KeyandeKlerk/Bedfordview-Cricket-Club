@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import { createAnonServerDb } from '@/lib/supabase/server'
-import { getClubSettings, getPublicTeam } from '@/lib/db/club'
+import { getClubSettings, getPublicTeam, listEnabledModules } from '@/lib/db/club'
 import { getMatch, listCalendarMatches } from '@/lib/db/cricket'
 import { isDbError } from '@/lib/db/errors'
 import { buildCalendar } from '@/lib/calendar/ics'
 import { matchToEvent } from '@/lib/calendar/events'
+import { moduleOn } from '@/lib/modules'
 import { siteOrigin } from '@/lib/site-url'
 
 export const dynamic = 'force-dynamic'
@@ -35,7 +36,8 @@ export async function GET(req: Request) {
 
   try {
     const db = createAnonServerDb()
-    const settings = await getClubSettings(db)
+    const [settings, enabled] = await Promise.all([getClubSettings(db), listEnabledModules(db).catch(() => null)])
+    if (!moduleOn(enabled, 'matches')) return NextResponse.json({ error: 'No fixtures at this club' }, { status: 404, headers: { 'Cache-Control': 'no-store' } })
     const origin = siteOrigin(url.origin)
     const ctx = { clubShortName: settings.short_name, siteOrigin: origin }
     const host = new URL(origin).hostname

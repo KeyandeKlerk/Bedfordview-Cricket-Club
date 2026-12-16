@@ -2,19 +2,24 @@
 // Keys must match `private.known_features()` and scripts/lib/modules.mjs KNOWN_FEATURES (parity-tested). Which ones are
 // on comes from `enabled_modules()`: useModules() in client components, getEnabledModules() on the server.
 
-export type ModuleKey = 'professional_scoring' | 'analytics' | 'shop' | 'memberships' | 'juniors' | 'team_management' | 'media'
+export type ModuleKey = 'matches' | 'scoring' | 'professional_scoring' | 'analytics' | 'shop' | 'memberships' | 'juniors' | 'team_management' | 'media'
 
 /** The modules that are on; null when the list could not be read. */
 export type EnabledModules = readonly ModuleKey[] | null
 
-/** `neutral` is what a member or visitor sees when the module is off: no plan or upgrade language. */
-export const MODULES: readonly { key: ModuleKey; label: string; neutral: string }[] = [
-  { key: 'professional_scoring', label: 'Professional scoring', neutral: 'Professional scoring isn’t available.' },
-  { key: 'analytics', label: 'Analytics', neutral: 'Analytics aren’t available.' },
+/**
+ * `neutral` is what a member or visitor sees when the module is off: no plan or upgrade language. `needs` = cannot be on
+ * without that one (the database refuses it), so checking the module itself is enough.
+ */
+export const MODULES: readonly { key: ModuleKey; label: string; neutral: string; needs?: ModuleKey }[] = [
+  { key: 'matches', label: 'Matches', neutral: 'Fixtures and results aren’t available at this club.' },
+  { key: 'scoring', label: 'Scoring and statistics', neutral: 'Live scoring and statistics aren’t available at this club.', needs: 'matches' },
+  { key: 'professional_scoring', label: 'Professional scoring', neutral: 'Professional scoring isn’t available.', needs: 'scoring' },
+  { key: 'analytics', label: 'Analytics', neutral: 'Analytics aren’t available.', needs: 'scoring' },
   { key: 'shop', label: 'Shop', neutral: 'The shop isn’t available. Please check back later or contact the club.' },
   { key: 'memberships', label: 'Memberships', neutral: 'Memberships aren’t available online. Please contact the club.' },
   { key: 'juniors', label: 'Junior players', neutral: 'Junior profiles aren’t available at this club.' },
-  { key: 'team_management', label: 'Team management', neutral: 'Availability and team selection aren’t available at this club.' },
+  { key: 'team_management', label: 'Team management', neutral: 'Availability and team selection aren’t available at this club.', needs: 'matches' },
   { key: 'media', label: 'News & gallery', neutral: 'News and photos aren’t available at this club.' },
 ]
 

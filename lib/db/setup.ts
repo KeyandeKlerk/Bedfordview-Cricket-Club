@@ -33,6 +33,8 @@ export async function getSetupCheckData(db: Db, viewer: { admin: boolean }): Pro
     opponentCount: opponents.length,
     matchCount: upcoming.length + results.length,
     windowCount: windows.length,
+    matchesOn: moduleOn(enabled, 'matches'),
+    scoringOn: moduleOn(enabled, 'scoring'),
     teamManagementOn: moduleOn(enabled, 'team_management'),
     admin,
   }

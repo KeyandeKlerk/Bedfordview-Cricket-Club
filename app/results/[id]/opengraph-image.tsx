@@ -3,6 +3,8 @@ import { ImageResponse } from 'next/og'
 import { createServerDb } from '@/lib/supabase/server'
 import { getInningsStates, getMatch } from '@/lib/db/cricket'
 import { getClubSettings } from '@/lib/db/club'
+import { moduleOn } from '@/lib/modules'
+import { getEnabledModules } from '@/lib/modules-server'
 import { deriveResultText } from '@/lib/cricket/engine'
 
 export const runtime = 'nodejs'
@@ -17,6 +19,8 @@ function overs(balls: number) {
 
 export default async function OGImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  // Images do not pass through the page's module gate.
+  if (!moduleOn(await getEnabledModules(), 'matches')) return new Response(null, { status: 404 })
   const db = await createServerDb()
 
   const [matchRes, statesRes, settingsRes] = await Promise.allSettled([
@@ -31,7 +35,9 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
   const competition = match ? matchLabel(match) : ''
   const date = match?.match_date ? new Date(match.match_date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 
-  let score1 = '', score2 = '', resultText = match?.result_text ?? ''
+  // Scores entered by hand have no innings order: ours, then theirs.
+  const byHand = states.length === 0
+  let score1 = byHand ? match?.our_score ?? '' : '', score2 = byHand ? match?.their_score ?? '' : '', resultText = match?.result_text ?? ''
 
   for (const st of states) {
     const scoreStr = `${st.total_runs ?? 0}/${st.wickets ?? 0} (${overs(st.legal_balls ?? 0)})`
@@ -76,13 +82,13 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
         <div style={{ display: 'flex', gap: 24, marginBottom: 36 }}>
           {score1 && (
             <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: '14px 24px', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 12, color: 'rgba(147,197,253,0.5)', marginBottom: 4, letterSpacing: '0.12em', textTransform: 'uppercase' }}>1st Innings</div>
+              <div style={{ fontSize: 12, color: 'rgba(147,197,253,0.5)', marginBottom: 4, letterSpacing: '0.12em', textTransform: 'uppercase' }}>{byHand ? clubShort : '1st Innings'}</div>
               <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa', letterSpacing: '-0.02em' }}>{score1}</div>
             </div>
           )}
           {score2 && (
             <div style={{ background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 10, padding: '14px 24px', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 12, color: 'rgba(147,197,253,0.5)', marginBottom: 4, letterSpacing: '0.12em', textTransform: 'uppercase' }}>2nd Innings</div>
+              <div style={{ fontSize: 12, color: 'rgba(147,197,253,0.5)', marginBottom: 4, letterSpacing: '0.12em', textTransform: 'uppercase' }}>{byHand ? opponent : '2nd Innings'}</div>
               <div style={{ fontSize: 36, fontWeight: 800, color: '#60a5fa', letterSpacing: '-0.02em' }}>{score2}</div>
             </div>
           )}
