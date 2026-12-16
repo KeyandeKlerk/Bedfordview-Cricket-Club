@@ -37,7 +37,7 @@ test('memberships only: a Membership page without kit, where a player joins', as
   await expect(a.locator('.nav-links').getByRole('link', { name: 'Shop' })).toHaveCount(0)
   await a.locator('.nav-links').getByRole('link', { name: 'Membership' }).click()
   await expect(a.getByRole('heading', { name: 'Membership', level: 1 })).toBeVisible()
-  await expect(a.getByText('Senior Membership')).toBeVisible()
+  await expect(a.getByText('Senior Membership', { exact: true })).toBeVisible()
   await expect(a.getByText('Official Playing Kit')).toHaveCount(0)
   await anon.close()
 
@@ -76,7 +76,9 @@ test('shop only: kit sells, memberships are not offered, and the selection rule 
   await expect(coach.getByText('Override reason (no active membership)').first()).toBeVisible()
   await setFeatures({ ...all, memberships: false })
   await pick()
+  await expect(coach.locator('.sx-player-row.selected')).toHaveCount(1)
   await expect(coach.getByText('Override reason (no active membership)')).toHaveCount(0)
+  await expect(coach.getByText('No membership')).toHaveCount(0)
   await coachCtx.close()
 
   const ctx = await browser.newContext({ storageState: authFile('player') })

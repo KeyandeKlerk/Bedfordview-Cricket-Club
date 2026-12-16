@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ modules: [] as string[] | null }))
+const m = vi.hoisted(() => ({ modules: [] as string[] | null, loading: false, tiers: [{ id: 'm' }] as unknown[], error: null as string | null }))
 vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => m.modules }))
-vi.mock('../_lib/useShop', () => ({ useShop: () => ({ club: { name: 'Riverside CC', shortName: 'RCC' }, loadError: null, checkoutOpen: false }) }))
+vi.mock('../_lib/useShop', () => ({ useShop: () => ({ club: { name: 'Riverside CC', shortName: 'RCC' }, loadError: m.error, loading: m.loading, membershipProducts: m.tiers, checkoutOpen: false }) }))
 vi.mock('../_components/MembershipSection', () => ({ MembershipSection: () => <p>Membership offers</p> }))
 vi.mock('../_components/KitSection', () => ({ KitSection: () => <p>Kit for sale</p> }))
 
@@ -31,4 +31,21 @@ it('a shop without memberships offers none', () => {
   expect(screen.getByText('Kit for sale')).toBeInTheDocument()
   expect(screen.queryByText('Membership offers')).toBeNull()
   expect(screen.queryByText(/Membership, playing kit/)).toBeNull()
+})
+
+it('memberships only, with none on sale yet: says so instead of an empty page', () => {
+  m.tiers = []
+  const { unmount } = show(['memberships'])
+  expect(screen.getByText(/No memberships are on sale right now/)).toBeInTheDocument()
+  unmount()
+  const both = show(['shop', 'memberships'])
+  expect(screen.queryByText(/No memberships are on sale/)).toBeNull()
+  both.unmount()
+  m.loading = true
+  const loading = show(['memberships'])
+  expect(screen.queryByText(/No memberships are on sale/)).toBeNull()
+  loading.unmount()
+  m.loading = false; m.error = 'Could not load.'
+  show(['memberships'])
+  expect(screen.queryByText(/No memberships are on sale/)).toBeNull()
 })

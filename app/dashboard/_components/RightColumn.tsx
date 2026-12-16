@@ -24,40 +24,40 @@ export function RightColumn({ d }: { d: DashboardData }) {
                   {roleLabel}
                 </div>
 
-                <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                  {membership?.is_member ? (
-                    <div style={{
-                      padding: '12px 14px', borderRadius: 10,
-                      background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.24)',
-                      display: 'flex', alignItems: 'center', gap: 10,
-                    }}>
-                      <span style={{ fontSize: 16, flexShrink: 0 }}>✓</span>
-                      <div>
-                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 12, color: '#86efac', marginBottom: 1 }}>
-                          Active Member
+                {(membershipsOn || membership?.is_member) && (
+                  <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                    {membership?.is_member ? (
+                      <div style={{
+                        padding: '12px 14px', borderRadius: 10,
+                        background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.24)',
+                        display: 'flex', alignItems: 'center', gap: 10,
+                      }}>
+                        <span style={{ fontSize: 16, flexShrink: 0 }}>✓</span>
+                        <div>
+                          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 12, color: '#86efac', marginBottom: 1 }}>
+                            Active Member
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                            {(membership.tier ?? 'member').charAt(0).toUpperCase() + (membership.tier ?? 'member').slice(1)}
+                            {membership.valid_until ? ` · until ${new Date(membership.valid_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}` : ''}
+                          </div>
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          {(membership.tier ?? 'member').charAt(0).toUpperCase() + (membership.tier ?? 'member').slice(1)}
-                          {membership.valid_until ? ` · until ${new Date(membership.valid_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}` : ''}
-                        </div>
+                        {membershipsOn && canRenew({ status: 'active', valid_until: membership.valid_until }) && (
+                          <Link href={`/shop?for=${session.playerId}`} data-testid="dashboard-renew" className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '6px 12px', minHeight: 32 }}>
+                            Renew →
+                          </Link>
+                        )}
                       </div>
-                      {membershipsOn && canRenew({ status: 'active', valid_until: membership.valid_until }) && (
-                        <Link href={`/shop?for=${session.playerId}`} data-testid="dashboard-renew" className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '6px 12px', minHeight: 32 }}>
-                          Renew →
-                        </Link>
-                      )}
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>No active membership this season.</div>
-                      {membershipsOn && (
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>No active membership this season.</div>
                         <Link href={session.playerId ? `/shop?for=${session.playerId}` : '/shop'} className="btn btn-ghost" style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, display: 'inline-flex', alignItems: 'center' }}>
                           Join this season →
                         </Link>
-                      )}
-                    </div>
-                  )}
-                </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <Link href="/stats" style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',

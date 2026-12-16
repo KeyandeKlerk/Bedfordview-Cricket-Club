@@ -38,6 +38,12 @@ export default function ShopView() {
         )}
         {membershipsOn && <MembershipSection shop={shop} />}
 
+        {!kitOn && !shop.loading && !loadError && shop.membershipProducts.length === 0 && (
+          <p className="container" style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
+            No memberships are on sale right now. Please contact the club.
+          </p>
+        )}
+
         {kitOn && <KitSection shop={shop} />}
       </div>{/* shop-page */}
 

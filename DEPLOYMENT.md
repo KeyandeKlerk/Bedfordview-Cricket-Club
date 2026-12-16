@@ -185,7 +185,10 @@ update public.club_entitlements set plan = 'pro',
   features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"juniors":true}';
 ```
 
-A change takes effect on the next page load. Switching a module off hides its menu links and closes its pages (staff see
+List every module: one left out is off. A change takes effect on the next page load. When deploying by hand, apply the
+migrations before the app: a new app reads a missing module as off.
+
+ Switching a module off hides its menu links and closes its pages (staff see
 that it isn't on the plan, everyone else gets "not found"), refuses new work and stops its reminder and expiry emails. Nothing is
 deleted: switching it back on restores everything. `shop` is kit and `memberships` is fees: with only one on, the same page
 sells just that. With either off, orders already placed can still be paid, fulfilled,

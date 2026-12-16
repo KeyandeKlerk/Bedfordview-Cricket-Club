@@ -30,7 +30,7 @@ export function useSelectXI() {
   const [match, setMatch] = useState<Match | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
   const [membershipRule, setMembershipRule] = useState(false)
-  // Without the memberships module nobody can hold one, so the club's rule does nothing (save_selection agrees).
+  // Without the memberships module nobody can buy one, so the club's rule does nothing (save_selection agrees).
   const requireMembership = membershipRule && membershipsOn
   const [bands, setBands] = useState<AgeBand[]>([])
   const [ageFilter, setAgeFilter] = useState('')
@@ -255,7 +255,7 @@ export function useSelectXI() {
     : '/admin/matches'
 
   return {
-    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
+    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, membershipsOn, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
   }
 }
 

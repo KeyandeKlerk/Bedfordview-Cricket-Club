@@ -4,7 +4,7 @@ import { PlayerRowSkeleton } from './PlayerRowSkeleton'
 import type { SelectState } from '../_lib/useSelectXI'
 
 export function PlayerList({ s }: { s: SelectState }) {
-  const { ageFilter, setAgeFilter, bands, match, readOnly, roTitle, players, requireMembership, loading, selectedCount, xiSize, togglePlayer, setPickReason } = s
+  const { ageFilter, setAgeFilter, bands, match, readOnly, roTitle, players, requireMembership, membershipsOn, loading, selectedCount, xiSize, togglePlayer, setPickReason } = s
   return (
       <div className="card" style={{ overflow: 'hidden', marginBottom: 0 }}>
         <div className="sx-section-label">
@@ -68,9 +68,11 @@ export function PlayerList({ s }: { s: SelectState }) {
                 {player.announced && (
                   <span className="sx-avail-pill sx-avail-available">Announced</span>
                 )}
-                <span className={`sx-avail-pill ${player.is_member ? 'sx-avail-available' : 'sx-avail-no_response'}`}>
-                  {player.is_member ? 'Member' : 'No membership'}
-                </span>
+                {membershipsOn && (
+                  <span className={`sx-avail-pill ${player.is_member ? 'sx-avail-available' : 'sx-avail-no_response'}`}>
+                    {player.is_member ? 'Member' : 'No membership'}
+                  </span>
+                )}
                 <span className={`sx-avail-pill sx-avail-${player.avail_status}`}>
                   {player.avail_status === 'available' && '✓ Available'}
                   {player.avail_status === 'tentative' && '? Tentative'}
