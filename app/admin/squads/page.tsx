@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import NoTeamYet from '@/components/NoTeamYet'
+import { hasNoTeam, ownTeams } from '@/lib/coach-teams'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { listSeasons, listTeams, type Season, type TeamWithEntries } from '@/lib/db/club'
@@ -20,6 +22,8 @@ export default function SquadsPage() {
   const params = useSearchParams()
   const [wantedTeam] = useState(() => params.get('team')) // only where to start: a later link must not drop unsaved ticks
   const { readOnly } = useClubStatus()
+  const session = useSession()
+  const [coach] = useState({ coachedTeamIds: session.coachedTeamIds }) // as the page opened: a refresh must not drop unsaved ticks
   const [confirmDialog, confirm] = useConfirm()
   const [teams, setTeams] = useState<TeamWithEntries[]>([])
   const [seasons, setSeasons] = useState<Season[]>([])
@@ -39,7 +43,8 @@ export default function SquadsPage() {
     const db = createBrowserDb()
     const all = (status: 'active' | 'pending') => allPages(page => listPlayersAdmin(db, { status, page }))
     Promise.all([listTeams(db), listSeasons(db), all('active'), all('pending')])
-      .then(([teamRows, seasonRows, active, inactive]) => {
+      .then(([allTeams, seasonRows, active, inactive]) => {
+        const teamRows = ownTeams(coach, allTeams)
         // Retired teams last: one may still have an open availability request, which goes by its squad.
         const playing = teamRows.filter(t => t.is_active)
         setTeams([...playing, ...teamRows.filter(t => !t.is_active)])
@@ -50,7 +55,7 @@ export default function SquadsPage() {
       })
       .catch(e => setError(toDbError(e).message))
       .finally(() => setLoading(false))
-  }, [wantedTeam])
+  }, [wantedTeam, coach])
 
   const team = teams.find(t => t.id === teamId)
   const at = seasons.findIndex(s => s.id === seasonId)
@@ -129,9 +134,10 @@ export default function SquadsPage() {
         <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 0 }}>
           Who usually plays for each team. The squad is listed first when you pick a side, and you can ask only that team for availability. You can still pick anyone.
         </p>
+        <NoTeamYet />
         {error && <p role="alert" style={{ color: 'var(--red)', fontSize: 14 }}>{error}</p>}
         {loading ? <p style={{ color: 'var(--muted)' }}>Loading...</p> : !teams.length || !seasons.length ? (
-          !error && <p style={{ color: 'var(--muted)' }}>A squad needs a team and a season. An admin can add them.</p>
+          !error && !hasNoTeam(coach) && <p style={{ color: 'var(--muted)' }}>A squad needs a team and a season. An admin can add them.</p>
         ) : (
           <>
             <div className="sq-pick">

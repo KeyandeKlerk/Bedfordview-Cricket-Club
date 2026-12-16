@@ -236,7 +236,7 @@ export default function AvailabilityPage() {
         .avail-hero {
           background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
           border-bottom: 1px solid var(--border);
-          padding: 40px 0 32px;
+          padding: calc(var(--nav-h) + 32px) 0 32px;
           margin-bottom: 32px;
         }
         .avail-eyebrow {

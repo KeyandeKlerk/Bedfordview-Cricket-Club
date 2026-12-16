@@ -5,6 +5,7 @@ import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { hasCapability } from '@/lib/db/session'
+import { coachesTeam, ownsRequest } from '@/lib/coach-teams'
 import { deleteWindow, listUnlinkedUpcomingMatches, listWindowMatches, setMatchesWindow, updateWindow } from '@/lib/db/availability'
 import type { Match, AvailabilityWindow } from '../_lib/types'
 import { toDatetimeLocal, formatDateRange, formatDeadline, isOpen } from '../_lib/format'
@@ -24,7 +25,9 @@ export function WindowCard({
 }) {
   const uid = useId()
   const { readOnly } = useClubStatus()
-  const isAdmin = hasCapability(useSession(), 'admin')
+  const session = useSession()
+  const isAdmin = hasCapability(session, 'admin')
+  const canEdit = ownsRequest(session, w.team_ids)
   const roProps = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
   const open = isOpen(w.deadline)
   const [editing, setEditing] = useState(false)
@@ -58,7 +61,7 @@ export function WindowCard({
       const db = createBrowserDb()
       const [linked, unlinked] = await Promise.all([listWindowMatches(db, w.id), listUnlinkedUpcomingMatches(db)])
       const linkedIds = new Set(linked.map(m => m.id))
-      setEditMatches([...linked, ...unlinked])
+      setEditMatches([...linked, ...unlinked].filter(m => coachesTeam(session, m.team.id)))
       setEditSelectedMatchIds(new Set(linkedIds))
       setOriginalLinkedIds(new Set(linkedIds))
     } catch (e) { setEditError(toDbError(e).message) }
@@ -236,14 +239,16 @@ export function WindowCard({
               >
                 View Responses &rarr;
               </Link>
-              <button
-                className="btn btn-ghost"
-                style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}
-                onClick={openEdit}
-                {...roProps}
-              >
-                Edit
-              </button>
+              {canEdit && (
+                <button
+                  className="btn btn-ghost"
+                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}
+                  onClick={openEdit}
+                  {...roProps}
+                >
+                  Edit
+                </button>
+              )}
               {isAdmin && (
                 <button
                   className="btn btn-ghost"

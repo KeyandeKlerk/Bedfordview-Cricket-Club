@@ -10,7 +10,9 @@ export function askedLabel(teamIds: string[] | null, teams: TeamName[]): string 
 }
 
 /** Everyone (null), or the squads of chosen teams. */
-export function AudiencePicker({ teams, squads, value, onChange }: {
+export function AudiencePicker({ everyone = true, teams, squads, value, onChange }: {
+  /** False for a coach limited to their own teams. */
+  everyone?: boolean
   teams: TeamName[]
   /** Null until they are loaded. */
   squads: SquadRow[] | null
@@ -25,10 +27,10 @@ export function AudiencePicker({ teams, squads, value, onChange }: {
   return (
     <fieldset style={{ border: 0, padding: 0, margin: '16px 0' }}>
       <legend style={{ fontSize: 12, color: 'var(--muted)', padding: 0 }}>Who to ask</legend>
-      <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+      {everyone && <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
         <label style={row}><input type="radio" name="av-audience" checked={value === null} onChange={() => onChange(null)} />Everyone</label>
         <label style={row}><input type="radio" name="av-audience" checked={value !== null} onChange={() => onChange([])} />Chosen teams</label>
-      </div>
+      </div>}
       {value !== null && (
         <>
           {teams.map(t => (

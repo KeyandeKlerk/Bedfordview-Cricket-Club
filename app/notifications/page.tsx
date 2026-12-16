@@ -114,7 +114,7 @@ export default function NotificationsPage() {
         .notif-hero {
           background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
           border-bottom: 1px solid var(--border);
-          padding: 40px 0 32px; margin-bottom: 0;
+          padding: calc(var(--nav-h) + 32px) 0 32px; margin-bottom: 0;
         }
         .notif-eyebrow {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
@@ -127,7 +127,7 @@ export default function NotificationsPage() {
         .notif-toolbar {
           display: flex; align-items: center; justify-content: space-between;
           padding: 16px 20px; border-bottom: 1px solid var(--border);
-          position: sticky; top: 0; background: #050c1a; z-index: 10;
+          position: sticky; top: var(--nav-h); background: #050c1a; z-index: 10;
         }
         .notif-item {
           display: flex; gap: 14px; padding: 16px 20px;

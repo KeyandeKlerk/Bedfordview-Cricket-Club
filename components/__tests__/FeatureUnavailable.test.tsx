@@ -5,7 +5,7 @@ import { upgradeMailto } from '@/lib/modules'
 
 const session = { capabilities: [] as string[] }
 vi.mock('@/components/layout/SessionProvider', () => ({
-  useSession: () => ({ userId: 'u', email: null, roles: [], playerId: null, dependantIds: [], ...session }),
+  useSession: () => ({ userId: 'u', email: null, roles: [], playerId: null, dependantIds: [], coachedTeamIds: null, ...session }),
   useClub: () => ({ name: 'Riverside CC', shortName: 'RCC', logoUrl: null }),
 }))
 

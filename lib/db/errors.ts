@@ -3,7 +3,7 @@ export const DB_ERROR_CODES = [
   'NOT_FOUND', 'INVALID_INPUT', 'LAST_ADMIN', 'INVALID_TRANSITION', 'DEADLINE_PASSED',
   'NOT_LOCK_HOLDER', 'LOCK_HELD', 'SEQUENCE_CONFLICT', 'INNINGS_NOT_IN_PROGRESS',
   'INVALID_BALL', 'MATCH_STARTED', 'MATCH_COMPLETED', 'MEMBERSHIP_REQUIRED', 'CLAIM_EXISTS',
-  'IN_USE', 'DUPLICATE_NAME', 'AMOUNT_MISMATCH', 'UNKNOWN',
+  'IN_USE', 'DUPLICATE_NAME', 'AMOUNT_MISMATCH', 'NOT_YOUR_TEAM', 'UNKNOWN',
 ] as const
 
 export type DbErrorCode = (typeof DB_ERROR_CODES)[number]
@@ -34,6 +34,7 @@ const MESSAGES: Record<DbErrorCode, string> = {
   IN_USE: "This item is still in use and can't be removed.",
   DUPLICATE_NAME: 'There is already a player with that name on this list.',
   AMOUNT_MISMATCH: "The amount received doesn't match the order total. Add a note explaining the difference.",
+  NOT_YOUR_TEAM: 'You can only do this for a team you coach. An admin chooses who coaches each team.',
   UNKNOWN: 'Something went wrong. Please try again.',
 }
 

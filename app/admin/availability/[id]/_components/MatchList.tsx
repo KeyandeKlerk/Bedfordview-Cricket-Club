@@ -5,7 +5,7 @@ import { formatMatchDate } from '../_lib/format'
 import type { DetailState } from '../_lib/useAvailabilityDetail'
 
 export function MatchList({ av }: { av: DetailState }) {
-  const { readOnly, ro, matches, selections, loading, showLinkPanel, setShowLinkPanel, unlinkingId, openLinkPanel, handleUnlink } = av
+  const { readOnly, ro, canChange, matches, selections, loading, showLinkPanel, setShowLinkPanel, unlinkingId, openLinkPanel, handleUnlink } = av
   return (
     <>
       {loading ? (
@@ -55,7 +55,7 @@ export function MatchList({ av }: { av: DetailState }) {
                 <span>&#128197;</span>
                 {formatMatchDate(match.match_date)}
               </div>
-              <div className="avd-match-sel-status">
+              {canChange(match) && <div className="avd-match-sel-status">
                 <span
                   className="avd-match-sel-dot"
                   style={{
@@ -68,15 +68,17 @@ export function MatchList({ av }: { av: DetailState }) {
                 ) : (
                   <span style={{ color: 'var(--muted)', fontSize: 12 }}>XI not selected yet</span>
                 )}
-              </div>
+              </div>}
               <div className="avd-match-actions">
-                <Link
-                  href={`/admin/matches/${match.id}/select`}
-                  className="btn btn-primary"
-                  style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}
-                >
-                  Select XI &rarr;
-                </Link>
+                {canChange(match) && (
+                  <Link
+                    href={`/admin/matches/${match.id}/select`}
+                    className="btn btn-primary"
+                    style={{ fontSize: 13, padding: '10px 18px', minHeight: 40 }}
+                  >
+                    Select XI &rarr;
+                  </Link>
+                )}
                 <Link
                   href={`/matches/${match.id}`}
                   className="btn btn-ghost"
@@ -84,7 +86,7 @@ export function MatchList({ av }: { av: DetailState }) {
                 >
                   View Match
                 </Link>
-                <button
+                {canChange(match) && <button
                   className="btn btn-ghost"
                   style={{ fontSize: 13, padding: '10px 18px', minHeight: 40, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.25)' }}
                   onClick={() => handleUnlink(match.id)}
@@ -92,7 +94,7 @@ export function MatchList({ av }: { av: DetailState }) {
                   title={readOnly ? READ_ONLY_HINT : undefined}
                 >
                   {unlinkingId === match.id ? 'Unlinking…' : 'Unlink'}
-                </button>
+                </button>}
               </div>
             </div>
           )

@@ -9,6 +9,7 @@ const PUBLIC_LINKS: PublicLink[] = [
   { href: '/squad',    label: 'Squad' },
   { href: '/stats',    label: 'Stats' },
   { href: '/records',  label: 'Records' },
+  { href: '/analytics', label: 'Analytics', module: 'analytics' },
   { href: '/news',     label: 'News', module: 'media' },
   { href: '/shop',     label: 'Shop', module: SELLING },
   { href: '/contact',  label: 'Contact' },

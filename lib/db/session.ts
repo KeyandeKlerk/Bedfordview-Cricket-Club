@@ -9,9 +9,11 @@ export type Session = {
   roles: Capability[]
   playerId: string | null
   dependantIds: string[]
+  /** The teams this coach is limited to; null = not limited (the club's setting is off, an admin, or not a coach). */
+  coachedTeamIds: string[] | null
 }
 
-const EMPTY: Session = { userId: null, email: null, capabilities: [], roles: [], playerId: null, dependantIds: [] }
+const EMPTY: Session = { userId: null, email: null, capabilities: [], roles: [], playerId: null, dependantIds: [], coachedTeamIds: null }
 
 export async function getSession(db: Db): Promise<Session> {
   // One auth call: getUser() verifies the token with the auth server (never trust the cookie) and, with no
@@ -31,13 +33,18 @@ export async function getSession(db: Db): Promise<Session> {
   if (player.error) throw toDbError(player.error)
   if (deps.error) throw toDbError(deps.error)
 
+  // Only a coach who is not an admin can be limited. Unreadable = not limited: the database still refuses.
+  const capabilities = caps.data ?? []
+  const limited = capabilities.includes('coach') && !capabilities.includes('admin') ? await db.rpc('my_coached_teams') : null
+
   return {
     userId: user.id,
     email: user.email ?? null,
-    capabilities: caps.data ?? [],
+    capabilities,
     roles: (roles.data ?? []).map((r) => r.role),
     playerId: player.data?.id ?? null,
     dependantIds: (deps.data ?? []).map((r) => r.player_id),
+    coachedTeamIds: limited?.data ?? null,
   }
 }
 
