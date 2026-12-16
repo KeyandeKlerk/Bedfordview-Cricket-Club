@@ -30,6 +30,12 @@ describe('bundles', () => {
     expect(P.validateManifest(manifest({ bundle: 'toString' })).join()).toMatch(/unknown bundle/)
     expect(P.validateManifest(manifest({})).join()).toMatch(/a bundle or every module/)
   })
+  it('a misspelled key beside a bundle is refused, not ignored', () => {
+    expect(P.validateManifest(manifest({ bundle: 'club', feature: { analytics: true } })).join()).toMatch(/entitlements: unknown key "feature"/)
+  })
+  it('the example can be moved to another bundle without a leftover override', () => {
+    expect(M.resolveFeatures({ ...example.entitlements, bundle: 'club_pro' })).toEqual(all(M.BUNDLES.club_pro))
+  })
   it('provisioning sends the resolved switches', () => {
     expect(P.bootstrapSettings(manifest({ bundle: 'store' })).entitlements.features).toEqual(all(['shop', 'memberships']))
   })
@@ -46,7 +52,7 @@ describe('setModules', () => {
     })
     const lines: string[] = []
     const run = (over: object = {}) => S.setModules(manifest({ bundle: 'school' }), { http, env, log: (s: string) => lines.push(s), ...over } as never)
-    return { run, queries, lines, text: () => lines.join('\n'), writes: () => queries.filter((q) => /^\s*update/i.test(q)) }
+    return { http, run, queries, lines, text: () => lines.join('\n'), writes: () => queries.filter((q) => /update public/i.test(q)) }
   }
 
   it('a dry run shows what would change, names what is switched off, and writes nothing', async () => {
@@ -84,6 +90,25 @@ describe('setModules', () => {
     const s = setup(all([]), { known: ['professional_scoring', 'analytics', 'shop', 'juniors'] })
     await expect(s.run({ apply: true })).rejects.toThrow(/memberships, team_management, media.*migrat/i)
     expect(s.writes()).toEqual([])
+  })
+  it('stops when the client has a module this checkout does not know', async () => {
+    const s = setup({ ...all(['shop']), hockey: true }, { known: [...P.KNOWN_FEATURES, 'hockey'] })
+    await expect(s.run({ apply: true })).rejects.toThrow(/hockey.*checkout is older/)
+    expect(s.writes()).toEqual([])
+  })
+  it('the write keeps any module it did not mention, and the audit log names the operator', async () => {
+    const s = setup(all(['shop']))
+    await s.run({ apply: true })
+    expect(s.writes()[0]).toContain('features = features ||')
+    expect(s.writes()[0]).toContain("set_config('app.actor_kind', 'operator', true)")
+  })
+  it('says where the manifest overrides its bundle', async () => {
+    const s = setup(all([]))
+    await S.setModules(manifest({ bundle: 'club_pro', features: { analytics: false } }), { http: s.http, env, log: (l: string) => s.lines.push(l) } as never)
+    expect(s.text()).toMatch(/analytics: off \(the manifest overrides club_pro\)/)
+  })
+  it('the migrations message names a command for this client only', async () => {
+    await expect(setup(all([]), { known: [] }).run()).rejects.toThrow(/npm run fleet -- migrate --club riverside --apply/)
   })
   it('says so when the project, the token or the club row is missing', async () => {
     await expect(setup(all([]), { noProject: true }).run()).rejects.toThrow(/No Supabase project "cc-riverside"/)

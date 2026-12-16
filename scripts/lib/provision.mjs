@@ -63,6 +63,9 @@ export function validateManifest(m) {
   if (m.siteUrl !== undefined) req(typeof m.siteUrl === 'string' && /^https?:\/\/[^\s/]+$/.test(m.siteUrl), 'siteUrl: http(s)://host[:port], no path')
   const ent = m.entitlements
   req(ent && typeof ent.plan === 'string' && ent.plan.length > 0, 'entitlements.plan is required')
+  for (const k of Object.keys(ent ?? {})) {
+    req(['plan', 'bundle', 'features', 'trialDays'].includes(k), `entitlements: unknown key "${k}"`)
+  }
   if (ent?.bundle !== undefined) {
     req(isBundle(ent.bundle), `entitlements.bundle: unknown bundle "${ent.bundle}" (${Object.keys(BUNDLES).join(', ')})`)
   }

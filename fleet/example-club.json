@@ -10,7 +10,6 @@
   "entitlements": {
     "plan": "standard",
     "bundle": "club",
-    "features": { "analytics": false },
     "trialDays": 30
   },
   "supabase": { "organizationId": "your-supabase-org-id", "region": "eu-west-2" },

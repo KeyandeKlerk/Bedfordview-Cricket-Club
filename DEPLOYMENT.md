@@ -40,7 +40,7 @@ hostname means re-running provisioning, which also moves the Supabase auth site 
 ## 1. Provision a club (automated)
 
 Copy `fleet/example-club.json` to `fleet/clubs/<slug>.json` and fill it in (name, short name, order prefix, first
-admin email, rollout stage `canary` | `general`, plan and features, Supabase org + region, optional custom domain,
+admin email, rollout stage `canary` | `general`, plan and module bundle, Supabase org + region, optional custom domain,
 colours, operator contact, email sender).
 
 ```bash
@@ -196,6 +196,9 @@ To change a live client, edit the manifest and run:
 SUPABASE_ACCESS_TOKEN=… npm run fleet:modules -- fleet/clubs/<slug>.json          # shows the difference, changes nothing
 PROVISION_CONFIRM=<slug> SUPABASE_ACCESS_TOKEN=… npm run fleet:modules -- fleet/clubs/<slug>.json --apply
 ```
+
+Always run it without `--apply` first. If it lists a change you did not intend, the manifest is out of date: correct the
+manifest, not the client.
 
 Only the modules are written: plan and billing status live in the same `club_entitlements` row (writable by the service role
 only; club admins see them under **Admin → Settings → Plan**) and are changed in SQL. A change takes effect on the next page
