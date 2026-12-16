@@ -1,4 +1,6 @@
 'use client'
+import { parseBands, validateBands } from '@/lib/age-groups'
+import { CHECK_TYPES, checkLabel } from '@/lib/safeguarding'
 import { useEffect, useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { refreshClubBranding } from './actions'
@@ -23,6 +25,10 @@ interface Form {
   require_admin_mfa: boolean
   require_membership_for_selection: boolean
   junior_display: string
+  bands: { label: string; under: string }[]
+  cutoff_month: number; cutoff_day: string
+  require_safeguarding: boolean
+  safeguarding_types: string[]
 }
 
 function toForm(s: ClubSettings): Form {
@@ -38,8 +44,14 @@ function toForm(s: ClubSettings): Form {
     require_admin_mfa: s.require_admin_mfa,
     require_membership_for_selection: s.require_membership_for_selection,
     junior_display: s.junior_display,
+    bands: parseBands(s.age_bands).map(b => ({ label: b.label, under: String(b.under) })),
+    cutoff_month: s.age_cutoff_month, cutoff_day: String(s.age_cutoff_day),
+    require_safeguarding: s.require_safeguarding_for_junior_coaching,
+    safeguarding_types: s.safeguarding_required_types,
   }
 }
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 const JUNIOR_OPTIONS = [
   { value: 'full', label: 'Full name' },
@@ -76,6 +88,10 @@ export default function ClubSettingsPage() {
     const links = validateSocialLinks(form.social)
     if (!links.ok) { setError(links.error); return }
     const blank = (v: string) => v.trim() || null
+    const bands = form.bands.map(b => ({ label: b.label.trim(), under: Number(b.under) }))
+    const bandsError = validateBands(bands)
+    if (bandsError) { setError(bandsError); return }
+    if (!(Number(form.cutoff_day) >= 1 && Number(form.cutoff_day) <= 28)) { setError('The age cutoff day is 1 to 28.'); return }
     setSaving(true)
     try {
       const saved = await updateClubSettings(createBrowserDb(), {
@@ -90,6 +106,9 @@ export default function ClubSettingsPage() {
         require_admin_mfa: form.require_admin_mfa,
         require_membership_for_selection: form.require_membership_for_selection,
         junior_display: form.junior_display,
+        age_bands: bands, age_cutoff_month: form.cutoff_month, age_cutoff_day: Number(form.cutoff_day),
+        require_safeguarding_for_junior_coaching: form.require_safeguarding,
+        safeguarding_required_types: form.safeguarding_types,
       })
       setForm({ ...toForm(saved), bg_colour: form.bg_colour })
       // Branding is cached across requests: drop it, then re-render so the nav and colours update now.
@@ -364,6 +383,51 @@ export default function ClubSettingsPage() {
                       {JUNIOR_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
                   </div>
+                </div>
+              </div>
+
+              <div className="settings-section" data-testid="age-safeguarding-settings">
+                <div className="settings-section-title">Age groups and safeguarding</div>
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
+                    <legend className="field-label">Age groups (younger than; players older than the last are Senior)</legend>
+                    {form.bands.map((b, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+                        <input aria-label={`Age group ${i + 1} name`} className="settings-input" style={{ maxWidth: 120 }} value={b.label} maxLength={12}
+                          onChange={e => set('bands', form.bands.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
+                        <input aria-label={`Age group ${i + 1} younger than`} className="settings-input" style={{ maxWidth: 90 }} type="number" min={2} max={30} value={b.under}
+                          onChange={e => set('bands', form.bands.map((x, j) => j === i ? { ...x, under: e.target.value } : x))} />
+                        <button type="button" className="btn btn-ghost" aria-label={`Remove age group ${b.label}`} onClick={() => set('bands', form.bands.filter((_, j) => j !== i))}>Remove</button>
+                      </div>
+                    ))}
+                    <button type="button" className="btn btn-ghost" onClick={() => set('bands', [...form.bands, { label: '', under: '' }])}>Add age group</button>
+                  </fieldset>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap' }}>
+                    <div>
+                      <label className="field-label" htmlFor="s-cut-m">Age is taken on (the latest such date before the season starts)</label>
+                      <select id="s-cut-m" className="settings-input" value={form.cutoff_month} onChange={e => set('cutoff_month', Number(e.target.value))}>
+                        {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="field-label" htmlFor="s-cut-d">Day</label>
+                      <input id="s-cut-d" className="settings-input" style={{ maxWidth: 80 }} type="number" min={1} max={28} value={form.cutoff_day} onChange={e => set('cutoff_day', e.target.value)} />
+                    </div>
+                  </div>
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
+                    <input type="checkbox" checked={form.require_safeguarding} onChange={e => set('require_safeguarding', e.target.checked)} />
+                    Warn coaches without up-to-date safeguarding checks when they pick junior teams or open junior availability
+                  </label>
+                  <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
+                    <legend className="field-label">Checks every coach needs</legend>
+                    {CHECK_TYPES.map(t => (
+                      <label key={t} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14, marginBottom: 4 }}>
+                        <input type="checkbox" checked={form.safeguarding_types.includes(t)}
+                          onChange={e => set('safeguarding_types', e.target.checked ? [...form.safeguarding_types, t] : form.safeguarding_types.filter(x => x !== t))} />
+                        {checkLabel(t)}
+                      </label>
+                    ))}
+                  </fieldset>
                 </div>
               </div>
 

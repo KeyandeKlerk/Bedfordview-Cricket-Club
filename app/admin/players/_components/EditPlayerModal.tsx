@@ -32,6 +32,12 @@ export function EditPlayerModal({ pa }: { pa: PlayersState }) {
                 <input type="checkbox" checked={!!form.is_junior} onChange={e => setForm(p => ({ ...p, is_junior: e.target.checked }))} /> Junior player
               </label>
             </div>
+            {pa.canEditDob && !isNew && (
+              <div className="ap-field">
+                <label className="ap-label" htmlFor={`${uid}-5`}>Date of birth (sets the age group)</label>
+                <input id={`${uid}-5`} type="date" className="ap-input" value={pa.dob} max={new Date().toISOString().slice(0, 10)} onChange={e => pa.setDob(e.target.value)} />
+              </div>
+            )}
             <div className="ap-form-row">
               <div className="ap-field">
                 <label className="ap-label" htmlFor={`${uid}-3`}>Batting Style</label>

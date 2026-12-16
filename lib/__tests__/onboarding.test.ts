@@ -28,6 +28,15 @@ describe('getSetupSteps (P3-6)', () => {
     expect(getSetupSteps({ ...base, competitionCount: 1 }).find(s => s.key === 'competition')!.done).toBe(true)
   })
 
+  it('safeguarding step only with juniors on, done when nobody is missing or expired', () => {
+    expect(keys(base)).not.toContain('safeguarding')
+    const on = { ...base, admin: { ...admin, juniorsOn: true, safeguardingOk: false } }
+    expect(keys(on)).toContain('safeguarding')
+    expect(getSetupSteps(on).find(s => s.key === 'safeguarding')!.done).toBe(false)
+    expect(getSetupSteps({ ...base, admin: { ...admin, juniorsOn: true, safeguardingOk: true } }).find(s => s.key === 'safeguarding')!.done).toBe(true)
+    expect(keys(on, { admin: false, coach: true })).not.toContain('safeguarding')
+  })
+
   it('isOnboarded when every visible step is done', () => {
     expect(isOnboarded(getSetupSteps(base))).toBe(false)
     expect(isOnboarded(getSetupSteps({

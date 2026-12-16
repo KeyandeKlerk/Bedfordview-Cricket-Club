@@ -19,6 +19,10 @@ export interface SetupCheckData {
     staffGrants: number
     shopOn: boolean
     bankSet: boolean
+    /** The juniors feature is on (the safeguarding step only shows then). */
+    juniorsOn?: boolean
+    /** No coach or volunteer has a missing or expired safeguarding check. */
+    safeguardingOk?: boolean
   }
 }
 
@@ -47,6 +51,10 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
       steps.push({ key: 'bank', label: 'Add bank details for EFT', desc: 'Shop and membership orders show these for payment.',
         href: '/admin/settings', done: a.bankSet, audience: 'admin' })
     }
+  }
+  if (viewer.admin && a?.juniorsOn) {
+    steps.push({ key: 'safeguarding', label: 'Record safeguarding checks', desc: 'Police clearance, NRSO and Child Protection Register checks for everyone who coaches juniors.',
+      href: '/admin/safeguarding', done: !!a.safeguardingOk, audience: 'admin' })
   }
   if (viewer.admin) {
     steps.push(

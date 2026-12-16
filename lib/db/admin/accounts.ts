@@ -106,11 +106,29 @@ export async function deleteAccount(userDb: Db, userId: string): Promise<void> {
 }
 
 /**
+ * Removes the payment-proof files (private `payment-proofs` bucket) of the erased member's orders and clears the
+ * order's proof columns; the order itself stays as a financial record. Runs before the auth user is deleted, while
+ * `orders.user_id` still identifies them.
+ */
+async function removePaymentProofs(admin: ReturnType<typeof createAdminDb>, userId: string, playerId: string | null): Promise<void> {
+  let q = admin.from('orders').select('id, proof_path').not('proof_path', 'is', null)
+  q = playerId ? q.or(`user_id.eq.${userId},player_id.eq.${playerId}`) : q.eq('user_id', userId)
+  const rows = unwrap(await q.limit(1000))
+  const paths = rows.flatMap((r) => (r.proof_path ? [r.proof_path] : []))
+  if (paths.length === 0) return
+  const { error } = await admin.storage.from('payment-proofs').remove(paths)
+  if (error) throw toDbError(error)
+  unwrap(await admin.from('orders')
+    .update({ proof_path: null, proof_content_type: null, proof_uploaded_at: null })
+    .in('id', rows.map((r) => r.id)))
+}
+
+/**
  * POPIA erasure of the caller's own account (P4-2). The password is re-checked on a throwaway client. Then, in order:
  * prepare_my_erasure as the member (private details cleared, profile archived, consents withdrawn; LAST_ADMIN
  * refused), the auth user deleted with the service role (notifications, preferences, roles, guardian links and claims
  * cascade), and the audit log pseudonymised for the user, their player and their email. Match records keep the
- * player's name; orders are kept as financial records.
+ * player's name; orders are kept as financial records (their proof-of-payment files are removed).
  */
 export async function eraseOwnAccount(userDb: Db, password: string): Promise<void> {
   const session = await getSession(userDb)
@@ -125,6 +143,7 @@ export async function eraseOwnAccount(userDb: Db, password: string): Promise<voi
 
   const subject = await prepareMyErasure(userDb)
   const admin = createAdminDb()
+  await removePaymentProofs(admin, session.userId, subject.player_id)
   const { error } = await admin.auth.admin.deleteUser(session.userId)
   if (error) throw authError(error)
   // The generated Args mark every parameter non-null; SQL NULL is what a member without a player needs.

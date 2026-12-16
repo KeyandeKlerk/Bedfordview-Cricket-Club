@@ -308,3 +308,20 @@ export async function setOppositionPlayerArchived(db: Db, id: string, archived: 
   firstRow(unwrap(await db.from('opposition_players')
     .update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id')))
 }
+
+/**
+ * Public calendar feed: matches of every status from `from` (ISO) onwards, oldest first, optionally limited to a
+ * category and/or competition. Same anon-visible columns and joins as the fixtures list.
+ */
+export async function listCalendarMatches(
+  db: Db,
+  opts: { from: string; category?: string; competitionId?: string },
+): Promise<MatchWithRefs[]> {
+  return allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    let q = db.from('matches').select(MATCH_SELECT).gte('match_date', opts.from)
+    if (opts.category) q = q.eq('competition.category', opts.category)
+    if (opts.competitionId) q = q.eq('competition_id', opts.competitionId)
+    return unwrap(await q.order('match_date').order('id').range(a, b)) as unknown as MatchWithRefs[]
+  })
+}

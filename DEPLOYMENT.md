@@ -95,7 +95,7 @@ contract in a later release), because each club is migrated before its new build
 A demo is a club manifest with `"demo": true`. Provisioning additionally sets `club_entitlements.is_demo` and
 `DEPLOYMENT_KIND=demo` (the app shows a demo banner with the persona logins and turns off account invites/deletes).
 
-`.github/workflows/demo-reset.yml` runs nightly (02:00 UTC) in the `demo` environment with secret `DEMO_DB_URL`:
+`.github/workflows/demo-reset.yml` runs nightly (02:00 UTC) in the `demo` environment with secret `DEMO_DB_URL` (optionally `DEMO_SUPABASE_URL` + `DEMO_SERVICE_ROLE_KEY`, so the reset also empties the `gallery` and `payment-proofs` storage buckets):
 `scripts/reset-demo.mjs` refuses without `DEPLOYMENT_KIND=demo`, and `private.reset_demo()` refuses unless
 `is_demo` is set. It wipes club data and auth users, then applies `supabase/seed.sql` and
 `supabase/demo/after-seed.sql` (Riverside branding). Run the first reset by hand after provisioning
@@ -107,6 +107,15 @@ A demo is a club manifest with `"demo": true`. Provisioning additionally sets `c
 Nightly encrypted logical backups of every club run in `.github/workflows/backup.yml` (secrets in the `fleet`
 environment: `SUPABASE_DB_URL_<SLUG>` and the operator's age public key `BACKUP_AGE_RECIPIENT`); also turn on PITR
 per club project. Restores: [docs/RESTORE_RUNBOOK.md](docs/RESTORE_RUNBOOK.md).
+
+### Uptime
+
+`.github/workflows/uptime.yml` runs every 15 minutes (no secrets): `scripts/uptime.mjs` requests
+`https://<club host>/api/health` for every `fleet/clubs/*.json` (the club's `domain`, else `cc-<slug>.vercel.app`),
+retries a failure once, and fails the run with a per-club UP/DOWN summary, so GitHub emails the repo's watchers
+(Settings > Notifications > Actions > failed workflows only). `GET /api/health` returns 200 `{status:"ok"}` after an
+anonymous read of `club_settings`, or 503 when the database is unreachable (5s timeout); never cached, no data.
+Try one club: `node scripts/uptime.mjs --club <slug>`.
 
 ## 5. Manual provisioning (fallback)
 
@@ -134,6 +143,7 @@ per club project. Restores: [docs/RESTORE_RUNBOOK.md](docs/RESTORE_RUNBOOK.md).
 | `NEXT_PUBLIC_CLUB_SLUG` | all | The manifest slug; tags Sentry events |
 | `NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL` | optional | Shown to club admins when a plan feature is off |
 | `NEXT_PUBLIC_SENTRY_DSN` | optional | Sentry error tracking (off without it); `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` defaults to 0 |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | optional, build only | All three set: `next build` uploads source maps to Sentry (`withSentryConfig` in `next.config.js`) and deletes them from the output so browsers never get them. Any missing: build unchanged. Never `NEXT_PUBLIC_` |
 | `CSP_REPORT_ONLY` | optional | `1` sends the Content-Security-Policy report-only (provisioning sets it for a new club's first rollout; remove once the browser console shows no reports) |
 | `DEPLOYMENT_KIND` | demo only | `demo` |
 
@@ -153,6 +163,16 @@ select private.disable_email();  -- turn it off again
 
 Club admins see delivery status and failed emails (with **Retry**) under **Admin → Settings → Email delivery**.
 Members turn notification emails off on `/notifications`; order emails are always sent.
+
+## Payments (EFT, no gateway)
+
+Orders are paid by EFT; there is no payment-gateway integration yet. Buyers can upload proof of payment (PDF, JPEG or
+PNG, 5 MB) from their order page (signed-in members) or their order link (guests) into the private `payment-proofs`
+bucket (created by migration `20261205000100_payments`; nothing to configure). Only the buyer and shop/admin staff can
+read a file (signed links that expire after 5 minutes), and shop/admin are notified (in-app and email). Shop staff
+mark an order paid under **Admin -> Orders** with the amount received, date, method and bank reference (a different
+amount needs a note), and the buyer is emailed a receipt through the outbox. **Reconciliation** on the same page lists
+payments by payment date with totals and orders unpaid for N days; **Export payments CSV** is the same list.
 
 ## Changing a club's plan
 

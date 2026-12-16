@@ -12,6 +12,7 @@ export type AvailabilityStatus = 'available' | 'unavailable' | 'tentative'
 export type SelectionRow = Tables['selections']['Row']
 /** Public columns always; the remaining selection columns are present only when the caller may read the row (coach, or own/dependant). */
 export type SelectionEntry = Partial<SelectionRow> & { match_id: string; player_id: string; status: string; position: number | null; role: string }
+export type MatchAvailability = Views['match_availability']['Row']
 export type Reliability = Views['player_reliability']['Row']
 export type MembershipStatus = Views['player_membership_status']['Row']
 
@@ -23,7 +24,7 @@ const WINDOW_COLUMNS = 'id, season_id, title, starts_on, ends_on, deadline, crea
 const SELECTION_COLUMNS =
   'match_id, player_id, status, position, role, override_reason, announced_at, confirmed_at, confirmed_by, ' +
   'withdrawn_at, withdrawn_reason, withdrawal_kind, withdrawn_by, selected_by, created_at, updated_at'
-const RESPONSES_PAGE = 500 // per-window list: at most one row per player
+const RESPONSES_PAGE = 1000 // per-window list: one whole-window row per player plus one per player per linked match
 
 // ── windows ─────────────────────────────────────────────────────────────────
 
@@ -81,7 +82,10 @@ export async function setMatchesWindow(db: Db, matchIds: string[], windowId: str
 
 // ── responses ───────────────────────────────────────────────────────────────
 
-/** Coach/admin: every response for the window (RLS limits others to own + dependants). */
+/**
+ * Coach/admin: every response row for the window (RLS limits others to own + dependants). `match_id` null = a
+ * whole-window answer (covers every linked match); set = the answer for that match, which wins for it.
+ */
 export async function getWindowResponses(db: Db, windowId: string): Promise<PlayerAvailability[]> {
   return unwrap(await db.from('player_availability').select('*').eq('window_id', windowId).order('submitted_at').order('player_id').range(0, RESPONSES_PAGE - 1))
 }
@@ -91,8 +95,19 @@ export async function getMyAvailability(db: Db, windowId: string): Promise<Playe
   return unwrap(await db.from('player_availability').select('*').eq('window_id', windowId).order('player_id').range(0, 99))
 }
 
+/** Answer for the whole window (every match linked to it); clears the player's per-match answers in the window. */
 export async function submitAvailability(db: Db, windowId: string, playerId: string, status: AvailabilityStatus, note?: string): Promise<void> {
   unwrap(await db.rpc('submit_availability', { window_id: windowId, player_id: playerId, status, note: note ?? '' }))
+}
+
+/** Answer for one match linked to the window (guardians act for dependants; `DEADLINE_PASSED` after the window's deadline). */
+export async function submitMatchAvailability(db: Db, windowId: string, playerId: string, matchId: string, status: AvailabilityStatus, note?: string): Promise<void> {
+  unwrap(await db.rpc('submit_match_availability', { window_id: windowId, player_id: playerId, match_id: matchId, status, note: note ?? '' }))
+}
+
+/** Effective answer per player for one match (their answer for it, else their whole-window answer). Coach/admin see all; others own + dependants. */
+export async function getMatchAvailability(db: Db, matchId: string): Promise<MatchAvailability[]> {
+  return unwrap(await db.from('match_availability').select('*').eq('match_id', matchId).order('player_id').range(0, RESPONSES_PAGE - 1))
 }
 
 // ── selection ───────────────────────────────────────────────────────────────
@@ -142,4 +157,27 @@ export async function reliability(db: Db, opts?: PageOpts & { seasonId?: string 
 export async function membershipStatus(db: Db, playerIds: string[]): Promise<MembershipStatus[]> {
   if (playerIds.length === 0) return []
   return unwrap(await db.from('player_membership_status').select('*').in('player_id', playerIds).order('player_id').range(0, Math.max(99, playerIds.length - 1)))
+}
+
+export type AnnouncedXiEntry = { player_id: string; name: string | null; role: string; position: number | null; status: string }
+
+/**
+ * The announced picks for a match with public display names, for anyone (anon included): `public_selections` +
+ * `public_players`, so junior display rules apply. A name is null when the public view hides the player.
+ * Withdrawn picks are left out.
+ */
+export async function getAnnouncedXi(db: Db, matchId: string): Promise<AnnouncedXiEntry[]> {
+  const picks = unwrap(await db.from('public_selections').select('match_id, player_id, status, position, role')
+    .eq('match_id', matchId).order('position').order('player_id').range(0, 99))
+  const live = picks.filter((p) => p.player_id && p.status !== 'withdrawn')
+  if (live.length === 0) return []
+  const people = unwrap(await db.from('public_players').select('id, display_name').in('id', live.map((p) => p.player_id as string)).range(0, 99))
+  const names = new Map(people.map((p) => [p.id as string, p.display_name as string | null]))
+  return live.map((p) => ({
+    player_id: p.player_id as string,
+    name: names.get(p.player_id as string) ?? null,
+    role: (p.role ?? 'player') as string,
+    position: p.position ?? null,
+    status: (p.status ?? 'selected') as string,
+  }))
 }

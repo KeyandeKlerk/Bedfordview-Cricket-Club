@@ -4,7 +4,7 @@ import { PlayerRowSkeleton } from './PlayerRowSkeleton'
 import type { DetailState } from '../_lib/useAvailabilityDetail'
 
 export function PlayerResponses({ av }: { av: DetailState }) {
-  const { allPlayers, loading, sortedRows } = av
+  const { allPlayers, loading, sortedRows, matches } = av
   return (
     <>
       <div className="avd-section-header">
@@ -40,6 +40,9 @@ export function PlayerResponses({ av }: { av: DetailState }) {
                   <div className="avd-player-name">
                     {player.first_name} {player.last_name}
                   </div>
+                  {response && response.match_id == null && matches.length > 1 && (
+                    <div className="avd-player-sub">Answered for all matches</div>
+                  )}
                   {response?.note && (
                     <div className="avd-player-sub" title={response.note}>
                       &ldquo;{response.note}&rdquo;

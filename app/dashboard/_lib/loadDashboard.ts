@@ -3,7 +3,7 @@ import { createServerDb } from '@/lib/supabase/server'
 import { getSession, hasCapability } from '@/lib/db/session'
 import { getMyPlayer, hasPendingClaim, listPlayersAdmin } from '@/lib/db/people'
 import { listFixtures, listLiveMatches, listResults } from '@/lib/db/cricket'
-import { getMyAvailability, listWindows, membershipStatus } from '@/lib/db/availability'
+import { getMyAvailability, listWindowMatches, listWindows, membershipStatus } from '@/lib/db/availability'
 import { getClubSettings, getEntitlements, hasFeature, listCompetitions, listOpponents, listSeasons } from '@/lib/db/club'
 import { listOrdersAdmin } from '@/lib/db/commerce'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
@@ -78,11 +78,24 @@ export async function loadDashboard() {
     .filter(w => new Date(w.deadline).getTime() > nowMs)
     .sort((x, y) => x.deadline.localeCompare(y.deadline))
     .slice(0, 5)
+  // Per window: the answer when it is the same for every match, 'mixed' when the matches got different answers,
+  // 'partial' when only some matches are answered; absent when nothing is answered.
   const responseMap: Record<string, string> = {}
   if (session.playerId) {
     await Promise.all(windows.map(async w => {
-      const mine = (await getMyAvailability(db, w.id).catch(() => [])).find(r => r.player_id === session.playerId)
-      if (mine) responseMap[w.id] = mine.status
+      const [rows, ms] = await Promise.all([
+        getMyAvailability(db, w.id).catch(() => []),
+        listWindowMatches(db, w.id).catch(() => []),
+      ])
+      const mine = rows.filter(r => r.player_id === session.playerId)
+      const whole = mine.find(r => r.match_id == null)
+      const perMatch = ms.map(m => mine.find(r => r.match_id === m.id) ?? whole)
+      const answered = perMatch.filter(Boolean)
+      if (ms.length === 0 || ms.length === 1) { const one = whole ?? mine[0]; if (one) responseMap[w.id] = one.status; return }
+      if (answered.length === 0) return
+      if (answered.length < ms.length) { responseMap[w.id] = 'partial'; return }
+      const first = answered[0]!.status
+      responseMap[w.id] = answered.every(r => r!.status === first) ? first : 'mixed'
     }))
   }
 

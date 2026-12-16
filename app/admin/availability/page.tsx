@@ -3,6 +3,7 @@ import { useAvailabilityWindows } from './_lib/useAvailabilityWindows'
 import { AvailabilityStyles } from './_components/AvailabilityStyles'
 import { AvailabilityHero } from './_components/AvailabilityHero'
 import { CreateWindowForm } from './_components/CreateWindowForm'
+import SafeguardingWarning from '@/components/safeguarding/SafeguardingWarning'
 import { WindowList } from './_components/WindowList'
 
 export default function AvailabilityWindowsPage() {
@@ -23,6 +24,8 @@ export default function AvailabilityWindowsPage() {
             {av.error}
           </div>
         )}
+
+        <SafeguardingWarning context="running junior availability" />
 
         {/* ── CREATE FORM ── */}
         {av.showForm && <CreateWindowForm av={av} />}

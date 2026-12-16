@@ -12,6 +12,8 @@ import { inningsBreakTarget, pickActiveInnings } from '@/lib/cricket/publicInnin
 import { ballLabels, publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
 import { useClub } from '@/components/layout/SessionProvider'
+import MatchShare from '@/components/share/MatchShare'
+import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 
 const POLL_MS = 15_000
 
@@ -266,6 +268,8 @@ export default function PublicMatchPage() {
                     {activeInnings.is_dls && <span title="DLS Standard Edition (approximate)" style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: '#7dd3fc', background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 4, padding: '1px 5px', verticalAlign: 'middle' }}>DLS</span>}
                   </div>
                 )}
+                <MatchShare match={match} refreshKey={`${state.totalRuns}-${state.wickets}-${state.legalBalls}`} />
+                <MatchPhotosLink matchId={match.id} />
               </div>
               <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignSelf: 'flex-end' }}>
                 <button className="btn btn-ghost" onClick={exportCSV} style={{ fontSize: 12 }}>Export CSV</button>

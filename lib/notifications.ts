@@ -19,6 +19,8 @@ export function notificationLink(type: string, data: Data | null | undefined): s
     const id = str(d.match_id)
     return id ? `/matches/${id}` : null
   }
+  // Staff are sent to the orders list when a buyer uploads proof of payment.
+  if (type === 'order_proof') return '/admin/orders'
   if (type.startsWith('order_')) {
     const id = str(d.order_id)
     return id ? `/shop/order/${id}` : null
@@ -28,6 +30,8 @@ export function notificationLink(type: string, data: Data | null | undefined): s
     return id ? `/shop?for=${id}` : '/shop'
   }
   if (type === 'claim_reviewed') return '/dashboard'
+  if (type === 'safeguarding_admin') return '/admin/safeguarding'
+  if (type === 'safeguarding_expiring') return '/dashboard/safeguarding'
   return null
 }
 
@@ -40,6 +44,7 @@ const ICONS: [prefix: string, icon: string][] = [
   ['order_', '🛒'],
   ['membership', '⭐'],
   ['claim_reviewed', '🪪'],
+  ['safeguarding', '🛡️'],
 ]
 
 export function notificationIcon(type: string): string {

@@ -53,7 +53,7 @@ export default function AvailabilityWindowDetailPage() {
 
         {/* ── MATCHES SECTION ── */}
         <div className="avd-section-header">
-          <span className="avd-section-label">Matches This Weekend</span>
+          <span className="avd-section-label">Linked Matches</span>
           <div className="avd-section-line" />
           {!loading && (
             <span className="badge badge-muted">{matches.length}</span>

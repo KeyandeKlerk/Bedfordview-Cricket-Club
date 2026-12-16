@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
@@ -8,7 +9,9 @@ import { getSession } from '@/lib/db/session'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
 import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
 import type { BallEvent } from '@/lib/cricket/types'
-import ShareButton from '@/components/ShareButton'
+import { matchMetadata } from '@/lib/share/metadata'
+import MatchShare from '@/components/share/MatchShare'
+import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -59,6 +62,10 @@ async function getResultData(matchId: string, ourName: string) {
   }
 
   return { match: { ...match, result_text: resultText }, inningsWithState, playerNameMap, clubPlayerNames, article }
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return matchMetadata((await params).id, 'results')
 }
 
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
@@ -424,11 +431,9 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
               {match.result_text && <div className="result-outcome">{match.result_text}</div>}
-              <ShareButton
-                title={`${clubShortName} vs ${match.opponent?.canonical_name}`}
-                text={match.result_text ?? undefined}
-              />
             </div>
+            <MatchShare match={match} />
+            <MatchPhotosLink matchId={match.id} />
           </div>
         </div>
 
