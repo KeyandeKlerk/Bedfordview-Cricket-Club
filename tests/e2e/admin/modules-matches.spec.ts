@@ -49,6 +49,7 @@ test('scoring off: a coach enters a result by hand and visitors see it', async (
   await expect(page.locator('.result-outcome')).toContainText('won by 4 wickets')
   await expect(page.getByTestId('match-scores')).toContainText('151/6 (19.2)')
   await expect(page.getByTestId('match-scores')).toContainText('150/8 (20)')
+  expect((await page.request.get(`/results/${match.id}/opengraph-image`)).status()).toBe(200)
   for (const path of ['/live', '/stats', '/records']) expect((await page.goto(path))!.status(), path).toBe(404)
   for (const path of ['/fixtures', '/results', '/teams', '/squad']) {
     expect((await page.goto(path))!.status(), path).toBe(200)

@@ -1,6 +1,6 @@
 -- Matches and scoring as modules, what modules need, and results entered by hand (roadmap 1.4).
 begin;
-select plan(52);
+select plan(53);
 select is((select features @> '{"matches":true,"scoring":true}' from public.club_entitlements), true, 'existing_clients_have_both');
 select tests.make_persona('player');
 select tests.make_persona('coach');
@@ -91,6 +91,13 @@ select is((select count(*)::int from public.notifications where user_id = tests.
 select is((select status::text from public.selections where match_id = pg_temp.tv('past')), 'selected', 'and_is_not_marked_as_not_playing');
 select tests.authenticate_as_anon();
 select is((select result_text from public.matches where id = pg_temp.tv('past') and our_score is null), 'Match drawn', 'visitors_read_it');
+
+select tests.clear_authentication();
+update public.matches set status = 'cancelled', match_date = now() - interval '1 hour' where id = pg_temp.tv('next');
+select tests.authenticate_as_persona('coach');
+select tests.expect_error(format($$select public.record_match_result(%L, '{"result_type":"win"}')$$, pg_temp.tv('next')), 'INVALID_TRANSITION');
+select tests.clear_authentication();
+update public.matches set status = 'upcoming' where id = pg_temp.tv('next');
 
 -- Someone has it open for scoring: one of the two is refused.
 select tests.clear_authentication();

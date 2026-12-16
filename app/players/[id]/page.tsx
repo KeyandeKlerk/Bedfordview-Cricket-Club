@@ -497,7 +497,7 @@ export default async function PlayerProfilePage({
                 )}
               </div>
             </div>
-          ) : (
+          ) : scoringOn && (
             <div className="pp-empty">
               <div className="pp-empty-icon">🏏</div>
               <div className="pp-empty-text">No match data recorded yet</div>

@@ -3,6 +3,8 @@ import { ImageResponse } from 'next/og'
 import { createServerDb } from '@/lib/supabase/server'
 import { getInningsStates, getMatch } from '@/lib/db/cricket'
 import { getClubSettings } from '@/lib/db/club'
+import { moduleOn } from '@/lib/modules'
+import { getEnabledModules } from '@/lib/modules-server'
 import { deriveResultText } from '@/lib/cricket/engine'
 
 export const runtime = 'nodejs'
@@ -17,6 +19,8 @@ function overs(balls: number) {
 
 export default async function OGImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  // Images do not pass through the page's module gate.
+  if (!moduleOn(await getEnabledModules(), 'matches')) return new Response(null, { status: 404 })
   const db = await createServerDb()
 
   const [matchRes, statesRes, settingsRes] = await Promise.allSettled([

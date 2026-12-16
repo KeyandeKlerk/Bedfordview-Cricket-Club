@@ -19,7 +19,7 @@ export default async function MatchLayout({ children, params }: Params & { child
     // This page is the ball-by-ball scorecard: without scoring a finished match has only its result.
     const { id } = await params
     const match = await getMatch(await createServerDb(), id).catch(() => null)
-    if (match?.status === 'completed') redirect(`/results/${id}`)
+    if (match?.status === 'completed' || match?.status === 'abandoned') redirect(`/results/${id}`)
   }
   return <ModuleGate module="matches">{children}</ModuleGate>
 }

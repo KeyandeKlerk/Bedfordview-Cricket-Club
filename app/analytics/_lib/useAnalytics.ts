@@ -34,7 +34,8 @@ export function useAnalytics() {
         }
         const seasonList = await listSeasons(db)
         setSeasons(seasonList)
-        setMatches([...all].sort((a, b) => a.match_date.localeCompare(b.match_date)))
+        // A result entered by hand was never scored (no toss): it has nothing to analyse.
+        setMatches(all.filter(m => m.toss_decision).sort((a, b) => a.match_date.localeCompare(b.match_date)))
         const active = seasonList.find(s => s.is_active)
         setSelectedSeasonId(active ? active.id : 'career')
       } catch {

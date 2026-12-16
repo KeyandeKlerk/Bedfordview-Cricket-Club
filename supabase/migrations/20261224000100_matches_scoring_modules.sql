@@ -216,6 +216,9 @@ begin
   if exists (select 1 from private.scoring_sessions s where s.match_id = m.id and s.heartbeat_at > now() - interval '2 minutes') then
     perform private.raise_error('LOCK_HELD', 'Someone has this match open for scoring.');
   end if;
+  if m.status = 'cancelled' then
+    perform private.raise_error('INVALID_TRANSITION', 'This match was cancelled.');
+  end if;
   if m.match_date > now() then
     perform private.raise_error('INVALID_TRANSITION', 'This match has not started yet.');
   end if;

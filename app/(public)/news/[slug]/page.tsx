@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { createServerDb } from '@/lib/supabase/server'
 import { articleCoverUrl, getArticleBySlug } from '@/lib/db/content'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
+import { moduleOn } from '@/lib/modules'
+import { getEnabledModules } from '@/lib/modules-server'
 import ArticleView from '@/components/ArticleView'
 import { resolveExcerpt } from '../page'
 
@@ -35,7 +37,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       featuredImageUrl={articleCoverUrl(db, article.cover_image_path)}
       featuredImageAlt={article.cover_image_alt?.trim() || article.title}
       bodyHtml={sanitizeArticleHtml(article.content_html)}
-      matchId={article.match_id}
+      matchId={moduleOn(await getEnabledModules(), 'matches') ? article.match_id : null}
     />
   )
 }
