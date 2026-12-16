@@ -7,12 +7,18 @@ import type { AgeBand } from '@/lib/age-groups'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
-import { archivePlayer, countPendingPlayers, createPlayer, getPlayerPrivate, listPlayersAdmin, setPlayerActive, setPlayerDateOfBirth, updatePlayer, type Player } from '@/lib/db/people'
+import { hasNoTeam } from '@/lib/coach-teams'
+import { archivePlayer, countPendingPlayers, createPlayer, getPlayerPrivate, listEditablePlayerIds, listPlayersAdmin, setPlayerActive, setPlayerDateOfBirth, updatePlayer, type Player } from '@/lib/db/people'
 import type { Tab } from './players'
 
 export function usePlayersAdmin() {
   const { readOnly } = useClubStatus()
-  const { capabilities } = useSession()
+  const session = useSession()
+  const { capabilities } = session
+  const limited = session.coachedTeamIds !== null
+  // A coach limited to their own teams: who they may change. Null = not read yet.
+  const [editable, setEditable] = useState<Set<string> | null>(null)
+  const canChange = (p: Player) => !limited || !!editable?.has(p.id)
   const canEditDob = capabilities.includes('admin')
   const [ageGroups, setAgeGroups] = useState<Map<string, PlayerAgeGroup>>(new Map())
   const [bands, setBands] = useState<AgeBand[]>([])
@@ -22,6 +28,7 @@ export function usePlayersAdmin() {
   // The player whose form is open: a slow DOB load for another one is dropped.
   const dobFor = useRef<string | null>(null)
   const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
+  const roNew = { ...ro, disabled: readOnly || hasNoTeam(session) }
   const [tab, setTab]               = useState<Tab>('active')
   const [players, setPlayers]       = useState<Player[]>([])
   const [pendingCount, setPendingCount] = useState(0)
@@ -61,6 +68,9 @@ export function usePlayersAdmin() {
   /* eslint-disable react-hooks/set-state-in-effect -- initial loads; state is set after awaited fetches */
   useEffect(() => { setPage(0); load(tab, 0) }, [tab, load])
   useEffect(() => { loadPendingCount() }, [loadPendingCount])
+  useEffect(() => {
+    if (limited) listEditablePlayerIds(createBrowserDb()).then(ids => setEditable(new Set(ids))).catch(e => setListError(toDbError(e).message))
+  }, [limited])
   useEffect(() => {
     const db = createBrowserDb()
     listPlayerAgeGroups(db).then(setAgeGroups).catch(() => { /* age groups are an extra */ })
@@ -106,6 +116,7 @@ export function usePlayersAdmin() {
       const db = createBrowserDb()
       if (editPlayer === 'new') {
         const data = await createPlayer(db, { ...fields, is_active: true })
+        setEditable(prev => prev && new Set(prev).add(data.id))
         if (tab === 'active') setPlayers(prev => [...prev, data].sort((a, b) => a.last_name.localeCompare(b.last_name)))
       } else if (editPlayer) {
         const data = await updatePlayer(db, (editPlayer as Player).id, fields)
@@ -166,7 +177,7 @@ export function usePlayersAdmin() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return {
-    readOnly, ro, tab, setTab, ageGroups, bands, ageFilter, setAgeFilter, dob, setDob, canEditDob, players, setPlayers, pendingCount, setPendingCount, loading, setLoading, hasMore, setHasMore, page, setPage, listError, setListError, actioning, setActioning, editPlayer, setEditPlayer, form, setForm, saving, setSaving, formError, setFormError, deactivateTarget, setDeactivateTarget, deactivating, setDeactivating, search, setSearch, load, loadPendingCount, openNew, openEdit, closeModal, handleSave, confirmDeactivate, activate, reject, visiblePlayers, isNew
+    readOnly, ro, roNew, canChange, tab, setTab, ageGroups, bands, ageFilter, setAgeFilter, dob, setDob, canEditDob, players, setPlayers, pendingCount, setPendingCount, loading, setLoading, hasMore, setHasMore, page, setPage, listError, setListError, actioning, setActioning, editPlayer, setEditPlayer, form, setForm, saving, setSaving, formError, setFormError, deactivateTarget, setDeactivateTarget, deactivating, setDeactivating, search, setSearch, load, loadPendingCount, openNew, openEdit, closeModal, handleSave, confirmDeactivate, activate, reject, visiblePlayers, isNew
   }
 }
 

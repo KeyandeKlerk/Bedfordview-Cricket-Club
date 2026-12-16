@@ -378,7 +378,7 @@ immutable
 as $$
   select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events',
                'list_scorers','my_pending_handover','set_email_notifications','email_delivery_status',
-               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock','list_safeguarding_overview','my_safeguarding_status']::text[];
+               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock','list_safeguarding_overview','list_coaches','my_safeguarding_status']::text[];
 $$;
 
 create function tests.write_rpcs()
@@ -450,6 +450,7 @@ as $$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$
     when 'set_match_free_hit' then $a$gen_random_uuid(), false, gen_random_uuid()$a$
     when 'save_squad' then $a$gen_random_uuid(), gen_random_uuid(), array[]::uuid[]$a$
+    when 'save_team_coaches' then $a$gen_random_uuid(), array[]::uuid[]$a$
     when 'merge_teams' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'rename_opposition_player' then $a$gen_random_uuid(), 'x', 'y'$a$
     when 'start_innings' then $a$gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid()$a$

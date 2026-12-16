@@ -92,11 +92,11 @@ select ok(pg_temp.audited('private.undone_balls', 'capture')
 select ok(not pg_temp.audited('private.rate_limits', 'capture'), 'private_rate_limits_not_audited');
 
 -- Every public RPC is a wrapper over a private.<name>_impl (so the write-RPC catalogue below is complete);
--- my_capabilities and enabled_modules are the pure reads with no implementation function.
+-- the functions named here are pure reads with no implementation function.
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace
-      and p.proname not in ('my_capabilities', 'enabled_modules')
+      and p.proname not in ('my_capabilities', 'enabled_modules', 'my_coached_teams', 'my_editable_players', 'list_guarded_players')
       and not exists (select 1 from pg_proc i
                        where i.pronamespace = 'private'::regnamespace and i.proname = p.proname || '_impl')),
   null,

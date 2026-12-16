@@ -14,7 +14,7 @@ const AUDITED: Record<PublicTable, true> = {
   matches: true, memberships: true, notification_settings: true, notifications: true, opponents: true, opposition_players: true,
   order_items: true, orders: true, penalty_awards: true, player_availability: true, player_claim_invites: true,
   player_claims: true, player_guardians: true, player_private: true, players: true, products: true,
-  safeguarding_checks: true, seasons: true, selections: true, team_competitions: true, team_players: true, teams: true, user_roles: true,
+  safeguarding_checks: true, seasons: true, selections: true, team_competitions: true, team_players: true, team_staff: true, teams: true, user_roles: true,
 }
 
 export const AUDITED_TABLES = Object.keys(AUDITED).sort() as PublicTable[]

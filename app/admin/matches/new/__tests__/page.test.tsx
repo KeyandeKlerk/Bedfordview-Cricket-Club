@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const comp = (o: object) => ({ is_active: true, category: 'senior', match_format: 'odi', overs_per_innings: 40, xi_size: 11, last_man_stands: false, max_overs_per_bowler: 8, free_hit_on_no_ball: true, ...o })
-const m = vi.hoisted(() => ({ push: vi.fn(), createFixture: vi.fn(), teams: [] as object[], caps: ['admin'] }))
+const m = vi.hoisted(() => ({ push: vi.fn(), createFixture: vi.fn(), teams: [] as object[], caps: ['admin'], coached: null as string[] | null }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: false }), useSession: () => ({ userId: 'u', capabilities: m.caps }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: false }), useSession: () => ({ userId: 'u', capabilities: m.caps, coachedTeamIds: m.coached }) }))
 vi.mock('@/lib/db/cricket', () => ({ createFixture: m.createFixture }))
 vi.mock('@/lib/db/club', async (orig) => ({
   ...(await orig<typeof import('@/lib/db/club')>()),
@@ -24,6 +24,7 @@ import Page from '../page'
 beforeEach(() => {
   vi.clearAllMocks()
   m.caps = ['admin']
+  m.coached = null
   m.teams = [
     { id: 't1', name: '1st XI', category: 'senior', is_active: true, entries: [{ competition: { id: 'league', name: 'League', season_id: 's1' } }], matchCount: 3 },
     { id: 't2', name: 'U13', category: 'junior', is_active: true, entries: [], matchCount: 0 },
@@ -104,4 +105,17 @@ it('a club without teams is told where to add one', async () => {
   m.caps = ['coach']
   render(<Page />)
   expect(await screen.findByTestId('no-teams')).toHaveTextContent('Ask a club admin')
+})
+
+it('a coach limited to their own teams is offered those only, and told when they have none', async () => {
+  m.caps = ['coach']
+  m.coached = ['t2']
+  const { unmount } = render(<Page />)
+  await screen.findByRole('option', { name: /U13/ })
+  expect(screen.queryByRole('option', { name: /1st XI/ })).toBeNull()
+  unmount()
+  m.coached = []
+  render(<Page />)
+  expect(await screen.findByTestId('no-team-yet')).toBeInTheDocument()
+  expect(screen.queryByTestId('no-teams')).toBeNull()
 })

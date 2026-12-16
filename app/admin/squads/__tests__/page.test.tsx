@@ -2,10 +2,10 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ readOnly: false, team: '', confirm: vi.fn(), listSquad: vi.fn(), saveSquad: vi.fn(), listPlayersAdmin: vi.fn() }))
+const m = vi.hoisted(() => ({ readOnly: false, coached: null as string[] | null, team: '', confirm: vi.fn(), listSquad: vi.fn(), saveSquad: vi.fn(), listPlayersAdmin: vi.fn() }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(m.team ? { team: m.team } : {}) }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: m.readOnly }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: m.readOnly }), useSession: () => ({ coachedTeamIds: m.coached }) }))
 vi.mock('@/components/ui/ConfirmDialog', () => ({ useConfirm: () => [null, m.confirm] }))
 vi.mock('@/lib/db/people', () => ({ listPlayersAdmin: m.listPlayersAdmin }))
 vi.mock('@/lib/db/squads', () => ({ listTeamSquad: m.listSquad, saveSquad: m.saveSquad }))
@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   m.readOnly = false
   m.team = ''
+  m.coached = null
   m.confirm.mockResolvedValue(true)
   for (const k of Object.keys(squads)) delete squads[k]
   m.listSquad.mockImplementation(async (_db: unknown, team: string, season: string) => squads[`${team}:${season}`] ?? [])
@@ -145,4 +146,19 @@ it('a link for another team does not move a page with unsaved ticks to it', asyn
   expect(m.listPlayersAdmin.mock.calls).toHaveLength(reads)
   expect(screen.getByLabelText('Team')).toHaveValue('first')
   expect(screen.getByRole('checkbox', { name: /Adam/ })).toBeChecked()
+})
+
+it('a coach limited to their own teams opens on theirs, whatever the link says', async () => {
+  m.coached = ['kids']
+  m.team = 'first'
+  render(<Page />)
+  expect(await screen.findByLabelText('Team')).toHaveValue('kids')
+  expect(within(screen.getByLabelText('Team')).getAllByRole('option')).toHaveLength(1)
+})
+
+it('a coach without a team is told who can help', async () => {
+  m.coached = []
+  render(<Page />)
+  expect(await screen.findByTestId('no-team-yet')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Team')).toBeNull()
 })

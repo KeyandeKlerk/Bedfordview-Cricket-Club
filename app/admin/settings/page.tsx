@@ -2,6 +2,7 @@
 import { parseBands, validateBands } from '@/lib/age-groups'
 import { CHECK_TYPES, checkLabel } from '@/lib/safeguarding'
 import { useEffect, useState, useId } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { refreshClubBranding } from './actions'
 import EmailDelivery from '@/components/admin/EmailDelivery'
@@ -25,6 +26,7 @@ interface Form {
   require_admin_mfa: boolean
   require_membership_for_selection: boolean
   junior_display: string
+  limit_coaches: boolean
   bands: { label: string; under: string }[]
   cutoff_month: number; cutoff_day: string
   require_safeguarding: boolean
@@ -44,6 +46,7 @@ function toForm(s: ClubSettings): Form {
     require_admin_mfa: s.require_admin_mfa,
     require_membership_for_selection: s.require_membership_for_selection,
     junior_display: s.junior_display,
+    limit_coaches: s.limit_coaches_to_teams,
     bands: parseBands(s.age_bands).map(b => ({ label: b.label, under: String(b.under) })),
     cutoff_month: s.age_cutoff_month, cutoff_day: String(s.age_cutoff_day),
     require_safeguarding: s.require_safeguarding_for_junior_coaching,
@@ -107,6 +110,7 @@ export default function ClubSettingsPage() {
         require_admin_mfa: form.require_admin_mfa,
         require_membership_for_selection: form.require_membership_for_selection,
         junior_display: form.junior_display,
+        limit_coaches_to_teams: form.limit_coaches,
         age_bands: bands, age_cutoff_month: form.cutoff_month, age_cutoff_day: Number(form.cutoff_day),
         require_safeguarding_for_junior_coaching: form.require_safeguarding,
         safeguarding_required_types: form.safeguarding_types,
@@ -378,6 +382,17 @@ export default function ClubSettingsPage() {
                     <input type="checkbox" disabled={!membershipsOn} checked={form.require_membership_for_selection} onChange={e => set('require_membership_for_selection', e.target.checked)} />
                     Require an active membership for selection{membershipsOn ? '' : ' (no effect: memberships aren’t on your club’s plan)'}
                   </label>
+                  <div>
+                    <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
+                      <input type="checkbox" checked={form.limit_coaches} onChange={e => set('limit_coaches', e.target.checked)} />
+                      Coaches work with their own teams only
+                    </label>
+                    <p style={{ fontSize: 12, color: 'var(--muted)', margin: '6px 0 0' }}>
+                      A coach can then make fixtures, pick sides and ask for availability for their teams only, and sees contact details,
+                      dates of birth and medical notes of their own players only. Names stay visible. First choose each team’s coaches
+                      under <Link href="/admin/teams">Teams</Link>: a coach without a team can do none of this.
+                    </p>
+                  </div>
                   <div>
                     <label className="field-label" htmlFor="s-junior">Protecting children on public pages</label>
                     <select id="s-junior" className="settings-input" value={form.junior_display} onChange={e => set('junior_display', e.target.value)}>

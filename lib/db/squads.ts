@@ -1,5 +1,6 @@
 import { unwrap } from './errors'
 import { allPages, pageRange } from './paging'
+import { listGuardedPlayerIds } from './people'
 import type { Db } from './types'
 
 /** Squads per team and season, and who a request for availability goes to. */
@@ -18,13 +19,14 @@ export async function listTeamSquad(db: Db, teamId: string, seasonId: string): P
 
 /** Every team's active squad members in a season: the players a request sent now would ask. */
 export async function listSeasonSquads(db: Db, seasonId: string): Promise<SquadRow[]> {
-  const rows = await allPages(async (page) => {
+  const [guarded, rows] = await Promise.all([listGuardedPlayerIds(db), allPages(async (page) => {
     const [a, b] = pageRange({ page })
-    return unwrap(await db.from('team_players').select('team_id, player_id, player:players!inner(user_id, is_active, archived_at, guardians:player_guardians(guardian_user_id))')
+    return unwrap(await db.from('team_players').select('team_id, player_id, player:players!inner(user_id, is_active, archived_at)')
       .eq('season_id', seasonId).eq('player.is_active', true).is('player.archived_at', null)
       .order('team_id').order('player_id').range(a, b))
-  })
-  return rows.map(({ team_id, player_id, player }) => ({ team_id, player_id, reachable: !!player.user_id || player.guardians.length > 0 }))
+  })])
+  const hasGuardian = new Set(guarded)
+  return rows.map(({ team_id, player_id, player }) => ({ team_id, player_id, reachable: !!player.user_id || hasGuardian.has(player_id) }))
 }
 
 /** Saves the changes against `loaded`, the squad the coach was looking at, so another coach's changes stay; returns the new size. */

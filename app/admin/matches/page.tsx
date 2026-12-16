@@ -10,6 +10,7 @@ import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { hasCapability } from '@/lib/db/session'
+import { coachesTeam } from '@/lib/coach-teams'
 import { deleteFixture, listMatchesAdmin, type MatchWithRefs as Match } from '@/lib/db/cricket'
 
 function formatDate(d: string) {
@@ -488,7 +489,7 @@ export default function AdminMatchesPage() {
           </div>
         ) : filter !== 'all' ? (
           /* Flat list when filtering by a single status */
-          filteredMatches.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach} isAdmin={isAdmin} readOnly={readOnly} />)
+          filteredMatches.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach && coachesTeam(session, m.team.id)} isAdmin={isAdmin} readOnly={readOnly} />)
         ) : (
           /* Grouped list when showing all */
           Object.entries(grouped).map(([status, items]) => (
@@ -498,7 +499,7 @@ export default function AdminMatchesPage() {
                 <div className="am-group-line" />
                 <span className={`badge ${STATUS_CLASS[status]}`}>{items.length}</span>
               </div>
-              {items.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach} isAdmin={isAdmin} readOnly={readOnly} />)}
+              {items.map(m => <MatchCard key={m.id} m={m} onDelete={setDeleteTarget} isCoach={isCoach && coachesTeam(session, m.team.id)} isAdmin={isAdmin} readOnly={readOnly} />)}
             </div>
           ))
         )}

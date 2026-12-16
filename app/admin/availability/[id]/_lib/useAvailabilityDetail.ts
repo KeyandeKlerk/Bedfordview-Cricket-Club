@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
@@ -11,6 +11,7 @@ import { listGuardedPlayerIds, listPlayersAdmin, type Player } from '@/lib/db/pe
 import { askedMatches } from '@/lib/availability-asked'
 import { listAskedPlayerIds, listSeasonSquads, type SquadRow } from '@/lib/db/squads'
 import { getSelection, getWindow, getWindowResponses, listUnlinkedUpcomingMatches, listWindowMatches, setMatchesWindow } from '@/lib/db/availability'
+import { coachesTeam, seesRequest } from '@/lib/coach-teams'
 import { isOpen } from './format'
 import { buildPlayerRows, countStatuses, effectiveResponse, listedPlayers } from './rows'
 import type { AvailabilityWindow, AvailabilityResponse, ActivePlayer, Match } from './types'
@@ -18,6 +19,7 @@ import type { AvailabilityWindow, AvailabilityResponse, ActivePlayer, Match } fr
 export function useAvailabilityDetail() {
   const { readOnly } = useClubStatus()
   const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
+  const session = useSession()
   const params = useParams()
   const windowId = params.id as string
 
@@ -76,7 +78,7 @@ export function useAvailabilityDetail() {
     setLinkPanelError(null)
     setLinkPanelLoading(true)
     try {
-      setUnlinkableMatches(await listUnlinkedUpcomingMatches(createBrowserDb()))
+      setUnlinkableMatches((await listUnlinkedUpcomingMatches(createBrowserDb())).filter(m => coachesTeam(session, m.team.id)))
     } catch (e) { setLinkPanelError(toDbError(e).message) }
     setLinkPanelLoading(false)
   }
@@ -119,10 +121,12 @@ export function useAvailabilityDetail() {
   // Summary counts
   const counts = countStatuses(playerRows)
 
+  // Another team's request: its answers are closed to this coach, so a list would wrongly say nobody replied.
+  const closed = !!window_ && !seesRequest(session, window_.team_ids) && !matches.some(m => coachesTeam(session, m.team.id))
   const open = window_ ? isOpen(window_.deadline) : false
 
   return {
-    readOnly, ro, windowId, window_, setWindow, responses, setResponses, allPlayers, setAllPlayers, matches, setMatches, shownMatch, setPickedMatchId, selections, setSelections, loading, setLoading, error, setError, showLinkPanel, setShowLinkPanel, unlinkableMatches, setUnlinkableMatches, linkPanelLoading, setLinkPanelLoading, linkPanelError, setLinkPanelError, linkingId, setLinkingId, unlinkingId, setUnlinkingId, showAllUnlinked, setShowAllUnlinked, openLinkPanel, handleLink, handleUnlink, sortedRows, counts, open
+    closed, readOnly, ro, canChange: (m: Match) => coachesTeam(session, m.team.id), windowId, window_, setWindow, responses, setResponses, allPlayers, setAllPlayers, matches, setMatches, shownMatch, setPickedMatchId, selections, setSelections, loading, setLoading, error, setError, showLinkPanel, setShowLinkPanel, unlinkableMatches, setUnlinkableMatches, linkPanelLoading, setLinkPanelLoading, linkPanelError, setLinkPanelError, linkingId, setLinkingId, unlinkingId, setUnlinkingId, showAllUnlinked, setShowAllUnlinked, openLinkPanel, handleLink, handleUnlink, sortedRows, counts, open
   }
 }
 

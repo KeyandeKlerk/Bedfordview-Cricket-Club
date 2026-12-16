@@ -10,13 +10,26 @@ import { MatchList } from './_components/MatchList'
 
 export default function AvailabilityWindowDetailPage() {
   const av = useAvailabilityDetail()
-  const { window_, loading, error, showLinkPanel, setShowLinkPanel, openLinkPanel, matches, ro } = av
+  const { closed, window_, loading, error, showLinkPanel, setShowLinkPanel, openLinkPanel, matches, ro } = av
 
   if (!loading && !window_) {
     return (
       <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh' }}>
         <div className="container" style={{ paddingTop: 48, textAlign: 'center', color: 'var(--muted)' }}>
           Window not found.{' '}
+          <Link href="/admin/availability" style={{ color: 'var(--blue-mid)' }}>
+            Back to windows
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  if (!loading && closed) {
+    return (
+      <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh' }}>
+        <div className="container" data-testid="other-team" style={{ paddingTop: 48, textAlign: 'center', color: 'var(--muted)' }}>
+          This request is for a team you don’t coach.{' '}
           <Link href="/admin/availability" style={{ color: 'var(--blue-mid)' }}>
             Back to windows
           </Link>

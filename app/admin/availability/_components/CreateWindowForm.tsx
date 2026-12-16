@@ -4,7 +4,7 @@ import { MatchPicker } from './MatchPicker'
 import type { AvailabilityState } from '../_lib/useAvailabilityWindows'
 
 export function CreateWindowForm({ av }: { av: AvailabilityState }) {
-  const { readOnly, teams, squads, seasons, setShowForm, form, setForm, saving, formError, setFormError, formMatches, formMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, handleCreate } = av
+  const { readOnly, limited, ownTeams, squads, seasons, setShowForm, form, setForm, saving, formError, setFormError, formMatches, formMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, handleCreate } = av
   return (
       <div className="av-form-panel">
         <div className="av-form-title">New Availability Window</div>
@@ -79,7 +79,7 @@ export function CreateWindowForm({ av }: { av: AvailabilityState }) {
               />
             </div>
           </div>
-          <AudiencePicker teams={teams.filter(t => t.is_active)} squads={squads} value={form.team_ids} onChange={team_ids => setForm(f => ({ ...f, team_ids }))} />
+          <AudiencePicker everyone={!limited} teams={ownTeams.filter(t => t.is_active)} squads={squads} value={form.team_ids} onChange={team_ids => setForm(f => ({ ...f, team_ids }))} />
           <MatchPicker
             matches={formMatches}
             loading={formMatchesLoading}

@@ -9,7 +9,7 @@ import { moduleOn } from '@/lib/modules'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
-import { createTeam, deleteTeam, listTeams, mergeTeams, updateTeam, type TeamWithEntries } from '@/lib/db/club'
+import { coachesAreLimited, createTeam, deleteTeam, listCoaches, listTeams, mergeTeams, saveTeamCoaches, updateTeam, type TeamCoach, type TeamWithEntries } from '@/lib/db/club'
 
 type Form = { name: string; short_name: string; category: string; age_group: string }
 /** This browser's admin has said the teams are right. */
@@ -34,6 +34,10 @@ export default function AdminTeamsPage() {
   const [form, setForm] = useState<Form>(EMPTY)
   const [mergeId, setMergeId] = useState<string | null>(null)
   const [intoId, setIntoId] = useState('')
+  const [coaches, setCoaches] = useState<TeamCoach[]>([])
+  const [limited, setLimited] = useState(false)
+  const [coachesFor, setCoachesFor] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
   const [reviewed, setReviewed] = useState(() => typeof window !== 'undefined' && localStorage.getItem(REVIEWED) === '1')
   const nameField = useRef<HTMLInputElement>(null)
@@ -43,8 +47,8 @@ export default function AdminTeamsPage() {
 
   useEffect(() => {
     const db = createBrowserDb()
-    Promise.all([listTeams(db), getAgeSettings(db)])
-      .then(([rows, age]) => { setTeams(rows); setBands(age.bands); setLoaded(true) })
+    Promise.all([listTeams(db), getAgeSettings(db), listCoaches(db), coachesAreLimited(db)])
+      .then(([rows, age, staff, limit]) => { setTeams(rows); setBands(age.bands); setCoaches(staff); setLimited(limit); setLoaded(true) })
       .catch(e => setError(toDbError(e).message))
       .finally(() => setLoading(false))
   }, [])
@@ -58,7 +62,11 @@ export default function AdminTeamsPage() {
       // Done, whatever the reload says: an open form would invite a second try.
       setEditId(null)
       setMergeId(null)
-      setTeams(await listTeams(createBrowserDb()))
+      setCoachesFor(null)
+      const db = createBrowserDb()
+      const [rows, staff] = await Promise.all([listTeams(db), listCoaches(db)])
+      setTeams(rows)
+      setCoaches(staff)
     } catch (e) { setError(toDbError(e).message) }
     setBusy(false)
   }
@@ -67,6 +75,7 @@ export default function AdminTeamsPage() {
     setForm(t ? { name: t.name, short_name: t.short_name ?? '', category: t.category, age_group: t.age_group ?? '' } : EMPTY)
     setEditId(t ? t.id : 'new')
     setMergeId(null)
+    setCoachesFor(null)
     setError(null)
   }
 
@@ -99,6 +108,8 @@ export default function AdminTeamsPage() {
   const editing = teams.find(t => t.id === editId)
   const set = (patch: Partial<Form>) => setForm(f => ({ ...f, ...patch }))
   const blocked = { disabled: readOnly || busy, title: readOnly ? READ_ONLY_HINT : undefined }
+  const coachesOf = (id: string) => coaches.filter(c => c.team_ids.includes(id))
+  const without = limited ? coaches.filter(c => !c.team_ids.length) : []
   const needsReview = ['senior', 'junior'].some(c => teams.filter(t => t.is_active && t.category === c).length > 1)
 
   return (
@@ -137,6 +148,12 @@ export default function AdminTeamsPage() {
             <div style={{ marginTop: 10 }}>
               <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => { localStorage.setItem(REVIEWED, '1'); setReviewed(true) }}>These are right</button>
             </div>
+          </div>
+        )}
+        {without.length > 0 && (
+          <div className="team-panel" data-testid="coaches-without-team" style={{ fontSize: 14 }}>
+            <strong>{without.map(c => c.name).join(', ')}</strong> {without.length === 1 ? 'coaches' : 'coach'} no team yet. Your club limits coaches
+            to their own teams, so {without.length === 1 ? 'this coach' : 'these coaches'} cannot do anything until you choose their team. Use Coaches next to a team.
           </div>
         )}
         {error && <p role="alert" style={{ color: 'var(--red)', fontSize: 14, marginBottom: 16 }}>{error}</p>}
@@ -183,7 +200,8 @@ export default function AdminTeamsPage() {
               <tbody>
                 {teams.map(t => (
                   <tr key={t.id} style={t.is_active ? undefined : { opacity: 0.6 }}>
-                    <td><span style={{ fontWeight: 600 }}>{t.name}</span>{!t.is_active && <span className="badge badge-muted" style={{ marginLeft: 8 }}>Retired</span>}</td>
+                    <td><span style={{ fontWeight: 600 }}>{t.name}</span>{!t.is_active && <span className="badge badge-muted" style={{ marginLeft: 8 }}>Retired</span>}
+                      {coachesOf(t.id).length > 0 && <div data-testid="team-coaches" style={{ color: 'var(--muted)', fontSize: 13 }}>Coached by {coachesOf(t.id).map(c => c.name).join(', ')}</div>}</td>
                     <td><span className={`badge ${t.category === 'junior' ? 'badge-green' : 'badge-blue'}`}>{t.category === 'junior' ? 'Junior' : 'Senior'}{t.age_group ? ` · ${t.age_group}` : ''}</span></td>
                     <td style={{ color: 'var(--muted)', fontSize: 13 }}>{competitionNames(t).map(n => <div key={n}>{n}</div>)}</td>
                     <td style={{ color: 'var(--muted)', fontSize: 13 }}>{matches(t.matchCount)}</td>
@@ -201,12 +219,33 @@ export default function AdminTeamsPage() {
                             <button className="btn btn-primary" onClick={() => merge(t)} disabled={!intoId || blocked.disabled} title={blocked.title}>Merge</button>
                           </div>
                         </div>
+                      ) : coachesFor === t.id ? (
+                        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+                          <legend style={{ fontSize: 12, color: 'var(--muted)', padding: 0 }}>Coaches of {t.name}</legend>
+                          {coaches.length === 0 && <p style={{ fontSize: 13, color: 'var(--muted)' }}>Nobody has the coach role yet. Give it under <Link href="/admin/users">Users</Link>.</p>}
+                          {coaches.map(c => (
+                            <label key={c.user_id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14, cursor: 'pointer', overflowWrap: 'anywhere' }}>
+                              <input type="checkbox" checked={chosen.includes(c.user_id)}
+                                onChange={() => setChosen(v => v.includes(c.user_id) ? v.filter(x => x !== c.user_id) : [...v, c.user_id])} />
+                              {c.name}
+                            </label>
+                          ))}
+                          {!limited && coaches.length > 0 && (
+                            <p style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 0' }}>For now every coach can work with every team. You can limit them to their own under <Link href="/admin/settings">Settings</Link>.</p>
+                          )}
+                          <div className="team-actions" style={{ marginTop: 8 }}>
+                            <button className="btn btn-ghost" onClick={() => setCoachesFor(null)}>Cancel</button>
+                            <button className="btn btn-primary" onClick={() => run(() => saveTeamCoaches(createBrowserDb(), t.id, chosen, coachesOf(t.id).map(c => c.user_id)))} {...blocked}>Save coaches</button>
+                          </div>
+                        </fieldset>
                       ) : (
                         <div className="team-actions">
                           <button className="btn btn-ghost" aria-label={`Edit ${t.name}`} onClick={() => startEdit(t)} {...blocked}>Edit</button>
+                          <button className="btn btn-ghost" aria-label={`Coaches of ${t.name}`}
+                            onClick={() => { setCoachesFor(t.id); setChosen(coachesOf(t.id).map(c => c.user_id)); setMergeId(null); setEditId(null); setError(null) }} {...blocked}>Coaches</button>
                           {squadsOn && t.is_active && <Link className="btn btn-ghost" aria-label={`Squad of ${t.name}`} href={`/admin/squads?team=${t.id}`}>Squad</Link>}
                           {teams.some(o => o.id !== t.id && o.category === t.category) && (
-                            <button className="btn btn-ghost" aria-label={`Merge ${t.name}`} onClick={() => { setMergeId(t.id); setIntoId(''); setEditId(null) }} {...blocked}>Merge</button>
+                            <button className="btn btn-ghost" aria-label={`Merge ${t.name}`} onClick={() => { setMergeId(t.id); setIntoId(''); setEditId(null); setCoachesFor(null) }} {...blocked}>Merge</button>
                           )}
                           <button className="btn btn-ghost" aria-label={`${t.is_active ? 'Retire' : 'Bring back'} ${t.name}`}
                             onClick={() => run(() => updateTeam(createBrowserDb(), t.id, { is_active: !t.is_active }))} {...blocked}>{t.is_active ? 'Retire' : 'Bring back'}</button>

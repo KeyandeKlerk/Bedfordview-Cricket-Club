@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const team = (o: object) => ({ short_name: null, age_group: null, is_active: true, sort_order: 0, entries: [], matchCount: 0, ...o })
-const m = vi.hoisted(() => ({ readOnly: false, modules: null as string[] | null, confirm: vi.fn(), db: { listTeams: vi.fn(), createTeam: vi.fn(), updateTeam: vi.fn(), deleteTeam: vi.fn(), mergeTeams: vi.fn() } }))
+const m = vi.hoisted(() => ({ readOnly: false, modules: null as string[] | null, confirm: vi.fn(), db: { listTeams: vi.fn(), createTeam: vi.fn(), updateTeam: vi.fn(), deleteTeam: vi.fn(), mergeTeams: vi.fn(), listCoaches: vi.fn(), coachesAreLimited: vi.fn(), saveTeamCoaches: vi.fn() } }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
 vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: m.readOnly }), useModules: () => m.modules }))
 vi.mock('@/components/ui/ConfirmDialog', () => ({ useConfirm: () => [null, m.confirm] }))
@@ -18,6 +18,8 @@ beforeEach(() => {
   m.modules = null
   localStorage.clear()
   m.confirm.mockResolvedValue(true)
+  m.db.listCoaches.mockResolvedValue([{ user_id: 'u1', name: 'Chris Coach', team_ids: ['b'] }, { user_id: 'u2', name: 'Sam Coach', team_ids: [] }])
+  m.db.coachesAreLimited.mockResolvedValue(false)
   m.db.listTeams.mockResolvedValue([
     team({ id: 'a', name: 'Premier League', category: 'senior', matchCount: 19, entries: [{ competition: { id: 'c1', name: 'Premier League', season_id: 's1' } }, { competition: { id: 'c2', name: 'Premier League', season_id: 's2' } }] }),
     team({ id: 'b', name: 'Cup', category: 'senior', matchCount: 1 }),
@@ -120,4 +122,22 @@ it('links to each team\'s squad, unless team management is off', async () => {
   m.modules = ['shop']
   render(<Page />)
   expect(within(await row('Cup')).queryByRole('link')).toBeNull()
+})
+
+it('shows and saves who coaches a team', async () => {
+  render(<Page />)
+  expect(within(await row('Cup')).getByTestId('team-coaches')).toHaveTextContent('Coached by Chris Coach')
+  expect(screen.queryByTestId('coaches-without-team')).toBeNull()
+  await userEvent.click(within(await row('Cup')).getByRole('button', { name: 'Coaches of Cup' }))
+  expect(screen.getByRole('checkbox', { name: 'Chris Coach' })).toBeChecked()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Sam Coach' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save coaches' }))
+  expect(m.db.saveTeamCoaches).toHaveBeenCalledWith(expect.anything(), 'b', ['u1', 'u2'], ['u1'])
+  expect(m.db.listCoaches).toHaveBeenCalledTimes(2)
+})
+
+it('names the coaches who can do nothing while the club limits them', async () => {
+  m.db.coachesAreLimited.mockResolvedValue(true)
+  render(<Page />)
+  expect(await screen.findByTestId('coaches-without-team')).toHaveTextContent('Sam Coach coaches no team yet')
 })
