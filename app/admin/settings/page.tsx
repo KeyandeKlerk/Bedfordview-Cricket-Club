@@ -7,11 +7,11 @@ import { refreshClubBranding } from './actions'
 import EmailDelivery from '@/components/admin/EmailDelivery'
 import ImageUploadField from './_components/ImageUploadField'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { getClubSettings, getEntitlements, hasFeature, updateClubSettings, type ClubSettings, type Entitlements } from '@/lib/db/club'
-import { MODULES, operatorContactEmail, upgradeMailto } from '@/lib/modules'
+import { MODULES, moduleOn, operatorContactEmail, upgradeMailto } from '@/lib/modules'
 import { SOCIAL_KEYS, SOCIAL_LABELS, socialLinksToForm, validateSocialLinks, type SocialKey } from '@/lib/club/social-links'
 
 interface Form {
@@ -62,6 +62,7 @@ const JUNIOR_OPTIONS = [
 export default function ClubSettingsPage() {
   const uid = useId()
   const { readOnly } = useClubStatus()
+  const membershipsOn = moduleOn(useModules(), 'memberships')
   const router = useRouter()
   const [form, setForm]       = useState<Form | null>(null)
   const [ent, setEnt]         = useState<Entitlements | null>(null)
@@ -374,8 +375,8 @@ export default function ClubSettingsPage() {
                     Require two-factor authentication for admins and shop managers
                   </label>
                   <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
-                    <input type="checkbox" checked={form.require_membership_for_selection} onChange={e => set('require_membership_for_selection', e.target.checked)} />
-                    Require an active membership for selection
+                    <input type="checkbox" disabled={!membershipsOn} checked={form.require_membership_for_selection} onChange={e => set('require_membership_for_selection', e.target.checked)} />
+                    Require an active membership for selection{membershipsOn ? '' : ' (no effect: memberships aren’t on your club’s plan)'}
                   </label>
                   <div>
                     <label className="field-label" htmlFor="s-junior">Junior names on public pages</label>

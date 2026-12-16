@@ -35,6 +35,16 @@ describe('ModuleGate', () => {
     await expect(open()).rejects.toThrow('NOT_FOUND_PAGE')
   })
 
+  it('a page shared by two modules opens when either is on, and names the first when both are off', async () => {
+    const shared = async () => render(await ModuleGate({ module: ['shop', 'memberships'], children: <p>Shared page</p> }))
+    m.modules = ['memberships']
+    await shared()
+    expect(screen.getByText('Shared page')).toBeInTheDocument()
+    m.modules = []; m.caps = ['shop']
+    await shared()
+    expect(screen.getByTestId('feature-off-shop')).toBeInTheDocument()
+  })
+
   it('opens the page when the module list could not be read', async () => {
     m.modules = null
     await open()

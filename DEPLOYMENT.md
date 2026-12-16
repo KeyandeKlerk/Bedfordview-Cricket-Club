@@ -127,7 +127,7 @@ Try one club: `node scripts/uptime.mjs --club <slug>`.
    role run `select private.bootstrap_club('<settings json>', '<admin user id>');`. `settings` is strict: every key
    must be a `club_settings` column with the right JSON type, otherwise `INVALID_INPUT`. Plan and features go in an
    optional `"entitlements"` key, e.g.
-   `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true,"entitlements":{"plan":"standard","features":{"shop":true,"juniors":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`.
+   `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true,"entitlements":{"plan":"standard","features":{"shop":true,"memberships":true,"juniors":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`.
    Unknown feature names are refused. Later roles: an admin runs `select public.grant_role('<uuid>', 'coach');`
    or uses **Admin → Users**.
 5. **Vercel** — create the project, set the environment variables below, `vercel deploy --prod`.
@@ -178,16 +178,17 @@ payments by payment date with totals and orders unpaid for N days; **Export paym
 
 Plan, features and billing status live in `club_entitlements`, writable by the service role only (club admins see
 them under **Admin → Settings → Plan**). Feature names must be one of `professional_scoring`, `analytics`, `shop`,
-`juniors`:
+`memberships`, `juniors`:
 
 ```sql
 update public.club_entitlements set plan = 'pro',
-  features = '{"professional_scoring":true,"analytics":true,"shop":true,"juniors":true}';
+  features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"juniors":true}';
 ```
 
 A change takes effect on the next page load. Switching a module off hides its menu links and closes its pages (staff see
 that it isn't on the plan, everyone else gets "not found"), refuses new work and stops its reminder and expiry emails. Nothing is
-deleted: switching it back on restores everything. With the shop off, orders already placed can still be paid, fulfilled,
+deleted: switching it back on restores everything. `shop` is kit and `memberships` is fees: with only one on, the same page
+sells just that. With either off, orders already placed can still be paid, fulfilled,
 cancelled or refunded under **Admin -> Orders**. Switching `juniors` off also closes the safeguarding register, so leave it
 on for any club that coaches children.
 

@@ -11,6 +11,7 @@
     "plan": "standard",
     "features": {
       "shop": true,
+      "memberships": true,
       "juniors": true,
       "analytics": true,
       "professional_scoring": true

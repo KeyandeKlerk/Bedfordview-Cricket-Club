@@ -1,4 +1,6 @@
 import DialogFrame from '@/components/ui/DialogFrame'
+import { useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { useState, useId } from 'react'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
@@ -19,8 +21,10 @@ interface ProductModalProps {
 
 export function ProductModal({ product, onClose, onSave, saving, error, isNew, readOnly }: ProductModalProps) {
   const uid = useId()
+  const modules = useModules()
+  const kitOn = moduleOn(modules, 'shop')
   const [form, setForm] = useState<Partial<Product>>(() => ({
-    name: '', description: '', image_path: '', category: 'kit', membership_tier: null,
+    name: '', description: '', image_path: '', category: kitOn ? 'kit' : 'membership', membership_tier: kitOn ? null : '',
     price_cents: 0, sizes: [], is_active: true, ...product,
   }))
   const [priceInput, setPriceInput] = useState(
@@ -112,8 +116,8 @@ export function ProductModal({ product, onClose, onSave, saving, error, isNew, r
                 value={form.category}
                 onChange={e => setForm(prev => ({ ...prev, category: e.target.value, membership_tier: e.target.value === 'membership' ? (prev.membership_tier ?? '') : null }))}
               >
-                <option value="kit">Kit</option>
-                <option value="membership">Membership</option>
+                {kitOn && <option value="kit">Kit</option>}
+                {moduleOn(modules, 'memberships') && <option value="membership">Membership</option>}
               </select>
             </div>
           )}

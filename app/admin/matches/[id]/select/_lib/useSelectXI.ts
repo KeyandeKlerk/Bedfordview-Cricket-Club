@@ -2,7 +2,8 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
@@ -23,11 +24,14 @@ export function useSelectXI() {
   const params = useParams()
   const matchId = params.id as string
   const { readOnly } = useClubStatus()
+  const membershipsOn = moduleOn(useModules(), 'memberships')
   const roTitle = readOnly ? READ_ONLY_HINT : undefined
 
   const [match, setMatch] = useState<Match | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
-  const [requireMembership, setRequireMembership] = useState(false)
+  const [membershipRule, setMembershipRule] = useState(false)
+  // Without the memberships module nobody can hold one, so the club's rule does nothing (save_selection agrees).
+  const requireMembership = membershipRule && membershipsOn
   const [bands, setBands] = useState<AgeBand[]>([])
   const [ageFilter, setAgeFilter] = useState('')
   const [loading, setLoading] = useState(true)
@@ -60,7 +64,7 @@ export function useSelectXI() {
           listPlayerAgeGroups(db),
         ])
         setBands(ageSettings.bands)
-        setRequireMembership(settings.require_membership_for_selection)
+        setMembershipRule(settings.require_membership_for_selection)
 
         // Player pool: active players of the competition's category (the RPC rejects the rest).
         const pool = []
@@ -251,7 +255,7 @@ export function useSelectXI() {
     : '/admin/matches'
 
   return {
-    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, setRequireMembership, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
+    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
   }
 }
 

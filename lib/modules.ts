@@ -2,7 +2,7 @@
 // Keys must match `private.known_features()` and scripts/lib/provision.mjs KNOWN_FEATURES (parity-tested). Which ones are
 // on comes from `enabled_modules()`: useModules() in client components, getEnabledModules() on the server.
 
-export type ModuleKey = 'professional_scoring' | 'analytics' | 'shop' | 'juniors'
+export type ModuleKey = 'professional_scoring' | 'analytics' | 'shop' | 'memberships' | 'juniors'
 
 /** The modules that are on; null when the list could not be read. */
 export type EnabledModules = readonly ModuleKey[] | null
@@ -11,16 +11,21 @@ export type EnabledModules = readonly ModuleKey[] | null
 export const MODULES: readonly { key: ModuleKey; label: string; neutral: string }[] = [
   { key: 'professional_scoring', label: 'Professional scoring', neutral: 'Professional scoring isn’t available.' },
   { key: 'analytics', label: 'Analytics', neutral: 'Analytics aren’t available.' },
-  { key: 'shop', label: 'Shop & memberships', neutral: 'The shop isn’t available. Please check back later or contact the club.' },
+  { key: 'shop', label: 'Shop', neutral: 'The shop isn’t available. Please check back later or contact the club.' },
+  { key: 'memberships', label: 'Memberships', neutral: 'Memberships aren’t available online. Please contact the club.' },
   { key: 'juniors', label: 'Junior players', neutral: 'Junior profiles aren’t available at this club.' },
 ]
 
+/** Anything that takes orders: the shop page, products, orders and bank details serve both. */
+export const SELLING: readonly ModuleKey[] = ['shop', 'memberships']
+
 /**
- * Whether to show something that belongs to `key` (undefined = belongs to no module). An unreadable list shows
+ * Whether to show something that belongs to `key` (undefined = belongs to no module; a list = any one of them). An unreadable list shows
  * everything: a failed read must not empty the site, and the database refuses what is off anyway.
  */
-export function moduleOn(enabled: EnabledModules, key: ModuleKey | undefined): boolean {
-  return !key || !enabled || enabled.includes(key)
+export function moduleOn(enabled: EnabledModules, key: ModuleKey | readonly ModuleKey[] | undefined): boolean {
+  if (!key || !enabled) return true
+  return typeof key === 'string' ? enabled.includes(key) : key.some(k => enabled.includes(k))
 }
 
 const byKey = (key: ModuleKey) => MODULES.find(m => m.key === key)!

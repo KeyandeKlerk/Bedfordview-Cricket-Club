@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useClub, useModules, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   confirmSelection, getSelection, membershipStatus, withdrawSelection,
@@ -51,6 +52,7 @@ export default function SelectionConfirmPage() {
   const session = useSession()
   const club = useClub()
   const { readOnly } = useClubStatus()
+  const membershipsOn = moduleOn(useModules(), 'memberships')
 
   const [match, setMatch] = useState<MatchWithRefs | null>(null)
   const [selectionsByPlayer, setSelectionsByPlayer] = useState<Record<string, Selection>>({})
@@ -384,7 +386,7 @@ export default function SelectionConfirmPage() {
                 </button>
               )}
 
-              {selectedPlayerId && (membershipRequired || membership[selectedPlayerId]) && (
+              {membershipsOn && selectedPlayerId && (membershipRequired || membership[selectedPlayerId]) && (
                 <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
                   Membership:{' '}
                   {membership[selectedPlayerId]?.is_member

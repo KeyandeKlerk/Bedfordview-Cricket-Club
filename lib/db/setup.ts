@@ -1,4 +1,5 @@
 import type { Db } from './types'
+import { SELLING } from '@/lib/modules'
 import { getClubSettings, getEntitlements, hasFeature, listCompetitions, listOpponents, listSeasons } from './club'
 import { listPlayersAdmin, listRoles } from './people'
 import { listSafeguardingOverview } from './safeguarding'
@@ -50,7 +51,7 @@ export async function getSetupAdminFacts(db: Db): Promise<SetupCheckData['admin'
     logoSet: !!settings.logo_url,
     contactSet: !!settings.contact_email?.trim(),
     staffGrants: Math.max(0, roles.length - 1),
-    shopOn: !ent || hasFeature(ent, 'shop'),
+    shopOn: !ent || SELLING.some(k => hasFeature(ent, k)),
     bankSet: !!(settings.bank_account_number?.trim() && settings.bank_name?.trim()),
   }
 }

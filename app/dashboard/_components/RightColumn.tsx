@@ -6,7 +6,7 @@ import type { DashboardData } from '../_lib/loadDashboard'
 
 export function RightColumn({ d }: { d: DashboardData }) {
   const { session, settings, recentAll, recent, email, fullName, initials, roleLabel, membership, enabled } = d
-  const shopOn = moduleOn(enabled, 'shop')
+  const membershipsOn = moduleOn(enabled, 'memberships')
   return (
           <div className="db-col-right">
 
@@ -41,7 +41,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                           {membership.valid_until ? ` · until ${new Date(membership.valid_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}` : ''}
                         </div>
                       </div>
-                      {shopOn && canRenew({ status: 'active', valid_until: membership.valid_until }) && (
+                      {membershipsOn && canRenew({ status: 'active', valid_until: membership.valid_until }) && (
                         <Link href={`/shop?for=${session.playerId}`} data-testid="dashboard-renew" className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '6px 12px', minHeight: 32 }}>
                           Renew →
                         </Link>
@@ -50,7 +50,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       <div style={{ fontSize: 12, color: 'var(--muted)' }}>No active membership this season.</div>
-                      {shopOn && (
+                      {membershipsOn && (
                         <Link href={session.playerId ? `/shop?for=${session.playerId}` : '/shop'} className="btn btn-ghost" style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, display: 'inline-flex', alignItems: 'center' }}>
                           Join this season →
                         </Link>

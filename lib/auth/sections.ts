@@ -1,5 +1,5 @@
 import type { Capability } from '@/lib/db/types'
-import { moduleOn, type EnabledModules, type ModuleKey } from '@/lib/modules'
+import { moduleOn, SELLING, type EnabledModules, type ModuleKey } from '@/lib/modules'
 
 export type AdminSection = {
   key: string
@@ -12,7 +12,7 @@ export type AdminSection = {
   /** Extra capabilities allowed on the section's own `href` page only (not its sub-paths). */
   listCapabilities?: Capability[]
   /** The module the section belongs to: it leaves the nav when that is off. */
-  module?: ModuleKey
+  module?: ModuleKey | readonly ModuleKey[]
 }
 
 const s = (key: string, label: string, capability: Capability, href = `/admin/${key}`, prefixes = [href]): AdminSection =>
@@ -39,9 +39,9 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'] },
   // Scoring shares the matches list as its entry point.
   { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
-  { ...s('orders', 'Orders', 'shop'), module: 'shop' },
-  { ...s('products', 'Products', 'shop'), module: 'shop' },
-  { ...s('memberships', 'Memberships', 'shop'), module: 'shop' },
+  { ...s('orders', 'Orders', 'shop'), module: SELLING },
+  { ...s('products', 'Products', 'shop'), module: SELLING },
+  { ...s('memberships', 'Memberships', 'shop'), module: 'memberships' },
 ]
 
 export function hasCap(caps: readonly Capability[], c: Capability): boolean {
@@ -54,7 +54,7 @@ export function sectionsFor(caps: readonly Capability[]): AdminSection[] {
 
 /**
  * Sections to show in the nav: permitted ones whose module is on, one entry per href (scorers see "Scoring" for
- * /admin/matches). `hasOrders` keeps Orders while the shop is off, so orders already placed can be finished or refunded.
+ * /admin/matches). `hasOrders` keeps Orders while nothing is sold, so orders already placed can be finished or refunded.
  */
 export function navSectionsFor(caps: readonly Capability[], enabled: EnabledModules = null, opts: { hasOrders?: boolean } = {}): AdminSection[] {
   const seen = new Set<string>()

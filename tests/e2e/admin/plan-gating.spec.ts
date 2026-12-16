@@ -28,7 +28,7 @@ test.beforeAll(async () => {
   const anon = anonDbWithHeaders({ 'x-client-ip': `10.${n()}.${n()}.${n()}` })
   const kit = (await listProducts(anon)).find((p) => p.category === 'kit' && (p.sizes?.length ?? 0) > 0)!
   order = await createOrder(anon, [{ product_id: kit.id, size: kit.sizes![0], qty: 1 }], { name: 'Before Switch', email: 'before@example.com' })
-  const off = { professional_scoring: false, analytics: false, shop: false, juniors: false }
+  const off = { professional_scoring: false, analytics: false, shop: false, memberships: false, juniors: false }
   await setFeatures(off)
 })
 
@@ -47,7 +47,7 @@ test('admin: analytics and shop pages explain the plan; settings lists every fea
   await expect(page.getByTestId('feature-off-juniors')).toBeVisible()
   await page.goto('/admin/settings')
   const plan = page.getByTestId('entitlements')
-  for (const f of ['professional_scoring', 'analytics', 'shop', 'juniors']) {
+  for (const f of ['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors']) {
     await expect(plan.locator(`[data-feature="${f}"]`)).toContainText('Off')
   }
 })
@@ -92,7 +92,7 @@ test('shop staff: Orders stays while there are orders to finish, and one can be 
   await expect(row).not.toContainText('Pending payment')
   await expect(row).toContainText('Paid')
   await page.goto('/admin/memberships')
-  await expect(page.getByTestId('feature-off-shop')).toBeVisible()
+  await expect(page.getByTestId('feature-off-memberships')).toBeVisible()
   await ctx.close()
 })
 
@@ -115,7 +115,7 @@ test('members: the shop is not found and not offered; guardians cannot start add
 })
 
 test('switching the shop back on shows on the next page load', async ({ browser }) => {
-  await setFeatures({ professional_scoring: false, analytics: false, shop: true, juniors: false })
+  await setFeatures({ professional_scoring: false, analytics: false, shop: true, memberships: true, juniors: false })
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const page = await ctx.newPage()
   await page.goto('/')

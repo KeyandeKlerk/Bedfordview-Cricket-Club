@@ -6,9 +6,12 @@ vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => m.modu
 
 import ShopLink from './ShopLink'
 
-it('links to the shop only while it is open', () => {
+it('links to the shop page while it sells anything', () => {
   const { rerender } = render(<ShopLink>Back to the shop</ShopLink>)
   expect(screen.getByRole('link', { name: 'Back to the shop' })).toHaveAttribute('href', '/shop')
+  m.modules = ['memberships']
+  rerender(<ShopLink>Back to the shop</ShopLink>)
+  expect(screen.getByRole('link')).toBeInTheDocument()
   m.modules = []
   rerender(<ShopLink>Back to the shop</ShopLink>)
   expect(screen.queryByRole('link')).toBeNull()
