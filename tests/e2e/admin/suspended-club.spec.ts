@@ -13,7 +13,7 @@ import { listWindows } from '@/lib/db/availability'
 test.describe.configure({ mode: 'serial' })
 
 const READ_ONLY_HINT = 'The site is read-only right now'
-const SUSPENDED_COPY = 'The club is currently suspended, so changes are disabled.'
+const SUSPENDED_COPY = 'This site is currently suspended, so changes are disabled.'
 
 let originalStatus = 'trial'
 let windowId = ''
