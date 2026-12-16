@@ -51,14 +51,14 @@ isOneToOne: false
                   ]
                 },"availability_windows": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deadline": string,"ends_on": string,"id": string,"season_id": string,"starts_on": string,"title": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"deadline": string,"ends_on": string,"id": string,"season_id": string,"starts_on": string,"team_ids": (string)[] | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deadline": string,"ends_on": string,"id"?: string,"season_id": string,"starts_on": string,"title": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"deadline": string,"ends_on": string,"id"?: string,"season_id": string,"starts_on": string,"team_ids"?: (string)[] | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deadline"?: string,"ends_on"?: string,"id"?: string,"season_id"?: string,"starts_on"?: string,"title"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"deadline"?: string,"ends_on"?: string,"id"?: string,"season_id"?: string,"starts_on"?: string,"team_ids"?: (string)[] | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -209,6 +209,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "consents_subject_player_id_fkey"
+      columns: ["subject_player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"enquiries": {
@@ -293,6 +299,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"gallery_photos": {
@@ -421,6 +433,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "match_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"matches": {
@@ -441,6 +459,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "availability_windows"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "matches_availability_window_id_fkey"
+      columns: ["availability_window_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["window_id"]
     },{
       foreignKeyName: "matches_competition_id_fkey"
       columns: ["competition_id"]
@@ -509,6 +533,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memberships_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     },{
       foreignKeyName: "memberships_renews_membership_id_fkey"
       columns: ["renews_membership_id"]
@@ -647,6 +677,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "orders_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"penalty_awards": {
@@ -730,11 +766,23 @@ isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "player_availability_window_id_fkey"
       columns: ["window_id"]
 isOneToOne: false
       referencedRelation: "availability_windows"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_availability_window_id_fkey"
+      columns: ["window_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["window_id"]
     }
                   ]
                 },"player_claim_invites": {
@@ -767,6 +815,12 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_claim_invites_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"player_claims": {
@@ -799,6 +853,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_claims_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"player_guardians": {
@@ -831,6 +891,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_guardians_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"player_private": {
@@ -863,6 +929,12 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_private_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"players": {
@@ -963,6 +1035,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "selections_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"team_competitions": {
@@ -985,6 +1063,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "team_competitions_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"team_players": {
+                  Row: {
+                    "created_at": string,"player_id": string,"season_id": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"player_id": string,"season_id": string,"team_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"player_id"?: string,"season_id"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_reliability"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "team_players_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_players_team_id_fkey"
       columns: ["team_id"]
 isOneToOne: false
       referencedRelation: "teams"
@@ -1213,6 +1341,12 @@ isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "gallery_photos_album_id_fkey"
       columns: ["album_id"]
 isOneToOne: false
@@ -1283,11 +1417,23 @@ isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "player_availability_window_id_fkey"
       columns: ["window_id"]
 isOneToOne: false
       referencedRelation: "availability_windows"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_availability_window_id_fkey"
+      columns: ["window_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["window_id"]
     }
                   ]
                 },"match_scoring_status": {
@@ -1471,6 +1617,14 @@ isOneToOne: false
                 },"season_fielding_stats": {
                   Row: {
                     "catches": number | null,"caught_bowled": number | null,"matches": number | null,"player_id": string | null,"player_name": string | null,"run_outs": number | null,"season_id": string,"stumpings": number | null,"team_category": string,"total_dismissals": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"window_asked_players": {
+                  Row: {
+                    "player_id": string,"window_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1755,6 +1909,9 @@ isOneToOne: false
                            },
 "save_selection":
 { Args: { "match_id": string,"picks": Json }; Returns: number
+                           },
+"save_squad":
+{ Args: { "player_ids": (string)[],"season_id": string,"team_id": string }; Returns: number
                            },
 "set_email_notifications":
 { Args: { "enabled": boolean }; Returns: undefined

@@ -4,7 +4,7 @@
 
 **Goal:** Each team has a squad per season, juniors can be picked for senior teams, and availability can be asked of chosen teams only.
 
-**Architecture:** `team_players` links a team, a season and a player. A squad orders the selection list and decides who an availability request goes to; it never limits who can be picked. `availability_windows.team_ids` is null for everyone (as today) or lists the teams asked; one database function, `private.window_asks(window, player)`, decides who is asked and every reader uses it.
+**Architecture:** `team_players` links a team, a season and a player. A squad orders the selection list and decides who an availability request goes to; it never limits who can be picked. `availability_windows.team_ids` is null for everyone (as today) or lists the teams asked; one database function, `private.window_asks(window)`, decides who is asked and every reader uses it.
 
 **Tech Stack:** Supabase (migration, pgTAP), Next.js 16, Vitest, Playwright.
 
@@ -36,7 +36,7 @@
 - `public.team_players (team_id, season_id, player_id)`, primary key on all three; select for signed-in staff, the player and their guardians; no anon access
 - `public.save_squad(team_id uuid, season_id uuid, player_ids uuid[]) returns int` (coach; replaces the squad; an adult in a junior team is `INVALID_INPUT`)
 - `availability_windows.team_ids uuid[]` (null = everyone), insert grant only
-- `private.window_asks(window_id uuid, player_id uuid) returns boolean`, used by the created notice, the reminders and `player_reliability`
+- `private.window_asks(window_id uuid) returns setof uuid`, used by the created notice and the reminders (`player_reliability` only counts answers given, so it needs no change); view `public.window_asked_players (window_id, player_id)` for the screens
 - `merge_teams` also merges squads and rewrites `team_ids`; deleting a team removes it from `team_ids` (an empty list asks nobody)
 
 - [ ] pgTAP first for every line above and every Review Focus line, implement, full suite, schema lint, types, commit.

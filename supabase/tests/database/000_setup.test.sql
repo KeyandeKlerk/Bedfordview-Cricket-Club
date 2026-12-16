@@ -449,6 +449,7 @@ as $$
     when 'delete_safeguarding_check' then $a$gen_random_uuid()$a$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$
     when 'set_match_free_hit' then $a$gen_random_uuid(), false, gen_random_uuid()$a$
+    when 'save_squad' then $a$gen_random_uuid(), gen_random_uuid(), array[]::uuid[]$a$
     when 'merge_teams' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'rename_opposition_player' then $a$gen_random_uuid(), 'x', 'y'$a$
     when 'start_innings' then $a$gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid()$a$

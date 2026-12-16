@@ -1,5 +1,5 @@
 begin;
-select plan(62);
+select plan(61);
 
 -- Membership rule (§7.13) tests are at the end of this file (membership_required_when_flag_on, override_with_reason_succeeds).
 
@@ -49,8 +49,7 @@ select is((select selected_by from public.selections where match_id = pg_temp.m(
 select is((select role || '/' || override_reason from public.selections where match_id = pg_temp.m() and player_id = tests.squad_player(pg_temp.m(), 1)),
   'reserve/short of players', 'role_and_override_reason_stored');
 
--- eligibility
-select tests.expect_error(format($$select public.save_selection(pg_temp.m(), '[{"player_id":"%s"}]')$$, tests.player_id('junior')), 'INVALID_INPUT');
+-- eligibility (a junior in a senior team: 360_squads)
 select tests.expect_error(format($$select public.save_selection(pg_temp.jm(), '[{"player_id":"%s"}]')$$, tests.player_id('player')), 'INVALID_INPUT');
 select lives_ok(format($$select public.save_selection(pg_temp.jm(), '[{"player_id":"%s","position":1}]')$$, tests.player_id('junior')),
   'junior_eligible_for_junior_competition');
