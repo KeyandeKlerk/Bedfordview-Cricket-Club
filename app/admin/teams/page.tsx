@@ -235,7 +235,7 @@ export default function AdminTeamsPage() {
                           )}
                           <div className="team-actions" style={{ marginTop: 8 }}>
                             <button className="btn btn-ghost" onClick={() => setCoachesFor(null)}>Cancel</button>
-                            <button className="btn btn-primary" onClick={() => run(() => saveTeamCoaches(createBrowserDb(), t.id, chosen))} {...blocked}>Save coaches</button>
+                            <button className="btn btn-primary" onClick={() => run(() => saveTeamCoaches(createBrowserDb(), t.id, chosen, coachesOf(t.id).map(c => c.user_id)))} {...blocked}>Save coaches</button>
                           </div>
                         </fieldset>
                       ) : (

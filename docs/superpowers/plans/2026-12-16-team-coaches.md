@@ -26,6 +26,7 @@
 | Link one of their matches to a request | any request whose answers they may read (next row) |
 | Read availability answers | requests to everyone or to one of their teams, requests with one of their matches, and any answer of their own players |
 | Read contact, medical, date of birth, age group, guardians, consents, reliability | their players: in the squad of one of their teams, or picked (not withdrawn) for one of its matches, in a season that is active or not yet over |
+| Read selections with their withdrawal reasons | their matches, and their players |
 | Add a player | anyone with a team |
 | Change a player | their players, and players in no squad this season (new registrations) |
 

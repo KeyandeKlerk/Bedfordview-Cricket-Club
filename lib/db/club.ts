@@ -158,9 +158,9 @@ export async function listCoaches(db: Db): Promise<TeamCoach[]> {
   return unwrap(await db.rpc('list_coaches'))
 }
 
-/** Admin: sets who coaches a team. */
-export async function saveTeamCoaches(db: Db, teamId: string, userIds: string[]): Promise<number> {
-  return unwrap(await db.rpc('save_team_coaches', { team_id: teamId, user_ids: userIds }))
+/** Admin: saves the changes against `loaded`, the coaches the admin was looking at, so another admin's changes stay. */
+export async function saveTeamCoaches(db: Db, teamId: string, userIds: string[], loaded: string[]): Promise<number> {
+  return unwrap(await db.rpc('save_team_coaches', { team_id: teamId, user_ids: userIds, expected: loaded }))
 }
 
 /** Whether coaches work with their own teams only (staff read; visitors cannot). */

@@ -1,6 +1,6 @@
 -- Coaches limited to their own teams, and to the private details of their own players (roadmap 2.4).
 begin;
-select plan(88);
+select plan(94);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -62,6 +62,7 @@ select w.v, p.v, 'available', 'note', tests.user_id('parent') from t w, t p wher
 select tests.authenticate_as_persona('admin');
 select is(public.save_team_coaches(pg_temp.tv('mine'), array[tests.user_id('coach'), tests.user_id('coach')]), 1, 'admin_gives_a_team_its_coach');
 select is(public.save_team_coaches(pg_temp.tv('minors'), array[tests.user_id('coach'), tests.user_id('coach2')]), 2, 'a_team_can_have_two');
+select is(public.save_team_coaches(pg_temp.tv('minors'), '{}', '{}'), 2, 'a_save_from_an_old_page_keeps_what_another_admin_added');
 select is(public.save_team_coaches(pg_temp.tv('minors'), '{}'), 0, 'and_none_again');
 select tests.expect_error(format($$select public.save_team_coaches(%L, array[%L::uuid])$$, pg_temp.tv('mine'), tests.user_id('player')), 'INVALID_INPUT');
 select tests.expect_error(format($$select public.save_team_coaches(%L, '{}')$$, gen_random_uuid()), 'NOT_FOUND');
@@ -80,6 +81,11 @@ select tests.authenticate_as_anon();
 select throws_ok($$select count(*) from public.team_staff$$, '42501', null, 'visitors_see_no_coaches');
 select throws_ok($$select limit_coaches_to_teams from public.club_settings$$, '42501', null, 'nor_the_setting');
 
+select tests.clear_authentication();
+insert into public.selections (match_id, player_id, status, withdrawn_reason, withdrawn_at, withdrawal_kind)
+values (pg_temp.tv('m_theirs'), pg_temp.tv('ben'), 'withdrawn', 'ill', now(), 'player');
+insert into t select 'm_linked', pg_temp.fixture('m', 'mine', 6);
+
 -- ══ Off: nothing changes ══════════════════════════════════════════════════════════════════════════
 select tests.authenticate_as('coach2');
 select is(public.my_coached_teams(), null, 'off_nobody_is_limited');
@@ -89,6 +95,7 @@ select is(public.save_squad(pg_temp.tv('minors'), pg_temp.tv('now'), array[pg_te
 select public.save_squad(pg_temp.tv('minors'), pg_temp.tv('now'), '{}');
 select is(pg_temp.changed(format($$update public.availability_windows set title = 'All' where id = %L$$, pg_temp.tv('w_all'))), 1, 'off_any_request');
 select is((select count(*)::int from public.player_availability), 4, 'off_every_answer');
+select is((select count(*)::int from public.selections where match_id = pg_temp.tv('m_theirs')), 1, 'off_every_selection');
 select is((select count(*)::int from public.player_reliability where player_id = pg_temp.tv('ben')), 1, 'off_reliability');
 select is((select count(*)::int from public.my_editable_players()), (select count(*)::int from public.players), 'off_any_player');
 
@@ -123,6 +130,7 @@ select throws_ok($$select pg_temp.request('New', array[pg_temp.tv('mine'), pg_te
 select is(pg_temp.changed(format($$update public.availability_windows set title = 'x' where id = %L$$, pg_temp.tv('w_mine'))), 1, 'changes_their_request');
 select is(pg_temp.changed(format($$update public.availability_windows set title = 'x' where id in (%L, %L, %L)$$, pg_temp.tv('w_all'), pg_temp.tv('w_theirs'), pg_temp.tv('w_both'))), 0, 'no_other_request');
 -- Squads and sides.
+select is((select count(*)::int from public.selections where match_id = pg_temp.tv('m_theirs')), 0, 'why_another_teams_player_withdrew_is_closed');
 select tests.expect_error(format($$select public.save_squad(%L, %L, '{}')$$, pg_temp.tv('theirs'), pg_temp.tv('now')), 'NOT_YOUR_TEAM');
 select tests.expect_error(format($$select public.save_selection(%L, '[]')$$, pg_temp.tv('m_theirs')), 'NOT_YOUR_TEAM');
 select tests.expect_error(format($$select public.announce_selection(%L)$$, pg_temp.tv('m_theirs')), 'NOT_YOUR_TEAM');
@@ -144,6 +152,14 @@ select is(pg_temp.changed(format($$update public.players set is_active = true wh
 select is(pg_temp.changed(format($$update public.players set last_name = last_name where id = %L$$, pg_temp.tv('ann'))), 1, 'changes_their_player');
 select is(pg_temp.changed(format($$update public.players set last_name = 'X' where id = %L$$, pg_temp.tv('ben'))), 0, 'not_another_teams');
 select ok(pg_temp.tv('ben') not in (select public.my_editable_players()) and pg_temp.tv('ann') in (select public.my_editable_players()), 'the_screens_are_told_the_same');
+
+-- An admin links their match to another team's request: the fixture can still be changed, and its answers read.
+select tests.clear_authentication();
+update public.matches set availability_window_id = pg_temp.tv('w_theirs') where id = pg_temp.tv('m_linked');
+select tests.authenticate_as_persona('coach');
+select is(pg_temp.changed(format($$update public.matches set match_date = match_date + interval '1 hour' where id = %L$$, pg_temp.tv('m_linked'))), 1, 'a_fixture_an_admin_linked_can_still_be_changed');
+select is((select count(*)::int from public.player_availability where window_id = pg_temp.tv('w_theirs')), 2, 'and_its_answers_read');
+select is(pg_temp.changed(format($$update public.matches set availability_window_id = null where id = %L$$, pg_temp.tv('m_linked'))), 1, 'and_unlinked');
 
 -- A coach without a team.
 select tests.authenticate_as('coach2');

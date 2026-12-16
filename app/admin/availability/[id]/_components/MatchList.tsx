@@ -55,7 +55,7 @@ export function MatchList({ av }: { av: DetailState }) {
                 <span>&#128197;</span>
                 {formatMatchDate(match.match_date)}
               </div>
-              <div className="avd-match-sel-status">
+              {canChange(match) && <div className="avd-match-sel-status">
                 <span
                   className="avd-match-sel-dot"
                   style={{
@@ -68,7 +68,7 @@ export function MatchList({ av }: { av: DetailState }) {
                 ) : (
                   <span style={{ color: 'var(--muted)', fontSize: 12 }}>XI not selected yet</span>
                 )}
-              </div>
+              </div>}
               <div className="avd-match-actions">
                 {canChange(match) && (
                   <Link

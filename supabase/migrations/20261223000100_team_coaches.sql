@@ -73,6 +73,10 @@ as $$
      and s.status <> 'withdrawn';
 $$;
 
+create function private.coached_match_ids()
+returns setof uuid language sql stable security definer set search_path = ''
+as $$ select m.id from public.matches m where m.team_id in (select private.coached_team_ids()); $$;
+
 -- Players a coach may change: their own, and those in no squad (a new registration belongs to no team yet).
 create function private.coach_editable_player_ids()
 returns setof uuid language sql stable security definer set search_path = ''
@@ -107,9 +111,9 @@ as $$
 $$;
 
 revoke all on function private.coaches_all(), private.coached_team_ids(), private.coaches_team(uuid), private.open_season_ids(),
-  private.coached_player_ids(), private.coach_editable_player_ids(), private.coached_window_ids(), private.coaches_audience(uuid[]) from public, anon;
+  private.coached_match_ids(), private.coached_player_ids(), private.coach_editable_player_ids(), private.coached_window_ids(), private.coaches_audience(uuid[]) from public, anon;
 grant execute on function private.coaches_all(), private.coached_team_ids(), private.coaches_team(uuid), private.open_season_ids(),
-  private.coached_player_ids(), private.coach_editable_player_ids(), private.coached_window_ids(), private.coaches_audience(uuid[]) to authenticated, service_role;
+  private.coached_match_ids(), private.coached_player_ids(), private.coach_editable_player_ids(), private.coached_window_ids(), private.coaches_audience(uuid[]) to authenticated, service_role;
 
 -- ══ Row rules ═════════════════════════════════════════════════════════════════════════════════════
 alter policy player_private_select on public.player_private
@@ -125,6 +129,12 @@ alter policy consents_select on public.consents
 alter policy player_availability_select on public.player_availability
   using (player_id in (select private.guardian_player_ids()) or (select private.coaches_all()) or (select private.has_capability('admin'))
          or player_id in (select private.coached_player_ids()) or window_id in (select private.coached_window_ids()));
+
+-- A withdrawal reason is free text and can be medical. Announced sides stay public through public_selections.
+alter policy selections_select on public.selections
+  using ((select private.has_capability('admin')) or (select private.coaches_all()) or (select private.has_capability('scorer')) or (select private.has_capability('shop'))
+         or match_id in (select private.coached_match_ids()) or player_id in (select private.coached_player_ids())
+         or (announced_at is not null and player_id in (select private.guardian_player_ids())));
 
 alter policy players_insert on public.players
   with check (((select private.has_capability('admin')) or exists (select 1 from private.coached_team_ids()) or (select private.coaches_all()))
@@ -149,7 +159,8 @@ alter policy availability_windows_update on public.availability_windows
   with check (private.coaches_audience(team_ids) and (select private.club_writable()) and (select private.feature_enabled('team_management')));
 
 -- ══ Who coaches what ══════════════════════════════════════════════════════════════════════════════
-create function private.save_team_coaches_impl(team_id uuid, user_ids uuid[])
+-- `expected` is the list the admin was looking at: only the difference is applied, so two admins do not undo each other.
+create function private.save_team_coaches_impl(team_id uuid, user_ids uuid[], expected uuid[])
 returns int language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -170,14 +181,16 @@ begin
   if (select count(*) from public.user_roles r where r.user_id = any (wanted) and r.role = 'coach') <> cardinality(wanted) then
     perform private.raise_error('INVALID_INPUT', 'Only someone with the coach role can coach a team.');
   end if;
-  delete from public.team_staff ts where ts.team_id = save_team_coaches_impl.team_id and ts.user_id <> all (wanted);
-  insert into public.team_staff (team_id, user_id) select save_team_coaches_impl.team_id, x from unnest(wanted) x on conflict do nothing;
-  return cardinality(wanted);
+  delete from public.team_staff ts where ts.team_id = save_team_coaches_impl.team_id and ts.user_id <> all (wanted)
+     and (expected is null or ts.user_id = any (expected));
+  insert into public.team_staff (team_id, user_id) select save_team_coaches_impl.team_id, x from unnest(wanted) x
+   where expected is null or x <> all (expected) on conflict do nothing;
+  return (select count(*) from public.team_staff ts where ts.team_id = save_team_coaches_impl.team_id);
 end;
 $$;
-create function public.save_team_coaches(team_id uuid, user_ids uuid[])
+create function public.save_team_coaches(team_id uuid, user_ids uuid[], expected uuid[] default null)
 returns int language sql security invoker set search_path = ''
-as $$ select private.save_team_coaches_impl(team_id, user_ids); $$;
+as $$ select private.save_team_coaches_impl(team_id, user_ids, expected); $$;
 
 create function private.list_coaches_impl()
 returns table (user_id uuid, name text, team_ids uuid[])
@@ -218,9 +231,9 @@ create function public.list_guarded_players()
 returns setof uuid language sql stable security invoker set search_path = ''
 as $$ select x from private.guarded_player_ids() x order by x; $$;
 
-revoke all on function private.save_team_coaches_impl(uuid, uuid[]), public.save_team_coaches(uuid, uuid[]), private.list_coaches_impl(), public.list_coaches(),
+revoke all on function private.save_team_coaches_impl(uuid, uuid[], uuid[]), public.save_team_coaches(uuid, uuid[], uuid[]), private.list_coaches_impl(), public.list_coaches(),
   public.my_coached_teams(), public.my_editable_players(), private.guarded_player_ids(), public.list_guarded_players() from public, anon;
-grant execute on function private.save_team_coaches_impl(uuid, uuid[]), public.save_team_coaches(uuid, uuid[]), private.list_coaches_impl(), public.list_coaches(),
+grant execute on function private.save_team_coaches_impl(uuid, uuid[], uuid[]), public.save_team_coaches(uuid, uuid[], uuid[]), private.list_coaches_impl(), public.list_coaches(),
   public.my_coached_teams(), public.my_editable_players(), private.guarded_player_ids(), public.list_guarded_players() to authenticated;
 
 -- ══ Existing functions, with the team checked ═════════════════════════════════════════════════════

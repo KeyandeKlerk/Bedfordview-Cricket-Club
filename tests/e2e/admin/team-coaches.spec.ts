@@ -55,10 +55,10 @@ test('a club limits its coaches to their own teams', async ({ page, browser }) =
   await expect(coach.getByRole('radio', { name: 'Everyone' })).toHaveCount(0)
   await expect(coach.getByText(other.name)).toHaveCount(0)
 
-  // Another team's side can be looked at, not changed; another team's player has no Edit.
+  // Another team's side cannot be picked; another team's player has no Edit.
   await coach.goto(`/admin/matches/${matches.other.id}/select`)
   await expect(coach.getByTestId('other-team')).toBeVisible()
-  await expect(coach.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await expect(coach.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   await coach.goto('/admin/players')
   const row = coach.getByTestId('player-row').filter({ hasText: 'Alex Adams' })
   await expect(row).toContainText('Another team’s player')

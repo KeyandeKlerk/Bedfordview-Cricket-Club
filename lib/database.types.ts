@@ -1972,7 +1972,7 @@ isOneToOne: false
 { Args: { "expected"?: (string)[],"player_ids": (string)[],"season_id": string,"team_id": string }; Returns: number
                            },
 "save_team_coaches":
-{ Args: { "team_id": string,"user_ids": (string)[] }; Returns: number
+{ Args: { "expected"?: (string)[],"team_id": string,"user_ids": (string)[] }; Returns: number
                            },
 "set_email_notifications":
 { Args: { "enabled": boolean }; Returns: undefined

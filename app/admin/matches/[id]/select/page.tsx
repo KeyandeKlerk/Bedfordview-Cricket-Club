@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useSelectXI } from './_lib/useSelectXI'
 import { SelectStyles } from './_components/SelectStyles'
 import { SelectHero } from './_components/SelectHero'
@@ -29,7 +30,7 @@ export default function SelectXIPage() {
           </div>
         )}
 
-        {otherTeam && <p role="note" data-testid="other-team" style={{ color: 'var(--muted)', fontSize: 14 }}>You don’t coach {match?.team.name}, so you can look at this side but not change it.</p>}
+        {otherTeam && <p role="note" data-testid="other-team" style={{ color: 'var(--muted)', fontSize: 14 }}>You don’t coach {match?.team.name}, so you cannot pick this side. Once it is announced, it is on the <Link href={`/matches/${match?.id}`}>match page</Link>.</p>}
 
         {match && picksJuniors(match.team.category, players) && <SafeguardingWarning context={match.team.category === 'junior' ? 'picking junior teams' : 'picking junior players'} />}
 
@@ -40,11 +41,11 @@ export default function SelectXIPage() {
         {match && <AnnouncedXi match={match} showList={false} refreshKey={players.filter(p => p.announced).length} />}
 
         {/* ── PLAYER LIST ── */}
-        <PlayerList s={s} />
+        {!otherTeam && <PlayerList s={s} />}
       </div>
 
       {/* ── STICKY FOOTER ── */}
-      <StickyFooter s={s} />
+      {!otherTeam && <StickyFooter s={s} />}
 
       {/* ── OVERRIDE MODAL ── */}
       {overrideTarget && <OverrideModal s={s} />}

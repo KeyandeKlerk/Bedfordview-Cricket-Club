@@ -22,9 +22,12 @@ export function useAvailabilityWindows() {
   const [squads, setSquads] = useState<{ season: string; rows: SquadRow[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
-  // A coach limited to their own teams cannot ask everyone; with one team there is nothing to choose.
-  const emptyForm = { ...EMPTY_FORM, team_ids: limited ? (session.coachedTeamIds!.length === 1 ? session.coachedTeamIds : []) : EMPTY_FORM.team_ids }
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState(EMPTY_FORM)
+  // A coach limited to their own teams cannot ask everyone; with one active team there is nothing to choose.
+  const defaultTeams = (rows: TeamWithEntries[]) => {
+    const own = ownTeams(session, rows).filter(t => t.is_active)
+    return !limited ? null : own.length === 1 ? [own[0].id] : []
+  }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -38,6 +41,7 @@ export function useAvailabilityWindows() {
         const db = createBrowserDb()
         const [windowRows, seasonRows, teamRows] = await Promise.all([listWindows(db), listSeasons(db), listTeams(db)])
         setTeams(teamRows)
+        setForm(f => ({ ...f, team_ids: defaultTeams(teamRows) }))
         setSeasons(seasonRows)
         setWindows(windowRows.map(w => ({ ...w, season: seasonRows.find(x => x.id === w.season_id) ?? null })))
         // Pre-select active season in the form
@@ -47,7 +51,7 @@ export function useAvailabilityWindows() {
       setLoading(false)
     }
     load()
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- loads once
 
   // Who each team would ask, for the season chosen in the form.
   const formSeason = showForm ? form.season_id : ''
@@ -103,7 +107,7 @@ export function useAvailabilityWindows() {
         team_ids: form.team_ids,
       })
       setWindows(prev => [{ ...created, season: seasons.find(x => x.id === created.season_id) ?? null }, ...prev])
-      setForm(f => ({ ...emptyForm, season_id: f.season_id }))
+      setForm(f => ({ ...EMPTY_FORM, season_id: f.season_id, team_ids: defaultTeams(teams) }))
       setShowForm(false)
       if (formSelectedMatchIds.size > 0) {
         try { await setMatchesWindow(db, [...formSelectedMatchIds], created.id) }

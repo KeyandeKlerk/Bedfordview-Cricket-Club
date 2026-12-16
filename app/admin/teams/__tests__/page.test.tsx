@@ -132,7 +132,7 @@ it('shows and saves who coaches a team', async () => {
   expect(screen.getByRole('checkbox', { name: 'Chris Coach' })).toBeChecked()
   await userEvent.click(screen.getByRole('checkbox', { name: 'Sam Coach' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save coaches' }))
-  expect(m.db.saveTeamCoaches).toHaveBeenCalledWith(expect.anything(), 'b', ['u1', 'u2'])
+  expect(m.db.saveTeamCoaches).toHaveBeenCalledWith(expect.anything(), 'b', ['u1', 'u2'], ['u1'])
   expect(m.db.listCoaches).toHaveBeenCalledTimes(2)
 })
 
