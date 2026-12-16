@@ -124,6 +124,11 @@ export async function listOrdersAdmin(db: Db, opts?: PageOpts & { status?: Order
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as Order[]
 }
 
+/** Shop/admin: whether any order is still to be paid or handed over (false for callers RLS shows no orders). */
+export async function hasOpenOrders(db: Db): Promise<boolean> {
+  return unwrap(await db.from('orders').select('id').in('status', ['pending_payment', 'paid']).limit(1)).length > 0
+}
+
 export type AdminOrder = Order & { items: (OrderItem & { product: { name: string; category: string } | null })[] }
 const ORDER_ADMIN_SELECT = `${ORDER_COLUMNS}, items:order_items(id, order_id, product_id, size, qty, unit_price_cents, product:products(name, category))`
 

@@ -3,7 +3,7 @@ import { anonDb, signInAs } from './helpers'
 import { isDbError } from '@/lib/db/errors'
 import { listSquad } from '@/lib/db/people'
 import {
-  listProducts, listProductsAdmin, upsertProduct, deleteProduct, createOrder, getOrderByToken, getMyOrder,
+  listProducts, listProductsAdmin, upsertProduct, deleteProduct, createOrder, getOrderByToken, getMyOrder, hasOpenOrders,
   listMyOrders, listOrdersAdmin, markOrderPaid, fulfilOrder, cancelOrder, refundOrder, listMemberships, ordersCsvRows,
 } from '@/lib/db/commerce'
 import { membershipStatus } from '@/lib/db/availability'
@@ -59,6 +59,14 @@ describe('commerce', () => {
     await expect(refundOrder(shop, res.orderId, 'nope')).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
     await refundOrder(await signInAs('admin'), res.orderId, 'test refund')
     expect((await getMyOrder(player, res.orderId)).status).toBe('refunded')
+  })
+
+  it('open_orders_are_seen_by_the_shop_only', async () => {
+    const shop = await signInAs('shop')
+    const kit = (await listProducts(anonDb())).find((p) => p.category === 'kit')!
+    await createOrder(anonDb(), [{ product_id: kit.id, size: kit.sizes?.[0], qty: 1 }], { name: 'Open Order', email: 'open@example.com' })
+    expect(await hasOpenOrders(shop)).toBe(true)
+    expect(await hasOpenOrders(await signInAs('coach'))).toBe(false)
   })
 
   it('cancel_pending_order', async () => {

@@ -1,4 +1,5 @@
 import type { Capability } from '@/lib/db/types'
+import { moduleOn, type EnabledModules, type ModuleKey } from '@/lib/modules'
 
 export type AdminSection = {
   key: string
@@ -10,6 +11,8 @@ export type AdminSection = {
   prefixes: string[]
   /** Extra capabilities allowed on the section's own `href` page only (not its sub-paths). */
   listCapabilities?: Capability[]
+  /** The module the section belongs to: it leaves the nav when that is off. */
+  module?: ModuleKey
 }
 
 const s = (key: string, label: string, capability: Capability, href = `/admin/${key}`, prefixes = [href]): AdminSection =>
@@ -26,7 +29,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('news', 'News', 'admin'),
   s('audit', 'Audit log', 'admin'),
   s('enquiries', 'Enquiries', 'admin'),
-  s('safeguarding', 'Safeguarding', 'admin'),
+  { ...s('safeguarding', 'Safeguarding', 'admin'), module: 'juniors' },
   s('players', 'Players', 'coach'),
   s('availability', 'Availability', 'coach'),
   s('gallery', 'Gallery', 'coach'),
@@ -36,9 +39,9 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'] },
   // Scoring shares the matches list as its entry point.
   { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
-  s('orders', 'Orders', 'shop'),
-  s('products', 'Products', 'shop'),
-  s('memberships', 'Memberships', 'shop'),
+  { ...s('orders', 'Orders', 'shop'), module: 'shop' },
+  { ...s('products', 'Products', 'shop'), module: 'shop' },
+  { ...s('memberships', 'Memberships', 'shop'), module: 'shop' },
 ]
 
 export function hasCap(caps: readonly Capability[], c: Capability): boolean {
@@ -49,10 +52,15 @@ export function sectionsFor(caps: readonly Capability[]): AdminSection[] {
   return ADMIN_SECTIONS.filter((x) => hasCap(caps, x.capability))
 }
 
-/** Sections to show in the nav: permitted ones, one entry per href (scorers see "Scoring" for /admin/matches). */
-export function navSectionsFor(caps: readonly Capability[]): AdminSection[] {
+/**
+ * Sections to show in the nav: permitted ones whose module is on, one entry per href (scorers see "Scoring" for
+ * /admin/matches). `openOrders` keeps Orders while the shop is off, so orders already placed can be finished.
+ */
+export function navSectionsFor(caps: readonly Capability[], enabled: EnabledModules = null, opts: { openOrders?: boolean } = {}): AdminSection[] {
   const seen = new Set<string>()
-  return sectionsFor(caps).filter((x) => x.key !== 'selection').filter((x) => {
+  return sectionsFor(caps)
+    .filter((x) => x.key !== 'selection' && (moduleOn(enabled, x.module) || (x.key === 'orders' && !!opts.openOrders)))
+    .filter((x) => {
     if (seen.has(x.href)) return false
     seen.add(x.href)
     return true
