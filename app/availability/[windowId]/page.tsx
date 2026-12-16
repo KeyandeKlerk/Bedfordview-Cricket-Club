@@ -1,5 +1,5 @@
 'use client'
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -411,7 +411,7 @@ export default function AvailabilityPage() {
                             {category.charAt(0).toUpperCase() + category.slice(1)}
                           </span>
                         )}
-                        <span className="badge badge-muted" style={{ fontSize: 10 }}>{competitionLabel(match)}</span>
+                        <span className="badge badge-muted" style={{ fontSize: 10 }}>{matchLabel(match)}</span>
                       </div>
                     </div>
                   </div>

@@ -21,6 +21,11 @@ test('a friendly for a new team: created, scored, shown to visitors, then its te
   await page.getByLabel('Team name *').fill(`Sunday ${tag}`)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: `Edit Sunday ${tag}` })).toBeVisible()
+  // On a phone every action is on screen, without scrolling sideways.
+  await page.setViewportSize({ width: 375, height: 700 })
+  const box = (await page.getByRole('button', { name: `Merge Sunday ${tag}` }).boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(375)
+  await page.setViewportSize({ width: 1280, height: 800 })
 
   // Coach makes a friendly for it.
   const coachCtx = await browser.newContext({ storageState: authFile('coach') })
@@ -47,11 +52,12 @@ test('a friendly for a new team: created, scored, shown to visitors, then its te
   const anonCtx = await browser.newContext({ storageState: ANON_STATE })
   const visitor = await anonCtx.newPage()
   await visitor.goto('/fixtures?category=senior')
-  const link = visitor.locator(`a[href="/matches/${match.id}"]`).first()
-  await expect(link).toBeVisible()
+  const card = visitor.getByText(`Sunday ${tag} · Friendly`)
+  await expect(card).toBeVisible()
   await visitor.goto('/fixtures?category=junior')
-  await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(link).toHaveCount(0)
+  // The list has loaded once it shows fixtures or says there are none.
+  await expect(visitor.locator('.fixture-card, .empty-page-title').first()).toBeVisible()
+  await expect(card).toHaveCount(0)
   const ics = await visitor.request.get('/api/calendar.ics?category=senior')
   expect(await ics.text()).toContain(`match-${match.id}@`)
 

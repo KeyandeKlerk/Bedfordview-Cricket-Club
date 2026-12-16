@@ -1,4 +1,4 @@
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import 'server-only'
 import type { Metadata } from 'next'
 import { createAnonServerDb } from '@/lib/supabase/server'
@@ -20,7 +20,7 @@ export async function matchMetadata(matchId: string, path: 'matches' | 'results'
     const description = m.status === 'completed' && m.result_text
       ? `${m.result_text}. ${when.date}${place}.`
       : m.status === 'upcoming'
-        ? `${when.date}, ${when.time}${place}. ${competitionLabel(m)}.`
+        ? `${when.date}, ${when.time}${place}. ${matchLabel(m)}.`
         : `${when.date}${place}. Follow the scorecard on ${settings.name}.`
     return {
       title,

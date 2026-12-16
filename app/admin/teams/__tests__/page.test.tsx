@@ -15,6 +15,7 @@ import Page from '../page'
 beforeEach(() => {
   vi.clearAllMocks()
   m.readOnly = false
+  localStorage.clear()
   m.confirm.mockResolvedValue(true)
   m.db.listTeams.mockResolvedValue([
     team({ id: 'a', name: 'Premier League', category: 'senior', matchCount: 19, entries: [{ competition: { id: 'c1', name: 'Premier League', season_id: 's1' } }, { competition: { id: 'c2', name: 'Premier League', season_id: 's2' } }] }),
@@ -58,6 +59,36 @@ it('only a team without matches can be deleted', async () => {
   expect(within(await row('Cup')).queryByRole('button', { name: /Delete/ })).toBeNull()
   await userEvent.click(within(await row('U13 A')).getByRole('button', { name: 'Delete U13 A' }))
   expect(m.db.deleteTeam).toHaveBeenCalledWith(expect.anything(), 'c')
+})
+
+it('editing moves to the form, so it is not missed below the fold', async () => {
+  render(<Page />)
+  await userEvent.click(within(await row('Cup')).getByRole('button', { name: 'Edit Cup' }))
+  expect(screen.getByLabelText('Team name *')).toHaveFocus()
+})
+
+it('marks retired teams in the merge list', async () => {
+  m.db.listTeams.mockResolvedValue([team({ id: 'a', name: 'Old', category: 'senior', is_active: false }), team({ id: 'b', name: 'Cup', category: 'senior' })])
+  render(<Page />)
+  await userEvent.click(within(await row('Cup')).getByRole('button', { name: 'Merge Cup' }))
+  expect(screen.getByRole('option', { name: 'Old (retired)' })).toBeInTheDocument()
+})
+
+it('the review note can be dismissed for good', async () => {
+  const { unmount } = render(<Page />)
+  await userEvent.click(await screen.findByRole('button', { name: 'These are right' }))
+  expect(screen.queryByTestId('review-teams')).toBeNull()
+  unmount()
+  render(<Page />)
+  await row('Cup')
+  expect(screen.queryByTestId('review-teams')).toBeNull()
+})
+
+it('a list that cannot be read is not shown as "no teams"', async () => {
+  m.db.listTeams.mockRejectedValue(new Error('x'))
+  render(<Page />)
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByText(/No teams yet/)).toBeNull()
 })
 
 it('adds a team', async () => {

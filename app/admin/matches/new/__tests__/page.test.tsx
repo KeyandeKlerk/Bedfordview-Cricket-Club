@@ -16,7 +16,7 @@ vi.mock('@/lib/db/club', async (orig) => ({
   listTeams: async () => m.teams,
   getClubSettings: async () => ({ default_scoring_mode: 'club', default_xi_size: 9 }),
   getEntitlements: async () => null,
-  listCompetitions: async () => [comp({ id: 'cup', name: 'Cup' }), comp({ id: 'league', name: 'League' }), comp({ id: 'kids', name: 'Kids', category: 'junior' })],
+  listCompetitions: async () => [comp({ id: 'cup', name: 'Cup', free_hit_on_no_ball: false }), comp({ id: 'league', name: 'League' }), comp({ id: 'kids', name: 'Kids', category: 'junior' })],
 }))
 
 import Page from '../page'
@@ -79,6 +79,14 @@ it('changing to a team of the other kind clears a competition it cannot play in'
   await fill('t1', 'league')
   await userEvent.selectOptions(screen.getByLabelText('Team *'), 't2')
   expect(screen.getByLabelText('Competition *')).toHaveValue('')
+})
+
+it('a friendly does not keep the free-hit rule of a competition chosen before it', async () => {
+  await fill('t1', 'cup')
+  const box = screen.getByRole('checkbox', { name: 'Free hit after no-ball' })
+  expect(box).not.toBeChecked()
+  await userEvent.selectOptions(screen.getByLabelText('Competition *'), 'friendly')
+  expect(box).toBeChecked()
 })
 
 it('refuses a friendly with impossible overs', async () => {

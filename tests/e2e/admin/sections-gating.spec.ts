@@ -15,7 +15,7 @@ test.beforeAll(async () => {
   matchId = (await createMatch({ xiSize: 2, inDays: 12 })).id
 })
 
-const ADMIN_ONLY = ['users', 'settings', 'setup', 'seasons', 'competitions', 'grounds', 'opponents', 'news', 'audit', 'enquiries', 'safeguarding'].map((s) => `/admin/${s}`)
+const ADMIN_ONLY = ['users', 'settings', 'setup', 'seasons', 'teams', 'competitions', 'grounds', 'opponents', 'news', 'audit', 'enquiries', 'safeguarding'].map((s) => `/admin/${s}`)
 const COACH = ['/admin/players', '/admin/availability', '/admin/gallery', '/admin/matches/new', () => `/admin/matches/${matchId}/select`]
 const MATCH_LIST = ['/admin/matches']
 const SCORING = [() => `/admin/matches/${matchId}/score`]

@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AgeBand } from '@/lib/age-groups'
 import { getAgeSettings } from '@/lib/db/age-groups'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -10,6 +10,8 @@ import { toDbError } from '@/lib/db/errors'
 import { createTeam, deleteTeam, listTeams, mergeTeams, updateTeam, type TeamWithEntries } from '@/lib/db/club'
 
 type Form = { name: string; short_name: string; category: string; age_group: string }
+/** This browser's admin has said the teams are right. */
+const REVIEWED = 'teams-reviewed'
 const EMPTY: Form = { name: '', short_name: '', category: 'senior', age_group: '' }
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ')
@@ -29,11 +31,17 @@ export default function AdminTeamsPage() {
   const [form, setForm] = useState<Form>(EMPTY)
   const [mergeId, setMergeId] = useState<string | null>(null)
   const [intoId, setIntoId] = useState('')
+  const [loaded, setLoaded] = useState(false)
+  const [reviewed, setReviewed] = useState(() => typeof window !== 'undefined' && localStorage.getItem(REVIEWED) === '1')
+  const nameField = useRef<HTMLInputElement>(null)
+
+  // The form opens above the list: focusing it also scrolls to it.
+  useEffect(() => { if (editId) nameField.current?.focus() }, [editId])
 
   useEffect(() => {
     const db = createBrowserDb()
     Promise.all([listTeams(db), getAgeSettings(db)])
-      .then(([rows, age]) => { setTeams(rows); setBands(age.bands) })
+      .then(([rows, age]) => { setTeams(rows); setBands(age.bands); setLoaded(true) })
       .catch(e => setError(toDbError(e).message))
       .finally(() => setLoading(false))
   }, [])
@@ -44,9 +52,10 @@ export default function AdminTeamsPage() {
     setError(null)
     try {
       await change()
-      setTeams(await listTeams(createBrowserDb()))
+      // Done, whatever the reload says: an open form would invite a second try.
       setEditId(null)
       setMergeId(null)
+      setTeams(await listTeams(createBrowserDb()))
     } catch (e) { setError(toDbError(e).message) }
     setBusy(false)
   }
@@ -97,7 +106,14 @@ export default function AdminTeamsPage() {
         .team-grid label, .team-merge label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
         .team-field { width: 100%; padding: 8px 12px; min-height: 44px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 16px; }
         .team-scroll { overflow-x: auto; }
-        .team-scroll .table { min-width: 640px; }
+        @media (max-width: 767px) {
+          .team-scroll thead { display: none; }
+          .team-scroll .table, .team-scroll tbody, .team-scroll tr, .team-scroll td { display: block; width: 100%; }
+          .team-scroll tr { padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 4px; }
+          .team-scroll td { padding: 4px 0; border: 0; }
+          .team-scroll td:empty { display: none; }
+          .team-actions .btn { min-height: 44px; font-size: 14px; }
+        }
         .team-actions { display: flex; gap: 8px; flex-wrap: wrap; }
         .team-actions .btn { font-size: 12px; padding: 4px 10px; }
         .team-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 20px; margin-bottom: 20px; }
@@ -111,10 +127,13 @@ export default function AdminTeamsPage() {
           <button className="btn btn-primary" onClick={() => startEdit(null)} {...blocked}>+ Add team</button>
         </div>
 
-        {needsReview && (
+        {needsReview && !reviewed && (
           <div className="team-panel" data-testid="review-teams" style={{ fontSize: 14 }}>
             <strong>Review your teams.</strong> Older matches were sorted into teams by competition name. If two of these are really the
             same side, such as its league and its cup, merge them. Scores and statistics do not change.
+            <div style={{ marginTop: 10 }}>
+              <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => { localStorage.setItem(REVIEWED, '1'); setReviewed(true) }}>These are right</button>
+            </div>
           </div>
         )}
         {error && <p role="alert" style={{ color: 'var(--red)', fontSize: 14, marginBottom: 16 }}>{error}</p>}
@@ -122,7 +141,7 @@ export default function AdminTeamsPage() {
         {editId && (
           <div className="team-panel">
             <div className="team-grid">
-              <label>Team name *<input className="team-field" value={form.name} maxLength={60} onChange={e => set({ name: e.target.value })} /></label>
+              <label>Team name *<input ref={nameField} className="team-field" value={form.name} maxLength={60} onChange={e => set({ name: e.target.value })} /></label>
               <label>Short name<input className="team-field" value={form.short_name} maxLength={20} onChange={e => set({ short_name: e.target.value })} /></label>
               <label>Senior or junior
                 <select className="team-field" value={form.category} onChange={e => set({ category: e.target.value })}>
@@ -152,7 +171,7 @@ export default function AdminTeamsPage() {
           </div>
         )}
 
-        {loading ? <p style={{ color: 'var(--muted)' }}>Loading...</p> : teams.length === 0 ? (
+        {loading ? <p style={{ color: 'var(--muted)' }}>Loading...</p> : !loaded ? null : teams.length === 0 ? (
           <p style={{ color: 'var(--muted)', textAlign: 'center', padding: '40px 0' }}>No teams yet. Add the first one to start making fixtures.</p>
         ) : (
           <div className="team-scroll">
@@ -171,7 +190,7 @@ export default function AdminTeamsPage() {
                           <label>Merge {t.name} into
                             <select className="team-field" value={intoId} onChange={e => setIntoId(e.target.value)}>
                               <option value="">Choose a team</option>
-                              {teams.filter(o => o.id !== t.id && o.category === t.category).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                              {teams.filter(o => o.id !== t.id && o.category === t.category).map(o => <option key={o.id} value={o.id}>{o.name}{o.is_active ? '' : ' (retired)'}</option>)}
                             </select>
                           </label>
                           <div className="team-actions" style={{ marginTop: 8 }}>

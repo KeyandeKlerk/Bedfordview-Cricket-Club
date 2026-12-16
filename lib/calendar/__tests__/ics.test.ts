@@ -15,7 +15,7 @@ const base: CalendarMatch = {
   updated_at: '2026-12-01T08:00:00Z',
   opponent: { canonical_name: 'Wanderers; "A" XI, Ltd' },
   ground: { name: 'Main Oval', location: '1 Cricket Rd, Town' },
-  competition: { name: 'Premier League' }, team: { category: 'senior' },
+  competition: { name: 'Premier League' }, team: { name: '1st XI', category: 'senior' },
 }
 
 describe('escapeText', () => {
@@ -100,7 +100,7 @@ describe('matchToEvent / buildCalendar', () => {
   })
 
   it('folds a long description line', () => {
-    const e = matchToEvent({ ...base, competition: { name: 'C'.repeat(150) }, team: { category: 'junior' } }, ctx)
+    const e = matchToEvent({ ...base, competition: { name: 'C'.repeat(150) }, team: { name: '1st XI', category: 'junior' } }, ctx)
     const cal = buildCalendar({ prodId: 'p', name: 'n', events: [e] })
     for (const l of cal.split('\r\n')) expect(new TextEncoder().encode(l).length).toBeLessThanOrEqual(75)
     expect(cal).toContain('CATEGORIES:Junior')

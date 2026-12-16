@@ -1,5 +1,5 @@
 'use client'
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -186,7 +186,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
                       <div className="result-meta">
                         {formatDate(m.match_date)}
                         {m.ground?.name && <><span className="result-meta-sep" />{m.ground.name}</>}
-                        <span className="result-meta-sep" />{competitionLabel(m)}
+                        <span className="result-meta-sep" />{matchLabel(m)}
                       </div>
                     </div>
                     <div className="result-right">

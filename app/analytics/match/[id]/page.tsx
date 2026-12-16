@@ -1,4 +1,4 @@
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
@@ -96,7 +96,7 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
   })
 
   const opponent = match.opponent?.canonical_name ?? 'Opponents'
-  const competition = competitionLabel(match)
+  const competition = matchLabel(match)
   const matchDate = match.match_date
     ? new Date(match.match_date).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
     : ''

@@ -1,6 +1,6 @@
 import type { IcsEvent, IcsStatus } from './ics'
 import { formatUtc } from './ics'
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 
 /** The public fields of a fixture the calendar needs (what /fixtures already shows anonymously). */
 export interface CalendarMatch {
@@ -13,7 +13,7 @@ export interface CalendarMatch {
   updated_at: string
   opponent: { canonical_name: string } | null
   ground: { name: string; location: string | null } | null
-  team: { category: string }
+  team: { name: string; category: string }
   competition: { name: string } | null
 }
 
@@ -58,7 +58,7 @@ export function matchLocation(m: CalendarMatch): string | undefined {
 
 function matchDescription(m: CalendarMatch, ctx: CalendarContext): string {
   const lines: string[] = []
-  lines.push(competitionLabel(m))
+  lines.push(matchLabel(m))
   lines.push(m.match_format === 't20' ? 'T20' : `${m.overs_per_innings} overs per side`)
   if (m.status === 'completed' && m.result_text) lines.push(`Result: ${m.result_text}`)
   if (m.status === 'cancelled') lines.push('This match has been cancelled.')

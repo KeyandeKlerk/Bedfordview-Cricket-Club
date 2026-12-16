@@ -91,7 +91,7 @@ export default function NewMatchPage() {
   function handleCompetitionChange(id: string) {
     setCompetitionId(id)
     const comp = competitions.find(c => c.id === id)
-    if (comp) setFreeHit(comp.free_hit_on_no_ball) // the competition's playing condition; can still be changed here
+    if (comp || id === FRIENDLY) setFreeHit(comp?.free_hit_on_no_ball ?? true) // the competition's playing condition; can still be changed here
     const only = teams.filter(t => entered(t, id))
     if (!teamId && only.length === 1) setTeamId(only[0].id)
   }

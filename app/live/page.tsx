@@ -1,5 +1,5 @@
 'use client'
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -55,7 +55,7 @@ function toView({ match: m, innings, inningsRows }: LiveMatchData): LiveMatch {
     match_date: m.match_date,
     venue: m.ground?.name ?? null,
     opponent: m.opponent ? { canonical_name: m.opponent.canonical_name } : null,
-    competition: { name: competitionLabel(m), overs_per_innings: m.overs_per_innings, match_format: m.match_format },
+    competition: { name: matchLabel(m), overs_per_innings: m.overs_per_innings, match_format: m.match_format },
     status: m.status,
     score,
     chasing,

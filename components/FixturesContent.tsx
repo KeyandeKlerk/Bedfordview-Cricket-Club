@@ -1,5 +1,5 @@
 'use client'
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState, useMemo } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listFixtures, type MatchWithRefs } from '@/lib/db/cricket'
@@ -221,7 +221,7 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
                             <span className="fixture-meta-item">📅 {formatDate(m.match_date)}</span>
                             <span className="fixture-meta-item">🕐 {formatTime(m.match_date)}</span>
                             {m.ground?.name && <span className="fixture-meta-item">📍 {m.ground.name}</span>}
-                            <span className="fixture-meta-item">🏆 {competitionLabel(m)}</span>
+                            <span className="fixture-meta-item">🏆 {matchLabel(m)}</span>
                           </div>
                           <FixtureActions match={m} />
                         </div>

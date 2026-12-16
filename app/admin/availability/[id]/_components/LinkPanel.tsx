@@ -1,4 +1,4 @@
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { formatMatchDate } from '../_lib/format'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { DetailState } from '../_lib/useAvailabilityDetail'
@@ -65,7 +65,7 @@ export function LinkPanel({ av }: { av: DetailState }) {
                             {category.charAt(0).toUpperCase() + category.slice(1)}
                           </span>
                         )}
-                        <span className="badge badge-muted" style={{ fontSize: 10 }}>{competitionLabel(match)}</span>
+                        <span className="badge badge-muted" style={{ fontSize: 10 }}>{matchLabel(match)}</span>
                       </div>
                     </div>
                     <button

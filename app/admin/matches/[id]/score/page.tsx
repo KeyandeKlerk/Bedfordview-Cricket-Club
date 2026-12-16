@@ -1,4 +1,4 @@
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { notFound } from 'next/navigation'
 import { createServerDb } from '@/lib/supabase/server'
 import ScorerShell from '@/components/scorer/ScorerShell'
@@ -102,7 +102,7 @@ export default async function ScorerPage({ params }: { params: Promise<{ id: str
         free_hit_on_no_ball: match.free_hit_on_no_ball,
         our_team_side: match.our_team_side,
         opponentName: match.opponent?.canonical_name,
-        competitionName: competitionLabel(match),
+        competitionName: matchLabel(match),
         matchDate: match.match_date,
         initialTossWonBy: match.toss_won_by ?? null,
         initialTossDecision: match.toss_decision ?? null,

@@ -1,7 +1,7 @@
 import type { Database } from '@/lib/database.types'
 import type { ModuleKey } from '@/lib/modules'
 import { unwrap } from './errors'
-import { firstRow, pageRange, type PageOpts } from './paging'
+import { allPages, firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
 
 type Tables = Database['public']['Tables']
@@ -80,13 +80,15 @@ export async function deleteCompetition(db: Db, id: string): Promise<void> {
   firstRow(unwrap(await db.from('competitions').delete().eq('id', id).select('id')))
 }
 
-/** Every team with the competitions it is entered in. */
+/** Every team with the competitions it is entered in. Staff only: the match count needs the full grant on matches. */
 export type TeamWithEntries = Team & { entries: { competition: Pick<Competition, 'id' | 'name' | 'season_id'> }[]; matchCount: number }
-export async function listTeams(db: Db, opts?: PageOpts): Promise<TeamWithEntries[]> {
-  const [a, b] = pageRange(opts)
-  const rows = unwrap(await db.from('teams')
-    .select('*, entries:team_competitions(competition:competitions(id, name, season_id)), matches(count)')
-    .order('sort_order').order('name').order('id').range(a, b)) as unknown as (Omit<TeamWithEntries, 'matchCount'> & { matches: { count: number }[] })[]
+export async function listTeams(db: Db): Promise<TeamWithEntries[]> {
+  const rows = await allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.from('teams')
+      .select('*, entries:team_competitions(competition:competitions(id, name, season_id)), matches(count)')
+      .order('sort_order').order('name').order('id').range(a, b)) as unknown as (Omit<TeamWithEntries, 'matchCount'> & { matches: { count: number }[] })[]
+  })
   return rows.map(({ matches, ...t }) => ({ ...t, matchCount: matches[0]?.count ?? 0 }))
 }
 export type TeamInput = Pick<Team, 'name' | 'short_name' | 'category' | 'age_group' | 'is_active'>

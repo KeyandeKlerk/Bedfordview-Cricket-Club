@@ -1,4 +1,4 @@
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import Link from 'next/link'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { formatMatchDate } from '../_lib/format'
@@ -48,7 +48,7 @@ export function MatchList({ av }: { av: DetailState }) {
                       {category.charAt(0).toUpperCase() + category.slice(1)}
                     </span>
                   )}
-                  <span className="badge badge-muted">{competitionLabel(match)}</span>
+                  <span className="badge badge-muted">{matchLabel(match)}</span>
                 </div>
               </div>
               <div className="avd-match-meta">

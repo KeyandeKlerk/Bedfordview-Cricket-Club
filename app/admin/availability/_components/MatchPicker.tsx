@@ -1,4 +1,4 @@
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import type { Match } from '../_lib/types'
 import { formatMatchDate } from '../_lib/format'
 
@@ -49,7 +49,7 @@ export function MatchPicker({
                       {category.charAt(0).toUpperCase() + category.slice(1)}
                     </span>
                   )}
-                  <span className="badge badge-muted" style={{ fontSize: 10 }}>{competitionLabel(match)}</span>
+                  <span className="badge badge-muted" style={{ fontSize: 10 }}>{matchLabel(match)}</span>
                 </span>
               </span>
             </button>

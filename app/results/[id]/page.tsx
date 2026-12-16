@@ -1,4 +1,4 @@
-import { competitionLabel } from '@/lib/cricket/match-label'
+import { matchLabel } from '@/lib/cricket/match-label'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -427,7 +427,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
             <div className="result-meta">
               <span>📅 {formatDate(match.match_date)}</span>
               {match.ground?.name && <span>📍 {match.ground.name}</span>}
-              <span>🏆 {competitionLabel(match)}</span>
+              <span>🏆 {matchLabel(match)}</span>
               <span className={`badge ${match.status === 'in_progress' ? 'badge-red' : match.status === 'completed' ? 'badge-muted' : 'badge-gold'}`}>
                 {match.status}
               </span>

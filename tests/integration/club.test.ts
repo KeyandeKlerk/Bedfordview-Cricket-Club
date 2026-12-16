@@ -111,7 +111,7 @@ describe('club', () => {
     expect([read.competition, read.team.name]).toEqual([null, a.name])
     expect((await listFixtures(anonDb(), { category: 'junior' })).map((m) => m.id)).toContain(match.id)
     expect((await listFixtures(anonDb(), { category: 'senior' })).map((m) => m.id)).not.toContain(match.id)
-    expect((await listTeams(anonDb())).find((t) => t.id === a.id)).toMatchObject({ matchCount: 1, entries: [] })
+    expect((await listTeams(coach)).find((t) => t.id === a.id)).toMatchObject({ matchCount: 1, entries: [] })
     await expect(deleteTeam(admin, a.id)).rejects.toMatchObject({ code: 'IN_USE' })
     expect(await mergeTeams(admin, a.id, b.id)).toBe(1)
     expect((await getMatch(anonDb(), match.id)).team.id).toBe(b.id)

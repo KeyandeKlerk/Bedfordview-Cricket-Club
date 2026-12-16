@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ageLimit, competitionLabel } from '../match-label'
+import { ageLimit, competitionLabel, matchLabel } from '../match-label'
 import { matchToEvent } from '@/lib/calendar/events'
 import { matchMetadata } from '@/lib/share/metadata'
 
@@ -18,6 +18,11 @@ describe('a match without a competition', () => {
     expect(competitionLabel(friendly)).toBe('Friendly')
     expect(competitionLabel({ competition: { name: 'Premier League' } })).toBe('Premier League')
   })
+  it('says which team is playing, once when the team is named after its competition', () => {
+    expect(matchLabel(friendly)).toBe('U15 A · Friendly')
+    expect(matchLabel({ team: { name: '2nd XI' }, competition: { name: 'Premier League' } })).toBe('2nd XI · Premier League')
+    expect(matchLabel({ team: { name: 'Premier  league' }, competition: { name: 'Premier League ' } })).toBe('Premier League')
+  })
   it('takes its age limit from the team; a competition with its own limit wins', () => {
     expect(ageLimit(friendly)).toBe('U15')
     expect(ageLimit({ ...friendly, competition: { age_group: 'U13' } })).toBe('U13')
@@ -26,10 +31,10 @@ describe('a match without a competition', () => {
   })
   it('in the calendar: says friendly, and the team decides junior or senior', () => {
     const e = matchToEvent(friendly, { clubShortName: 'BCC', siteOrigin: 'https://x.test' })
-    expect(e.description).toMatch(/^Friendly/)
+    expect(e.description).toMatch(/^U15 A · Friendly/)
     expect(e.categories).toEqual(['Junior'])
   })
   it('in shared links', async () => {
-    expect((await matchMetadata('m1', 'matches')).description).toMatch(/Friendly\.$/)
+    expect((await matchMetadata('m1', 'matches')).description).toMatch(/U15 A · Friendly\.$/)
   })
 })
