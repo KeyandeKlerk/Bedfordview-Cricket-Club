@@ -53,7 +53,7 @@ export default function FixturesContent({ initialCategory = 'all', initialTeam =
     return () => { cancelled = true }
   }, [])
 
-  const options = useMemo(() => teamOptions(teams, category, new Set(allFixtures.map(m => m.team.id))), [teams, category, allFixtures])
+  const options = useMemo(() => teamOptions(teams, category, new Set(allFixtures.map(m => m.team.id)), initialTeam), [teams, category, allFixtures, initialTeam])
   // A team that is gone (merged, or an old link), or of the other category, narrows nothing.
   const chosen = options.find(t => t.id === teamId)?.id ?? ''
   const fixtures = useMemo(() =>

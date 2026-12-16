@@ -98,9 +98,17 @@ it('stats: a team from the link shows its numbers for the season, without the le
   expect(screen.getByRole('button', { name: 'League' })).toBeInTheDocument()
 })
 
-it('stats: a junior team from the link opens on junior', async () => {
-  m.stats.team.mockResolvedValue([{ ...bat('Kid S.', 5), team_category: 'junior' }])
+it('stats: junior teams are not offered, so no list of one junior team\'s children; a link to one opens junior cricket', async () => {
+  m.stats.season.mockResolvedValue([{ ...bat('Kid S.', 5), team_category: 'junior' }])
   render(<StatsContent initialTeam="kids" />)
   expect(await screen.findByText('Kid S.')).toBeInTheDocument()
-  expect(screen.getByLabelText('Team')).toHaveValue('kids')
+  expect(screen.queryByLabelText('Team')).toBeNull()
+  expect(m.stats.team).not.toHaveBeenCalled()
+})
+
+it('fixtures: a retired team from the link has none, rather than everyone\'s', async () => {
+  m.teams.mockResolvedValue([first, second, { ...kids, id: 'old', name: 'Old XI', is_active: false }])
+  render(<FixturesContent initialTeam="old" />)
+  expect(await screen.findByText('No fixtures scheduled')).toBeInTheDocument()
+  expect(screen.getByLabelText('Team')).toHaveValue('old')
 })

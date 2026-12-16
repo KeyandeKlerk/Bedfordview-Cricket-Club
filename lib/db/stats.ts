@@ -79,8 +79,8 @@ export const competitionFielding = (db: Db, f?: CompetitionStatsFilter) =>
   fetchView(db, 'competition_fielding_stats', { player: P, order: [...byDismissals, ['competition_id']] }, f)
 
 // ── one team ────────────────────────────────────────────────────────────────
-export const teamBatting = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_batting_stats', { player: P, order: byRuns }, f)
-export const teamBowling = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_bowling_stats', { player: P, order: byWickets }, f)
+export const teamBatting = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_batting_stats', { player: P, order: [['total_runs', false], ['balls_faced'], ['player_name'], ['player_id']] }, f)
+export const teamBowling = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_bowling_stats', { player: P, order: [['wickets', false], ['runs_conceded'], ['player_name'], ['player_id']] }, f)
 export const teamFielding = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_fielding_stats', { player: P, order: byDismissals }, f)
 
 // ── analytics (entitlement-gated) ───────────────────────────────────────────

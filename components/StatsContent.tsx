@@ -34,8 +34,8 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
 
   const [teams, setTeams] = useState<PublicTeam[]>([])
   const [teamId, setTeamId] = useState(initialTeam)
-  // Retired teams keep their statistics.
-  const options = useMemo(() => teamOptions(teams, category, new Set(teams.map(t => t.id))), [teams, category])
+  // Retired teams keep their statistics. Junior teams are not offered: that would list the children of one age group.
+  const options = useMemo(() => category === 'junior' ? [] : teamOptions(teams, category, new Set(teams.map(t => t.id))), [teams, category])
   const chosen = options.find(t => t.id === teamId)?.id ?? ''
 
   const [tab, setTab]           = useState<Tab>('batting')

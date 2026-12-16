@@ -1,8 +1,8 @@
 import type { PublicTeam } from '@/lib/db/club'
 
-/** The teams to offer: those playing now and those with something in this list, of one category unless `all`. */
-export function teamOptions(teams: PublicTeam[], category: string, withMatches: ReadonlySet<string> = new Set()): PublicTeam[] {
-  return teams.filter((t) => (category === 'all' || t.category === category) && (t.is_active || withMatches.has(t.id)))
+/** The teams to offer: those playing now, those with something in this list and the one a link chose; of one category unless `all`. */
+export function teamOptions(teams: PublicTeam[], category: string, withMatches: ReadonlySet<string> = new Set(), linked = ''): PublicTeam[] {
+  return teams.filter((t) => (category === 'all' || t.category === category) && (t.is_active || withMatches.has(t.id) || t.id === linked))
 }
 
 /** Narrow a public page to one team. Nothing to choose from = no filter, unless a link already chose one. */

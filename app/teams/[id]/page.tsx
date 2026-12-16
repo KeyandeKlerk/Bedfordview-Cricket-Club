@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
+import LiveNowStrip from '@/components/LiveNowStrip'
 import SubscribeCalendar from '@/components/share/SubscribeCalendar'
 import { competitionLabel } from '@/lib/cricket/match-label'
 import { getClubSettings, getPublicTeam, listSeasons } from '@/lib/db/club'
@@ -19,8 +20,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: team?.name ?? 'Team' }
 }
 
-function MatchRow({ m, href, timezone }: { m: MatchWithRefs; href: string; timezone: string }) {
-  const when = new Date(m.match_date).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: timezone })
+function MatchRow({ m, href, timezone, time = false }: { m: MatchWithRefs; href: string; timezone: string; time?: boolean }) {
+  const when = new Date(m.match_date).toLocaleString('en-ZA', {
+    weekday: 'short', day: 'numeric', month: 'short', timeZone: timezone, ...(time ? { hour: '2-digit', minute: '2-digit' } : {}),
+  })
   return (
     <Link href={href} className="card" style={{ display: 'block', padding: '14px 16px', marginBottom: 8, textDecoration: 'none' }}>
       <div style={{ fontWeight: 700, color: 'var(--text)' }}>vs {m.opponent?.canonical_name ?? 'TBC'}</div>
@@ -42,7 +45,8 @@ function Leaders({ title, unit, rows }: { title: string; unit: string; rows: { i
   )
 }
 
-/** One team: what is next, how the season is going, who is leading. Never its squad list: for an age-group team that would show children's ages. */
+/** One team: what is next, how the season is going, who is leading. Never its squad, and no names
+ * at all for a junior team: a list of children under "U13" shows their ages. */
 export default async function TeamPage({ params }: Props) {
   const { id } = await params
   const team = await load(id)
@@ -50,14 +54,15 @@ export default async function TeamPage({ params }: Props) {
   const db = await createServerDb()
   const [settings, seasons] = await Promise.all([getClubSettings(db), listSeasons(db)])
   const season = seasons.find((s) => s.is_active) ?? null
+  const junior = team.category === 'junior'
   const inSeason = season ? { teamId: team.id, seasonId: season.id } : null
   const [fixtures, latest, played, batting, bowling] = await Promise.all([
     // A match not started on the day stays listed until the next morning.
     listFixtures(db, { teamId: team.id, from: new Date(Date.now() - 12 * 3_600_000).toISOString() }), // eslint-disable-line react-hooks/purity -- server component, rendered per request
     listResults(db, { teamId: team.id }),
     inSeason ? allPages((page) => listResults(db, { ...inSeason, page })) : [],
-    inSeason ? teamBatting(db, inSeason) : [],
-    inSeason ? teamBowling(db, inSeason) : [],
+    inSeason && !junior ? teamBatting(db, inSeason).catch(() => []) : [],
+    inSeason && !junior ? teamBowling(db, inSeason).catch(() => []) : [],
   ])
   const record = teamRecord(played)
   const top = <T extends { player_id: string | null; player_name: string | null }>(rows: T[], n: (r: T) => number | null) =>
@@ -67,7 +72,7 @@ export default async function TeamPage({ params }: Props) {
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
       <style>{`
-        .tp-grid { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 32px; }
+        .tp-grid { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 8px; }
         @media (min-width: 900px) { .tp-grid { grid-template-columns: 1fr 1fr; } }
         .tp-grid h2 { font-size: 18px; margin: 0 0 12px; }
         .tp-more { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
@@ -80,13 +85,14 @@ export default async function TeamPage({ params }: Props) {
         <h1 style={{ overflowWrap: 'anywhere' }}>{team.name}</h1>
         <p style={{ marginTop: 12, fontSize: 15 }}>{team.category === 'junior' ? 'Junior' : 'Senior'} team of {settings.name}.{!team.is_active && ' No longer playing.'}</p>
       </div></div>
+      <div className="container" style={{ paddingTop: 24 }}><LiveNowStrip teamId={team.id} /></div>
       <div className="container tp-grid">
         <div>
           {(team.is_active || fixtures.length > 0) && (
             <section aria-label="Next fixtures" style={{ marginBottom: 28 }}>
               <h2>Next fixtures</h2>
               {fixtures.length === 0 && <p style={{ color: 'var(--muted)' }}>No fixtures scheduled.</p>}
-              {fixtures.slice(0, 3).map((m) => <MatchRow key={m.id} m={m} href={`/matches/${m.id}`} timezone={settings.timezone} />)}
+              {fixtures.slice(0, 3).map((m) => <MatchRow key={m.id} m={m} href={`/matches/${m.id}`} timezone={settings.timezone} time />)}
               {fixtures.length > 3 && <Link className="tp-more" href={`/fixtures${q}`}>All fixtures →</Link>}
               <SubscribeCalendar filter={{ team: team.id }} />
             </section>
@@ -98,8 +104,8 @@ export default async function TeamPage({ params }: Props) {
             {latest.length > 5 && <Link className="tp-more" href={`/results${q}`}>All results →</Link>}
           </section>
         </div>
-        {season && played.length > 0 && (
-          <div>
+        <div>
+          {season && played.length > 0 && (<>
             <h2>{season.name}</h2>
             <dl className="tp-record" aria-label="Season record" style={{ marginBottom: 20 }}>
               {([['Played', record.played], ['Won', record.won], ['Lost', record.lost], ['Other', record.other]] as const)
@@ -109,9 +115,11 @@ export default async function TeamPage({ params }: Props) {
               <Leaders title="Most runs" unit="runs" rows={top(batting, (r) => r.total_runs)} />
               <Leaders title="Most wickets" unit="wickets" rows={top(bowling, (r) => r.wickets)} />
             </div>
-            <Link className="tp-more" href={`/stats${q}`}>All statistics →</Link>
-          </div>
-        )}
+          </>)}
+          {junior
+            ? <Link className="tp-more" href="/stats?category=junior">Junior statistics →</Link>
+            : <Link className="tp-more" href={`/stats${q}`}>All statistics →</Link>}
+        </div>
       </div>
     </div>
   )

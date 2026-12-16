@@ -101,6 +101,7 @@ select e.match_id, m.season_id, m.competition_id, tm.category as team_category, 
  where e.dismissal_type in ('caught', 'stumped', 'run_out') and mp.player_id is not null;
 
 -- One row per player, team and season, and one per player and team over all seasons (season_id null; a match always has one).
+-- Two plain groupings, not grouping sets: the planner pushes a team or season filter into these, but not into those.
 create view public.team_batting_stats with (security_invoker = true) as
 select bi.player_id, pp.display_name as player_name, bi.team_id, bi.season_id, bi.team_category, count(distinct bi.match_id)::int as matches,
        count(*)::int as innings,
@@ -119,8 +120,26 @@ select bi.player_id, pp.display_name as player_name, bi.team_id, bi.season_id, b
   from private.batting_innings bi
   join public.public_player_names pp on pp.id = bi.player_id
  where bi.player_id is not null
- group by grouping sets ((bi.player_id, pp.display_name, bi.team_id, bi.team_category, bi.season_id),
-                         (bi.player_id, pp.display_name, bi.team_id, bi.team_category));
+ group by bi.player_id, pp.display_name, bi.team_id, bi.team_category, bi.season_id
+union all
+select bi.player_id, pp.display_name as player_name, bi.team_id, null::uuid as season_id, bi.team_category, count(distinct bi.match_id)::int as matches,
+       count(*)::int as innings,
+       (count(*) filter (where not bi.is_out))::int as not_outs,
+       sum(bi.runs)::int as total_runs,
+       max(bi.runs) as highest_score,
+       (count(*) filter (where bi.runs between 50 and 99))::int as fifties,
+       (count(*) filter (where bi.runs >= 100))::int as hundreds,
+       (count(*) filter (where bi.runs = 0 and bi.is_out))::int as ducks,
+       sum(bi.fours)::int as fours,
+       sum(bi.sixes)::int as sixes,
+       sum(bi.balls_faced)::int as balls_faced,
+       (count(*) filter (where bi.is_out))::int as dismissals,
+       round(sum(bi.runs)::numeric / nullif(count(*) filter (where bi.is_out), 0), 2) as average,
+       round(100.0 * sum(bi.runs) / nullif(sum(bi.balls_faced), 0), 2) as strike_rate
+  from private.batting_innings bi
+  join public.public_player_names pp on pp.id = bi.player_id
+ where bi.player_id is not null
+ group by bi.player_id, pp.display_name, bi.team_id, bi.team_category;
 
 create view public.team_bowling_stats with (security_invoker = true) as
 select bo.player_id, pp.display_name as player_name, bo.team_id, bo.season_id, bo.team_category, count(distinct bo.match_id)::int as matches,
@@ -138,8 +157,24 @@ select bo.player_id, pp.display_name as player_name, bo.team_id, bo.season_id, b
   from private.bowling_innings bo
   join public.public_player_names pp on pp.id = bo.player_id
  where bo.player_id is not null
- group by grouping sets ((bo.player_id, pp.display_name, bo.team_id, bo.team_category, bo.season_id),
-                         (bo.player_id, pp.display_name, bo.team_id, bo.team_category));
+ group by bo.player_id, pp.display_name, bo.team_id, bo.team_category, bo.season_id
+union all
+select bo.player_id, pp.display_name as player_name, bo.team_id, null::uuid as season_id, bo.team_category, count(distinct bo.match_id)::int as matches,
+       sum(bo.legal_balls)::int as legal_balls,
+       sum(bo.runs_conceded)::int as runs_conceded,
+       sum(bo.wickets)::int as wickets,
+       sum(bo.maidens)::int as maidens,
+       (array_agg(bo.wickets order by bo.wickets desc, bo.runs_conceded asc))[1] as best_bowling_wickets,
+       (array_agg(bo.runs_conceded order by bo.wickets desc, bo.runs_conceded asc))[1] as best_bowling_runs,
+       sum(bo.wides)::int as wides,
+       sum(bo.no_balls)::int as no_balls,
+       sum(bo.boundaries)::int as boundaries,
+       round(sum(bo.runs_conceded) / nullif(sum(bo.legal_balls) / 6.0, 0), 2) as economy,
+       round(sum(bo.runs_conceded)::numeric / nullif(sum(bo.wickets), 0), 2) as average
+  from private.bowling_innings bo
+  join public.public_player_names pp on pp.id = bo.player_id
+ where bo.player_id is not null
+ group by bo.player_id, pp.display_name, bo.team_id, bo.team_category;
 
 create view public.team_fielding_stats with (security_invoker = true) as
 select fe.player_id, pp.display_name as player_name, fe.team_id, fe.season_id, fe.team_category, count(distinct fe.match_id)::int as matches,
@@ -150,8 +185,17 @@ select fe.player_id, pp.display_name as player_name, fe.team_id, fe.season_id, f
        count(*)::int as total_dismissals
   from private.fielding_events fe
   join public.public_player_names pp on pp.id = fe.player_id
- group by grouping sets ((fe.player_id, pp.display_name, fe.team_id, fe.team_category, fe.season_id),
-                         (fe.player_id, pp.display_name, fe.team_id, fe.team_category));
+ group by fe.player_id, pp.display_name, fe.team_id, fe.team_category, fe.season_id
+union all
+select fe.player_id, pp.display_name as player_name, fe.team_id, null::uuid as season_id, fe.team_category, count(distinct fe.match_id)::int as matches,
+       (count(*) filter (where fe.kind = 'catch'))::int as catches,
+       (count(*) filter (where fe.kind = 'caught_bowled'))::int as caught_bowled,
+       (count(*) filter (where fe.kind = 'stumping'))::int as stumpings,
+       (count(*) filter (where fe.kind = 'run_out'))::int as run_outs,
+       count(*)::int as total_dismissals
+  from private.fielding_events fe
+  join public.public_player_names pp on pp.id = fe.player_id
+ group by fe.player_id, pp.display_name, fe.team_id, fe.team_category;
 
 grant select on public.team_batting_stats, public.team_bowling_stats, public.team_fielding_stats to anon, authenticated, service_role;
 revoke insert, update, delete, truncate on public.team_batting_stats, public.team_bowling_stats, public.team_fielding_stats from anon, authenticated;

@@ -14,11 +14,18 @@ test('a visitor follows one team', async ({ page }) => {
   const other = await make(`Beta ${t}`)
   const next = await createMatch({ inDays: 9, teamId: mine.id, opponent: 'Riverside CC' })
   const theirs = await createMatch({ inDays: 9, teamId: other.id, opponent: 'Hillcrest CC' })
+  const kids = await createTeam(admin, { name: `Cubs ${t}`, short_name: null, category: 'junior', age_group: null, is_active: true })
   const played = await createMatch({ teamId: mine.id, opponent: 'Hillcrest CC' })
   const ids = await squadIds()
   const s = await ScriptedScorer.start(played.id, [ids.Pat, ids.Alex], ['Opp One', 'Opp Two'])
   await s.startInnings(1)
   await s.ball({ runs_off_bat: 6, is_boundary_six: true })
+  // While it is being played the team page links to the live score.
+  await page.goto(`/teams/${mine.id}`)
+  await expect(page.getByRole('region', { name: 'Live now' }).getByRole('link')).toHaveAttribute('href', `/matches/${played.id}`)
+  await page.goto(`/teams/${other.id}`)
+  await expect(page.getByText('Hillcrest CC').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Live now' })).toHaveCount(0)
   await s.endInnings()
   await s.startInnings(2)
   await s.ball()
@@ -26,7 +33,10 @@ test('a visitor follows one team', async ({ page }) => {
   await s.complete()
 
   // Menu → Teams → the team.
-  await page.goto('/teams')
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('link', { name: 'Teams', exact: true }).click()
+  await page.waitForURL('**/teams')
   await page.getByRole('link', { name: mine.name }).click()
   await expect(page.getByRole('heading', { level: 1, name: mine.name })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Next fixtures' })).toContainText('Riverside CC')
@@ -35,9 +45,14 @@ test('a visitor follows one team', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Most runs' })).toContainText('Pat Player 6 runs')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 
+  // A junior team names no children.
+  await page.goto(`/teams/${kids.id}`)
+  await expect(page.getByRole('link', { name: 'Junior statistics →' })).toHaveAttribute('href', '/stats?category=junior')
+  await page.goto(`/teams/${mine.id}`)
+
   // Its statistics only, then everyone's.
   await page.getByRole('link', { name: /All statistics/ }).click()
-  await expect(page.getByLabel('Team', { exact: true })).toHaveValue(mine.id)
+  await expect(page.getByRole('combobox', { name: 'Team' })).toHaveValue(mine.id)
   await expect(page.getByRole('row', { name: /Pat Player/ })).toContainText('6')
   await expect(page.locator('.stats-table tbody tr')).toHaveCount(2)
 
@@ -45,7 +60,7 @@ test('a visitor follows one team', async ({ page }) => {
   await page.goto(`/fixtures?team=${mine.id}`)
   await expect(page.locator('.fixture-card')).toHaveCount(1)
   await expect(page.locator('.fixture-card')).toContainText('Riverside CC')
-  await page.getByLabel('Team', { exact: true }).selectOption(other.id)
+  await page.getByRole('combobox', { name: 'Team' }).selectOption(other.id)
   await expect(page.locator('.fixture-card')).toHaveCount(1)
   await expect(page.locator('.fixture-card')).toContainText('Hillcrest CC')
   await page.goto(`/results?team=${mine.id}`)
