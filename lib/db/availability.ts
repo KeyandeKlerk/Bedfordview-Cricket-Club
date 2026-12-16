@@ -16,11 +16,11 @@ export type MatchAvailability = Views['match_availability']['Row']
 export type Reliability = Views['player_reliability']['Row']
 export type MembershipStatus = Views['player_membership_status']['Row']
 
-export type WindowInput = Pick<Tables['availability_windows']['Insert'], 'season_id' | 'title' | 'starts_on' | 'ends_on' | 'deadline'>
-export type WindowPatch = Partial<Omit<WindowInput, 'season_id'>>
+export type WindowInput = Pick<Tables['availability_windows']['Insert'], 'season_id' | 'title' | 'starts_on' | 'ends_on' | 'deadline' | 'team_ids'>
+export type WindowPatch = Partial<Omit<WindowInput, 'season_id' | 'team_ids'>>
 export type SelectionPick = { player_id: string; position?: number | null; role?: 'player' | 'reserve' | '12th_man'; override_reason?: string | null }
 
-const WINDOW_COLUMNS = 'id, season_id, title, starts_on, ends_on, deadline, created_by, created_at, updated_at'
+const WINDOW_COLUMNS = 'id, season_id, title, starts_on, ends_on, deadline, team_ids, created_by, created_at, updated_at'
 const SELECTION_COLUMNS =
   'match_id, player_id, status, position, role, override_reason, announced_at, confirmed_at, confirmed_by, ' +
   'withdrawn_at, withdrawn_reason, withdrawal_kind, withdrawn_by, selected_by, created_at, updated_at'
@@ -40,14 +40,15 @@ export async function getWindow(db: Db, id: string): Promise<AvailabilityWindow 
 export type WindowMatch = {
   id: string
   match_date: string
-  competition: { name: string; category: string } | null
+  team: { id: string; name: string; category: string }
+  competition: { name: string } | null
   opponent: { canonical_name: string } | null
 }
 
 /** Matches attached to an availability window (a weekend has a handful). */
 export async function listWindowMatches(db: Db, windowId: string): Promise<WindowMatch[]> {
   return unwrap(
-    await db.from('matches').select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
+    await db.from('matches').select('id, match_date, team:teams(id, name, category), competition:competitions(name), opponent:opponents(canonical_name)')
       .eq('availability_window_id', windowId).order('match_date').order('id').range(0, 49),
   ) as unknown as WindowMatch[]
 }
@@ -68,7 +69,7 @@ export async function deleteWindow(db: Db, id: string): Promise<void> {
 /** Upcoming matches not yet attached to any window (candidates to link). */
 export async function listUnlinkedUpcomingMatches(db: Db): Promise<WindowMatch[]> {
   return unwrap(
-    await db.from('matches').select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
+    await db.from('matches').select('id, match_date, team:teams(id, name, category), competition:competitions(name), opponent:opponents(canonical_name)')
       .is('availability_window_id', null).eq('status', 'upcoming').order('match_date').order('id').range(0, 99),
   ) as unknown as WindowMatch[]
 }
@@ -90,9 +91,11 @@ export async function getWindowResponses(db: Db, windowId: string): Promise<Play
   return unwrap(await db.from('player_availability').select('*').eq('window_id', windowId).order('submitted_at').order('player_id').range(0, RESPONSES_PAGE - 1))
 }
 
-/** The caller's own and dependants' responses for the window. */
-export async function getMyAvailability(db: Db, windowId: string): Promise<PlayerAvailability[]> {
-  return unwrap(await db.from('player_availability').select('*').eq('window_id', windowId).order('player_id').range(0, 99))
+/** The caller's own and dependants' responses for the window. Staff can read everyone's: pass `playerIds` to get only these. */
+export async function getMyAvailability(db: Db, windowId: string, playerIds?: string[]): Promise<PlayerAvailability[]> {
+  let q = db.from('player_availability').select('*').eq('window_id', windowId)
+  if (playerIds) q = q.in('player_id', playerIds)
+  return unwrap(await q.order('player_id').range(0, 99))
 }
 
 /** Answer for the whole window (every match linked to it); clears the player's per-match answers in the window. */
@@ -117,7 +120,8 @@ export async function getMatchAvailability(db: Db, matchId: string): Promise<Mat
  * own / dependants' full rows merged over them. Anon never touches `selections` (no privilege).
  */
 export async function getSelection(db: Db, matchId: string): Promise<SelectionEntry[]> {
-  const pub = unwrap(await db.from('public_selections').select('*').eq('match_id', matchId).order('position').order('player_id').range(0, 99)) as unknown as SelectionEntry[]
+  const pub = unwrap(await db.from('public_selections').select('*').eq('match_id', matchId).not('player_id', 'is', null)
+    .order('position').order('player_id').range(0, 99)) as unknown as SelectionEntry[]
   const { data: { session } } = await db.auth.getSession()
   const merged = new Map<string, SelectionEntry>(pub.map((p) => [p.player_id, p]))
   if (session) {
@@ -159,23 +163,24 @@ export async function membershipStatus(db: Db, playerIds: string[]): Promise<Mem
   return unwrap(await db.from('player_membership_status').select('*').in('player_id', playerIds).order('player_id').range(0, Math.max(99, playerIds.length - 1)))
 }
 
-export type AnnouncedXiEntry = { player_id: string; name: string | null; role: string; position: number | null; status: string }
+export type AnnouncedXiEntry = { player_id: string | null; name: string | null; role: string; position: number | null; status: string }
 
 /**
  * The announced picks for a match with public display names, for anyone (anon included): `public_selections` +
- * `public_players`, so junior display rules apply. A name is null when the public view hides the player.
+ * `public_players`, so junior display rules apply: a hidden junior has no id and is "Junior player", as on scorecards.
+ * A name is null when the public view no longer lists the player.
  * Withdrawn picks are left out.
  */
 export async function getAnnouncedXi(db: Db, matchId: string): Promise<AnnouncedXiEntry[]> {
   const picks = unwrap(await db.from('public_selections').select('match_id, player_id, status, position, role')
     .eq('match_id', matchId).order('position').order('player_id').range(0, 99))
-  const live = picks.filter((p) => p.player_id && p.status !== 'withdrawn')
+  const live = picks.filter((p) => p.status !== 'withdrawn')
   if (live.length === 0) return []
-  const people = unwrap(await db.from('public_players').select('id, display_name').in('id', live.map((p) => p.player_id as string)).range(0, 99))
+  const people = unwrap(await db.from('public_players').select('id, display_name').in('id', live.flatMap((p) => p.player_id ?? [])).range(0, 99))
   const names = new Map(people.map((p) => [p.id as string, p.display_name as string | null]))
   return live.map((p) => ({
-    player_id: p.player_id as string,
-    name: names.get(p.player_id as string) ?? null,
+    player_id: p.player_id,
+    name: p.player_id ? names.get(p.player_id) ?? null : 'Junior player',
     role: (p.role ?? 'player') as string,
     position: p.position ?? null,
     status: (p.status ?? 'selected') as string,

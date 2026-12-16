@@ -15,7 +15,7 @@ vi.mock('@/lib/db/cricket', () => ({
   getAllMatchBalls: m.getAllMatchBalls,
   subscribeMatch: () => () => undefined,
 }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClub: () => ({ name: 'Test CC' }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => null, useClub: () => ({ name: 'Test CC' }) }))
 vi.mock('@/components/share/MatchShare', () => ({ default: () => null }))
 
 import PublicMatchPage from '../page'

@@ -1,5 +1,5 @@
 begin;
-select plan(62);
+select plan(61);
 
 -- Membership rule (§7.13) tests are at the end of this file (membership_required_when_flag_on, override_with_reason_succeeds).
 
@@ -19,8 +19,8 @@ end $$;
 create temp table t (k text primary key, v uuid);
 grant select, insert on t to anon, authenticated;
 insert into t values ('m', tests.seed_upcoming_match(11)), ('jm', tests.seed_upcoming_match(11));
-update public.competitions set category = 'junior'
- where id = (select competition_id from public.matches where id = (select v from t where k = 'jm'));
+with tm as (insert into public.teams (name, category) values ('Junior side', 'junior') returning id)
+update public.matches set team_id = (select id from tm) where id = (select v from t where k = 'jm');
 create function pg_temp.m() returns uuid language sql stable as $$ select v from t where k = 'm' $$;
 create function pg_temp.jm() returns uuid language sql stable as $$ select v from t where k = 'jm' $$;
 create function pg_temp.sel(mid uuid, pid uuid) returns text language sql stable as $$
@@ -49,8 +49,7 @@ select is((select selected_by from public.selections where match_id = pg_temp.m(
 select is((select role || '/' || override_reason from public.selections where match_id = pg_temp.m() and player_id = tests.squad_player(pg_temp.m(), 1)),
   'reserve/short of players', 'role_and_override_reason_stored');
 
--- eligibility
-select tests.expect_error(format($$select public.save_selection(pg_temp.m(), '[{"player_id":"%s"}]')$$, tests.player_id('junior')), 'INVALID_INPUT');
+-- eligibility (a junior in a senior team: 360_squads)
 select tests.expect_error(format($$select public.save_selection(pg_temp.jm(), '[{"player_id":"%s"}]')$$, tests.player_id('player')), 'INVALID_INPUT');
 select lives_ok(format($$select public.save_selection(pg_temp.jm(), '[{"player_id":"%s","position":1}]')$$, tests.player_id('junior')),
   'junior_eligible_for_junior_competition');
@@ -106,7 +105,7 @@ select tests.clear_authentication();
 update public.club_settings set junior_display = 'hidden';
 update public.selections set announced_at = now() where match_id = pg_temp.jm();
 select tests.authenticate_as_anon();
-select is((select count(*) from public.public_selections where match_id = pg_temp.jm()), 0::bigint, 'hidden_junior_not_shown_to_anon');
+select is((select string_agg(coalesce(player_id::text, 'hidden') || coalesce("position"::text, '-'), ',') from public.public_selections where match_id = pg_temp.jm()), 'hidden-', 'hidden_junior_is_only_counted_for_anon');
 select tests.clear_authentication();
 update public.club_settings set junior_display = 'first_name_initial';
 

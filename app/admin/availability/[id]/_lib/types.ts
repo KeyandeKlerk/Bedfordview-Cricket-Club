@@ -7,12 +7,14 @@ export interface AvailabilityResponse extends Omit<PlayerAvailability, 'status'>
   status: 'available' | 'unavailable' | 'tentative'
 }
 
-export type ActivePlayer = Pick<Player, 'id' | 'first_name' | 'last_name'>
+/** `unreachable`: asked, but with no login or guardian to answer. */
+export type ActivePlayer = Pick<Player, 'id' | 'first_name' | 'last_name'> & { unreachable?: boolean }
 
 export interface Match {
   id: string
   match_date: string
-  competition: { name: string; category: string } | null
+  team: { id: string; name: string; category: string }
+  competition: { name: string } | null
   opponent: { canonical_name: string } | null
 }
 

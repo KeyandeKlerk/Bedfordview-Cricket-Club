@@ -7,7 +7,7 @@ import type { Match } from '../../_lib/types'
 const match = {
   id: 'm1', match_date: '2026-12-05T08:00:00Z',
   opponent: { canonical_name: 'Northcliff Cricket Club' },
-  competition: { name: 'Saturday League', category: 'senior' },
+  competition: { name: 'Saturday League' }, team: { name: '1st XI', category: 'senior' },
 } as unknown as Match
 
 describe('MatchPicker', () => {

@@ -1,4 +1,6 @@
 'use client'
+import { useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { useShop } from './_lib/useShop'
 import { ShopStyles } from './_components/ShopStyles'
 import { MembershipSection } from './_components/MembershipSection'
@@ -8,6 +10,9 @@ import { CheckoutSheet } from './_components/CheckoutSheet'
 export default function ShopView() {
   const shop = useShop()
   const { club, loadError } = shop
+  const modules = useModules()
+  const kitOn = moduleOn(modules, 'shop')
+  const membershipsOn = moduleOn(modules, 'memberships')
 
   return (
     <>
@@ -17,9 +22,11 @@ export default function ShopView() {
         <div className="shop-hero">
           <div className="container" style={{ position: 'relative', zIndex: 1 }}>
             <div className="shop-hero-eyebrow">{club.name}</div>
-            <div className="shop-hero-title">Club Shop</div>
+            <h1 className="shop-hero-title">{kitOn ? 'Club Shop' : 'Membership'}</h1>
             <p className="shop-hero-sub">
-              Membership, playing kit &amp; more — order online, pay by EFT.
+              {!kitOn ? 'Join or renew online, pay by EFT.'
+                : membershipsOn ? 'Membership, playing kit & more — order online, pay by EFT.'
+                : 'Playing kit & more — order online, pay by EFT.'}
             </p>
           </div>
         </div>
@@ -29,9 +36,15 @@ export default function ShopView() {
             <div className="error-msg">{loadError}</div>
           </div>
         )}
-        <MembershipSection shop={shop} />
+        {membershipsOn && <MembershipSection shop={shop} />}
 
-        <KitSection shop={shop} />
+        {!kitOn && !shop.loading && !loadError && shop.membershipProducts.length === 0 && (
+          <p className="container" style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
+            No memberships are on sale right now. Please contact the club.
+          </p>
+        )}
+
+        {kitOn && <KitSection shop={shop} />}
       </div>{/* shop-page */}
 
       {/* Checkout sheet */}

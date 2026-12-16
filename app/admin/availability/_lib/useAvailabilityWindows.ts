@@ -4,7 +4,8 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
-import { listSeasons, type Season } from '@/lib/db/club'
+import { listSeasons, listTeams, type Season, type TeamWithEntries } from '@/lib/db/club'
+import { listSeasonSquads, type SquadRow } from '@/lib/db/squads'
 import { createWindow, listUnlinkedUpcomingMatches, listWindows, setMatchesWindow } from '@/lib/db/availability'
 import { EMPTY_FORM } from './types'
 import type { AvailabilityWindow, Match } from './types'
@@ -14,6 +15,8 @@ export function useAvailabilityWindows() {
   const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
   const [windows, setWindows] = useState<AvailabilityWindow[]>([])
   const [seasons, setSeasons] = useState<Season[]>([])
+  const [teams, setTeams] = useState<TeamWithEntries[]>([])
+  const [squads, setSquads] = useState<{ season: string; rows: SquadRow[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -28,7 +31,8 @@ export function useAvailabilityWindows() {
     async function load() {
       try {
         const db = createBrowserDb()
-        const [windowRows, seasonRows] = await Promise.all([listWindows(db), listSeasons(db)])
+        const [windowRows, seasonRows, teamRows] = await Promise.all([listWindows(db), listSeasons(db), listTeams(db)])
+        setTeams(teamRows)
         setSeasons(seasonRows)
         setWindows(windowRows.map(w => ({ ...w, season: seasonRows.find(x => x.id === w.season_id) ?? null })))
         // Pre-select active season in the form
@@ -39,6 +43,17 @@ export function useAvailabilityWindows() {
     }
     load()
   }, [])
+
+  // Who each team would ask, for the season chosen in the form.
+  const formSeason = showForm ? form.season_id : ''
+  useEffect(() => {
+    if (!formSeason) return
+    let stale = false
+    listSeasonSquads(createBrowserDb(), formSeason)
+      .then(rows => { if (!stale) setSquads({ season: formSeason, rows }) })
+      .catch(e => { if (!stale) setFormError(toDbError(e).message) })
+    return () => { stale = true }
+  }, [formSeason])
 
   async function loadFormMatches() {
     setFormMatchesLoading(true)
@@ -67,6 +82,10 @@ export function useAvailabilityWindows() {
       setFormError('Deadline must be in the future.')
       return
     }
+    if (form.team_ids?.length === 0) {
+      setFormError('Choose at least one team, or ask everyone.')
+      return
+    }
     setSaving(true)
     try {
       const db = createBrowserDb()
@@ -76,6 +95,7 @@ export function useAvailabilityWindows() {
         starts_on: form.starts_on,
         ends_on: form.ends_on,
         deadline: new Date(form.deadline).toISOString(),
+        team_ids: form.team_ids,
       })
       setWindows(prev => [{ ...created, season: seasons.find(x => x.id === created.season_id) ?? null }, ...prev])
       setForm(f => ({ ...EMPTY_FORM, season_id: f.season_id }))
@@ -95,7 +115,7 @@ export function useAvailabilityWindows() {
   const activeWindows = windows.filter(w => new Date(w.deadline) > now)
   const pastWindows   = windows.filter(w => new Date(w.deadline) <= now)
   return {
-    readOnly, ro, windows, setWindows, seasons, setSeasons, loading, setLoading, showForm, setShowForm, form, setForm, saving, setSaving, error, setError, formError, setFormError, formMatches, setFormMatches, formMatchesLoading, setFormMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, loadFormMatches, handleCreate, now, activeWindows, pastWindows
+    readOnly, ro, windows, setWindows, teams, squads: squads?.season === form.season_id ? squads.rows : null, seasons, setSeasons, loading, setLoading, showForm, setShowForm, form, setForm, saving, setSaving, error, setError, formError, setFormError, formMatches, setFormMatches, formMatchesLoading, setFormMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, loadFormMatches, handleCreate, now, activeWindows, pastWindows
   }
 }
 

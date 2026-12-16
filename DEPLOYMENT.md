@@ -40,7 +40,7 @@ hostname means re-running provisioning, which also moves the Supabase auth site 
 ## 1. Provision a club (automated)
 
 Copy `fleet/example-club.json` to `fleet/clubs/<slug>.json` and fill it in (name, short name, order prefix, first
-admin email, rollout stage `canary` | `general`, plan and features, Supabase org + region, optional custom domain,
+admin email, rollout stage `canary` | `general`, plan and module bundle, Supabase org + region, optional custom domain,
 colours, operator contact, email sender).
 
 ```bash
@@ -127,7 +127,7 @@ Try one club: `node scripts/uptime.mjs --club <slug>`.
    role run `select private.bootstrap_club('<settings json>', '<admin user id>');`. `settings` is strict: every key
    must be a `club_settings` column with the right JSON type, otherwise `INVALID_INPUT`. Plan and features go in an
    optional `"entitlements"` key, e.g.
-   `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true,"entitlements":{"plan":"standard","features":{"shop":true,"juniors":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`.
+   `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true,"entitlements":{"plan":"standard","features":{"shop":true,"memberships":true,"juniors":true,"team_management":true,"media":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`.
    Unknown feature names are refused. Later roles: an admin runs `select public.grant_role('<uuid>', 'coach');`
    or uses **Admin → Users**.
 5. **Vercel** — create the project, set the environment variables below, `vercel deploy --prod`.
@@ -176,18 +176,39 @@ payments by payment date with totals and orders unpaid for N days; **Export paym
 
 ## Changing a club's plan
 
-Plan, features and billing status live in `club_entitlements`, writable by the service role only (club admins see
-them under **Admin → Settings → Plan**). Feature names must be one of `professional_scoring`, `analytics`, `shop`,
-`juniors`:
+A client's manifest (`fleet/clubs/<slug>.json`) is the record of what they have. Under `entitlements`, name a `bundle`
+and, if needed, override single modules under `features`:
 
-```sql
-update public.club_entitlements set plan = 'pro',
-  features = '{"professional_scoring":true,"analytics":true,"shop":true,"juniors":true}';
+| Bundle | Modules |
+|---|---|
+| `store` | `shop`, `memberships` |
+| `scoring` | none: matches, live scoring and stats are part of every client |
+| `school` | `team_management` (availability and selection), `juniors`, `media` (news and gallery) |
+| `club` | `school` + `memberships`, `shop` |
+| `club_pro` | `club` + `professional_scoring`, `analytics` |
+
+Matches, live scoring and stats cannot be switched off yet, so a `store` client still shows them. Without a bundle, state every
+module under `features`.
+
+To change a live client, edit the manifest and run:
+
+```bash
+SUPABASE_ACCESS_TOKEN=… npm run fleet:modules -- fleet/clubs/<slug>.json          # shows the difference, changes nothing
+PROVISION_CONFIRM=<slug> SUPABASE_ACCESS_TOKEN=… npm run fleet:modules -- fleet/clubs/<slug>.json --apply
 ```
 
-A change takes effect on the next page load. Switching a module off hides its menu links and closes its pages (staff see
+Always run it without `--apply` first. If it lists a change you did not intend, the manifest is out of date: correct the
+manifest, not the client.
+
+Only the modules are written: plan and billing status live in the same `club_entitlements` row (writable by the service role
+only; club admins see them under **Admin → Settings → Plan**) and are changed in SQL. A change takes effect on the next page
+load. The command stops if the client is missing a migration. When deploying by hand, apply the migrations before the app: a new
+app reads a missing module as off.
+
+Switching a module off hides its menu links and closes its pages (staff see
 that it isn't on the plan, everyone else gets "not found"), refuses new work and stops its reminder and expiry emails. Nothing is
-deleted: switching it back on restores everything. With the shop off, orders already placed can still be paid, fulfilled,
+deleted: switching it back on restores everything. `shop` is kit and `memberships` is fees: with only one on, the same page
+sells just that. With either off, orders already placed can still be paid, fulfilled,
 cancelled or refunded under **Admin -> Orders**. Switching `juniors` off also closes the safeguarding register, so leave it
 on for any club that coaches children.
 

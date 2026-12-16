@@ -105,7 +105,7 @@ report-only, operator contact, Sentry, demo — are listed in `.env.local.exampl
 - Membership purchase and order management
 - Club shop with product management
 - News articles
-- Plans — features (professional scoring, analytics, shop, juniors) switch on per club; admins see what their plan
+- Plans — features (professional scoring, analytics, shop, memberships, juniors, team management, news & gallery) switch on per club; admins see what their plan
   includes and how to add more, members never see plan language
 - New-club setup checklist (`/admin/setup`) driven by real setup state
 
@@ -173,7 +173,7 @@ lib/
   stats/              ← Formatters and TypeScript types for stats views
   security/csp.ts     ← per-request nonce Content-Security-Policy (built in proxy.ts)
   observability/      ← Sentry options + PII scrubbing
-  features.ts         ← plan features, labels, upgrade contact
+  modules.ts          ← modules, labels, upgrade contact
 
 scripts/
   provision-club.mjs  ← provision one club from fleet/clubs/<slug>.json (dry run by default)

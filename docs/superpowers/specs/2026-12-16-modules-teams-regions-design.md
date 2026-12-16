@@ -148,10 +148,10 @@ Size is relative: S, M, L.
 | # | Checkpoint | Delivers | Needs | Size | Status |
 |---|---|---|---|---|---|
 | 1.1 | Registry and menus | `lib/modules.ts`, dependencies, menus/pages driven by it, for the four switches that exist. Fixes "Shop" showing in the menu when off | – | M | Done (`feat/modules`); rule 2 (dependencies) moves to 1.4, where the first one appears |
-| 1.2 | Memberships apart from Shop | `memberships` key; checkout checks each item's module | 1.1 | M | Open |
-| 1.3 | Media and Team management switches | Two new keys | 1.1 | S | Open |
+| 1.2 | Memberships apart from Shop | `memberships` key; checkout checks each item's module | 1.1 | M | Done (`feat/memberships-module`) |
+| 1.3 | Media and Team management switches | Two new keys | 1.1 | S | Done (`feat/media-team-modules`) |
 | 1.4 | Matches and Scoring switches | Two new keys; a home page that works with neither; entering a result by hand when Scoring is off | 1.1 | L | Open |
-| 1.5 | Bundles and operator tooling | Presets in the client manifest; a command to change a client's modules, dry run first | 1.1 | S | Open |
+| 1.5 | Bundles and operator tooling | Presets in the client manifest; a command to change a client's modules, dry run first | 1.1 | S | Done (`feat/module-bundles`) |
 
 **Sellable after Stage 1:** store only, scoring only, or any mix.
 
@@ -159,9 +159,9 @@ Size is relative: S, M, L.
 
 | # | Checkpoint | Delivers | Needs | Size | Status |
 |---|---|---|---|---|---|
-| 2.1 | Teams and data move | Tables, `matches.team_id`, existing matches linked, review and merge screen, team on the fixture form | – | L | Open |
-| 2.2 | Squads and selection | Squads per season; juniors can play up; availability requests to chosen teams | 2.1 | M | Open |
-| 2.3 | Team pages and stats | Public team page; team filter on fixtures, results, stats and calendar feed | 2.1 | M | Open |
+| 2.1 | Teams and data move | Tables, `matches.team_id`, existing matches linked, review and merge screen, team on the fixture form | – | L | Done (`feat/teams`) |
+| 2.2 | Squads and selection | Squads per season; juniors can play up; availability requests to chosen teams | 2.1 | M | Done |
+| 2.3 | Team pages and stats | Public team page; team filter on fixtures, results, stats and calendar feed | 2.1 | M | Done |
 | 2.4 | Team coaches | Coaches limited to their own teams (optional) | 2.1 | L | Open |
 
 **Sellable after 2.3:** schools, and clubs with several sides.

@@ -7,6 +7,7 @@ import { PlayerList } from './_components/PlayerList'
 import { StickyFooter } from './_components/StickyFooter'
 import { OverrideModal } from './_components/OverrideModal'
 import SafeguardingWarning from '@/components/safeguarding/SafeguardingWarning'
+import { picksJuniors } from '@/lib/selection'
 import AnnouncedXi from '@/components/share/AnnouncedXi'
 
 export default function SelectXIPage() {
@@ -28,7 +29,7 @@ export default function SelectXIPage() {
           </div>
         )}
 
-        {match?.competition.category === 'junior' && <SafeguardingWarning context="picking junior teams" />}
+        {match && picksJuniors(match.team.category, players) && <SafeguardingWarning context={match.team.category === 'junior' ? 'picking junior teams' : 'picking junior players'} />}
 
         {/* ── REORDER SECTION (visible once the XI is full) ── */}
         {!loading && selectedCount === xiSize && <ReorderSection s={s} />}

@@ -1,10 +1,15 @@
 'use client'
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listSeasons } from '@/lib/db/club'
 import { listBattingForMatches, listInningsForMatches, listResults, type BattingLine, type InningsPublic, type MatchWithRefs } from '@/lib/db/cricket'
 import { useEffect, useState, useMemo } from 'react'
 import { useClub } from '@/components/layout/SessionProvider'
 import { allStatsRows, overScoring } from '@/lib/db/stats'
+
+/** Filter value for matches without a competition. */
+const FRIENDLY = 'friendly'
+
 export function useAnalytics() {
   const club = useClub()
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | 'career'>('career')
@@ -42,13 +47,13 @@ export function useAnalytics() {
 
   const competitions = useMemo(() => {
     const map = new Map<string, string>()
-    for (const m of matches) map.set(m.competition_id, m.competition?.name ?? 'Competition')
+    for (const m of matches) map.set(m.competition_id ?? FRIENDLY, competitionLabel(m))
     return [...map].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
   }, [matches])
 
   const filteredMatches = useMemo(() => {
     let ms = selectedSeasonId === 'career' ? matches : matches.filter(m => m.season_id === selectedSeasonId)
-    if (selectedCompetitionId !== 'all') ms = ms.filter(m => m.competition_id === selectedCompetitionId)
+    if (selectedCompetitionId !== 'all') ms = ms.filter(m => (m.competition_id ?? FRIENDLY) === selectedCompetitionId)
     return ms
   }, [matches, selectedSeasonId, selectedCompetitionId])
 
@@ -83,7 +88,7 @@ export function useAnalytics() {
         const rows = await allStatsRows((page) => overScoring(db, {
           page,
           seasonId: selectedSeasonId === 'career' ? undefined : selectedSeasonId,
-          competitionId: selectedCompetitionId === 'all' ? undefined : selectedCompetitionId,
+          competitionId: selectedCompetitionId === 'all' ? undefined : selectedCompetitionId === FRIENDLY ? null : selectedCompetitionId,
         }))
         if (!cancelled) setOverRows(rows)
       } catch {

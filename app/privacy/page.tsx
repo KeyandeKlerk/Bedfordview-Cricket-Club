@@ -7,9 +7,9 @@ import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 export const metadata: Metadata = { title: 'Privacy notice', description: 'How the club collects, uses and protects your personal information.' }
 
 const JUNIOR_COPY: Record<string, string> = {
-  full: 'by their full name',
-  first_name_initial: 'by first name and surname initial only',
-  hidden: 'not at all (they are hidden from public pages)',
+  full: 'by their full name, including in the player lists of their team and league',
+  first_name_initial: 'by first name and surname initial only, and not in player lists of their team or league',
+  hidden: 'only as “Junior player”, without a name, profile or statistics',
 }
 
 /**

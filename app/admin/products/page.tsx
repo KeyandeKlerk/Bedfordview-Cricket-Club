@@ -1,5 +1,7 @@
 'use client'
 import { READ_ONLY_HINT } from '@/lib/club-status'
+import { useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { useProducts } from './_lib/useProducts'
 import { ProductsStyles } from './_components/ProductsStyles'
 import { ProductSkeleton } from './_components/ProductSkeleton'
@@ -9,6 +11,8 @@ import { DeleteModal } from './_components/DeleteModal'
 
 export default function AdminProductsPage() {
   const { readOnly, loading, editTarget, setEditTarget, isNew, setIsNew, deleteTarget, setDeleteTarget, saving, deleting, saveError, setSaveError, deleteError, setDeleteError, pageError, handleToggleActive, handleSave, handleDelete, kitProducts, membershipProducts } = useProducts()
+
+  const modules = useModules()
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
@@ -40,62 +44,68 @@ export default function AdminProductsPage() {
           </div>
         )}
 
-        {/* Kit section */}
-        <div className="prod-section-head">
-          <span className="prod-section-label">Playing Kit</span>
-          <div className="prod-section-line" />
-          <span className="badge badge-blue">{kitProducts.length}</span>
-        </div>
-
-        {loading ? (
+        {moduleOn(modules, 'shop') && (
           <>
-            <ProductSkeleton />
-            <ProductSkeleton />
+            <div className="prod-section-head">
+              <span className="prod-section-label">Playing Kit</span>
+              <div className="prod-section-line" />
+              <span className="badge badge-blue">{kitProducts.length}</span>
+            </div>
+
+            {loading ? (
+              <>
+                <ProductSkeleton />
+                <ProductSkeleton />
+              </>
+            ) : kitProducts.length === 0 ? (
+              <div style={{ color: 'var(--muted)', fontSize: 13, padding: '16px 0' }}>
+                No kit products yet.
+              </div>
+            ) : (
+              kitProducts.map(p => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  onEdit={() => { setIsNew(false); setEditTarget(p); setSaveError(null) }}
+                  onDelete={() => { setDeleteError(null); setDeleteTarget(p) }}
+                  readOnly={readOnly}
+                  onToggle={() => handleToggleActive(p)}
+                />
+              ))
+            )}
           </>
-        ) : kitProducts.length === 0 ? (
-          <div style={{ color: 'var(--muted)', fontSize: 13, padding: '16px 0' }}>
-            No kit products yet.
-          </div>
-        ) : (
-          kitProducts.map(p => (
-            <ProductCard
-              key={p.id}
-              product={p}
-              onEdit={() => { setIsNew(false); setEditTarget(p); setSaveError(null) }}
-              onDelete={() => { setDeleteError(null); setDeleteTarget(p) }}
-              readOnly={readOnly}
-              onToggle={() => handleToggleActive(p)}
-            />
-          ))
         )}
 
-        {/* Membership section */}
-        <div className="prod-section-head" style={{ marginTop: 32 }}>
-          <span className="prod-section-label">Membership Tiers</span>
-          <div className="prod-section-line" />
-          <span className="badge badge-blue">{membershipProducts.length}</span>
-        </div>
-
-        {loading ? (
+        {moduleOn(modules, 'memberships') && (
           <>
-            <ProductSkeleton />
-            <ProductSkeleton />
+            <div className="prod-section-head" style={{ marginTop: 32 }}>
+              <span className="prod-section-label">Membership Tiers</span>
+              <div className="prod-section-line" />
+              <span className="badge badge-blue">{membershipProducts.length}</span>
+            </div>
+
+            {loading ? (
+              <>
+                <ProductSkeleton />
+                <ProductSkeleton />
+              </>
+            ) : membershipProducts.length === 0 ? (
+              <div style={{ color: 'var(--muted)', fontSize: 13, padding: '16px 0' }}>
+                No membership products yet.
+              </div>
+            ) : (
+              membershipProducts.map(p => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  onEdit={() => { setIsNew(false); setEditTarget(p); setSaveError(null) }}
+                  onDelete={() => { setDeleteError(null); setDeleteTarget(p) }}
+                  readOnly={readOnly}
+                  onToggle={() => handleToggleActive(p)}
+                />
+              ))
+            )}
           </>
-        ) : membershipProducts.length === 0 ? (
-          <div style={{ color: 'var(--muted)', fontSize: 13, padding: '16px 0' }}>
-            No membership products yet.
-          </div>
-        ) : (
-          membershipProducts.map(p => (
-            <ProductCard
-              key={p.id}
-              product={p}
-              onEdit={() => { setIsNew(false); setEditTarget(p); setSaveError(null) }}
-              onDelete={() => { setDeleteError(null); setDeleteTarget(p) }}
-              readOnly={readOnly}
-              onToggle={() => handleToggleActive(p)}
-            />
-          ))
         )}
       </div>
 

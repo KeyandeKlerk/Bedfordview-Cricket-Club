@@ -11,6 +11,18 @@ export function effectiveResponse(responses: AvailabilityResponse[], playerId: s
   return own ?? mine.find(r => r.match_id == null) ?? null
 }
 
+/**
+ * Who the coach sees for a request: everyone in the teams it asked, marked when they have no login or guardian to answer
+ * with, and anyone who answered anyway. `asked` null = sent to everyone: only those who can answer.
+ */
+export function listedPlayers<T extends { id: string; user_id: string | null }>(
+  pool: T[], by: { asked: Set<string> | null; guarded: Set<string>; answered: Set<string> },
+): (T & { unreachable: boolean })[] {
+  return pool
+    .map(p => ({ ...p, unreachable: !p.user_id && !by.guarded.has(p.id) }))
+    .filter(p => by.answered.has(p.id) || (by.asked ? by.asked.has(p.id) : !p.unreachable))
+}
+
 /** Merge all active players with their response for the match (if any), sorted by status. */
 export function buildPlayerRows(allPlayers: ActivePlayer[], responses: AvailabilityResponse[], matchId: string | null = null) {
   const playerRows: PlayerRow[] = allPlayers.map(player => {

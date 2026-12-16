@@ -1,9 +1,10 @@
 import { WindowSkeleton } from './WindowSkeleton'
+import { askedLabel } from './AudiencePicker'
 import { WindowCard } from './WindowCard'
 import type { AvailabilityState } from '../_lib/useAvailabilityWindows'
 
 export function WindowList({ av }: { av: AvailabilityState }) {
-  const { ro, windows, setWindows, loading, setShowForm, loadFormMatches, activeWindows, pastWindows } = av
+  const { ro, teams, windows, setWindows, loading, setShowForm, loadFormMatches, activeWindows, pastWindows } = av
   return (
     <>
       {loading ? (
@@ -36,6 +37,7 @@ export function WindowList({ av }: { av: AvailabilityState }) {
                 <WindowCard
                   key={w.id}
                   window={w}
+                  asked={askedLabel(w.team_ids, teams)}
                   onUpdate={updated => setWindows(prev => prev.map(x => x.id === updated.id ? updated : x))}
                   onDelete={id => setWindows(prev => prev.filter(x => x.id !== id))}
                 />
@@ -53,6 +55,7 @@ export function WindowList({ av }: { av: AvailabilityState }) {
                 <WindowCard
                   key={w.id}
                   window={w}
+                  asked={askedLabel(w.team_ids, teams)}
                   onUpdate={updated => setWindows(prev => prev.map(x => x.id === updated.id ? updated : x))}
                   onDelete={id => setWindows(prev => prev.filter(x => x.id !== id))}
                 />

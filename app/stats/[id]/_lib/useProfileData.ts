@@ -13,6 +13,7 @@ import { listMatchesByIds } from '@/lib/db/cricket'
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useSession } from '@/components/layout/SessionProvider'
+import { withSeasons } from './profileHelpers'
 import type { BattingInning, SeasonBatting } from '@/lib/stats/types'
 import type { CareerBatting, CareerBowling, CareerFielding, SeasonBowling, SeasonFielding, BowlingInning, PlayerInfo, ProfileTab } from './types'
 
@@ -162,10 +163,6 @@ export function useProfileData() {
         return
       }
 
-      const seasonName = new Map(seasons.map(s => [s.id, s.name]))
-      const withSeason = <T extends { season_id: string }>(rows: T[]) =>
-        rows.map(r => ({ ...r, seasons: { name: seasonName.get(r.season_id) ?? '' } }))
-
       setPlayer({
         id: playerRow.id as string,
         display_name: playerRow.display_name ?? 'Player',
@@ -177,9 +174,9 @@ export function useProfileData() {
       setCareerBatRows(careerBatRes as unknown as Array<CareerBatting & { team_category: string }>)
       setCareerBowlRows(careerBowlRes as unknown as Array<CareerBowling & { team_category: string }>)
       setCareerFieldRows(careerFieldRes as unknown as Array<CareerFielding & { team_category: string }>)
-      setSeasonBat(withSeason(seasonBatRes) as unknown as SeasonBatting[])
-      setSeasonBowl(withSeason(seasonBowlRes) as unknown as SeasonBowling[])
-      setSeasonField(withSeason(seasonFieldRes) as unknown as SeasonFielding[])
+      setSeasonBat(withSeasons(seasonBatRes, seasons) as unknown as SeasonBatting[])
+      setSeasonBowl(withSeasons(seasonBowlRes, seasons) as unknown as SeasonBowling[])
+      setSeasonField(withSeasons(seasonFieldRes, seasons) as unknown as SeasonFielding[])
       setReliabilityData(reliabilityRes.length ? reliabilityRes : null)
       setPhaseBatRowsAll(phaseBat)
       setPhaseBowlRowsAll(phaseBowl)
@@ -201,7 +198,7 @@ export function useProfileData() {
       for (const m of matchInfo) {
         resMap[m.id] = m.result_text ?? ''
         oppMatchMap[m.id] = m.opponent?.canonical_name ?? 'Unknown'
-        catMap[m.id] = m.competition?.category ?? 'senior'
+        catMap[m.id] = m.team.category ?? 'senior'
         winMap[m.id] = m.result_type === 'win' && m.winning_side === m.our_team_side
       }
       setMatchResultMap(resMap)

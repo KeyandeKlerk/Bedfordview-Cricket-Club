@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlayerRows, countStatuses, effectiveResponse } from '../rows'
+import { buildPlayerRows, countStatuses, effectiveResponse, listedPlayers } from '../rows'
 import type { AvailabilityResponse } from '../types'
 
 const players = [
@@ -37,5 +37,20 @@ describe('availability detail rows', () => {
     expect(effectiveResponse([sun], 'a', 'sat')).toBeNull()
     expect(effectiveResponse([sun], 'a', null)).toBeNull()
     expect(buildPlayerRows(players, [whole, sun], 'sun').sortedRows.find(r => r.player.id === 'a')?.status).toBe('unavailable')
+  })
+})
+
+describe('who is listed for a request', () => {
+  const pl = (id: string, user_id: string | null = null) => ({ id, user_id, first_name: id, last_name: id })
+  const pool = [pl('login', 'u1'), pl('child'), pl('unreachable'), pl('answered'), pl('other', 'u2')]
+  it('everyone asked who can answer, through a login or a guardian, and anyone who did answer', () => {
+    expect(listedPlayers(pool, { asked: null, guarded: new Set(['child']), answered: new Set(['answered']) }).map(p => p.id)).toEqual(['login', 'child', 'answered', 'other'])
+  })
+  it('everyone in the teams asked, plus anyone who answered anyway', () => {
+    expect(listedPlayers(pool, { asked: new Set(['login', 'child', 'unreachable']), guarded: new Set(['child']), answered: new Set(['other']) }).map(p => p.id)).toEqual(['login', 'child', 'unreachable', 'other'])
+  })
+  it('marks those asked who have no login or guardian', () => {
+    const listed = listedPlayers(pool, { asked: new Set(['login', 'unreachable']), guarded: new Set(), answered: new Set() })
+    expect(listed.filter(p => p.unreachable).map(p => p.id)).toEqual(['unreachable'])
   })
 })

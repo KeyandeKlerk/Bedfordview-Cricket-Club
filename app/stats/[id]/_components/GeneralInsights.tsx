@@ -1,9 +1,12 @@
 import { InfoTooltip } from '@/components/InfoTooltip'
+import { useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import type { ProfileState } from '../_lib/usePlayerProfile'
 
 export function GeneralInsights({ p }: { p: ProfileState }) {
   const { reliabilityData, careerBat, careerBowl, careerField, playerImpactScore, reliabilityIndex, matchInfluenceScore } = p
-  if (!(playerImpactScore || reliabilityIndex || matchInfluenceScore)) return null
+  const reliabilityOn = moduleOn(useModules(), 'team_management')
+  if (!(playerImpactScore || (reliabilityOn && reliabilityIndex) || matchInfluenceScore)) return null
   return (
       <div className="insights-panel">
         <div className="insights-header">
@@ -44,39 +47,41 @@ export function GeneralInsights({ p }: { p: ProfileState }) {
               )}
             </div>
           </div>
-          {/* Reliability Index */}
-          <div className="insights-metric">
-            <div className="insights-metric-label">
-              Reliability Index
-              <InfoTooltip text="Availability rate × commitment rate × batting consistency (1 − σ/μ)." />
-            </div>
-            <div className={`insights-metric-val${reliabilityIndex != null ? ' blue' : ''}`}>
-              {reliabilityIndex != null ? `${reliabilityIndex}%` : '—'}
-            </div>
-            {reliabilityData?.length ? (() => {
-              const totalSel = reliabilityData.reduce((s: number, r: any) => s + Number(r.times_selected ?? 0), 0)
-              const wFn = (r: any) => Number(r.times_selected ?? 0) || 1
-              const sumW = totalSel || reliabilityData.length
-              const avgAvail = reliabilityData.reduce((s: number, r: any) => s + Number(r.availability_rate ?? 0) * wFn(r), 0) / sumW
-              const avgCommit = reliabilityData.reduce((s: number, r: any) => s + Math.max(0, Number(r.commitment_rate ?? 0)) * wFn(r), 0) / sumW
-              return (
-                <div className="insights-sub-chips">
-                  <span className="insights-sub-chip">
-                    <span>Avail</span>
-                    <span className="insights-sub-chip-val">{avgAvail.toFixed(0)}%</span>
-                  </span>
-                  <span className="insights-sub-chip">
-                    <span>Commit</span>
-                    <span className="insights-sub-chip-val">{Math.max(0, avgCommit).toFixed(0)}%</span>
-                  </span>
-                </div>
-              )
-            })() : (
-              <div style={{ fontSize: 10, color: 'rgba(147,197,253,0.3)', marginTop: 6, fontFamily: 'Outfit,sans-serif' }}>
-                No availability data
+          {/* Reliability Index (availability and selection) */}
+          {reliabilityOn && (
+            <div className="insights-metric">
+              <div className="insights-metric-label">
+                Reliability Index
+                <InfoTooltip text="Availability rate × commitment rate × batting consistency (1 − σ/μ)." />
               </div>
-            )}
-          </div>
+              <div className={`insights-metric-val${reliabilityIndex != null ? ' blue' : ''}`}>
+                {reliabilityIndex != null ? `${reliabilityIndex}%` : '—'}
+              </div>
+              {reliabilityData?.length ? (() => {
+                const totalSel = reliabilityData.reduce((s: number, r: any) => s + Number(r.times_selected ?? 0), 0)
+                const wFn = (r: any) => Number(r.times_selected ?? 0) || 1
+                const sumW = totalSel || reliabilityData.length
+                const avgAvail = reliabilityData.reduce((s: number, r: any) => s + Number(r.availability_rate ?? 0) * wFn(r), 0) / sumW
+                const avgCommit = reliabilityData.reduce((s: number, r: any) => s + Math.max(0, Number(r.commitment_rate ?? 0)) * wFn(r), 0) / sumW
+                return (
+                  <div className="insights-sub-chips">
+                    <span className="insights-sub-chip">
+                      <span>Avail</span>
+                      <span className="insights-sub-chip-val">{avgAvail.toFixed(0)}%</span>
+                    </span>
+                    <span className="insights-sub-chip">
+                      <span>Commit</span>
+                      <span className="insights-sub-chip-val">{Math.max(0, avgCommit).toFixed(0)}%</span>
+                    </span>
+                  </div>
+                )
+              })() : (
+                <div style={{ fontSize: 10, color: 'rgba(147,197,253,0.3)', marginTop: 6, fontFamily: 'Outfit,sans-serif' }}>
+                  No availability data
+                </div>
+              )}
+            </div>
+          )}
           {/* Match Influence Score */}
           <div className="insights-metric">
             <div className="insights-metric-label">

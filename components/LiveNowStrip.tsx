@@ -1,4 +1,5 @@
 'use client'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -7,21 +8,21 @@ import { useClub } from '@/components/layout/SessionProvider'
 
 /**
  * Matches in progress (or at the innings break) leave /fixtures (upcoming only) and are not yet on /results
- * (completed only); this strip keeps them findable from both pages, linking to the live scorecard.
+ * (completed only); this strip keeps them findable from both pages (and a team's own from its page), linking to the live scorecard.
  */
-export default function LiveNowStrip() {
+export default function LiveNowStrip({ teamId }: { teamId?: string }) {
   const club = useClub()
   const [live, setLive] = useState<MatchWithRefs[]>([])
 
   useEffect(() => {
     let cancelled = false
     const load = () => listLiveMatches(createBrowserDb())
-      .then((rows) => { if (!cancelled) setLive(rows.map((r) => r.match)) })
+      .then((rows) => { if (!cancelled) setLive(rows.map((r) => r.match).filter((m) => !teamId || m.team.id === teamId)) })
       .catch(() => { /* the strip is optional; the page itself still renders */ })
     load()
     const t = setInterval(load, 60_000)
     return () => { cancelled = true; clearInterval(t) }
-  }, [])
+  }, [teamId])
 
   if (live.length === 0) return null
   return (
@@ -45,7 +46,7 @@ export default function LiveNowStrip() {
           <span className="live-now-badge"><span className="live-now-dot" aria-hidden="true" />{m.status === 'innings_break' ? 'INNINGS BREAK' : 'LIVE'}</span>
           <span className="live-now-teams">
             {club.name} v {m.opponent?.canonical_name ?? 'Opposition'}
-            {m.competition?.name && <span className="live-now-comp">{m.competition.name}</span>}
+            <span className="live-now-comp">{matchLabel(m)}</span>
           </span>
           <span className="live-now-cta">Follow live →</span>
         </Link>

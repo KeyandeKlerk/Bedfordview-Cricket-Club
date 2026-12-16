@@ -6,11 +6,15 @@ export type SetupAudience = 'admin' | 'coach'
 export interface SetupCheckData {
   playerCount: number
   seasonCount: number
-  /** Active competitions (a fixture needs one). */
+  /** Teams (a fixture needs one). */
+  teamCount: number
+  /** Active competitions. */
   competitionCount: number
   opponentCount: number
   matchCount: number
   windowCount: number
+  /** False when the club has no availability and selection (the window step is then not shown). */
+  teamManagementOn?: boolean
   /** Admin-only facts; undefined when the viewer can't read them (the steps are then not shown). */
   admin?: {
     logoSet: boolean
@@ -60,8 +64,10 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
     steps.push(
       { key: 'season', label: 'Create a season', desc: 'Seasons group matches and power career statistics.',
         href: '/admin/seasons', done: data.seasonCount > 0, audience: 'admin' },
-      { key: 'competition', label: 'Add your competitions', desc: 'The leagues and cups you play in; every fixture belongs to one.',
-        href: '/admin/competitions', done: data.competitionCount > 0, audience: 'admin' },
+      { key: 'team', label: 'Add your teams', desc: 'The sides you put out; every fixture belongs to one.',
+        href: '/admin/teams', done: data.teamCount > 0, audience: 'admin' },
+      { key: 'competition', label: 'Add your competitions', desc: 'The leagues and cups you play in. A friendly needs none.',
+        href: '/admin/competitions', done: data.competitionCount > 0 || data.matchCount > 0, audience: 'admin' },
       { key: 'opponent', label: 'Add opponents', desc: 'The clubs you play against; every fixture needs one.',
         href: '/admin/opponents', done: data.opponentCount > 0, audience: 'admin' },
     )
@@ -70,11 +76,13 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
     steps.push(
       { key: 'players', label: 'Add players', desc: 'Add your squad (at least 11 for a full XI).',
         href: '/admin/players', done: data.playerCount >= 11, audience: 'coach' },
-      { key: 'fixture', label: 'Create your first fixture', desc: 'Schedule a match to start using scoring and availability.',
+      { key: 'fixture', label: 'Create your first fixture', desc: 'Schedule a match so it can be scored.',
         href: '/admin/matches/new', done: data.matchCount > 0, audience: 'coach' },
-      { key: 'availability', label: 'Open an availability window', desc: 'Collect player availability before selecting your XI.',
-        href: '/admin/availability', done: data.windowCount > 0, audience: 'coach' },
     )
+    if (data.teamManagementOn !== false) {
+      steps.push({ key: 'availability', label: 'Open an availability window', desc: 'Collect player availability before selecting your XI.',
+        href: '/admin/availability', done: data.windowCount > 0, audience: 'coach' })
+    }
   }
   return steps
 }

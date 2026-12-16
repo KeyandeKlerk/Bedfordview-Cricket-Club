@@ -2,6 +2,7 @@ import { InfoTooltip } from '@/components/InfoTooltip'
 import { fmt, formatDate, labelDismissal } from '@/lib/stats/formatters'
 import CSSBarChart from '@/components/stats/charts/CSSBarChart'
 import ColorBarChart from '@/components/stats/charts/ColorBarChart'
+import { runsPerSeason } from '../_lib/profileHelpers'
 import SVGLineChart from '@/components/stats/charts/SVGLineChart'
 import FormGuide from '@/components/stats/charts/FormGuide'
 import ScatterPlot from '@/components/stats/charts/ScatterPlot'
@@ -12,6 +13,7 @@ import type { ProfileState } from '../_lib/usePlayerProfile'
 
 export function BattingTab({ p }: { p: ProfileState }) {
   const { categoryFilter, showAllBat, setShowAllBat, hasMultipleCategories, careerBat, filteredSeasonBat, filteredBattingLog, dismissalCounts, positionData, visibleBatLog, boundaryRate, consistencyScore, conversionRate, batDotPct, battingPhase, scoringBreakdown, oppPerformance, batWinLoss, strikeRotationRate, scoringFrequency, clutchScoringIndex } = p
+  const seasonRuns = runsPerSeason(filteredSeasonBat)
   return (
       <>
         {!careerBat ? (
@@ -173,9 +175,9 @@ export function BattingTab({ p }: { p: ProfileState }) {
             )}
 
             {/* Runs progression chart */}
-            {filteredSeasonBat.length >= 2 && (
+            {seasonRuns.length >= 2 && (
               <CollapsiblePanel title="Runs Progression">
-                <SVGLineChart data={filteredSeasonBat} valueKey="total_runs" label="Runs per season" />
+                <SVGLineChart data={seasonRuns} label="Runs per season" />
               </CollapsiblePanel>
             )}
 

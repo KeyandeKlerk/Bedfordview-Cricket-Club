@@ -167,6 +167,7 @@ select s.id, c.id, (select id from public.opponents where canonical_name = 'Hill
 
 -- ── Club contact + bank details (local dev samples) ─────────────────────────
 update public.club_settings set
+  junior_display = 'first_name_initial', -- level 1; a new club starts at 'full'
   address = '12 Example Road, Sampletown, 2000',
   social_links = '{"facebook":"https://www.facebook.com/example-club","instagram":"https://www.instagram.com/example_club"}',
   bank_name = 'Sample Bank', bank_account_name = 'Local Dev Cricket Club',

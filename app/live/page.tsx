@@ -1,4 +1,5 @@
 'use client'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -10,7 +11,7 @@ interface LiveMatch {
   match_date: string
   venue: string | null
   opponent: { canonical_name: string } | null
-  competition: { name: string; overs_per_innings: number | null; match_format: string } | null
+  competition: { name: string; overs_per_innings: number | null; match_format: string }
   status: string
   score: { runs: number; wickets: number; overs: string; rr: string } | null
   chasing: { target: number; need: number; balls: number; isDls: boolean } | null
@@ -54,9 +55,7 @@ function toView({ match: m, innings, inningsRows }: LiveMatchData): LiveMatch {
     match_date: m.match_date,
     venue: m.ground?.name ?? null,
     opponent: m.opponent ? { canonical_name: m.opponent.canonical_name } : null,
-    competition: m.competition
-      ? { name: m.competition.name, overs_per_innings: m.overs_per_innings, match_format: m.match_format }
-      : null,
+    competition: { name: matchLabel(m), overs_per_innings: m.overs_per_innings, match_format: m.match_format },
     status: m.status,
     score,
     chasing,
@@ -568,7 +567,7 @@ export default function LivePage() {
 
                   <div className="lmc-footer">
                     <span className="lmc-footer-comp">
-                      {m.competition?.name ?? 'Match'}
+                      {m.competition.name}
                     </span>
                     <Link href={`/matches/${m.id}`} className="lmc-watch-btn">
                       Watch Live →

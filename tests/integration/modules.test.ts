@@ -12,10 +12,11 @@ it('a visitor reads which modules are on, and a switch shows on the next read', 
   try {
     await set({ ...before, shop: true, juniors: true })
     expect(await listEnabledModules(anonDb())).toEqual(expect.arrayContaining(['shop', 'juniors']))
-    await set({ ...before, shop: false, juniors: true })
+    await set({ ...before, shop: false, memberships: true, juniors: true })
     const after = await listEnabledModules(anonDb())
     expect(after).not.toContain('shop')
     expect(after).toContain('juniors')
+    expect(after).toContain('memberships')
   } finally {
     await set(before)
   }

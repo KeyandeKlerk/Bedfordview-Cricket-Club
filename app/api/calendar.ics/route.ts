@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAnonServerDb } from '@/lib/supabase/server'
-import { getClubSettings } from '@/lib/db/club'
+import { getClubSettings, getPublicTeam } from '@/lib/db/club'
 import { getMatch, listCalendarMatches } from '@/lib/db/cricket'
 import { isDbError } from '@/lib/db/errors'
 import { buildCalendar } from '@/lib/calendar/ics'
@@ -20,15 +20,17 @@ function bad(message: string) {
 /**
  * Public iCalendar feed (P4-6): fixtures from the last 60 days onwards, all statuses (cancelled ones are published
  * as STATUS:CANCELLED so subscribers see them go). `?category=senior|junior` and/or `?competition=<id>` filter;
- * `?match=<id>` returns that one match as a download. Anonymous data only; no cookies are read.
+ * `?team=<id>` follows one team. `?match=<id>` returns that one match as a download. Anonymous data only; no cookies are read.
  */
 export async function GET(req: Request) {
   const url = new URL(req.url)
   const category = url.searchParams.get('category')
   const competition = url.searchParams.get('competition')
+  const teamId = url.searchParams.get('team')
   const matchId = url.searchParams.get('match')
   if (category && category !== 'senior' && category !== 'junior') return bad('category must be senior or junior')
   if (competition && !UUID.test(competition)) return bad('invalid competition')
+  if (teamId && !UUID.test(teamId)) return bad('invalid team')
   if (matchId && !UUID.test(matchId)) return bad('invalid match')
 
   try {
@@ -43,12 +45,15 @@ export async function GET(req: Request) {
     if (matchId) {
       events = [matchToEvent(await getMatch(db, matchId), ctx)]
     } else {
+      const team = teamId ? await getPublicTeam(db, teamId) : null
+      if (teamId && !team) return NextResponse.json({ error: 'Team not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } })
       const from = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString()
       const rows = await listCalendarMatches(db, {
-        from, category: category ?? undefined, competitionId: competition ?? undefined,
+        from, category: category ?? undefined, competitionId: competition ?? undefined, teamId: teamId ?? undefined,
       })
       events = rows.map((m) => matchToEvent(m, ctx))
-      if (category) name += ` (${category === 'junior' ? 'junior' : 'senior'})`
+      if (team) name += ` (${team.name})`
+      else if (category) name += ` (${category === 'junior' ? 'junior' : 'senior'})`
       else if (competition && rows[0]?.competition?.name) name += ` (${rows[0].competition.name})`
     }
 

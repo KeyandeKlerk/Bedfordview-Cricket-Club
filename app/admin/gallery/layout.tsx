@@ -1,8 +1,9 @@
+import ModuleGate from '@/components/ModuleGate'
 import { guardSection } from '@/lib/auth/guard'
 
 export const dynamic = 'force-dynamic'
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   await guardSection('gallery')
-  return <>{children}</>
+  return <ModuleGate module="media">{children}</ModuleGate>
 }

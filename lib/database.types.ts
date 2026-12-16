@@ -51,14 +51,14 @@ isOneToOne: false
                   ]
                 },"availability_windows": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deadline": string,"ends_on": string,"id": string,"season_id": string,"starts_on": string,"title": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"deadline": string,"ends_on": string,"id": string,"season_id": string,"starts_on": string,"team_ids": (string)[] | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deadline": string,"ends_on": string,"id"?: string,"season_id": string,"starts_on": string,"title": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"deadline": string,"ends_on": string,"id"?: string,"season_id": string,"starts_on": string,"team_ids"?: (string)[] | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deadline"?: string,"ends_on"?: string,"id"?: string,"season_id"?: string,"starts_on"?: string,"title"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"deadline"?: string,"ends_on"?: string,"id"?: string,"season_id"?: string,"starts_on"?: string,"team_ids"?: (string)[] | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -209,6 +209,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "consents_subject_player_id_fkey"
+      columns: ["subject_player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"enquiries": {
@@ -293,6 +299,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"gallery_photos": {
@@ -421,18 +433,24 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "match_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"matches": {
                   Row: {
-                    "availability_window_id": string | null,"competition_id": string,"created_at": string,"created_by": string | null,"free_hit_on_no_ball": boolean,"ground_id": string | null,"id": string,"last_man_stands": boolean,"margin_runs": number | null,"margin_wickets": number | null,"match_date": string,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler": number | null,"opponent_id": string,"our_team_side": Database["public"]['Enums']["team_side"],"overs_per_innings": number,"result_text": string | null,"result_type": Database["public"]['Enums']["match_result_type"] | null,"scoring_mode": string,"season_id": string,"status": Database["public"]['Enums']["match_status"],"toss_decision": Database["public"]['Enums']["toss_decision"] | null,"toss_won_by": Database["public"]['Enums']["team_side"] | null,"updated_at": string,"winning_side": Database["public"]['Enums']["team_side"] | null,"xi_size": number
+                    "availability_window_id": string | null,"competition_id": string | null,"created_at": string,"created_by": string | null,"free_hit_on_no_ball": boolean,"ground_id": string | null,"id": string,"last_man_stands": boolean,"margin_runs": number | null,"margin_wickets": number | null,"match_date": string,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler": number | null,"opponent_id": string,"our_team_side": Database["public"]['Enums']["team_side"],"overs_per_innings": number,"result_text": string | null,"result_type": Database["public"]['Enums']["match_result_type"] | null,"scoring_mode": string,"season_id": string,"status": Database["public"]['Enums']["match_status"],"team_id": string,"toss_decision": Database["public"]['Enums']["toss_decision"] | null,"toss_won_by": Database["public"]['Enums']["team_side"] | null,"updated_at": string,"winning_side": Database["public"]['Enums']["team_side"] | null,"xi_size": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "availability_window_id"?: string | null,"competition_id": string,"created_at"?: string,"created_by"?: string | null,"free_hit_on_no_ball": boolean,"ground_id"?: string | null,"id"?: string,"last_man_stands": boolean,"margin_runs"?: number | null,"margin_wickets"?: number | null,"match_date": string,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"opponent_id": string,"our_team_side"?: Database["public"]['Enums']["team_side"],"overs_per_innings": number,"result_text"?: string | null,"result_type"?: Database["public"]['Enums']["match_result_type"] | null,"scoring_mode": string,"season_id": string,"status"?: Database["public"]['Enums']["match_status"],"toss_decision"?: Database["public"]['Enums']["toss_decision"] | null,"toss_won_by"?: Database["public"]['Enums']["team_side"] | null,"updated_at"?: string,"winning_side"?: Database["public"]['Enums']["team_side"] | null,"xi_size": number
+                    "availability_window_id"?: string | null,"competition_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"free_hit_on_no_ball": boolean,"ground_id"?: string | null,"id"?: string,"last_man_stands": boolean,"margin_runs"?: number | null,"margin_wickets"?: number | null,"match_date": string,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"opponent_id": string,"our_team_side"?: Database["public"]['Enums']["team_side"],"overs_per_innings": number,"result_text"?: string | null,"result_type"?: Database["public"]['Enums']["match_result_type"] | null,"scoring_mode": string,"season_id": string,"status"?: Database["public"]['Enums']["match_status"],"team_id": string,"toss_decision"?: Database["public"]['Enums']["toss_decision"] | null,"toss_won_by"?: Database["public"]['Enums']["team_side"] | null,"updated_at"?: string,"winning_side"?: Database["public"]['Enums']["team_side"] | null,"xi_size": number
                   }
                   Update: {
-                    "availability_window_id"?: string | null,"competition_id"?: string,"created_at"?: string,"created_by"?: string | null,"free_hit_on_no_ball"?: boolean,"ground_id"?: string | null,"id"?: string,"last_man_stands"?: boolean,"margin_runs"?: number | null,"margin_wickets"?: number | null,"match_date"?: string,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"opponent_id"?: string,"our_team_side"?: Database["public"]['Enums']["team_side"],"overs_per_innings"?: number,"result_text"?: string | null,"result_type"?: Database["public"]['Enums']["match_result_type"] | null,"scoring_mode"?: string,"season_id"?: string,"status"?: Database["public"]['Enums']["match_status"],"toss_decision"?: Database["public"]['Enums']["toss_decision"] | null,"toss_won_by"?: Database["public"]['Enums']["team_side"] | null,"updated_at"?: string,"winning_side"?: Database["public"]['Enums']["team_side"] | null,"xi_size"?: number
+                    "availability_window_id"?: string | null,"competition_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"free_hit_on_no_ball"?: boolean,"ground_id"?: string | null,"id"?: string,"last_man_stands"?: boolean,"margin_runs"?: number | null,"margin_wickets"?: number | null,"match_date"?: string,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"opponent_id"?: string,"our_team_side"?: Database["public"]['Enums']["team_side"],"overs_per_innings"?: number,"result_text"?: string | null,"result_type"?: Database["public"]['Enums']["match_result_type"] | null,"scoring_mode"?: string,"season_id"?: string,"status"?: Database["public"]['Enums']["match_status"],"team_id"?: string,"toss_decision"?: Database["public"]['Enums']["toss_decision"] | null,"toss_won_by"?: Database["public"]['Enums']["team_side"] | null,"updated_at"?: string,"winning_side"?: Database["public"]['Enums']["team_side"] | null,"xi_size"?: number
                   }
                   Relationships: [
                     {
@@ -441,6 +459,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "availability_windows"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "matches_availability_window_id_fkey"
+      columns: ["availability_window_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["window_id"]
     },{
       foreignKeyName: "matches_competition_id_fkey"
       columns: ["competition_id"]
@@ -464,6 +488,12 @@ isOneToOne: false
       columns: ["season_id"]
 isOneToOne: false
       referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "matches_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
       referencedColumns: ["id"]
     }
                   ]
@@ -503,6 +533,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memberships_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     },{
       foreignKeyName: "memberships_renews_membership_id_fkey"
       columns: ["renews_membership_id"]
@@ -641,6 +677,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "orders_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"penalty_awards": {
@@ -724,11 +766,23 @@ isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "player_availability_window_id_fkey"
       columns: ["window_id"]
 isOneToOne: false
       referencedRelation: "availability_windows"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_availability_window_id_fkey"
+      columns: ["window_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["window_id"]
     }
                   ]
                 },"player_claim_invites": {
@@ -761,6 +815,12 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_claim_invites_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"player_claims": {
@@ -793,6 +853,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_claims_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"player_guardians": {
@@ -825,6 +891,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_guardians_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"player_private": {
@@ -857,6 +929,12 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_private_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
                   ]
                 },"players": {
@@ -957,7 +1035,103 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "selections_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     }
+                  ]
+                },"team_competitions": {
+                  Row: {
+                    "competition_id": string,"created_at": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "competition_id": string,"created_at"?: string,"team_id": string
+                  }
+                  Update: {
+                    "competition_id"?: string,"created_at"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_competitions_competition_id_fkey"
+      columns: ["competition_id"]
+isOneToOne: false
+      referencedRelation: "competitions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_competitions_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"team_players": {
+                  Row: {
+                    "created_at": string,"player_id": string,"season_id": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"player_id": string,"season_id": string,"team_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"player_id"?: string,"season_id"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_reliability"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "team_players_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_players_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"teams": {
+                  Row: {
+                    "age_group": string | null,"category": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"short_name": string | null,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "age_group"?: string | null,"category"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"short_name"?: string | null,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "age_group"?: string | null,"category"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"short_name"?: string | null,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"user_roles": {
                   Row: {
@@ -1086,7 +1260,7 @@ isOneToOne: false
                   ]
                 },"competition_batting_stats": {
                   Row: {
-                    "average": number | null,"balls_faced": number | null,"competition_id": string,"dismissals": number | null,"ducks": number | null,"fifties": number | null,"fours": number | null,"highest_score": number | null,"hundreds": number | null,"innings": number | null,"matches": number | null,"not_outs": number | null,"player_id": string | null,"player_name": string | null,"sixes": number | null,"strike_rate": number | null,"team_category": string,"total_runs": number | null
+                    "average": number | null,"balls_faced": number | null,"competition_id": string | null,"dismissals": number | null,"ducks": number | null,"fifties": number | null,"fours": number | null,"highest_score": number | null,"hundreds": number | null,"innings": number | null,"matches": number | null,"not_outs": number | null,"player_id": string | null,"player_name": string | null,"sixes": number | null,"strike_rate": number | null,"team_category": string,"total_runs": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1094,7 +1268,7 @@ isOneToOne: false
                   ]
                 },"competition_bowling_stats": {
                   Row: {
-                    "average": number | null,"best_bowling_runs": number | null,"best_bowling_wickets": number | null,"boundaries": number | null,"competition_id": string,"economy": number | null,"legal_balls": number | null,"maidens": number | null,"matches": number | null,"no_balls": number | null,"player_id": string | null,"player_name": string | null,"runs_conceded": number | null,"team_category": string,"wickets": number | null,"wides": number | null
+                    "average": number | null,"best_bowling_runs": number | null,"best_bowling_wickets": number | null,"boundaries": number | null,"competition_id": string | null,"economy": number | null,"legal_balls": number | null,"maidens": number | null,"matches": number | null,"no_balls": number | null,"player_id": string | null,"player_name": string | null,"runs_conceded": number | null,"team_category": string,"wickets": number | null,"wides": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1102,7 +1276,7 @@ isOneToOne: false
                   ]
                 },"competition_fielding_stats": {
                   Row: {
-                    "catches": number | null,"caught_bowled": number | null,"competition_id": string,"matches": number | null,"player_id": string | null,"player_name": string | null,"run_outs": number | null,"stumpings": number | null,"team_category": string,"total_dismissals": number | null
+                    "catches": number | null,"caught_bowled": number | null,"competition_id": string | null,"matches": number | null,"player_id": string | null,"player_name": string | null,"run_outs": number | null,"stumpings": number | null,"team_category": string,"total_dismissals": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1166,6 +1340,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
     },{
       foreignKeyName: "gallery_photos_album_id_fkey"
       columns: ["album_id"]
@@ -1237,11 +1417,23 @@ isOneToOne: false
       referencedRelation: "players"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "player_availability_window_id_fkey"
       columns: ["window_id"]
 isOneToOne: false
       referencedRelation: "availability_windows"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_availability_window_id_fkey"
+      columns: ["window_id"]
+isOneToOne: false
+      referencedRelation: "window_asked_players"
+      referencedColumns: ["window_id"]
     }
                   ]
                 },"match_scoring_status": {
@@ -1254,7 +1446,7 @@ isOneToOne: false
                   ]
                 },"over_scoring_stats": {
                   Row: {
-                    "competition_id": string,"innings_count": number | null,"over_number": number,"season_id": string,"team_category": string,"total_runs": number | null,"wickets": number | null
+                    "competition_id": string | null,"innings_count": number | null,"over_number": number,"season_id": string,"team_category": string,"total_runs": number | null,"wickets": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1425,6 +1617,38 @@ isOneToOne: false
                 },"season_fielding_stats": {
                   Row: {
                     "catches": number | null,"caught_bowled": number | null,"matches": number | null,"player_id": string | null,"player_name": string | null,"run_outs": number | null,"season_id": string,"stumpings": number | null,"team_category": string,"total_dismissals": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"team_batting_stats": {
+                  Row: {
+                    "average": number | null,"balls_faced": number | null,"dismissals": number | null,"ducks": number | null,"fifties": number | null,"fours": number | null,"highest_score": number | null,"hundreds": number | null,"innings": number | null,"matches": number | null,"not_outs": number | null,"player_id": string | null,"player_name": string | null,"season_id": string | null,"sixes": number | null,"strike_rate": number | null,"team_category": string | null,"team_id": string | null,"total_runs": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"team_bowling_stats": {
+                  Row: {
+                    "average": number | null,"best_bowling_runs": number | null,"best_bowling_wickets": number | null,"boundaries": number | null,"economy": number | null,"legal_balls": number | null,"maidens": number | null,"matches": number | null,"no_balls": number | null,"player_id": string | null,"player_name": string | null,"runs_conceded": number | null,"season_id": string | null,"team_category": string | null,"team_id": string | null,"wickets": number | null,"wides": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"team_fielding_stats": {
+                  Row: {
+                    "catches": number | null,"caught_bowled": number | null,"matches": number | null,"player_id": string | null,"player_name": string | null,"run_outs": number | null,"season_id": string | null,"stumpings": number | null,"team_category": string | null,"team_id": string | null,"total_dismissals": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"window_asked_players": {
+                  Row: {
+                    "player_id": string,"window_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1610,6 +1834,9 @@ isOneToOne: false
 "mark_order_paid":
 { Args: { "amount_cents"?: number,"order_id": string,"override_note"?: string,"paid_on"?: string,"payment_method"?: string,"payment_ref"?: string }; Returns: undefined
                            },
+"merge_teams":
+{ Args: { "from_team_id": string,"into_team_id": string }; Returns: number
+                           },
 "my_capabilities":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["capability"])[]
                            },
@@ -1706,6 +1933,9 @@ isOneToOne: false
                            },
 "save_selection":
 { Args: { "match_id": string,"picks": Json }; Returns: number
+                           },
+"save_squad":
+{ Args: { "expected"?: (string)[],"player_ids": (string)[],"season_id": string,"team_id": string }; Returns: number
                            },
 "set_email_notifications":
 { Args: { "enabled": boolean }; Returns: undefined

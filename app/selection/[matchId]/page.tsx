@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useClub, useModules, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   confirmSelection, getSelection, membershipStatus, withdrawSelection,
@@ -51,6 +52,7 @@ export default function SelectionConfirmPage() {
   const session = useSession()
   const club = useClub()
   const { readOnly } = useClubStatus()
+  const membershipsOn = moduleOn(useModules(), 'memberships')
 
   const [match, setMatch] = useState<MatchWithRefs | null>(null)
   const [selectionsByPlayer, setSelectionsByPlayer] = useState<Record<string, Selection>>({})
@@ -168,7 +170,7 @@ export default function SelectionConfirmPage() {
 
   const selection = selectedPlayerId ? selectionsByPlayer[selectedPlayerId] : undefined
 
-  const category = match?.competition?.category
+  const category = match?.team.category
   const isWithdrawn = selection?.status === 'withdrawn'
   const isConfirmed = selection?.status === 'confirmed' || !!selection?.confirmed_at
 
@@ -179,7 +181,7 @@ export default function SelectionConfirmPage() {
         .sel-hero {
           background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
           border-bottom: 1px solid var(--border);
-          padding: 40px 0 32px; margin-bottom: 32px;
+          padding: calc(var(--nav-h) + 32px) 0 32px; margin-bottom: 32px;
         }
         .sel-eyebrow {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
@@ -384,7 +386,7 @@ export default function SelectionConfirmPage() {
                 </button>
               )}
 
-              {selectedPlayerId && (membershipRequired || membership[selectedPlayerId]) && (
+              {membershipsOn && selectedPlayerId && (membershipRequired || membership[selectedPlayerId]) && (
                 <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
                   Membership:{' '}
                   {membership[selectedPlayerId]?.is_member

@@ -1,4 +1,5 @@
 'use client'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useState } from 'react'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { PlayerAvailability, WindowMatch } from '@/lib/db/availability'
@@ -78,8 +79,10 @@ function AnswerCard({ title, meta, hint, current, note: savedNote, disabled, rea
  * A window with two or more fixtures: answer each one (a weekend with a Saturday and a Sunday match gets separate
  * answers), or all of them at once. A match without its own answer shows the all-matches answer.
  */
-export function MatchAnswerCards({ matches, shortName, rows, disabled, readOnly, busy, onAnswer }: {
+export function MatchAnswerCards({ matches, offerAll = true, shortName, rows, disabled, readOnly, busy, onAnswer }: {
   matches: WindowMatch[]
+  /** False when the window has matches this player is not asked about. */
+  offerAll?: boolean
   shortName: string
   rows: PlayerAvailability[]
   disabled: boolean
@@ -93,7 +96,7 @@ export function MatchAnswerCards({ matches, shortName, rows, disabled, readOnly,
   return (
     <div className="ma-wrap">
       <div className="ma-progress" role="status">{answeredCount} of {matches.length} matches answered</div>
-      <AnswerCard
+      {offerAll && <AnswerCard
         key={`all:${whole?.status ?? ''}:${whole?.note ?? ''}`}
         title="All matches"
         hint="One answer for every match below. You can still change a single match afterwards."
@@ -103,7 +106,7 @@ export function MatchAnswerCards({ matches, shortName, rows, disabled, readOnly,
         readOnly={readOnly}
         busyStatus={busyFor(null)}
         onAnswer={(s, n) => onAnswer(null, s, n)}
-      />
+      />}
       {matches.map(m => {
         const own = rows.find(r => r.match_id === m.id)
         const shown = own ?? whole
@@ -111,7 +114,7 @@ export function MatchAnswerCards({ matches, shortName, rows, disabled, readOnly,
           <AnswerCard
             key={`${m.id}:${own?.status ?? ''}:${own?.note ?? ''}`}
             title={`${formatDate(m.match_date)} vs ${m.opponent?.canonical_name ?? 'Unknown'}`}
-            meta={[shortName, m.competition?.name].filter(Boolean).join(' · ')}
+            meta={[shortName, matchLabel(m)].filter(Boolean).join(' · ')}
             hint={!own && whole ? 'Using your all-matches answer' : undefined}
             current={shown ? (shown.status as Status) : null}
             note={own?.note ?? null}

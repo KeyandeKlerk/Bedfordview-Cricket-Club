@@ -10,4 +10,6 @@ export const EMPTY_FORM = {
   starts_on: '',
   ends_on: '',
   deadline: '',
+  /** null = everyone. */
+  team_ids: null as string[] | null,
 }

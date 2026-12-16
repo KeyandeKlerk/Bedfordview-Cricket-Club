@@ -1,3 +1,4 @@
+import { matchLabel } from '@/lib/cricket/match-label'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
@@ -88,14 +89,14 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
     }
 
     const battingSide = inn.batting_side === match.our_team_side
-      ? (match.competition?.category === 'junior' ? 'Junior XI' : clubShort)
+      ? (match.team.category === 'junior' ? 'Junior XI' : clubShort)
       : (match.opponent?.canonical_name ?? 'Opponents')
 
     return { inn, state, partnerships, overData, phases, fow, balls, battingSide }
   })
 
   const opponent = match.opponent?.canonical_name ?? 'Opponents'
-  const competition = match.competition?.name ?? ''
+  const competition = matchLabel(match)
   const matchDate = match.match_date
     ? new Date(match.match_date).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
     : ''

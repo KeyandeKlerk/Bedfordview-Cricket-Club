@@ -174,7 +174,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','known_features','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired','gallery_photo_visible','gallery_object_visible','public_gallery_people_rows']::text[];
+  select array['club_writable','feature_enabled','known_features','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','hide_junior_lists','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired','gallery_photo_visible','gallery_object_visible','public_gallery_people_rows']::text[];
 $$;
 
 create function tests.make_persona(kind text)
@@ -449,6 +449,8 @@ as $$
     when 'delete_safeguarding_check' then $a$gen_random_uuid()$a$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$
     when 'set_match_free_hit' then $a$gen_random_uuid(), false, gen_random_uuid()$a$
+    when 'save_squad' then $a$gen_random_uuid(), gen_random_uuid(), array[]::uuid[]$a$
+    when 'merge_teams' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'rename_opposition_player' then $a$gen_random_uuid(), 'x', 'y'$a$
     when 'start_innings' then $a$gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid()$a$
     when 'start_match' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb, 'home'::public.team_side, 'bat'::public.toss_decision$a$

@@ -24,7 +24,8 @@
     "db:types": "supabase gen types typescript --local > lib/database.types.ts",
     "provision": "node scripts/provision-club.mjs",
     "fleet": "node scripts/fleet.mjs",
-    "fleet:deploy": "node scripts/fleet.mjs deploy"
+    "fleet:deploy": "node scripts/fleet.mjs deploy",
+    "fleet:modules": "node scripts/set-modules.mjs"
   },
   "dependencies": {
     "@sentry/nextjs": "^11.26.0",

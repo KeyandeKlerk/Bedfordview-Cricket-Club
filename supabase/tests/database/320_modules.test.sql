@@ -71,7 +71,7 @@ values (tests.player_id('other_player'), tests.user_id('other_player'), 'senior'
 select private.expire_memberships();
 select is((select status from public.memberships where player_id = tests.player_id('other_player')), 'expired', 'membership_still_expires_when_shop_off');
 select is((select count(*)::int from public.notifications where type = 'membership_expired'), 0, 'no_expiry_notice_when_shop_off');
-update public.club_entitlements set features = '{"shop":true,"juniors":false}';
+update public.club_entitlements set features = '{"shop":true,"memberships":true,"juniors":false}';
 select is(private.send_membership_reminders(), 1, 'membership_reminder_resumes');
 update public.memberships set status = 'active' where player_id = tests.player_id('other_player');
 select private.expire_memberships();

@@ -12,12 +12,12 @@ describe('admin sections', () => {
     expect(keys(['admin'])).toEqual(ADMIN_SECTIONS.map((s) => s.key).sort())
     expect(keys(['admin'])).toEqual(expect.arrayContaining([
       'users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries', 'safeguarding',
-      'competitions', 'players', 'availability', 'gallery', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
+      'teams', 'squads', 'competitions', 'players', 'availability', 'gallery', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
     ]))
   })
 
   it('coach_sections', () => {
-    expect(keys(['coach'])).toEqual(['availability', 'gallery', 'matches', 'players', 'selection'])
+    expect(keys(['coach'])).toEqual(['availability', 'gallery', 'matches', 'players', 'selection', 'squads'])
   })
 
   it('scorer_only_scoring', () => {
@@ -54,14 +54,18 @@ describe('admin sections', () => {
     expect(canAccessPath(['shop'], '/admin/mfa')).toBe(true)
   })
 
-  it('nav drops the sections of a module that is off; Orders stays while orders are open', () => {
+  it('nav drops the sections of a module that is off; Orders stays while there are orders', () => {
     const nav = (...a: Parameters<typeof navSectionsFor>) => navSectionsFor(...a).map((x) => x.key)
     expect(nav(['shop'], [])).toEqual([])
     expect(nav(['shop'], [], { hasOrders: true })).toEqual(['orders'])
-    expect(nav(['shop'], ['shop'])).toEqual(['orders', 'products', 'memberships'])
+    expect(nav(['shop'], ['shop'])).toEqual(['orders', 'products'])
+    expect(nav(['shop'], ['memberships'])).toEqual(['orders', 'products', 'memberships'])
+    expect(nav(['shop'], ['shop', 'memberships'])).toEqual(['orders', 'products', 'memberships'])
     expect(nav(['admin'], ['shop'])).not.toContain('safeguarding')
     expect(nav(['admin'], null)).toContain('safeguarding')
-    expect(nav(['coach'], [])).toEqual(['players', 'availability', 'gallery', 'matches'])
+    expect(nav(['coach'], [])).toEqual(['players', 'matches'])
+    expect(nav(['coach'], ['team_management', 'media'])).toEqual(['players', 'squads', 'availability', 'gallery', 'matches'])
+    expect(nav(['admin'], ['juniors'])).not.toContain('news')
   })
 
   it('mfaRedirectNeeded only for raw admin/shop roles at aal1 with the setting on', () => {

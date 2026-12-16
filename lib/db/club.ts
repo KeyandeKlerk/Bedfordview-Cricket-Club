@@ -1,7 +1,7 @@
 import type { Database } from '@/lib/database.types'
 import type { ModuleKey } from '@/lib/modules'
 import { unwrap } from './errors'
-import { firstRow, pageRange, type PageOpts } from './paging'
+import { allPages, firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
 
 type Tables = Database['public']['Tables']
@@ -9,6 +9,7 @@ export type ClubSettings = Tables['club_settings']['Row']
 export type ClubSettingsPublic = Omit<ClubSettings, 'bank_name' | 'bank_account_name' | 'bank_account_number' | 'bank_branch_code' | 'audit_retention_years'>
 export type Entitlements = Tables['club_entitlements']['Row']
 export type Season = Tables['seasons']['Row']
+export type Team = Tables['teams']['Row']
 export type Competition = Tables['competitions']['Row']
 export type Ground = Tables['grounds']['Row']
 export type Opponent = Tables['opponents']['Row']
@@ -77,6 +78,47 @@ export async function updateCompetition(db: Db, id: string, patch: Tables['compe
 }
 export async function deleteCompetition(db: Db, id: string): Promise<void> {
   firstRow(unwrap(await db.from('competitions').delete().eq('id', id).select('id')))
+}
+
+/** Every team with the competitions it is entered in. Staff only: the match count needs the full grant on matches. */
+export type TeamWithEntries = Team & { entries: { competition: Pick<Competition, 'id' | 'name' | 'season_id'> }[]; matchCount: number }
+export async function listTeams(db: Db): Promise<TeamWithEntries[]> {
+  const rows = await allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.from('teams')
+      .select('*, entries:team_competitions(competition:competitions(id, name, season_id)), matches(count)')
+      .order('sort_order').order('name').order('id').range(a, b)) as unknown as (Omit<TeamWithEntries, 'matchCount'> & { matches: { count: number }[] })[]
+  })
+  return rows.map(({ matches, ...t }) => ({ ...t, matchCount: matches[0]?.count ?? 0 }))
+}
+/** Teams for public pages, retired ones included. The age group is left out: pages never show it. */
+export type PublicTeam = Pick<Team, 'id' | 'name' | 'category' | 'is_active'>
+const PUBLIC_TEAM_COLUMNS = 'id, name, category, is_active'
+export async function listPublicTeams(db: Db): Promise<PublicTeam[]> {
+  return allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.from('teams').select(PUBLIC_TEAM_COLUMNS).order('sort_order').order('name').order('id').range(a, b))
+  })
+}
+/** Null for an unknown id, and for one that is not an id at all. */
+export async function getPublicTeam(db: Db, id: string): Promise<PublicTeam | null> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null
+  return unwrap(await db.from('teams').select(PUBLIC_TEAM_COLUMNS).eq('id', id).maybeSingle())
+}
+export type TeamInput = Pick<Team, 'name' | 'short_name' | 'category' | 'age_group' | 'is_active'>
+export async function createTeam(db: Db, input: TeamInput): Promise<Team> {
+  return unwrap(await db.from('teams').insert(input).select().single())
+}
+export async function updateTeam(db: Db, id: string, patch: Partial<TeamInput>): Promise<Team> {
+  return firstRow(unwrap(await db.from('teams').update(patch).eq('id', id).select()))
+}
+/** Only a team without matches can be deleted (IN_USE otherwise). */
+export async function deleteTeam(db: Db, id: string): Promise<void> {
+  firstRow(unwrap(await db.from('teams').delete().eq('id', id).select('id')))
+}
+/** Moves every match to the other team and removes the first; returns how many moved. */
+export async function mergeTeams(db: Db, fromId: string, intoId: string): Promise<number> {
+  return unwrap(await db.rpc('merge_teams', { from_team_id: fromId, into_team_id: intoId }))
 }
 
 export async function listGrounds(db: Db, opts?: PageOpts): Promise<Ground[]> {

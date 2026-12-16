@@ -10,8 +10,11 @@ type BaseFilter = PageOpts & { playerId?: string }
 /** Filters are typed per view: a view only accepts the dimensions it has a column for (no silent ignoring). */
 export type StatsFilter = BaseFilter
 export type SeasonStatsFilter = BaseFilter & { seasonId?: string }
-export type CompetitionStatsFilter = BaseFilter & { competitionId?: string }
-export type SeasonCompetitionStatsFilter = BaseFilter & { seasonId?: string; competitionId?: string }
+export type CompetitionStatsFilter = BaseFilter & { competitionId?: string | null }
+export type SeasonCompetitionStatsFilter = BaseFilter & { seasonId?: string; competitionId?: string | null }
+
+/** One team: a season, or all of them (`seasonId` null). */
+export type TeamStatsFilter = BaseFilter & { teamId: string; seasonId: string | null }
 
 type Order = readonly [column: string, ascending?: boolean]
 type Spec = {
@@ -24,19 +27,23 @@ type Spec = {
 type ViewQuery = PromiseLike<{ data: unknown; error: unknown }> & {
   or(filters: string): ViewQuery
   eq(column: string, value: string): ViewQuery
+  is(column: string, value: null): ViewQuery
   order(column: string, opts: { ascending: boolean }): ViewQuery
   range(from: number, to: number): ViewQuery
 }
 
 // Analytics views are empty (not an error) while the 'analytics' entitlement is off — enforced inside the views.
 async function fetchView<V extends keyof Views>(
-  db: Db, view: V, spec: Spec, f?: SeasonCompetitionStatsFilter,
+  db: Db, view: V, spec: Spec, f?: Omit<SeasonCompetitionStatsFilter, 'seasonId'> & { seasonId?: string | null; teamId?: string },
 ): Promise<Views[V]['Row'][]> {
   const [a, b] = pageRange(f)
   let q = (db as unknown as { from(v: string): { select(c: string): ViewQuery } }).from(view as string).select('*')
   if (f?.playerId) q = q.or(spec.player.map((c) => `${c}.eq.${f.playerId}`).join(','))
-  if (f?.seasonId) q = q.eq('season_id', f.seasonId)
-  if (f?.competitionId) q = q.eq('competition_id', f.competitionId)
+  if (f?.teamId) q = q.eq('team_id', f.teamId)
+  if (f?.seasonId === null) q = q.is('season_id', null) // all seasons
+  else if (f?.seasonId) q = q.eq('season_id', f.seasonId)
+  if (f?.competitionId === null) q = q.is('competition_id', null) // friendlies
+  else if (f?.competitionId) q = q.eq('competition_id', f.competitionId)
   for (const [col, asc = true] of spec.order) q = q.order(col, { ascending: asc })
   return unwrap(await q.range(a, b)) as Views[V]['Row'][]
 }
@@ -70,6 +77,11 @@ export const seasonFielding = (db: Db, f?: SeasonStatsFilter) =>
   fetchView(db, 'season_fielding_stats', { player: P, order: [...byDismissals, ['season_id']] }, f)
 export const competitionFielding = (db: Db, f?: CompetitionStatsFilter) =>
   fetchView(db, 'competition_fielding_stats', { player: P, order: [...byDismissals, ['competition_id']] }, f)
+
+// ── one team ────────────────────────────────────────────────────────────────
+export const teamBatting = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_batting_stats', { player: P, order: [['total_runs', false], ['balls_faced'], ['player_name'], ['player_id']] }, f)
+export const teamBowling = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_bowling_stats', { player: P, order: [['wickets', false], ['runs_conceded'], ['player_name'], ['player_id']] }, f)
+export const teamFielding = (db: Db, f: TeamStatsFilter) => fetchView(db, 'team_fielding_stats', { player: P, order: byDismissals }, f)
 
 // ── analytics (entitlement-gated) ───────────────────────────────────────────
 export const matchups = (db: Db, f?: StatsFilter) =>

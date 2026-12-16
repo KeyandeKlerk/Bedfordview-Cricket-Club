@@ -12,10 +12,13 @@ import { MatchPicker } from './MatchPicker'
 
 export function WindowCard({
   window: w,
+  asked,
   onUpdate,
   onDelete,
 }: {
   window: AvailabilityWindow
+  /** Who it was sent to. */
+  asked: string
   onUpdate: (updated: AvailabilityWindow) => void
   onDelete: (id: string) => void
 }) {
@@ -194,6 +197,7 @@ export function WindowCard({
             <div className="av-card-meta-row">
               <span className="av-card-meta-icon">&#128197;</span>
               <span>{formatDateRange(w.starts_on, w.ends_on)}</span>
+              <span data-testid="asked">Asked: {asked}</span>
             </div>
             <div className="av-card-meta-row">
               <span className="av-card-meta-icon">&#9201;</span>

@@ -40,6 +40,8 @@ async function signIn(page: Page, email: string) {
 }
 
 test.describe('admin MFA at login', () => {
+  // Wide enough for the full top bar: below 1401px a signed-in person's links are behind the menu button.
+  test.use({ viewport: { width: 1440, height: 900 } })
   const created: string[] = []
   let withFactor: { id: string; email: string }
   let withoutFactor: { id: string; email: string }

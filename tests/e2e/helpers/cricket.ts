@@ -16,7 +16,7 @@ export async function squadIds(): Promise<Record<string, string>> {
 }
 
 /** A fresh fixture (coach) against the seeded opponent, so specs never touch the seeded matches. */
-export async function createMatch(opts: { xiSize?: number; overs?: number; inDays?: number; opponent?: string; competitionId?: string; scoringMode?: 'club' | 'professional' } = {}): Promise<Match> {
+export async function createMatch(opts: { xiSize?: number; overs?: number; inDays?: number; opponent?: string; competitionId?: string; teamId?: string; scoringMode?: 'club' | 'professional' } = {}): Promise<Match> {
   const coach = await signInAs('coach')
   const [seasons, comps, grounds, opps] = await Promise.all([
     listSeasons(coach), listCompetitions(coach), listGrounds(coach), listOpponents(coach),
@@ -24,6 +24,7 @@ export async function createMatch(opts: { xiSize?: number; overs?: number; inDay
   return createFixture(coach, {
     season_id: seasons[0].id,
     competition_id: opts.competitionId ?? comps.find((c) => c.name === 'Dev League')!.id,
+    ...(opts.teamId ? { team_id: opts.teamId } : {}),
     ground_id: grounds[0].id,
     opponent_id: opps.find((o) => o.canonical_name === (opts.opponent ?? 'Hillcrest CC'))!.id,
     match_date: new Date(Date.now() + (opts.inDays ?? 0) * 86_400_000).toISOString(),
@@ -35,7 +36,7 @@ export async function createMatch(opts: { xiSize?: number; overs?: number; inDay
   })
 }
 
-/** A fresh junior competition in the seeded season (juniors may only be selected for junior competitions). */
+/** A fresh junior competition in the seeded season (a match in it gets a junior team). */
 export async function createJuniorCompetition(name: string): Promise<string> {
   const admin = await signInAs('admin')
   const [season] = await listSeasons(admin)

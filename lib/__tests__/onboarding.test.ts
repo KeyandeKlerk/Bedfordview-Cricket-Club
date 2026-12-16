@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest'
 import { getSetupSteps, isOnboarded, type SetupCheckData } from '../onboarding'
 
 const admin = { logoSet: false, contactSet: false, staffGrants: 0, shopOn: true, bankSet: false }
-const base: SetupCheckData = { playerCount: 0, seasonCount: 0, competitionCount: 0, opponentCount: 0, matchCount: 0, windowCount: 0, admin }
+const base: SetupCheckData = { playerCount: 0, seasonCount: 0, teamCount: 0, competitionCount: 0, opponentCount: 0, matchCount: 0, windowCount: 0, admin }
 const keys = (d: SetupCheckData, v?: { admin: boolean; coach: boolean }) => getSetupSteps(d, v).map(s => s.key)
 
 describe('getSetupSteps (P3-6)', () => {
   it('admins see every step, admin steps first', () => {
-    expect(keys(base)).toEqual(['branding', 'contact', 'staff', 'bank', 'season', 'competition', 'opponent', 'players', 'fixture', 'availability'])
+    expect(keys(base)).toEqual(['branding', 'contact', 'staff', 'bank', 'season', 'team', 'competition', 'opponent', 'players', 'fixture', 'availability'])
   })
 
   it('bank details only when the shop is on', () => {
@@ -20,12 +20,20 @@ describe('getSetupSteps (P3-6)', () => {
 
   it('done flags follow real state', () => {
     const steps = getSetupSteps({
-      playerCount: 11, seasonCount: 1, competitionCount: 1, opponentCount: 1, matchCount: 1, windowCount: 0,
+      playerCount: 11, seasonCount: 1, teamCount: 1, competitionCount: 1, opponentCount: 1, matchCount: 1, windowCount: 0,
       admin: { logoSet: true, contactSet: true, staffGrants: 1, shopOn: true, bankSet: true },
     })
     expect(steps.filter(s => !s.done).map(s => s.key)).toEqual(['availability'])
     expect(getSetupSteps({ ...base, playerCount: 10 }).find(s => s.key === 'players')!.done).toBe(false)
     expect(getSetupSteps({ ...base, competitionCount: 1 }).find(s => s.key === 'competition')!.done).toBe(true)
+  })
+
+  it('a club that only plays friendlies can finish without a competition', () => {
+    const done = (d: Partial<SetupCheckData>, k: string) => getSetupSteps({ ...base, ...d }).find(x => x.key === k)!.done
+    expect(done({ matchCount: 1 }, 'competition')).toBe(true)
+    expect(done({}, 'competition')).toBe(false)
+    expect(done({ teamCount: 1 }, 'team')).toBe(true)
+    expect(done({}, 'team')).toBe(false)
   })
 
   it('safeguarding step only with juniors on, done when nobody is missing or expired', () => {
@@ -40,8 +48,16 @@ describe('getSetupSteps (P3-6)', () => {
   it('isOnboarded when every visible step is done', () => {
     expect(isOnboarded(getSetupSteps(base))).toBe(false)
     expect(isOnboarded(getSetupSteps({
-      playerCount: 11, seasonCount: 1, competitionCount: 1, opponentCount: 1, matchCount: 1, windowCount: 1,
+      playerCount: 11, seasonCount: 1, teamCount: 1, competitionCount: 1, opponentCount: 1, matchCount: 1, windowCount: 1,
       admin: { logoSet: true, contactSet: true, staffGrants: 2, shopOn: false, bankSet: false },
     }))).toBe(true)
   })
+})
+
+it('a club without team management is not asked to open an availability window', () => {
+  const data = { playerCount: 11, seasonCount: 1, teamCount: 1, competitionCount: 1, opponentCount: 1, matchCount: 1, windowCount: 0 }
+  const keys = (teamManagementOn?: boolean) => getSetupSteps({ ...data, teamManagementOn }).map(s => s.key)
+  expect(keys(true)).toContain('availability')
+  expect(keys(undefined)).toContain('availability')
+  expect(keys(false)).not.toContain('availability')
 })

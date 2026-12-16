@@ -25,7 +25,7 @@ select is(private.feature_enabled('analytics'), false, 'feature_enabled_string_t
 select is(private.feature_enabled('juniors'), true, 'feature_enabled_json_true_is_true');
 select is(private.feature_enabled('professional_scoring'), false, 'feature_enabled_null_is_false');
 select is(private.feature_enabled('nonexistent'), false, 'feature_enabled_missing_is_false');
-update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":true,"juniors":true}';
+update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"team_management":true,"media":true,"juniors":true}';
 
 -- ══ Capabilities: negative cases ═══════════════════════════════════════════════════════════════════
 select tests.authenticate_as_persona('admin');
@@ -60,14 +60,14 @@ select tests.clear_authentication();
 update public.club_entitlements set billing_status = 'active';
 
 -- ══ Players: staff can edit existing juniors while the juniors feature is off ═════════════════════
-update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":true,"juniors":false}';
+update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"team_management":true,"media":true,"juniors":false}';
 select tests.authenticate_as_persona('coach');
 select is(pg_temp.rows_changed(format($$update public.players set playing_role = 'batter' where id = %L$$, tests.player_id('junior'))), 1::bigint, 'coach_edits_junior_with_feature_off');
 select is(pg_temp.rows_changed(format($$update public.players set archived_at = now() where id = %L$$, tests.player_id('junior'))), 1::bigint, 'coach_archives_junior_with_feature_off');
 select tests.expect_error(format($$update public.players set is_junior = true where id = %L$$, tests.player_id('player')), 'FEATURE_DISABLED');
 select throws_ok($$insert into public.players (first_name, last_name, is_junior) values ('New', 'Junior', true)$$, '42501', null, 'feature_off_blocks_new_junior');
 select tests.clear_authentication();
-update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":true,"juniors":true}';
+update public.club_entitlements set features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"team_management":true,"media":true,"juniors":true}';
 update public.players set archived_at = null where id = tests.player_id('junior');
 
 -- ══ Empty phone is "no phone" ═════════════════════════════════════════════════════════════════════

@@ -1,4 +1,5 @@
 'use client'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -10,6 +11,8 @@ import {
 } from '@/lib/db/availability'
 import { MatchAnswerCards } from './_components/MatchAnswerCards'
 import { listMyDependants } from '@/lib/db/people'
+import { askedMatches } from '@/lib/availability-asked'
+import { listAsked, listPlayerTeams } from '@/lib/db/squads'
 import { toDbError } from '@/lib/db/errors'
 
 type Window = AvailabilityWindow
@@ -49,12 +52,17 @@ export default function AvailabilityPage() {
   const { readOnly } = useClubStatus()
 
   const [window, setWindow] = useState<Window | null>(null)
-  const [matches, setMatches] = useState<WindowMatch[]>([])
+  const [allMatches, setMatches] = useState<WindowMatch[]>([])
+  const [squadRows, setSquadRows] = useState<{ player_id: string; team_id: string }[]>([])
   const [actablePlayers, setActablePlayers] = useState<ActablePlayer[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
   const [rows, setRows] = useState<PlayerAvailability[]>([]) // own + dependants' rows: whole-window (match_id null) and per match
   const [busy, setBusy] = useState<{ matchId: string | null; status: Status } | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  // Only the matches the chosen player is asked about. Some hidden = every answer is given per match, never for all of them.
+  const matches = askedMatches(allMatches, window?.team_ids ?? null, new Set(squadRows.filter(r => r.player_id === selectedPlayerId).map(r => r.team_id)))
+  const perMatch = matches.length > 0 && matches.length < allMatches.length
+  const [notAsked, setNotAsked] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<Status | null>(null)
   const [note, setNote] = useState('')
@@ -77,10 +85,19 @@ export default function AvailabilityPage() {
         setCountdown(deadlineCountdown(win.deadline))
         setMatches(winMatches)
 
-        const players: ActablePlayer[] = []
+        let players: ActablePlayer[] = []
         if (session.playerId) players.push({ id: session.playerId, name: 'You' })
         for (const p of deps.filter(d => d.user_id == null)) players.push({ id: p.id, name: `${p.first_name} ${p.last_name}` })
 
+        // Sent to some teams only: answer for those who were asked. If that is nobody here, say so but still take an answer.
+        if (win.team_ids && players.length) {
+          const ids = players.map(p => p.id)
+          const [askedRows, teamRows] = await Promise.all([listAsked(db, [win.id], ids), listPlayerTeams(db, win.season_id, ids)])
+          setSquadRows(teamRows)
+          const asked = new Set(askedRows.map(r => r.player_id))
+          if (asked.size) players = players.filter(p => asked.has(p.id))
+          else setNotAsked(true)
+        }
         setActablePlayers(players)
         if (players.length === 0) { setLoading(false); return }
         setSelectedPlayerId(players[0].id)
@@ -145,8 +162,11 @@ export default function AvailabilityPage() {
     if (!selectedPlayerId || !window) return
     setSaving(status); setError(null)
     try {
-      await submitAvailability(createBrowserDb(), windowId, selectedPlayerId, status, note.trim() || undefined)
-      applyRow(selectedPlayerId, null, status, note.trim() || null)
+      const only = perMatch ? matches[0].id : null
+      const db = createBrowserDb()
+      if (only) await submitMatchAvailability(db, windowId, selectedPlayerId, only, status, note.trim() || undefined)
+      else await submitAvailability(db, windowId, selectedPlayerId, status, note.trim() || undefined)
+      applyRow(selectedPlayerId, only, status, note.trim() || null)
     } catch (e) {
       const err = toDbError(e)
       setError(err.message)
@@ -180,8 +200,8 @@ export default function AvailabilityPage() {
   const isExpired = countdown.expired
   const myRows = rows.filter(r => r.player_id === selectedPlayerId)
   const multi = matches.length >= 2
-  // One match (or none): a single question. The whole-window answer, else the one match's own answer.
-  const existingRow = myRows.find(r => r.match_id == null) ?? (matches.length === 1 ? myRows.find(r => r.match_id === matches[0].id) : undefined)
+  // One match (or none): a single question. The one match's own answer, else the whole-window answer.
+  const existingRow = (matches.length === 1 ? myRows.find(r => r.match_id === matches[0].id) : undefined) ?? myRows.find(r => r.match_id == null)
   const existing: ExistingResponse | undefined = existingRow ? { status: existingRow.status as Status, note: existingRow.note } : undefined
   const saved = existing?.status ?? null
 
@@ -216,7 +236,7 @@ export default function AvailabilityPage() {
         .avail-hero {
           background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
           border-bottom: 1px solid var(--border);
-          padding: 40px 0 32px;
+          padding: calc(var(--nav-h) + 32px) 0 32px;
           margin-bottom: 32px;
         }
         .avail-eyebrow {
@@ -354,7 +374,11 @@ export default function AvailabilityPage() {
         </div>
 
         <div className="avail-body">
-          {actablePlayers.length > 1 && (
+          {notAsked && (
+            <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 0 }}>This request was sent to other teams. You can still answer if you would like to play.</p>
+          )}
+
+          {(actablePlayers.length > 1 || actablePlayers[0].name !== 'You') && (
             <div className="player-switcher">
               {actablePlayers.map(p => (
                 <button
@@ -376,7 +400,7 @@ export default function AvailabilityPage() {
 
           {multi && !isExpired && (
             <div className="saved-banner" role="status" aria-live="polite">
-              {savedMsg ?? 'Answer for each match, or use All matches. You can change them anytime before the deadline.'}
+              {savedMsg ?? (perMatch ? 'Answer for each match.' : 'Answer for each match, or use All matches.') + ' You can change them anytime before the deadline.'}
             </div>
           )}
 
@@ -396,7 +420,7 @@ export default function AvailabilityPage() {
             <div className="matches-section">
               <div className="matches-label">{multi ? 'Matches' : 'Match'}</div>
               {matches.map(match => {
-                const category = match.competition?.category
+                const category = match.team.category
                 return (
                   <div key={match.id} className="match-row">
                     <div className="match-row-info">
@@ -410,9 +434,7 @@ export default function AvailabilityPage() {
                             {category.charAt(0).toUpperCase() + category.slice(1)}
                           </span>
                         )}
-                        {match.competition?.name && (
-                          <span className="badge badge-muted" style={{ fontSize: 10 }}>{match.competition.name}</span>
-                        )}
+                        <span className="badge badge-muted" style={{ fontSize: 10 }}>{matchLabel(match)}</span>
                       </div>
                     </div>
                   </div>
@@ -425,6 +447,7 @@ export default function AvailabilityPage() {
             <MatchAnswerCards
               key={selectedPlayerId ?? ''}
               matches={matches}
+              offerAll={!perMatch}
               shortName={club.shortName}
               rows={myRows}
               disabled={isExpired}

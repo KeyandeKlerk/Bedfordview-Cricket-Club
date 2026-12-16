@@ -1,9 +1,11 @@
 'use client'
+import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import DialogFrame from '@/components/ui/DialogFrame'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules, useSession } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
@@ -550,6 +552,7 @@ function MatchCard({ m, onDelete, isCoach, isAdmin, readOnly }: { m: Match; onDe
   const day = date.toLocaleDateString('en-ZA', { day: 'numeric' })
   const month = date.toLocaleDateString('en-ZA', { month: 'short' })
   const isLive = m.status === 'in_progress'
+  const teamsOn = moduleOn(useModules(), 'team_management')
   const isScoreable = m.status === 'upcoming' || m.status === 'in_progress'
 
   return (
@@ -562,7 +565,7 @@ function MatchCard({ m, onDelete, isCoach, isAdmin, readOnly }: { m: Match; onDe
         <div className="am-card-info">
           <div className="am-card-vs">vs {label}</div>
           <div className="am-card-meta">
-            {m.competition?.name ?? 'Friendly'}
+            {matchLabel(m)}
             {m.overs_per_innings > 0 && (
               <>
                 <span className="am-card-meta-sep" />
@@ -593,7 +596,7 @@ function MatchCard({ m, onDelete, isCoach, isAdmin, readOnly }: { m: Match; onDe
             {isLive ? '● Score' : 'Score'}
           </Link>
         )}
-        {isCoach && isUpcoming && (
+        {isCoach && isUpcoming && teamsOn && (
           <Link href={`/admin/matches/${m.id}/select`} className="am-action-btn">
             Select XI
           </Link>

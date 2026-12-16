@@ -1,5 +1,5 @@
 import type { Capability } from '@/lib/db/types'
-import { moduleOn, type EnabledModules, type ModuleKey } from '@/lib/modules'
+import { moduleOn, SELLING, type EnabledModules, type ModuleKey } from '@/lib/modules'
 
 export type AdminSection = {
   key: string
@@ -12,7 +12,7 @@ export type AdminSection = {
   /** Extra capabilities allowed on the section's own `href` page only (not its sub-paths). */
   listCapabilities?: Capability[]
   /** The module the section belongs to: it leaves the nav when that is off. */
-  module?: ModuleKey
+  module?: ModuleKey | readonly ModuleKey[]
 }
 
 const s = (key: string, label: string, capability: Capability, href = `/admin/${key}`, prefixes = [href]): AdminSection =>
@@ -23,25 +23,27 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('settings', 'Settings', 'admin'),
   s('setup', 'Setup', 'admin'),
   s('seasons', 'Seasons', 'admin'),
+  s('teams', 'Teams', 'admin'),
   s('competitions', 'Competitions', 'admin'),
   s('grounds', 'Grounds', 'admin'),
   s('opponents', 'Opponents', 'admin'),
-  s('news', 'News', 'admin'),
+  { ...s('news', 'News', 'admin'), module: 'media' },
   s('audit', 'Audit log', 'admin'),
   s('enquiries', 'Enquiries', 'admin'),
   { ...s('safeguarding', 'Safeguarding', 'admin'), module: 'juniors' },
   s('players', 'Players', 'coach'),
-  s('availability', 'Availability', 'coach'),
-  s('gallery', 'Gallery', 'coach'),
+  { ...s('squads', 'Squads', 'coach'), module: 'team_management' },
+  { ...s('availability', 'Availability', 'coach'), module: 'team_management' },
+  { ...s('gallery', 'Gallery', 'coach'), module: 'media' },
   // Selection lives under /admin/matches/[id]/select; it has no nav entry of its own.
   { key: 'selection', label: 'Selection', href: '/admin/matches', capability: 'coach', prefixes: ['/admin/matches/*/select'] },
   // Scorers may open the matches list itself (their entry point to scoring), but not /new or /select.
   { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'] },
   // Scoring shares the matches list as its entry point.
   { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
-  { ...s('orders', 'Orders', 'shop'), module: 'shop' },
-  { ...s('products', 'Products', 'shop'), module: 'shop' },
-  { ...s('memberships', 'Memberships', 'shop'), module: 'shop' },
+  { ...s('orders', 'Orders', 'shop'), module: SELLING },
+  { ...s('products', 'Products', 'shop'), module: SELLING },
+  { ...s('memberships', 'Memberships', 'shop'), module: 'memberships' },
 ]
 
 export function hasCap(caps: readonly Capability[], c: Capability): boolean {
@@ -54,7 +56,7 @@ export function sectionsFor(caps: readonly Capability[]): AdminSection[] {
 
 /**
  * Sections to show in the nav: permitted ones whose module is on, one entry per href (scorers see "Scoring" for
- * /admin/matches). `hasOrders` keeps Orders while the shop is off, so orders already placed can be finished or refunded.
+ * /admin/matches). `hasOrders` keeps Orders while nothing is sold, so orders already placed can be finished or refunded.
  */
 export function navSectionsFor(caps: readonly Capability[], enabled: EnabledModules = null, opts: { hasOrders?: boolean } = {}): AdminSection[] {
   const seen = new Set<string>()

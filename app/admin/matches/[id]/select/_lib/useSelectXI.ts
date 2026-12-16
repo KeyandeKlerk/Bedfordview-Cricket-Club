@@ -1,8 +1,10 @@
 'use client'
+import { ageLimit } from '@/lib/cricket/match-label'
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
@@ -15,19 +17,22 @@ import {
 } from '@/lib/db/availability'
 import { getAgeSettings, listPlayerAgeGroups } from '@/lib/db/age-groups'
 import { isOverAge, type AgeBand } from '@/lib/age-groups'
-import { buildPicks, eligibleForCategory, missingOverrides } from '@/lib/selection'
+import { listTeamSquad } from '@/lib/db/squads'
+import { buildPicks, comparePool, eligibleForCategory, missingOverrides } from '@/lib/selection'
 import type { Match, Player } from './types'
-import { AVAIL_ORDER } from './types'
 
 export function useSelectXI() {
   const params = useParams()
   const matchId = params.id as string
   const { readOnly } = useClubStatus()
+  const membershipsOn = moduleOn(useModules(), 'memberships')
   const roTitle = readOnly ? READ_ONLY_HINT : undefined
 
   const [match, setMatch] = useState<Match | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
-  const [requireMembership, setRequireMembership] = useState(false)
+  const [membershipRule, setMembershipRule] = useState(false)
+  // Without the memberships module nobody can buy one, so the club's rule does nothing (save_selection agrees).
+  const requireMembership = membershipRule && membershipsOn
   const [bands, setBands] = useState<AgeBand[]>([])
   const [ageFilter, setAgeFilter] = useState('')
   const [loading, setLoading] = useState(true)
@@ -51,31 +56,33 @@ export function useSelectXI() {
         const m = await getMatch(db, matchId)
         setMatch(m)
 
-        const [settings, selection, avail, ageSettings, ageMap] = await Promise.all([
+        const [settings, selection, avail, ageSettings, ageMap, squadIds] = await Promise.all([
           getClubSettings(db),
           getSelection(db, matchId),
           // This match's answer: their per-match response, else their whole-window one.
           getMatchAvailability(db, matchId),
           getAgeSettings(db),
           listPlayerAgeGroups(db),
+          listTeamSquad(db, m.team.id, m.season_id),
         ])
         setBands(ageSettings.bands)
-        setRequireMembership(settings.require_membership_for_selection)
+        setMembershipRule(settings.require_membership_for_selection)
 
-        // Player pool: active players of the competition's category (the RPC rejects the rest).
+        // Player pool: active players who may play for the team (the RPC rejects the rest).
         const pool = []
         for (let page = 0; page < 20; page++) {
           const rows = await listPlayersAdmin(db, { status: 'active', page })
           pool.push(...rows)
           if (rows.length < PAGE_SIZE) break
         }
-        const eligible = pool.filter(pl => eligibleForCategory(pl, m.competition.category))
+        const eligible = pool.filter(pl => eligibleForCategory(pl, m.team.category))
         const memberships = await membershipStatus(db, eligible.map(pl => pl.id))
 
         const availMap = new Map(avail.map(a => [a.player_id, a]))
         const memberMap = new Map(memberships.map(ms => [ms.player_id, !!ms.is_member]))
         const selMap = new Map(selection.map(sel => [sel.player_id, sel]))
 
+        const squad = new Set(squadIds)
         const merged: Player[] = eligible.map(pl => {
           const a = availMap.get(pl.id)
           const sel = selMap.get(pl.id)
@@ -88,9 +95,10 @@ export function useSelectXI() {
             batting_style: pl.batting_style,
             bowling_style: pl.bowling_style,
             is_junior: pl.is_junior,
+            in_squad: squad.has(pl.id),
             age_group: ageMap.get(pl.id)?.age_group ?? null,
             age_rank: ageMap.get(pl.id)?.age_group_rank ?? null,
-            over_age: isOverAge(ageMap.get(pl.id)?.age_group_rank, m.competition.age_group, ageSettings.bands),
+            over_age: isOverAge(ageMap.get(pl.id)?.age_group_rank, ageLimit(m), ageSettings.bands),
             avail_status: (a?.status as Player['avail_status']) ?? 'no_response',
             avail_note: a?.note ?? null,
             is_member: memberMap.get(pl.id) ?? false,
@@ -102,14 +110,7 @@ export function useSelectXI() {
           }
         })
 
-        // Sort: selected (by position) first, then by availability, then name
-        merged.sort((a, b) => {
-          if (a.selected !== b.selected) return a.selected ? -1 : 1
-          const ao = AVAIL_ORDER[a.avail_status] ?? 2
-          const bo = AVAIL_ORDER[b.avail_status] ?? 2
-          if (ao !== bo) return ao - bo
-          return a.last_name.localeCompare(b.last_name)
-        })
+        merged.sort(comparePool)
 
         setPlayers(merged)
       } catch (e) { setError(toDbError(e).message) }
@@ -245,13 +246,13 @@ export function useSelectXI() {
 
   // ── Render ─────────────────────────────────────────────────────────────
 
-  const category = match?.competition?.category?.toUpperCase() ?? null
+  const category = match?.team.category?.toUpperCase() ?? null
   const backHref = match?.availability_window_id
     ? `/admin/availability/${match.availability_window_id}`
     : '/admin/matches'
 
   return {
-    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, setRequireMembership, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
+    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, membershipsOn, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
   }
 }
 

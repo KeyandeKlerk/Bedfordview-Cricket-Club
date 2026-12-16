@@ -1,17 +1,39 @@
-import { moduleOn, type EnabledModules, type ModuleKey } from '@/lib/modules'
+import { moduleOn, SELLING, type EnabledModules, type ModuleKey } from '@/lib/modules'
 
-const PUBLIC_LINKS: { href: string; label: string; module?: ModuleKey }[] = [
+type PublicLink = { href: string; label: string; module?: ModuleKey | readonly ModuleKey[] }
+
+const PUBLIC_LINKS: PublicLink[] = [
   { href: '/fixtures', label: 'Fixtures' },
   { href: '/results',  label: 'Results' },
+  { href: '/teams',    label: 'Teams' },
   { href: '/squad',    label: 'Squad' },
   { href: '/stats',    label: 'Stats' },
   { href: '/records',  label: 'Records' },
-  { href: '/news',     label: 'News' },
-  { href: '/shop',     label: 'Shop', module: 'shop' },
+  { href: '/analytics', label: 'Analytics', module: 'analytics' },
+  { href: '/news',     label: 'News', module: 'media' },
+  { href: '/shop',     label: 'Shop', module: SELLING },
   { href: '/contact',  label: 'Contact' },
 ]
 
+const FOOTER_LINKS: PublicLink[] = [
+  { href: '/fixtures', label: 'Fixtures' },
+  { href: '/results',  label: 'Results' },
+  { href: '/stats',    label: 'Stats' },
+  { href: '/gallery',  label: 'Gallery', module: 'media' },
+  { href: '/contact',  label: 'Contact' },
+  { href: '/privacy',  label: 'Privacy' },
+]
+
+/** The home page footer for a club with these modules. */
+export function footerLinks(enabled: EnabledModules): { href: string; label: string }[] {
+  return FOOTER_LINKS.filter(l => moduleOn(enabled, l.module)).map(({ href, label }) => ({ href, label }))
+}
+
 /** The public menu for a club with these modules. */
 export function publicLinks(enabled: EnabledModules): { href: string; label: string }[] {
-  return PUBLIC_LINKS.filter(l => moduleOn(enabled, l.module)).map(({ href, label }) => ({ href, label }))
+  return PUBLIC_LINKS.filter(l => moduleOn(enabled, l.module)).map(({ href, label }) => ({
+    href,
+    // The page sells memberships and kit; without kit it is the membership page.
+    label: href === '/shop' && !moduleOn(enabled, 'shop') ? 'Membership' : label,
+  }))
 }

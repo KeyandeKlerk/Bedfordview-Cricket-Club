@@ -1,3 +1,4 @@
+import { matchLabel } from '@/lib/cricket/match-label'
 import { ImageResponse } from 'next/og'
 import { createServerDb } from '@/lib/supabase/server'
 import { getInningsStates, getMatch } from '@/lib/db/cricket'
@@ -27,7 +28,7 @@ export default async function OGImage({ params }: { params: Promise<{ id: string
   const clubShort = settingsRes.status === 'fulfilled' ? settingsRes.value.short_name : 'CC'
 
   const opponent = match?.opponent?.canonical_name ?? 'Opposition'
-  const competition = match?.competition?.name ?? ''
+  const competition = match ? matchLabel(match) : ''
   const date = match?.match_date ? new Date(match.match_date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 
   let score1 = '', score2 = '', resultText = match?.result_text ?? ''

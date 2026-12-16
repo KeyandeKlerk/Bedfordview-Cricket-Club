@@ -83,7 +83,7 @@ test('selection shows age groups, flags an over-age pick and warns a coach witho
   await expect(row(`NoDob${run}`).getByTestId('no-dob')).toBeVisible()
   await expect(page.getByTestId('over-age')).toHaveCount(0)
   await row(`Old${run}`).click()
-  await expect(page.getByTestId('over-age')).toContainText('older than this competition')
+  await expect(page.getByTestId('over-age')).toContainText('the limit for this match')
   // filter by age group
   await page.getByLabel('Filter by age group').selectOption('U11')
   await expect(page.locator('.sx-player-row', { hasText: `Young${run}` })).toBeVisible()

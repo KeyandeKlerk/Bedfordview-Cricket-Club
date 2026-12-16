@@ -1,10 +1,11 @@
 'use client'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { PAGE_SIZE } from '@/lib/db/paging'
-import { listSeasons, listCompetitions } from '@/lib/db/club'
+import TeamFilter, { teamOptions } from '@/components/TeamFilter'
+import { listSeasons, listCompetitions, listPublicTeams, type PublicTeam } from '@/lib/db/club'
 import {
   careerBatting, careerBowling, careerFielding, seasonBatting, seasonBowling, seasonFielding,
-  competitionBatting, competitionBowling, competitionFielding,
+  competitionBatting, competitionBowling, competitionFielding, teamBatting, teamBowling, teamFielding,
 } from '@/lib/db/stats'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
@@ -24,12 +25,19 @@ const TAB_DEFAULTS: Record<Tab, string> = {
 
 type TeamCategory = 'senior' | 'junior'
 
-export default function StatsContent({ initialCategory = 'senior' }: { initialCategory?: TeamCategory }) {
+export default function StatsContent({ initialCategory = 'senior', initialTeam = '', juniorLists = true }: { initialCategory?: TeamCategory; initialTeam?: string; juniorLists?: boolean }) {
   const [category, setCategory]         = useState<TeamCategory>(initialCategory)
   const [seasons, setSeasons]           = useState<Season[]>([])
   const [competitions, setCompetitions] = useState<Competition[]>([])
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | 'career'>('career')
   const [selectedCompId, setSelectedCompId]     = useState<string | null>(null)
+
+  const [teams, setTeams] = useState<PublicTeam[]>([])
+  const [teamId, setTeamId] = useState(initialTeam)
+  // Retired teams keep their statistics. With children protected, junior teams and leagues are not offered: their players are of one age group.
+  const listsOff = category === 'junior' && !juniorLists
+  const options = useMemo(() => listsOff ? [] : teamOptions(teams, category, new Set(teams.map(t => t.id))), [teams, category, listsOff])
+  const chosen = options.find(t => t.id === teamId)?.id ?? ''
 
   const [tab, setTab]           = useState<Tab>('batting')
   const [batting, setBatting]   = useState<any[]>([])
@@ -47,7 +55,10 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
     async function init() {
       try {
         const db = createBrowserDb()
-        const [sList, cList] = await Promise.all([listSeasons(db), listCompetitions(db)])
+        const [sList, cList, tList] = await Promise.all([listSeasons(db), listCompetitions(db), listPublicTeams(db).catch(() => [])])
+        setTeams(tList)
+        const linked = tList.find(t => t.id === initialTeam)
+        if (linked) setCategory(linked.category === 'junior' ? 'junior' : 'senior')
         setSeasons(sList)
         setCompetitions(cList)
         const active = sList.find((s: Season) => s.is_active)
@@ -58,7 +69,7 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
       }
     }
     init()
-  }, [])
+  }, [initialTeam])
 
   // Reset competition when season or category changes
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the dependent filter
@@ -91,7 +102,12 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
       try {
         const db = createBrowserDb()
         let b: unknown[], w: unknown[], f: unknown[]
-        if (selectedCompId) {
+        if (chosen) {
+          const o = (page: number) => ({ teamId: chosen, seasonId: selectedSeasonId === 'career' ? null : selectedSeasonId, page })
+          ;[b, w, f] = await Promise.all([
+            all(p => teamBatting(db, o(p))), all(p => teamBowling(db, o(p))), all(p => teamFielding(db, o(p))),
+          ])
+        } else if (selectedCompId) {
           const o = (page: number) => ({ competitionId: selectedCompId, page })
           ;[b, w, f] = await Promise.all([
             all(p => competitionBatting(db, o(p))), all(p => competitionBowling(db, o(p))), all(p => competitionFielding(db, o(p))),
@@ -117,12 +133,12 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
     }
     load()
     return () => { cancelled = true }
-  }, [selectedSeasonId, selectedCompId, category])
+  }, [selectedSeasonId, selectedCompId, category, chosen])
 
   const visibleComps = useMemo(() => {
-    if (selectedSeasonId === 'career') return []
+    if (selectedSeasonId === 'career' || listsOff) return []
     return competitions.filter(c => c.season_id === selectedSeasonId && c.category === category)
-  }, [competitions, selectedSeasonId, category])
+  }, [competitions, selectedSeasonId, category, listsOff])
 
   const rows = useMemo(() => {
     const rawMap: Record<Tab, any[]> = { batting, bowling, fielding }
@@ -446,6 +462,8 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
             ))}
           </div>
 
+          <TeamFilter options={options} value={chosen} onChange={id => { setTeamId(id); setSelectedCompId(null) }} />
+
           {/* Tabs */}
           <div className="stats-tabs-scroll">
             <div className="stats-tabs">
@@ -480,7 +498,7 @@ export default function StatsContent({ initialCategory = 'senior' }: { initialCa
               ))}
             </div>
 
-            {visibleComps.length > 0 && (
+            {!chosen && visibleComps.length > 0 && (
               <div className="stats-filter-row">
                 <span className="filter-label">League</span>
                 {visibleComps.map(c => (

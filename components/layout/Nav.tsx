@@ -85,7 +85,7 @@ export default function Nav({ club }: NavProps) {
           -webkit-backdrop-filter: blur(16px);
         }
         .nav-inner {
-          max-width: 1200px;
+          max-width: 1440px;
           margin: 0 auto;
           padding: 0 20px;
           height: 100%;
@@ -140,7 +140,7 @@ export default function Nav({ club }: NavProps) {
           font-size: 13px;
           letter-spacing: 0.02em;
           color: rgba(147,197,253,0.6);
-          padding: 7px 14px;
+          padding: 7px 10px;
           border-radius: 7px;
           transition: color 0.15s, background 0.15s;
           text-decoration: none;
@@ -409,6 +409,11 @@ export default function Nav({ club }: NavProps) {
           .nav-hamburger { display: flex; }
           .nav-inner { padding: 0 16px; gap: 12px; }
         }
+        /* Signed in, the bar also holds the dashboard, admin and account links: it needs the menu button sooner. */
+        @media (max-width: 1400px) {
+          .nav-signed-in .nav-links, .nav-signed-in .nav-right { display: none; }
+          .nav-signed-in .nav-hamburger { display: flex; }
+        }
         @media (max-width: 380px) {
           .nav-logo-text { display: none; }
         }
@@ -478,7 +483,7 @@ export default function Nav({ club }: NavProps) {
         .nav-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
       `}</style>
 
-      <nav className={`nav${scrolled ? ' scrolled' : ''}`}>
+      <nav className={`nav${user ? ' nav-signed-in' : ''}${scrolled ? ' scrolled' : ''}`}>
         <div className="nav-inner">
           <Link href="/" className="nav-logo">
             {club.logoUrl
