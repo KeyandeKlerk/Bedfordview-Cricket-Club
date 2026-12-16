@@ -65,8 +65,12 @@ alter policy opponents_delete on public.opponents using ((select private.has_cap
 alter policy teams_insert on public.teams with check ((select private.has_capability('admin')) and (select private.club_writable()) and (select private.feature_enabled('matches')));
 alter policy teams_update on public.teams using ((select private.has_capability('admin')) and (select private.club_writable()) and (select private.feature_enabled('matches'))) with check ((select private.has_capability('admin')) and (select private.club_writable()) and (select private.feature_enabled('matches')));
 alter policy teams_delete on public.teams using ((select private.has_capability('admin')) and (select private.club_writable()) and (select private.feature_enabled('matches')));
-alter policy matches_insert on public.matches with check (status = 'upcoming' and (select private.has_capability('coach')) and (select private.club_writable()) and (select private.feature_enabled('matches')));
-alter policy matches_update on public.matches using (status = 'upcoming' and (select private.has_capability('coach')) and (select private.club_writable()) and (select private.feature_enabled('matches'))) with check (status = 'upcoming' and (select private.has_capability('coach')) and (select private.club_writable()) and (select private.feature_enabled('matches')));
+-- The coach limit of 2.4 (20261223000100) stays in both.
+alter policy matches_insert on public.matches with check (status = 'upcoming' and ((select private.coaches_all()) or team_id in (select private.coached_team_ids())) and (select private.club_writable()) and (select private.feature_enabled('matches'))
+              and (availability_window_id is null or (select private.coaches_all()) or availability_window_id in (select private.coached_window_ids())));
+alter policy matches_update on public.matches using (status = 'upcoming' and ((select private.coaches_all()) or team_id in (select private.coached_team_ids())) and (select private.club_writable()) and (select private.feature_enabled('matches')))
+  with check (status = 'upcoming' and ((select private.coaches_all()) or team_id in (select private.coached_team_ids())) and (select private.club_writable()) and (select private.feature_enabled('matches'))
+              and (availability_window_id is null or (select private.coaches_all()) or availability_window_id in (select private.coached_window_ids())));
 alter policy matches_delete on public.matches using (status = 'upcoming' and (select private.has_capability('admin')) and (select private.club_writable()) and (select private.feature_enabled('matches')));
 alter policy opposition_players_update on public.opposition_players using ((select private.has_capability('admin')) and (select private.club_writable()) and (select private.feature_enabled('matches'))) with check ((select private.has_capability('admin')) and (select private.club_writable()) and (select private.feature_enabled('matches')));
 
@@ -203,6 +207,9 @@ begin
     perform private.raise_error('INVALID_INPUT', 'That result is not valid.');
   end if;
   m := private.lock_match(record_match_result_impl.match_id);
+  if not private.coaches_team(m.team_id) then
+    perform private.raise_error('NOT_YOUR_TEAM', 'You do not coach this team.');
+  end if;
   if m.status in ('in_progress', 'innings_break') or exists (select 1 from public.innings i where i.match_id = m.id) then
     perform private.raise_error('INVALID_TRANSITION', 'This match was scored, so its result comes from the scorecard.');
   end if;

@@ -1,6 +1,6 @@
 -- Matches and scoring as modules, what modules need, and results entered by hand (roadmap 1.4).
 begin;
-select plan(49);
+select plan(52);
 select is((select features @> '{"matches":true,"scoring":true}' from public.club_entitlements), true, 'existing_clients_have_both');
 select tests.make_persona('player');
 select tests.make_persona('coach');
@@ -107,6 +107,15 @@ select lives_ok(format($$select public.record_match_result(%L, '{"result_type":"
 select tests.authenticate_as_persona('scorer');
 select public.acquire_scoring_lock(pg_temp.tv('next'), pg_temp.tv('session'));
 select tests.expect_error(format($$select public.start_match(%L, %L, %L, 'home', 'bat')$$, pg_temp.tv('next'), tests.xi_json(pg_temp.tv('next'), true), tests.xi_json(pg_temp.tv('next'), false)), 'INVALID_TRANSITION');
+-- A club that limits coaches to their own teams (2.4) limits results and fixtures too.
+select tests.clear_authentication();
+update public.club_settings set limit_coaches_to_teams = true;
+insert into t values ('last', tests.seed_upcoming_match(2));
+select tests.authenticate_as_persona('coach');
+select tests.expect_error(format($$select public.record_match_result(%L, '{"result_type":"win"}')$$, pg_temp.tv('past')), 'NOT_YOUR_TEAM');
+select is(pg_temp.changed(format($$update public.matches set match_date = match_date where id = %L$$, pg_temp.tv('last'))), 0, 'no_fixture_of_another_team');
+select tests.authenticate_as_persona('admin');
+select is(pg_temp.changed(format($$update public.matches set match_date = match_date where id = %L$$, pg_temp.tv('last'))), 1, 'an_admin_changes_any');
 select tests.clear_authentication();
 select is((private.module_needs() ->> 'analytics'), 'scoring', 'needs_are_listed');
 select * from finish();
