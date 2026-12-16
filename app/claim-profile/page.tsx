@@ -150,7 +150,7 @@ export default function ClaimProfilePage() {
             <div className="cl-eyebrow">Profile</div>
             <h1 className="cl-title">Claim Your {w.Person} Profile</h1>
             <p className="cl-sub">
-              Link your account to your player record to unlock your personal stats and history.
+              Link your account to your {w.person} record to unlock your personal stats and history.
             </p>
           </div>
         </div>
@@ -191,7 +191,7 @@ export default function ClaimProfilePage() {
           ) : (
             <>
               <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 20, lineHeight: 1.6 }}>
-                Search for your name below. If you don&apos;t appear, ask an admin to add you to the player list first.
+                Search for your name below. If you don&apos;t appear, ask an admin to add you to the {w.person} list first.
               </p>
 
               <input

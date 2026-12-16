@@ -2,8 +2,10 @@ import { useId } from 'react'
 import Link from 'next/link'
 import { daysLeft } from '@/lib/membership'
 import type { ShopState } from '../_lib/useShop'
+import { useWords } from '@/components/layout/SessionProvider'
 
 export function MembershipSection({ shop }: { shop: ShopState }) {
+  const w = useWords()
   const uid = useId()
   const { userId, club, readOnly, roTitle, formatPrice, loading, activeMembershipForm, setActiveMembershipForm, memForm, setMemForm, memSubmitting, memSubmitError, setMemSubmitError, buyers, orderingForPlayerId, setOrderingForPlayerId, membership, renewable, membershipProducts, handleMembershipJoin } = shop
   return (
@@ -77,7 +79,7 @@ export function MembershipSection({ shop }: { shop: ShopState }) {
                         </div>
                       ) : (
                         <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
-                          A membership is held by a player. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your player profile</Link> first.
+                          A membership is held by a {w.person}. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your {w.person} profile</Link> first.
                         </div>
                       )}
                       <div style={{ marginBottom: 10 }}>

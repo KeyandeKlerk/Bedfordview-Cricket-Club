@@ -215,7 +215,7 @@ export default function PrivacyPage() {
       <section className="pv-card" style={{ borderColor: 'rgba(239,68,68,0.35)' }}>
         <div className="pv-title">Delete my account</div>
         <p className="pv-sub">
-          This signs you out for good. Your private details and consents are removed and your player profile is archived.
+          This signs you out for good. Your private details and consents are removed and your {w.person} profile is archived.
           Your name stays on past scorecards and statistics, and orders are kept for 7 years as financial records.
           Children you added stay on record; ask a coach if they should be removed too.
         </p>

@@ -249,7 +249,7 @@ export default function NewMatchPage() {
               )}
               {selectedComp && (
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
-                  {selectedComp.overs_per_innings} overs · {selectedComp.match_format}
+                  {selectedComp.overs_per_innings} overs · {selectedComp.match_format === 'club' ? w.formatLabel : selectedComp.match_format}
                 </p>
               )}
             </div>

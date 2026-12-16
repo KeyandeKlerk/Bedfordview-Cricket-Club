@@ -49,7 +49,7 @@ export default async function PrivacyNoticePage() {
         <h2>2. What we collect</h2>
         <ul>
           <li>Your account: email address and password (stored only as a secure hash).</li>
-          <li>Player profile: name, playing details, and whether you are a junior.</li>
+          <li>{w.Person} profile: name, playing details, and whether you are a junior.</li>
           <li>Private details you give us: phone, contact email, date of birth, emergency contact and medical notes.</li>
           <li>For juniors: the parent or guardian who manages them.</li>
           <li>{w.Org} activity: availability, team selection, match records and statistics.</li>
@@ -60,7 +60,7 @@ export default async function PrivacyNoticePage() {
         <h2>3. Why we use it</h2>
         <p>
           To run the {w.org}: picking teams, scoring matches, publishing results and statistics, and telling you about
-          fixtures, selection and orders (in the app and by email). To manage memberships and orders. To keep players safe
+          fixtures, selection and orders (in the app and by email). To manage memberships and orders. To keep {w.people} safe
           (emergency contacts and medical notes). With your consent only: publishing photos, and sending {w.org} news.
         </p>
 
@@ -72,7 +72,7 @@ export default async function PrivacyNoticePage() {
 
         <h2>5. Who sees it</h2>
         <p>
-          Public: player names, match records and statistics (juniors as above). Private details: the player, their
+          Public: {w.person} names, match records and statistics (juniors as above). Private details: the {w.person}, their
           parents or guardians, coaches and {w.org} admins. Our service provider hosts the site for us under contract and
           may use sub-processors for hosting, email delivery and error monitoring. We do not sell personal information.
         </p>
@@ -85,7 +85,7 @@ export default async function PrivacyNoticePage() {
 
         <h2>7. How long we keep it</h2>
         <p>
-          While you are a member. Match records and statistics are kept as the {w.org}&apos;s sporting history. Order and
+          {w.type === 'school' ? 'While you are at the school.' : 'While you are a member.'} Match records and statistics are kept as the {w.org}&apos;s sporting history. Order and
           payment records are kept for 7 years (tax and accounting law). Our change log is kept for 2 years, or 7 for
           orders. When you delete your account, personal details are removed or anonymised except where the law
           requires us to keep them.

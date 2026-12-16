@@ -32,6 +32,9 @@ it('no screen says "club" to a school', () => {
       const code = line.replace(/(^|\s)\/\/.*$/, '').replace(/\$?\{[^{}]*\}/g, '')
       // The word with a capital, or next to another word: text, not a key such as 'club' or club_settings.
       const says = /(?<![<{/'-])\b(Club|Clubs)\b(?![\w(<.=-])|\b(the|a|an|your|our|this|these|my|for) clubs?\b(?! =|=)|\bclub (admin|news|kit|shop|approval|events|members?|name|colours|setup)\b/
+      // JSX text wrapped onto its own line, and people who sign up ("your player profile").
+      const wrapped = /^\s*clubs?\b[ .;]/.test(code) || /\b(your|a|my|own) player (profile|record)\b/i.test(code)
+      if (wrapped) { found.push(`${f}:${i + 1} ${line.trim().slice(0, 120)}`); return }
       if (!says.test(code) || FALLBACK_NAME.test(code) || ALLOWED[f]?.test(code)) return
       if (/^\s*(import|type|export type|interface|export interface)\b/.test(code)) return
       found.push(`${f}:${i + 1} ${line.trim().slice(0, 120)}`)
