@@ -19,8 +19,8 @@ end $$;
 create temp table t (k text primary key, v uuid);
 grant select, insert on t to anon, authenticated;
 insert into t values ('m', tests.seed_upcoming_match(11)), ('jm', tests.seed_upcoming_match(11));
-update public.competitions set category = 'junior'
- where id = (select competition_id from public.matches where id = (select v from t where k = 'jm'));
+with tm as (insert into public.teams (name, category) values ('Junior side', 'junior') returning id)
+update public.matches set team_id = (select id from tm) where id = (select v from t where k = 'jm');
 create function pg_temp.m() returns uuid language sql stable as $$ select v from t where k = 'm' $$;
 create function pg_temp.jm() returns uuid language sql stable as $$ select v from t where k = 'jm' $$;
 create function pg_temp.sel(mid uuid, pid uuid) returns text language sql stable as $$

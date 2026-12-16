@@ -97,8 +97,8 @@ select tests.clear_authentication();
 -- Not selectable until activated (junior competition so only the active flag is in play).
 create temp table jm as select tests.seed_upcoming_match(2) as id;
 grant select on jm to authenticated;
-update public.competitions set category = 'junior'
- where id = (select competition_id from public.matches where id = (select id from jm));
+update public.teams set category = 'junior', name = 'Junior side'
+ where id = (select team_id from public.matches where id = (select id from jm));
 select tests.authenticate_as_persona('coach');
 select tests.expect_error(format($$select public.save_selection(%L, '[{"player_id":"%s","position":1}]')$$,
   (select id from jm), (select player_id from dep)), 'INVALID_INPUT');
