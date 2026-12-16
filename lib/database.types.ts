@@ -1622,6 +1622,30 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"team_batting_stats": {
+                  Row: {
+                    "average": number | null,"balls_faced": number | null,"dismissals": number | null,"ducks": number | null,"fifties": number | null,"fours": number | null,"highest_score": number | null,"hundreds": number | null,"innings": number | null,"matches": number | null,"not_outs": number | null,"player_id": string | null,"player_name": string | null,"season_id": string | null,"sixes": number | null,"strike_rate": number | null,"team_category": string | null,"team_id": string | null,"total_runs": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"team_bowling_stats": {
+                  Row: {
+                    "average": number | null,"best_bowling_runs": number | null,"best_bowling_wickets": number | null,"boundaries": number | null,"economy": number | null,"legal_balls": number | null,"maidens": number | null,"matches": number | null,"no_balls": number | null,"player_id": string | null,"player_name": string | null,"runs_conceded": number | null,"season_id": string | null,"team_category": string | null,"team_id": string | null,"wickets": number | null,"wides": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"team_fielding_stats": {
+                  Row: {
+                    "catches": number | null,"caught_bowled": number | null,"matches": number | null,"player_id": string | null,"player_name": string | null,"run_outs": number | null,"season_id": string | null,"stumpings": number | null,"team_category": string | null,"team_id": string | null,"total_dismissals": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
                 },"window_asked_players": {
                   Row: {
                     "player_id": string,"window_id": string
