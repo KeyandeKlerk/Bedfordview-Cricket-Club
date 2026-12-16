@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { publicLinks } from '../nav-links'
+import { footerLinks, publicLinks } from '../nav-links'
 import { getAdminLinks, getScorerLinks, getShopLinks } from '@/app/dashboard/_lib/links'
 
 const hrefs = (l: { href: string }[]) => l.map(x => x.href)
@@ -25,6 +25,11 @@ describe('menus follow the modules', () => {
     expect(hrefs(getAdminLinks(['media', 'team_management']))).toEqual(expect.arrayContaining(['/admin/news', '/admin/availability']))
     expect(hrefs(getScorerLinks([]))).toEqual(['/admin/matches'])
     expect(hrefs(getScorerLinks(['team_management']))).toEqual(['/admin/matches', '/admin/availability'])
+  })
+
+  it('home page footer: Gallery follows media', () => {
+    expect(footerLinks(['media']).map(l => l.label)).toEqual(['Fixtures', 'Results', 'Stats', 'Gallery', 'Contact', 'Privacy'])
+    expect(hrefs(footerLinks([]))).toEqual(['/fixtures', '/results', '/stats', '/contact', '/privacy'])
   })
 
   it('dashboard admin tiles: Analytics and Safeguarding follow their modules', () => {

@@ -1,6 +1,8 @@
 import { moduleOn, SELLING, type EnabledModules, type ModuleKey } from '@/lib/modules'
 
-const PUBLIC_LINKS: { href: string; label: string; module?: ModuleKey | readonly ModuleKey[] }[] = [
+type PublicLink = { href: string; label: string; module?: ModuleKey | readonly ModuleKey[] }
+
+const PUBLIC_LINKS: PublicLink[] = [
   { href: '/fixtures', label: 'Fixtures' },
   { href: '/results',  label: 'Results' },
   { href: '/squad',    label: 'Squad' },
@@ -10,6 +12,20 @@ const PUBLIC_LINKS: { href: string; label: string; module?: ModuleKey | readonly
   { href: '/shop',     label: 'Shop', module: SELLING },
   { href: '/contact',  label: 'Contact' },
 ]
+
+const FOOTER_LINKS: PublicLink[] = [
+  { href: '/fixtures', label: 'Fixtures' },
+  { href: '/results',  label: 'Results' },
+  { href: '/stats',    label: 'Stats' },
+  { href: '/gallery',  label: 'Gallery', module: 'media' },
+  { href: '/contact',  label: 'Contact' },
+  { href: '/privacy',  label: 'Privacy' },
+]
+
+/** The home page footer for a club with these modules. */
+export function footerLinks(enabled: EnabledModules): { href: string; label: string }[] {
+  return FOOTER_LINKS.filter(l => moduleOn(enabled, l.module)).map(({ href, label }) => ({ href, label }))
+}
 
 /** The public menu for a club with these modules. */
 export function publicLinks(enabled: EnabledModules): { href: string; label: string }[] {

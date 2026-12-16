@@ -90,6 +90,7 @@ test('visitor: no Shop in the menu, the page is not found, an existing order sti
   const menu = page.locator('.nav-links')
   await expect(menu.getByRole('link', { name: 'Fixtures' })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Shop' })).toHaveCount(0)
+  for (const href of ['/news', '/gallery']) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0)
   expect((await page.goto('/shop'))!.status()).toBe(404)
   for (const path of ['/analytics', '/news', '/gallery']) expect((await page.goto(path))!.status(), path).toBe(404)
   await page.goto(`/order?token=${order.guestAccessToken}`)

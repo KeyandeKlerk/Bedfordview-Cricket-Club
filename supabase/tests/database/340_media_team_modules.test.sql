@@ -1,6 +1,6 @@
 -- News & gallery (media) and team management as modules (roadmap 1.3).
 begin;
-select plan(32);
+select plan(34);
 
 select is((select features @> '{"team_management":true,"media":true}' from public.club_entitlements), true, 'existing_clients_keep_both');
 select ok(private.known_features() @> array['team_management', 'media'], 'both_are_modules');
@@ -89,6 +89,7 @@ select is(pg_temp.changed($$delete from public.articles where slug = 'hello-340'
 -- People keep control of their own data.
 select tests.authenticate_as_persona('player');
 select lives_ok(format($$select public.give_consent(%L, 'photo', 'v1')$$, tests.player_id('player')), 'photo_consent_given_with_media_off');
+select lives_ok(format($$select public.withdraw_consent(%L)$$, (select id from public.consents where subject_player_id = tests.player_id('player') and kind = 'photo' order by given_at desc limit 1)), 'photo_consent_withdrawn_with_media_off');
 select lives_ok($$select public.export_my_data()$$, 'export_with_media_off');
 select lives_ok($$select public.prepare_my_erasure()$$, 'erasure_with_media_off');
 select tests.clear_authentication();
@@ -102,6 +103,10 @@ select is(pg_temp.changed($$update public.articles set title = 'Hello again' whe
 select tests.clear_authentication();
 select is((select count(*)::int from public.selections where match_id = pg_temp.tv('match') and announced_at is not null), 1, 'selection_kept');
 select is((select count(*)::int from public.availability_windows where id = pg_temp.tv('window')), 1, 'window_kept');
+select tests.make_persona('other_player');
+select tests.authenticate_as_persona('other_player');
+select lives_ok(format($$select public.submit_availability(%L, %L, 'available', null)$$, pg_temp.tv('window'), tests.player_id('other_player')), 'window_answerable_again');
+select tests.clear_authentication();
 
 select * from finish();
 rollback;

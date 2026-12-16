@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { footerLinks } from '@/lib/nav-links'
+import { getEnabledModules } from '@/lib/modules-server'
 import { createServerDb } from '@/lib/supabase/server'
 import { getClubSettings, listSeasons } from '@/lib/db/club'
 import { countCompleted, countWins, listFixtures, listResults, type MatchWithRefs } from '@/lib/db/cricket'
@@ -609,8 +611,8 @@ export default async function HomePage() {
             {clubName}
           </div>
           <ul className="footer-links">
-            {['Fixtures', 'Results', 'Stats', 'Gallery', 'Contact', 'Privacy'].map(l => (
-              <li key={l}><Link href={`/${l.toLowerCase()}`}>{l}</Link></li>
+            {footerLinks(await getEnabledModules()).map(l => (
+              <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
             ))}
           </ul>
           <div className="footer-copy">© {new Date().getFullYear()} {clubName}. All rights reserved.</div>
