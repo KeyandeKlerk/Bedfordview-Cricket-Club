@@ -86,7 +86,7 @@ export default function AdminTeamsPage() {
     const into = teams.find(t => t.id === intoId)
     if (!into) return
     const ok = await confirm({
-      message: `Move ${matches(from.matchCount)} from ${from.name} to ${into.name} and remove ${from.name}? Scores and statistics stay the same. This cannot be undone.`,
+      message: `Move ${matches(from.matchCount)} from ${from.name} to ${into.name} and remove ${from.name}? Scores and statistics stay the same. Anyone who added the ${from.name} calendar to their phone must subscribe again from ${into.name}’s page. This cannot be undone.`,
       confirmLabel: 'Merge teams', danger: true,
     })
     if (ok) await run(() => mergeTeams(createBrowserDb(), from.id, into.id))

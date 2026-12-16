@@ -8,6 +8,8 @@ import { competitionLabel } from '@/lib/cricket/match-label'
 import { getClubSettings, getPublicTeam, listSeasons } from '@/lib/db/club'
 import { listFixtures, listResults, type MatchWithRefs } from '@/lib/db/cricket'
 import { allPages } from '@/lib/db/paging'
+import { getSession } from '@/lib/db/session'
+import { juniorListsShown } from '@/lib/junior-protection'
 import { teamBatting, teamBowling } from '@/lib/db/stats'
 import { createServerDb } from '@/lib/supabase/server'
 import { teamRecord } from '@/lib/team-record'
@@ -45,8 +47,8 @@ function Leaders({ title, unit, rows }: { title: string; unit: string; rows: { i
   )
 }
 
-/** One team: what is next, how the season is going, who is leading. Never its squad, and no names
- * at all for a junior team: a list of children under "U13" shows their ages. */
+/** One team: what is next, how the season is going, who is leading. Never its squad, and a junior
+ * team's players only while the club does not protect children: a list under "U13" shows their ages. */
 export default async function TeamPage({ params }: Props) {
   const { id } = await params
   const team = await load(id)
@@ -54,15 +56,15 @@ export default async function TeamPage({ params }: Props) {
   const db = await createServerDb()
   const [settings, seasons] = await Promise.all([getClubSettings(db), listSeasons(db)])
   const season = seasons.find((s) => s.is_active) ?? null
-  const junior = team.category === 'junior'
+  const names = team.category !== 'junior' || juniorListsShown(settings.junior_display, (await getSession(db)).capabilities)
   const inSeason = season ? { teamId: team.id, seasonId: season.id } : null
   const [fixtures, latest, played, batting, bowling] = await Promise.all([
     // A match not started on the day stays listed until the next morning.
     listFixtures(db, { teamId: team.id, from: new Date(Date.now() - 12 * 3_600_000).toISOString() }), // eslint-disable-line react-hooks/purity -- server component, rendered per request
     listResults(db, { teamId: team.id }),
     inSeason ? allPages((page) => listResults(db, { ...inSeason, page })) : [],
-    inSeason && !junior ? teamBatting(db, inSeason).catch(() => []) : [],
-    inSeason && !junior ? teamBowling(db, inSeason).catch(() => []) : [],
+    inSeason && names ? teamBatting(db, inSeason).catch(() => []) : [],
+    inSeason && names ? teamBowling(db, inSeason).catch(() => []) : [],
   ])
   const record = teamRecord(played)
   const top = <T extends { player_id: string | null; player_name: string | null }>(rows: T[], n: (r: T) => number | null) =>
@@ -116,9 +118,9 @@ export default async function TeamPage({ params }: Props) {
               <Leaders title="Most wickets" unit="wickets" rows={top(bowling, (r) => r.wickets)} />
             </div>
           </>)}
-          {junior
-            ? <Link className="tp-more" href="/stats?category=junior">Junior statistics →</Link>
-            : <Link className="tp-more" href={`/stats${q}`}>All statistics →</Link>}
+          {names
+            ? <Link className="tp-more" href={`/stats${q}`}>All statistics →</Link>
+            : <Link className="tp-more" href="/stats?category=junior">Junior statistics →</Link>}
         </div>
       </div>
     </div>

@@ -94,8 +94,8 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                       available: '✅ Available',
                       unavailable: '❌ Unavailable',
                       tentative: '❓ Tentative',
-                      mixed: '🔀 Per match',
-                      partial: '⏳ Some matches',
+                      mixed: '🔀 Mixed answers',
+                      partial: '⏳ Not finished',
                     }
                     return (
                       <Link key={w.id} href={`/availability/${w.id}`} style={{ textDecoration: 'none', display: 'block', marginBottom: 10 }}>

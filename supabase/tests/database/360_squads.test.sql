@@ -1,6 +1,6 @@
 -- Squads, juniors playing up, and availability asked of chosen teams (roadmap 2.2).
 begin;
-select plan(48);
+select plan(55);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -92,7 +92,7 @@ select lives_ok(format($$select public.submit_availability(%L, %L, 'available', 
 select tests.authenticate_as_persona('coach');
 select pg_temp.told('coach', 'availability_window');
 do $$ begin execute pg_temp.ask('w_all', null); end $$;
-select is(pg_temp.told('other_player', 'availability_window'), 1, 'a_request_to_everyone_reaches_everyone');
+select is(pg_temp.told('other_player', 'availability_window'), 2, 'a_request_to_everyone_reaches_everyone'); -- and the one for joining late
 select is((select coalesce(sum(total_windows), 0)::int from public.player_reliability where player_id = tests.player_id('player')), 0, 'silence_is_not_counted_in_reliability');
 
 -- ══ Several teams in one request: each player is asked about their own team's matches ══════════════════
@@ -129,6 +129,29 @@ update public.players set is_junior = true where id = pg_temp.tv('kidtwo');
 delete from public.matches where id in (pg_temp.tv('wm_first'), pg_temp.tv('wm_kids1'), pg_temp.tv('wm_kids2'));
 
 select tests.authenticate_as_persona('coach');
+-- ══ Added after the request went out: told at once ═════════════════════════════════════════════════
+select tests.clear_authentication();
+delete from public.notifications;
+select tests.authenticate_as_persona('coach');
+select public.save_squad(pg_temp.tv('second'), pg_temp.tv('s1'), '{}');
+select public.save_squad(pg_temp.tv('second'), pg_temp.tv('s1'), array[tests.player_id('other_player')]);
+select is(pg_temp.told('other_player', 'availability_window'), 0, 'someone_who_already_answered_is_not_told');
+select tests.clear_authentication();
+delete from public.player_availability where player_id = tests.player_id('other_player');
+select tests.authenticate_as_persona('coach');
+select public.save_squad(pg_temp.tv('second'), pg_temp.tv('s1'), '{}');
+select public.save_squad(pg_temp.tv('second'), pg_temp.tv('s1'), array[tests.player_id('other_player'), tests.player_id('player'), pg_temp.tv('kidtwo')]);
+select is(pg_temp.told('other_player', 'availability_window'), 1, 'added_late_is_told_now');
+select is(pg_temp.told('player', 'availability_window'), 0, 'already_asked_through_another_team_is_not_told_again');
+select is(pg_temp.told('parent', 'availability_window'), 0, 'nor_is_the_parent_of_a_child_already_asked');
+select public.save_squad(pg_temp.tv('second'), pg_temp.tv('s1'), '{}');
+select public.save_squad(pg_temp.tv('second'), pg_temp.tv('s1'), array[tests.player_id('other_player')]);
+select is(pg_temp.told('other_player', 'availability_window'), 1, 'removed_and_added_again_is_told_once');
+select public.save_squad(pg_temp.tv('kids'), pg_temp.tv('s1'), array[pg_temp.tv('kidone')]);
+select public.save_squad(pg_temp.tv('kids'), pg_temp.tv('s1'), array[pg_temp.tv('kidone'), pg_temp.tv('kidtwo')]);
+select is(pg_temp.told('parent', 'availability_window'), 1, 'a_second_child_added_late_is_its_own_notice');
+select public.save_squad(pg_temp.tv('first'), pg_temp.tv('s2'), array[tests.player_id('other_player'), tests.player_id('player')]);
+select is(pg_temp.told('player', 'availability_window'), 0, 'another_seasons_squad_asks_nobody');
 -- ══ Teams that go ═════════════════════════════════════════════════════════════════════════════════
 select public.save_squad(pg_temp.tv('gone'), pg_temp.tv('s1'), array[tests.player_id('player'), pg_temp.tv('kidtwo')]);
 do $$ begin execute pg_temp.ask('w_gone', array[pg_temp.tv('gone'), pg_temp.tv('first')]); execute pg_temp.ask('w_kids', array[pg_temp.tv('kids')]); end $$;
@@ -157,7 +180,7 @@ select tests.expect_error(pg_temp.pick('m_colts', tests.player_id('player')), 'I
 select public.save_selection(pg_temp.tv('m_first'), jsonb_build_array(jsonb_build_object('player_id', pg_temp.tv('kidone')), jsonb_build_object('player_id', tests.player_id('player'))));
 select public.announce_selection(pg_temp.tv('m_first'));
 select tests.authenticate_as_anon();
-select is((select array_agg(player_id) from public.public_selections where match_id = pg_temp.tv('m_first')), array[tests.player_id('player')], 'a_hidden_junior_stays_hidden_in_a_senior_side');
+select is((select array_agg(player_id order by player_id) from public.public_selections where match_id = pg_temp.tv('m_first')), array[tests.player_id('player'), null], 'a_hidden_junior_stays_hidden_in_a_senior_side');
 select tests.clear_authentication();
 
 -- ══ Personal data and the module switch ═══════════════════════════════════════════════════════════

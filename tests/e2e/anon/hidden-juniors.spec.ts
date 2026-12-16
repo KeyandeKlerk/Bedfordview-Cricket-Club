@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { serviceDb, signInAs, tag } from '../helpers/db'
 import { ScriptedScorer, createJuniorCompetition, createMatch, squadIds } from '../helpers/cricket'
 import { authFile } from '../helpers/personas'
+import { createTeam } from '@/lib/db/club'
 import { announceSelection, saveSelection } from '@/lib/db/availability'
 
 /**
@@ -15,6 +16,7 @@ let original = 'first_name_initial'
 let ids: Record<string, string> = {}
 let scoredMatchId = ''
 let selectionMatchId = ''
+let juniorTeamId = ''
 
 async function setJuniorDisplay(value: string) {
   const { error } = await serviceDb().from('club_settings').update({ junior_display: value }).not('id', 'is', null)
@@ -47,6 +49,18 @@ test.beforeAll(async () => {
   const coach = await signInAs('coach')
   await saveSelection(coach, upcoming.id, [{ player_id: ids.Jamie, position: 1 }, { player_id: ids.Kai, position: 2 }])
   await announceSelection(coach, upcoming.id)
+
+  // A junior team with a played match, so its page and the statistics have a list of children to show or not.
+  juniorTeamId = (await createTeam(await signInAs('admin'), { name: `Cubs ${tag()}`, short_name: null, category: 'junior', age_group: null, is_active: true })).id
+  const cubs = await createMatch({ xiSize: 2, overs: 1, inDays: -1, teamId: juniorTeamId })
+  const c = await ScriptedScorer.start(cubs.id, [ids.Jamie, ids.Kai], ['Hillcrest A', 'Hillcrest B'])
+  await c.startInnings(1)
+  await c.ball({ runs_off_bat: 4, is_boundary_four: true })
+  await c.endInnings()
+  await c.startInnings(2)
+  await c.ball()
+  await c.endInnings()
+  await c.complete()
 })
 
 test.afterAll(async () => {
@@ -88,6 +102,30 @@ test('hidden: no junior name on scorecard, live scorecard, squad, stats, records
       await expect(page.locator('body'), path).not.toContainText(/Jamie|Kai|Lewis|Moyo/)
     }
   }
+})
+
+test('a junior team lists its players only with protection off', async ({ page }) => {
+  const leaders = page.getByRole('region', { name: 'Most runs' })
+  await setJuniorDisplay('full')
+  await expectLoaded(page, `/teams/${juniorTeamId}`)
+  await expect(leaders).toContainText('Jamie Lewis')
+  await expectLoaded(page, `/stats?team=${juniorTeamId}`)
+  await expect(page.getByRole('combobox', { name: 'Team' })).toHaveValue(juniorTeamId)
+  await expect(page.locator('table').first()).toContainText('Jamie Lewis')
+  for (const level of ['first_name_initial', 'hidden']) {
+    await setJuniorDisplay(level)
+    await expectLoaded(page, `/teams/${juniorTeamId}`)
+    await expect(page.getByRole('link', { name: 'Junior statistics →' })).toBeVisible()
+    await expect(page.locator('body'), level).not.toContainText(/Jamie|Kai/)
+    await expectLoaded(page, '/stats?category=junior')
+    await expect(page.getByRole('combobox', { name: 'Team' })).toHaveCount(0)
+  }
+})
+
+test('hidden: the public team sheet counts the children without naming them', async ({ page }) => {
+  await setJuniorDisplay('hidden')
+  await expectLoaded(page, `/matches/${selectionMatchId}`)
+  await expect(page.getByTestId('announced-xi').getByRole('listitem')).toHaveText(['Junior player', 'Junior player'])
 })
 
 test('hidden: announced selection does not name another junior to a member (guardian of Jamie)', async ({ browser }) => {

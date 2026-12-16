@@ -2,6 +2,7 @@
 -- consent withdrawal, junior rules, POPIA export/erasure, suspension.
 begin;
 select plan(68);
+update public.club_settings set junior_display = 'first_name_initial';
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');

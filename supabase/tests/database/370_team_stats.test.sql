@@ -1,6 +1,7 @@
 -- Statistics per team (roadmap 2.3): per season, and season_id null = all seasons.
 begin;
 select plan(16);
+update public.club_settings set junior_display = 'first_name_initial';
 select tests.make_persona('player');
 select tests.make_persona('other_player');
 

@@ -1,5 +1,6 @@
 begin;
 select plan(61);
+update public.club_settings set junior_display = 'first_name_initial';
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');

@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
@@ -33,17 +33,19 @@ export default function SquadsPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const db = createBrowserDb()
     const all = (status: 'active' | 'pending') => allPages(page => listPlayersAdmin(db, { status, page }))
     Promise.all([listTeams(db), listSeasons(db), all('active'), all('pending')])
       .then(([teamRows, seasonRows, active, inactive]) => {
+        // Retired teams last: one may still have an open availability request, which goes by its squad.
         const playing = teamRows.filter(t => t.is_active)
-        setTeams(playing)
+        setTeams([...playing, ...teamRows.filter(t => !t.is_active)])
         setSeasons([...seasonRows].sort((a, b) => b.start_date.localeCompare(a.start_date)))
         setPool([...active, ...inactive].sort((a, b) => fullName(a).localeCompare(fullName(b))))
-        setTeamId((playing.find(t => t.id === wantedTeam) ?? playing[0])?.id ?? '')
+        setTeamId((teamRows.find(t => t.id === wantedTeam) ?? playing[0] ?? teamRows[0])?.id ?? '')
         setSeasonId((seasonRows.find(s => s.is_active) ?? seasonRows[0])?.id ?? '')
       })
       .catch(e => setError(toDbError(e).message))
@@ -135,7 +137,7 @@ export default function SquadsPage() {
             <div className="sq-pick">
               <label>Team
                 <select className="sq-field" value={teamId} disabled={busy} onChange={e => { const v = e.target.value; void leaveFor(() => setTeamId(v)) }}>
-                  {teams.map(t => <option key={t.id} value={t.id}>{t.name}{t.category === 'junior' ? ' (junior)' : ''}</option>)}
+                  {teams.map(t => <option key={t.id} value={t.id}>{t.name}{t.category === 'junior' ? ' (junior)' : ''}{t.is_active ? '' : ' (retired)'}</option>)}
                 </select>
               </label>
               <label>Season
@@ -148,7 +150,7 @@ export default function SquadsPage() {
               <>
                 {before && copyable.length > 0 && ticked.size === 0 && (
                   <button className="btn btn-ghost" style={{ marginBottom: 16 }} disabled={readOnly} title={readOnly ? READ_ONLY_HINT : undefined}
-                    onClick={() => setTicked(new Set(copyable))}>Copy the {before.name} squad</button>
+                    onClick={() => { setTicked(new Set(copyable)); list.current?.focus() }}>Copy the {before.name} squad</button>
                 )}
                 {offered.length > 10 && (
                   <input className="sq-field" type="search" aria-label="Find a player" placeholder="Find a player" value={search}
@@ -156,6 +158,7 @@ export default function SquadsPage() {
                 )}
                 {offered.length === 0 && <p style={{ color: 'var(--muted)' }}>{team?.category === 'junior' ? 'The club has no active junior players yet.' : 'The club has no active players yet.'}</p>}
                 {offered.length > 0 && shown.length === 0 && <p style={{ color: 'var(--muted)' }}>No player matches that name.</p>}
+                <div ref={list} role="group" aria-label="Players" tabIndex={-1} style={{ outline: 'none' }}>
                 {shown.map(p => (
                   <label key={p.id} className="sq-row" title={readOnly ? READ_ONLY_HINT : undefined}>
                     <input type="checkbox" checked={ticked.has(p.id)} onChange={() => toggle(p.id)} disabled={readOnly || busy} />
@@ -164,6 +167,7 @@ export default function SquadsPage() {
                     {!p.is_active && <span className="badge badge-muted">Not active</span>}
                   </label>
                 ))}
+                </div>
               </>
             )}
             {!saved && !error && <p style={{ color: 'var(--muted)' }}>Loading...</p>}

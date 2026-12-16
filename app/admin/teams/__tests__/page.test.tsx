@@ -41,7 +41,7 @@ it('merging offers only teams of the same kind, says what will happen, then does
   expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual(['Choose a team', 'Premier League'])
   await userEvent.selectOptions(select, 'a')
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
-  expect(JSON.stringify(m.confirm.mock.calls[0])).toMatch(/1 match.*Premier League/)
+  expect(JSON.stringify(m.confirm.mock.calls[0])).toMatch(/1 match.*Premier League.*calendar/)
   expect(m.db.mergeTeams).toHaveBeenCalledWith(expect.anything(), 'b', 'a')
   expect(m.db.listTeams).toHaveBeenCalledTimes(2)
 })

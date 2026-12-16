@@ -7,3 +7,11 @@ export function askedMatches<M extends { team: { id: string } }>(matches: M[], t
   if (!teamIds || !teamIds.some((t) => squadTeams.has(t))) return matches
   return matches.filter((m) => squadTeams.has(m.team.id) || !teamIds.includes(m.team.id))
 }
+
+/** One word for the answers a member still owes or gave, over all their players and matches: undefined = none yet. */
+export function answerSummary(statuses: (string | undefined)[]): string | undefined {
+  const given = statuses.filter((s) => s !== undefined)
+  if (!given.length) return undefined
+  if (given.length < statuses.length) return 'partial'
+  return given.every((s) => s === given[0]) ? given[0] : 'mixed'
+}

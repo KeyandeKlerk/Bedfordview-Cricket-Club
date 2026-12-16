@@ -15,7 +15,7 @@ vi.mock('@/lib/db/cricket', () => ({ listFixtures: async () => m.matches, listRe
 vi.mock('@/lib/db/club', () => ({
   listPublicTeams: m.teams,
   listSeasons: async () => [{ id: 's1', name: '2026/27', is_active: true }],
-  listCompetitions: async () => [{ id: 'c1', name: 'League', season_id: 's1', category: 'senior' }],
+  listCompetitions: async () => [{ id: 'c1', name: 'League', season_id: 's1', category: 'senior' }, { id: 'c2', name: 'U13 League', season_id: 's1', category: 'junior' }],
 }))
 vi.mock('@/lib/db/stats', () => ({
   teamBatting: m.stats.team, teamBowling: async () => [], teamFielding: async () => [],
@@ -98,12 +98,30 @@ it('stats: a team from the link shows its numbers for the season, without the le
   expect(screen.getByRole('button', { name: 'League' })).toBeInTheDocument()
 })
 
-it('stats: junior teams are not offered, so no list of one junior team\'s children; a link to one opens junior cricket', async () => {
+it('stats, children protected: junior teams are not offered, so no list of one junior team\'s children; a link to one opens junior cricket', async () => {
   m.stats.season.mockResolvedValue([{ ...bat('Kid S.', 5), team_category: 'junior' }])
-  render(<StatsContent initialTeam="kids" />)
+  render(<StatsContent initialTeam="kids" juniorLists={false} />)
   expect(await screen.findByText('Kid S.')).toBeInTheDocument()
   expect(screen.queryByLabelText('Team')).toBeNull()
   expect(m.stats.team).not.toHaveBeenCalled()
+})
+
+it('stats, children protected: no league filter for juniors, whose leagues are age groups', async () => {
+  m.stats.season.mockResolvedValue([bat('Senior Player', 9), { ...bat('Kid S.', 5), team_category: 'junior' }])
+  render(<StatsContent juniorLists={false} />)
+  expect(await screen.findByRole('button', { name: 'League' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Junior' }))
+  expect(await screen.findByText('Kid S.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'U13 League' })).toBeNull()
+})
+
+it('stats, protection off: junior teams and leagues filter like senior ones', async () => {
+  m.stats.team.mockResolvedValue([{ ...bat('Kid Star', 5), team_category: 'junior' }])
+  render(<StatsContent initialTeam="kids" />)
+  expect(await screen.findByText('Kid Star')).toBeInTheDocument()
+  expect(screen.getByLabelText('Team')).toHaveValue('kids')
+  await userEvent.selectOptions(screen.getByLabelText('Team'), '')
+  expect(await screen.findByRole('button', { name: 'U13 League' })).toBeInTheDocument()
 })
 
 it('fixtures: a retired team from the link has none, rather than everyone\'s', async () => {

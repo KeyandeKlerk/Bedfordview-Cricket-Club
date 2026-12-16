@@ -45,7 +45,8 @@ it('ticks players by first name for a team in the current season, and saves them
   expect(await screen.findByRole('checkbox', { name: /Zane/ })).toBeChecked()
   expect(names().map(n => n!.split(' ')[0])).toEqual(['Adam', 'Kim', 'Zane'])
   expect(screen.getByRole('checkbox', { name: /Kim.*Junior/ })).not.toBeChecked()
-  expect(within(screen.getByLabelText('Team')).queryByRole('option', { name: /Old XI/ })).toBeNull()
+  // A retired team can still have a request out, so its squad can be corrected; it comes last.
+  expect(within(screen.getByLabelText('Team')).getAllByRole('option').map(o => o.textContent)).toEqual(['First XI', 'U13 A (junior)', 'Old XI (retired)'])
   expect(screen.getByRole('button', { name: 'Save squad' })).toBeDisabled()
   await userEvent.click(screen.getByRole('checkbox', { name: /Adam/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save squad' }))
@@ -74,6 +75,7 @@ it('an empty squad can start from last season; nothing is saved until Save', asy
   render(<Page />)
   await userEvent.click(await screen.findByRole('button', { name: 'Copy the 2025/26 squad' }))
   expect(screen.getByRole('checkbox', { name: /Adam/ })).toBeChecked()
+  expect(screen.getByRole('group', { name: 'Players' })).toHaveFocus() // the button is gone
   expect(m.saveSquad).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Save squad' }))
   expect(m.saveSquad.mock.calls[0][3]).toEqual(['a'])

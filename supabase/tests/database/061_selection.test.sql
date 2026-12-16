@@ -105,7 +105,7 @@ select tests.clear_authentication();
 update public.club_settings set junior_display = 'hidden';
 update public.selections set announced_at = now() where match_id = pg_temp.jm();
 select tests.authenticate_as_anon();
-select is((select count(*) from public.public_selections where match_id = pg_temp.jm()), 0::bigint, 'hidden_junior_not_shown_to_anon');
+select is((select string_agg(coalesce(player_id::text, 'hidden') || coalesce("position"::text, '-'), ',') from public.public_selections where match_id = pg_temp.jm()), 'hidden-', 'hidden_junior_is_only_counted_for_anon');
 select tests.clear_authentication();
 update public.club_settings set junior_display = 'first_name_initial';
 

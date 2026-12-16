@@ -54,9 +54,9 @@ function toForm(s: ClubSettings): Form {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 const JUNIOR_OPTIONS = [
-  { value: 'full', label: 'Full name' },
-  { value: 'first_name_initial', label: 'First name + initial' },
-  { value: 'hidden', label: 'Hidden' },
+  { value: 'full', label: 'Off: full names, everything shown' },
+  { value: 'first_name_initial', label: 'Level 1: first name + initial, no team or league player lists' },
+  { value: 'hidden', label: 'Level 2: “Junior player”, no profiles or statistics' },
 ]
 
 export default function ClubSettingsPage() {
@@ -379,10 +379,13 @@ export default function ClubSettingsPage() {
                     Require an active membership for selection{membershipsOn ? '' : ' (no effect: memberships aren’t on your club’s plan)'}
                   </label>
                   <div>
-                    <label className="field-label" htmlFor="s-junior">Junior names on public pages</label>
+                    <label className="field-label" htmlFor="s-junior">Protecting children on public pages</label>
                     <select id="s-junior" className="settings-input" value={form.junior_display} onChange={e => set('junior_display', e.target.value)}>
                       {JUNIOR_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
+                    <p style={{ fontSize: 12, color: 'var(--muted)', margin: '6px 0 0' }}>
+                      Coaches and admins always see everything. Photos of a child need a guardian’s consent at every level.
+                    </p>
                   </div>
                 </div>
               </div>

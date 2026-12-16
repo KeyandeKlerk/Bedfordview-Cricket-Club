@@ -25,7 +25,7 @@ const TAB_DEFAULTS: Record<Tab, string> = {
 
 type TeamCategory = 'senior' | 'junior'
 
-export default function StatsContent({ initialCategory = 'senior', initialTeam = '' }: { initialCategory?: TeamCategory; initialTeam?: string }) {
+export default function StatsContent({ initialCategory = 'senior', initialTeam = '', juniorLists = true }: { initialCategory?: TeamCategory; initialTeam?: string; juniorLists?: boolean }) {
   const [category, setCategory]         = useState<TeamCategory>(initialCategory)
   const [seasons, setSeasons]           = useState<Season[]>([])
   const [competitions, setCompetitions] = useState<Competition[]>([])
@@ -34,8 +34,9 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
 
   const [teams, setTeams] = useState<PublicTeam[]>([])
   const [teamId, setTeamId] = useState(initialTeam)
-  // Retired teams keep their statistics. Junior teams are not offered: that would list the children of one age group.
-  const options = useMemo(() => category === 'junior' ? [] : teamOptions(teams, category, new Set(teams.map(t => t.id))), [teams, category])
+  // Retired teams keep their statistics. With children protected, junior teams and leagues are not offered: their players are of one age group.
+  const listsOff = category === 'junior' && !juniorLists
+  const options = useMemo(() => listsOff ? [] : teamOptions(teams, category, new Set(teams.map(t => t.id))), [teams, category, listsOff])
   const chosen = options.find(t => t.id === teamId)?.id ?? ''
 
   const [tab, setTab]           = useState<Tab>('batting')
@@ -135,9 +136,9 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
   }, [selectedSeasonId, selectedCompId, category, chosen])
 
   const visibleComps = useMemo(() => {
-    if (selectedSeasonId === 'career') return []
+    if (selectedSeasonId === 'career' || listsOff) return []
     return competitions.filter(c => c.season_id === selectedSeasonId && c.category === category)
-  }, [competitions, selectedSeasonId, category])
+  }, [competitions, selectedSeasonId, category, listsOff])
 
   const rows = useMemo(() => {
     const rawMap: Record<Tab, any[]> = { batting, bowling, fielding }

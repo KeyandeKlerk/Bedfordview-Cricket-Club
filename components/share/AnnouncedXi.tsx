@@ -50,7 +50,7 @@ export default function AnnouncedXi({ match, refreshKey, showList = true }: Prop
       {showList && (
         <>
           <ol>
-            {names(xi).map((e) => <li key={e.player_id}>{e.name}</li>)}
+            {names(xi).map((e, i) => <li key={e.player_id ?? i}>{e.name}</li>)}
           </ol>
           {hidden > 0 && <p>+ {hidden} more</p>}
           {others('12th_man') && <p>12th man: {others('12th_man')}</p>}
