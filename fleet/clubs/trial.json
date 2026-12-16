@@ -13,6 +13,8 @@
       "shop": true,
       "memberships": true,
       "juniors": true,
+      "team_management": true,
+      "media": true,
       "analytics": true,
       "professional_scoring": true
     },

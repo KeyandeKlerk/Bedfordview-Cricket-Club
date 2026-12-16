@@ -4,7 +4,7 @@ select plan(24);
 
 select is((select features -> 'memberships' from public.club_entitlements), (select features -> 'shop' from public.club_entitlements),
   'existing_clients_start_with_memberships_as_their_shop');
-select is(private.known_features(), array['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors'], 'memberships_is_a_module');
+select ok('memberships' = any (private.known_features()), 'memberships_is_a_module');
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -88,12 +88,13 @@ select is((select body from public.notifications where type = 'membership_expire
 
 -- ══ "Membership required for selection" goes quiet ═════════════════════════════════════════════════
 update public.club_settings set require_membership_for_selection = true;
+update public.club_entitlements set features = '{"memberships":true,"team_management":true}';
 insert into t values ('match', tests.seed_upcoming_match()::text);
 select tests.authenticate_as_persona('coach');
 select tests.expect_error(format($$select public.save_selection(%L, jsonb_build_array(jsonb_build_object('player_id', %L::uuid)))$$,
   (select v from t where k = 'match'), tests.player_id('other_player')), 'MEMBERSHIP_REQUIRED');
 select tests.clear_authentication();
-update public.club_entitlements set features = '{"shop":true,"memberships":false}';
+update public.club_entitlements set features = '{"shop":true,"memberships":false,"team_management":true}';
 select tests.authenticate_as_persona('coach');
 select lives_ok(format($$select public.save_selection(%L, jsonb_build_array(jsonb_build_object('player_id', %L::uuid)))$$,
   (select v from t where k = 'match'), tests.player_id('other_player')), 'selection_ignores_the_rule_with_memberships_off');

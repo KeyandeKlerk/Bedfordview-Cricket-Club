@@ -6,7 +6,7 @@ const PUBLIC_LINKS: { href: string; label: string; module?: ModuleKey | readonly
   { href: '/squad',    label: 'Squad' },
   { href: '/stats',    label: 'Stats' },
   { href: '/records',  label: 'Records' },
-  { href: '/news',     label: 'News' },
+  { href: '/news',     label: 'News', module: 'media' },
   { href: '/shop',     label: 'Shop', module: SELLING },
   { href: '/contact',  label: 'Contact' },
 ]

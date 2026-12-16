@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { getAnnouncedXi, type AnnouncedXiEntry } from '@/lib/db/availability'
-import { useClub } from '@/components/layout/SessionProvider'
+import { useClub, useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { selectionShareText } from '@/lib/share/text'
 import ShareLinks from './ShareLinks'
 import ShareStyles from './ShareStyles'
@@ -22,15 +23,17 @@ export default function AnnouncedXi({ match, refreshKey, showList = true }: Prop
   const origin = useOrigin()
   const [entries, setEntries] = useState<AnnouncedXiEntry[]>([])
 
+  const teamsOn = moduleOn(useModules(), 'team_management')
   useEffect(() => {
+    if (!teamsOn) return
     let cancelled = false
     getAnnouncedXi(createBrowserDb(), match.id)
       .then((r) => { if (!cancelled) setEntries(r) })
       .catch(() => { if (!cancelled) setEntries([]) })
     return () => { cancelled = true }
-  }, [match.id, refreshKey])
+  }, [match.id, refreshKey, teamsOn])
 
-  if (entries.length === 0) return null
+  if (!teamsOn || entries.length === 0) return null
   const xi = entries.filter((e) => e.role === 'player')
   const text = selectionShareText(
     { id: match.id, match_date: match.match_date, opponent: match.opponent?.canonical_name ?? 'TBC', ground: match.ground?.name },

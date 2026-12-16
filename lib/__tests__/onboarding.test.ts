@@ -45,3 +45,11 @@ describe('getSetupSteps (P3-6)', () => {
     }))).toBe(true)
   })
 })
+
+it('a club without team management is not asked to open an availability window', () => {
+  const data = { playerCount: 11, seasonCount: 1, competitionCount: 1, opponentCount: 1, matchCount: 1, windowCount: 0 }
+  const keys = (teamManagementOn?: boolean) => getSetupSteps({ ...data, teamManagementOn }).map(s => s.key)
+  expect(keys(true)).toContain('availability')
+  expect(keys(undefined)).toContain('availability')
+  expect(keys(false)).not.toContain('availability')
+})

@@ -17,7 +17,7 @@ const setFeatures = async (features: NonNullable<Json>) => {
   const { error } = await serviceDb().from('club_entitlements').update({ features }).not('id', 'is', null)
   if (error) throw error
 }
-const all = { professional_scoring: true, analytics: true, shop: true, memberships: true, juniors: true }
+const all = { professional_scoring: true, analytics: true, shop: true, memberships: true, juniors: true, team_management: true, media: true }
 
 test.beforeAll(async () => {
   const { data, error } = await serviceDb().from('club_entitlements').select('features').single()

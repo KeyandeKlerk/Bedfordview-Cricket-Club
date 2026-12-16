@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { createMatch } from '../helpers/cricket'
 import { serviceDb } from '../helpers/db'
 import { ANON_STATE, authFile } from '../helpers/personas'
 import { anonDbWithHeaders } from '../../integration/helpers'
@@ -28,7 +29,7 @@ test.beforeAll(async () => {
   const anon = anonDbWithHeaders({ 'x-client-ip': `10.${n()}.${n()}.${n()}` })
   const kit = (await listProducts(anon)).find((p) => p.category === 'kit' && (p.sizes?.length ?? 0) > 0)!
   order = await createOrder(anon, [{ product_id: kit.id, size: kit.sizes![0], qty: 1 }], { name: 'Before Switch', email: 'before@example.com' })
-  const off = { professional_scoring: false, analytics: false, shop: false, memberships: false, juniors: false }
+  const off = { professional_scoring: false, analytics: false, shop: false, memberships: false, juniors: false, team_management: false, media: false }
   await setFeatures(off)
 })
 
@@ -45,9 +46,13 @@ test('admin: analytics and shop pages explain the plan; settings lists every fea
   await expect(page.getByTestId('feature-off-shop')).toBeVisible()
   await page.goto('/admin/safeguarding')
   await expect(page.getByTestId('feature-off-juniors')).toBeVisible()
+  for (const path of ['/admin/news', '/admin/gallery', '/news']) {
+    await page.goto(path)
+    await expect(page.getByTestId('feature-off-media')).toBeVisible()
+  }
   await page.goto('/admin/settings')
   const plan = page.getByTestId('entitlements')
-  for (const f of ['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors']) {
+  for (const f of ['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors', 'team_management', 'media']) {
     await expect(plan.locator(`[data-feature="${f}"]`)).toContainText('Off')
   }
 })
@@ -61,6 +66,23 @@ test('coach: professional scoring is not offered when creating a match', async (
   await ctx.close()
 })
 
+test('coach: a fixture can still be made and scored, without team selection', async ({ browser }) => {
+  const match = await createMatch({ xiSize: 2, inDays: 6 })
+  const coachCtx = await browser.newContext({ storageState: authFile('coach') })
+  const coach = await coachCtx.newPage()
+  await coach.goto('/admin/matches')
+  await expect(coach.getByRole('link', { name: 'Score', exact: true }).first()).toBeVisible()
+  await expect(coach.getByRole('link', { name: 'Select XI' })).toHaveCount(0)
+  await coach.goto(`/admin/matches/${match.id}/select`)
+  await expect(coach.getByTestId('feature-off-team_management')).toBeVisible()
+  await coachCtx.close()
+  const scorerCtx = await browser.newContext({ storageState: authFile('scorer') })
+  const scorer = await scorerCtx.newPage()
+  await scorer.goto(`/admin/matches/${match.id}/score`)
+  await expect(scorer.getByText(/Continue to toss/)).toBeVisible()
+  await scorerCtx.close()
+})
+
 test('visitor: no Shop in the menu, the page is not found, an existing order still opens', async ({ browser }) => {
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const page = await ctx.newPage()
@@ -69,7 +91,7 @@ test('visitor: no Shop in the menu, the page is not found, an existing order sti
   await expect(menu.getByRole('link', { name: 'Fixtures' })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Shop' })).toHaveCount(0)
   expect((await page.goto('/shop'))!.status()).toBe(404)
-  expect((await page.goto('/analytics'))!.status()).toBe(404)
+  for (const path of ['/analytics', '/news', '/gallery']) expect((await page.goto(path))!.status(), path).toBe(404)
   await page.goto(`/order?token=${order.guestAccessToken}`)
   await expect(page.getByTestId('order-reference')).toHaveText(order.reference)
   await expect(page.getByRole('link', { name: 'Continue Shopping' })).toHaveCount(0)
@@ -100,7 +122,9 @@ test('members: the shop is not found and not offered; guardians cannot start add
   const player = await browser.newContext({ storageState: authFile('player') })
   const p = await player.newPage()
   expect((await p.goto('/shop'))!.status()).toBe(404)
-  expect((await p.goto('/dashboard/safeguarding'))!.status()).toBe(404)
+  for (const path of ['/dashboard/safeguarding', '/availability/00000000-0000-4000-8000-000000000000', '/selection/00000000-0000-4000-8000-000000000000']) {
+    expect((await p.goto(path))!.status(), path).toBe(404)
+  }
   await p.goto('/dashboard')
   await expect(p.getByText('My Profile')).toBeVisible()
   await expect(p.locator('a[href^="/shop"]')).toHaveCount(0)
@@ -115,7 +139,7 @@ test('members: the shop is not found and not offered; guardians cannot start add
 })
 
 test('switching the shop back on shows on the next page load', async ({ browser }) => {
-  await setFeatures({ professional_scoring: false, analytics: false, shop: true, memberships: true, juniors: false })
+  await setFeatures({ professional_scoring: false, analytics: false, shop: true, memberships: true, juniors: false, team_management: false, media: false })
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const page = await ctx.newPage()
   await page.goto('/')

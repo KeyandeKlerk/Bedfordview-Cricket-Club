@@ -11,6 +11,8 @@ export interface SetupCheckData {
   opponentCount: number
   matchCount: number
   windowCount: number
+  /** False when the club has no availability and selection (the window step is then not shown). */
+  teamManagementOn?: boolean
   /** Admin-only facts; undefined when the viewer can't read them (the steps are then not shown). */
   admin?: {
     logoSet: boolean
@@ -70,11 +72,13 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
     steps.push(
       { key: 'players', label: 'Add players', desc: 'Add your squad (at least 11 for a full XI).',
         href: '/admin/players', done: data.playerCount >= 11, audience: 'coach' },
-      { key: 'fixture', label: 'Create your first fixture', desc: 'Schedule a match to start using scoring and availability.',
+      { key: 'fixture', label: 'Create your first fixture', desc: 'Schedule a match so it can be scored.',
         href: '/admin/matches/new', done: data.matchCount > 0, audience: 'coach' },
-      { key: 'availability', label: 'Open an availability window', desc: 'Collect player availability before selecting your XI.',
-        href: '/admin/availability', done: data.windowCount > 0, audience: 'coach' },
     )
+    if (data.teamManagementOn !== false) {
+      steps.push({ key: 'availability', label: 'Open an availability window', desc: 'Collect player availability before selecting your XI.',
+        href: '/admin/availability', done: data.windowCount > 0, audience: 'coach' })
+    }
   }
   return steps
 }

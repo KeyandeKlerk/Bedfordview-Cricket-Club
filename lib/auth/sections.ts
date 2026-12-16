@@ -26,13 +26,13 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('competitions', 'Competitions', 'admin'),
   s('grounds', 'Grounds', 'admin'),
   s('opponents', 'Opponents', 'admin'),
-  s('news', 'News', 'admin'),
+  { ...s('news', 'News', 'admin'), module: 'media' },
   s('audit', 'Audit log', 'admin'),
   s('enquiries', 'Enquiries', 'admin'),
   { ...s('safeguarding', 'Safeguarding', 'admin'), module: 'juniors' },
   s('players', 'Players', 'coach'),
-  s('availability', 'Availability', 'coach'),
-  s('gallery', 'Gallery', 'coach'),
+  { ...s('availability', 'Availability', 'coach'), module: 'team_management' },
+  { ...s('gallery', 'Gallery', 'coach'), module: 'media' },
   // Selection lives under /admin/matches/[id]/select; it has no nav entry of its own.
   { key: 'selection', label: 'Selection', href: '/admin/matches', capability: 'coach', prefixes: ['/admin/matches/*/select'] },
   // Scorers may open the matches list itself (their entry point to scoring), but not /new or /select.

@@ -127,7 +127,7 @@ Try one club: `node scripts/uptime.mjs --club <slug>`.
    role run `select private.bootstrap_club('<settings json>', '<admin user id>');`. `settings` is strict: every key
    must be a `club_settings` column with the right JSON type, otherwise `INVALID_INPUT`. Plan and features go in an
    optional `"entitlements"` key, e.g.
-   `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true,"entitlements":{"plan":"standard","features":{"shop":true,"memberships":true,"juniors":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`.
+   `{"name":"Your Club","short_name":"YCC","order_ref_prefix":"YCC","require_admin_mfa":true,"entitlements":{"plan":"standard","features":{"shop":true,"memberships":true,"juniors":true,"team_management":true,"media":true,"analytics":false,"professional_scoring":false},"billing_status":"trial","trial_ends_at":"2027-01-31T00:00:00Z"}}`.
    Unknown feature names are refused. Later roles: an admin runs `select public.grant_role('<uuid>', 'coach');`
    or uses **Admin → Users**.
 5. **Vercel** — create the project, set the environment variables below, `vercel deploy --prod`.
@@ -178,11 +178,11 @@ payments by payment date with totals and orders unpaid for N days; **Export paym
 
 Plan, features and billing status live in `club_entitlements`, writable by the service role only (club admins see
 them under **Admin → Settings → Plan**). Feature names must be one of `professional_scoring`, `analytics`, `shop`,
-`memberships`, `juniors`:
+`memberships`, `juniors`, `team_management` (availability and selection), `media` (news and gallery):
 
 ```sql
 update public.club_entitlements set plan = 'pro',
-  features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"juniors":true}';
+  features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"juniors":true,"team_management":true,"media":true}';
 ```
 
 List every module: one left out is off. A change takes effect on the next page load. When deploying by hand, apply the

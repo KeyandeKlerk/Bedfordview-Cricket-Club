@@ -5,8 +5,8 @@ export type DashboardLink = { href: string; icon: string; label: string; sub: st
 export function getAdminLinks(enabled: EnabledModules): DashboardLink[] {
   const links: DashboardLink[] = [
     { href: '/admin/matches',      icon: '⚡', label: 'Matches',      sub: 'Manage, score & create' },
-    { href: '/admin/availability', icon: '📅', label: 'Availability', sub: 'Windows & selection'    },
-    { href: '/admin/news',         icon: '📰', label: 'News',         sub: 'Articles & match reports' },
+    { href: '/admin/availability', icon: '📅', label: 'Availability', sub: 'Windows & selection', module: 'team_management' },
+    { href: '/admin/news',         icon: '📰', label: 'News',         sub: 'Articles & match reports', module: 'media' },
     { href: '/admin/players',      icon: '👤', label: 'Players',      sub: 'Squad, accounts & roles' },
     { href: '/admin/seasons',      icon: '📆', label: 'Seasons',      sub: 'Manage seasons'          },
     { href: '/admin/opponents',    icon: '🏏', label: 'Opponents',    sub: 'Opposition clubs'        },
@@ -19,10 +19,13 @@ export function getAdminLinks(enabled: EnabledModules): DashboardLink[] {
   return links.filter(l => moduleOn(enabled, l.module))
 }
 
-export const SCORER_LINKS = [
-  { href: '/admin/matches',      icon: '⚡', label: 'Matches',      sub: 'View & score matches', },
-  { href: '/admin/availability', icon: '📅', label: 'Availability', sub: 'Windows & selection',  },
-]
+export function getScorerLinks(enabled: EnabledModules): DashboardLink[] {
+  const links: DashboardLink[] = [
+    { href: '/admin/matches',      icon: '⚡', label: 'Matches',      sub: 'View & score matches' },
+    { href: '/admin/availability', icon: '📅', label: 'Availability', sub: 'Windows & selection', module: 'team_management' },
+  ]
+  return links.filter(l => moduleOn(enabled, l.module))
+}
 
 /** With the shop and memberships off only Orders stays, and only if there are any orders. */
 export function getShopLinks(enabled: EnabledModules, opts: { hasOrders?: boolean } = {}): DashboardLink[] {

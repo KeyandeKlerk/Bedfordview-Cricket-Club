@@ -8,6 +8,7 @@ import { getClubSettings, getEntitlements, listCompetitions, listOpponents, list
 import { listOrdersAdmin } from '@/lib/db/commerce'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
 import { getSetupAdminFacts } from '@/lib/db/setup'
+import { moduleOn } from '@/lib/modules'
 import { getEnabledModules } from '@/lib/modules-server'
 import { shopOrdersToManage } from '@/lib/auth/nav-sections'
 import { profileCardState } from '@/lib/profile-state'
@@ -49,6 +50,7 @@ export async function loadDashboard() {
     opponentCount: opponents.length,
     matchCount: upcomingAll.length + recentAll.length + liveMatches.length,
     windowCount: allWindows.length,
+    teamManagementOn: moduleOn(enabled, 'team_management'),
     admin: adminFacts,
   }, { admin: isAdminRole, coach: isCoachRole })
   const setupDone = setupSteps.filter(s => s.done).length
@@ -77,7 +79,7 @@ export async function loadDashboard() {
 
   // Open availability windows + this player's responses
   const nowMs = Date.now()
-  const windows = allWindows
+  const windows = (moduleOn(enabled, 'team_management') ? allWindows : [])
     .filter(w => new Date(w.deadline).getTime() > nowMs)
     .sort((x, y) => x.deadline.localeCompare(y.deadline))
     .slice(0, 5)

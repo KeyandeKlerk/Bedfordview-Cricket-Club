@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { publicLinks } from '../nav-links'
-import { getAdminLinks, getShopLinks } from '@/app/dashboard/_lib/links'
+import { getAdminLinks, getScorerLinks, getShopLinks } from '@/app/dashboard/_lib/links'
 
 const hrefs = (l: { href: string }[]) => l.map(x => x.href)
 
@@ -15,6 +15,16 @@ describe('menus follow the modules', () => {
     expect(publicLinks(['memberships'])).toContainEqual({ href: '/shop', label: 'Membership' })
     expect(publicLinks(['memberships']).map(l => l.label)).not.toContain('Shop')
     expect(publicLinks(['shop', 'memberships'])).toContainEqual({ href: '/shop', label: 'Shop' })
+  })
+
+  it('News follows media; availability follows team management', () => {
+    expect(hrefs(publicLinks(['shop']))).not.toContain('/news')
+    expect(hrefs(publicLinks(['media']))).toContain('/news')
+    expect(hrefs(getAdminLinks([]))).not.toContain('/admin/news')
+    expect(hrefs(getAdminLinks([]))).not.toContain('/admin/availability')
+    expect(hrefs(getAdminLinks(['media', 'team_management']))).toEqual(expect.arrayContaining(['/admin/news', '/admin/availability']))
+    expect(hrefs(getScorerLinks([]))).toEqual(['/admin/matches'])
+    expect(hrefs(getScorerLinks(['team_management']))).toEqual(['/admin/matches', '/admin/availability'])
   })
 
   it('dashboard admin tiles: Analytics and Safeguarding follow their modules', () => {

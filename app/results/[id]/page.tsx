@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
 import { getAllMatchBalls, getMatch, getScorecard as loadScorecard, type BallPublic } from '@/lib/db/cricket'
 import { getClubSettings } from '@/lib/db/club'
+import { moduleOn } from '@/lib/modules'
+import { getEnabledModules } from '@/lib/modules-server'
 import { getMatchReportArticle } from '@/lib/db/content'
 import { getSession } from '@/lib/db/session'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
@@ -27,7 +29,7 @@ async function getResultData(matchId: string, ourName: string) {
   const [match, card, article] = await Promise.all([
     getMatch(db, matchId),
     loadScorecard(db, matchId),
-    getMatchReportArticle(db, matchId),
+    moduleOn(await getEnabledModules(), 'media') ? getMatchReportArticle(db, matchId) : null,
   ])
 
   // match_players.id → public display name (opposition names / registered names via public_match_players)

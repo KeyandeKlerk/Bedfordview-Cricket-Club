@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const SUPABASE_API = 'https://api.supabase.com'
 export const VERCEL_API = 'https://api.vercel.com'
-export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors']
+export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors', 'team_management', 'media']
 
 // ── Manifest ────────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getAdminLinks, getShopLinks, SCORER_LINKS } from '../_lib/links'
+import { getAdminLinks, getScorerLinks, getShopLinks } from '../_lib/links'
 import { moduleOn } from '@/lib/modules'
 import type { DashboardData } from '../_lib/loadDashboard'
 
@@ -106,7 +106,7 @@ export function RolePanels({ d }: { d: DashboardData }) {
                 <span className="db-bottom-panel-title">Match Tools</span>
               </div>
               <div className="db-tiles">
-                {SCORER_LINKS.map(link => (
+                {getScorerLinks(enabled).map(link => (
                   <Link key={link.href} href={link.href} className="db-tile">
                     <div className="db-tile-icon">{link.icon}</div>
                     <div className="db-tile-label">{link.label}</div>

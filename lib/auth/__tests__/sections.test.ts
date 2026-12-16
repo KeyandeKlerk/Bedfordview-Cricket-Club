@@ -63,7 +63,9 @@ describe('admin sections', () => {
     expect(nav(['shop'], ['shop', 'memberships'])).toEqual(['orders', 'products', 'memberships'])
     expect(nav(['admin'], ['shop'])).not.toContain('safeguarding')
     expect(nav(['admin'], null)).toContain('safeguarding')
-    expect(nav(['coach'], [])).toEqual(['players', 'availability', 'gallery', 'matches'])
+    expect(nav(['coach'], [])).toEqual(['players', 'matches'])
+    expect(nav(['coach'], ['team_management', 'media'])).toEqual(['players', 'availability', 'gallery', 'matches'])
+    expect(nav(['admin'], ['juniors'])).not.toContain('news')
   })
 
   it('mfaRedirectNeeded only for raw admin/shop roles at aal1 with the setting on', () => {
