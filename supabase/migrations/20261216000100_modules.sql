@@ -167,6 +167,33 @@ begin
 end;
 $$;
 
+-- Memberships still end with the shop off; the notice ("Renew it in the shop") is not sent.
+create or replace function private.expire_memberships()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+begin
+  for r in
+    update public.memberships m set status = 'expired'
+     where m.status = 'active' and m.valid_until < now()
+    returning m.id, m.player_id, m.tier
+  loop
+    if private.feature_enabled('shop') and not private.has_active_membership(r.player_id) then
+      perform private.notify_player(r.player_id, 'membership_expired', 'Membership ended',
+        'The ' || r.tier || ' membership for '
+          || (select p.first_name || ' ' || p.last_name from public.players p where p.id = r.player_id)
+          || ' has ended. Renew it in the shop.',
+        jsonb_build_object('membership_id', r.id, 'player_id', r.player_id),
+        'membership_expired:' || r.id);
+    end if;
+  end loop;
+end;
+$$;
+
 create or replace function private.send_safeguarding_reminders()
 returns int
 language plpgsql

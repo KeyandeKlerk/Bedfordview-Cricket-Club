@@ -21,6 +21,6 @@ describe('menus follow the modules', () => {
   it('dashboard shop tiles: with the shop off only Orders stays, and only while orders are open', () => {
     expect(hrefs(getShopLinks(['shop']))).toEqual(['/admin/orders', '/admin/products'])
     expect(getShopLinks([])).toEqual([])
-    expect(hrefs(getShopLinks([], { openOrders: true }))).toEqual(['/admin/orders'])
+    expect(hrefs(getShopLinks([], { hasOrders: true }))).toEqual(['/admin/orders'])
   })
 })

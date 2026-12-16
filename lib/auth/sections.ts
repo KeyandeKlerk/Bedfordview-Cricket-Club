@@ -54,12 +54,12 @@ export function sectionsFor(caps: readonly Capability[]): AdminSection[] {
 
 /**
  * Sections to show in the nav: permitted ones whose module is on, one entry per href (scorers see "Scoring" for
- * /admin/matches). `openOrders` keeps Orders while the shop is off, so orders already placed can be finished.
+ * /admin/matches). `hasOrders` keeps Orders while the shop is off, so orders already placed can be finished or refunded.
  */
-export function navSectionsFor(caps: readonly Capability[], enabled: EnabledModules = null, opts: { openOrders?: boolean } = {}): AdminSection[] {
+export function navSectionsFor(caps: readonly Capability[], enabled: EnabledModules = null, opts: { hasOrders?: boolean } = {}): AdminSection[] {
   const seen = new Set<string>()
   return sectionsFor(caps)
-    .filter((x) => x.key !== 'selection' && (moduleOn(enabled, x.module) || (x.key === 'orders' && !!opts.openOrders)))
+    .filter((x) => x.key !== 'selection' && (moduleOn(enabled, x.module) || (x.key === 'orders' && !!opts.hasOrders)))
     .filter((x) => {
     if (seen.has(x.href)) return false
     seen.add(x.href)

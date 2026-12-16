@@ -57,7 +57,7 @@ describe('admin sections', () => {
   it('nav drops the sections of a module that is off; Orders stays while orders are open', () => {
     const nav = (...a: Parameters<typeof navSectionsFor>) => navSectionsFor(...a).map((x) => x.key)
     expect(nav(['shop'], [])).toEqual([])
-    expect(nav(['shop'], [], { openOrders: true })).toEqual(['orders'])
+    expect(nav(['shop'], [], { hasOrders: true })).toEqual(['orders'])
     expect(nav(['shop'], ['shop'])).toEqual(['orders', 'products', 'memberships'])
     expect(nav(['admin'], ['shop'])).not.toContain('safeguarding')
     expect(nav(['admin'], null)).toContain('safeguarding')

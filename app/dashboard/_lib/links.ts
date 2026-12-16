@@ -24,9 +24,9 @@ export const SCORER_LINKS = [
   { href: '/admin/availability', icon: '📅', label: 'Availability', sub: 'Windows & selection',  },
 ]
 
-/** With the shop off only Orders stays, and only while there are orders to finish. */
-export function getShopLinks(enabled: EnabledModules, opts: { openOrders?: boolean } = {}): DashboardLink[] {
+/** With the shop off only Orders stays, and only if there are any orders. */
+export function getShopLinks(enabled: EnabledModules, opts: { hasOrders?: boolean } = {}): DashboardLink[] {
   const orders = { href: '/admin/orders', icon: '📦', label: 'Orders', sub: 'Manage orders' }
   if (moduleOn(enabled, 'shop')) return [orders, { href: '/admin/products', icon: '🛒', label: 'Products', sub: 'Manage products' }]
-  return opts.openOrders ? [orders] : []
+  return opts.hasOrders ? [orders] : []
 }

@@ -9,7 +9,7 @@ import { listOrdersAdmin } from '@/lib/db/commerce'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
 import { getSetupAdminFacts } from '@/lib/db/setup'
 import { getEnabledModules } from '@/lib/modules-server'
-import { shopOrdersToFinish } from '@/lib/auth/nav-sections'
+import { shopOrdersToManage } from '@/lib/auth/nav-sections'
 import { profileCardState } from '@/lib/profile-state'
 export async function loadDashboard() {
   const db = await createServerDb()
@@ -33,7 +33,7 @@ export async function loadDashboard() {
     session.playerId ? Promise.resolve(false) : hasPendingClaim(db, session.userId),
     getEnabledModules(),
   ])
-  const openOrders = await shopOrdersToFinish(db, session.capabilities, enabled)
+  const hasOrders = await shopOrdersToManage(db, session.capabilities, enabled)
 
   // Only fetch setup data for roles that see the setup card
   const [players, seasons, competitions, opponents, adminFacts] = isCoachRole
@@ -106,7 +106,7 @@ export async function loadDashboard() {
   const todayStr = new Date().toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   return {
-    db, session, isAdminRole, isCoachRole, isScorerRole, isShopRole, hasToolsPanel, settings, ent, upcomingAll, liveMatches, recentAll, allWindows, myPlayer, pendingClaim, enabled, openOrders, players, seasons, adminFacts, setupSteps, setupDone, allSetupDone, liveMatch, upcoming, recent, email, fullName, firstName, initials, roleLabel, cardState, membership, pendingOrderCount, nowMs, windows, responseMap, tod, todayStr
+    db, session, isAdminRole, isCoachRole, isScorerRole, isShopRole, hasToolsPanel, settings, ent, upcomingAll, liveMatches, recentAll, allWindows, myPlayer, pendingClaim, enabled, hasOrders, players, seasons, adminFacts, setupSteps, setupDone, allSetupDone, liveMatch, upcoming, recent, email, fullName, firstName, initials, roleLabel, cardState, membership, pendingOrderCount, nowMs, windows, responseMap, tod, todayStr
   }
 }
 

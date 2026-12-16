@@ -4,8 +4,8 @@ import { moduleOn } from '@/lib/modules'
 import type { DashboardData } from '../_lib/loadDashboard'
 
 export function RolePanels({ d }: { d: DashboardData }) {
-  const { isAdminRole, isCoachRole, isShopRole, hasToolsPanel, enabled, openOrders, setupSteps, setupDone, allSetupDone, pendingOrderCount } = d
-  const shopLinks = isShopRole ? getShopLinks(enabled, { openOrders }) : []
+  const { isAdminRole, isCoachRole, isShopRole, hasToolsPanel, enabled, hasOrders, setupSteps, setupDone, allSetupDone, pendingOrderCount } = d
+  const shopLinks = isShopRole ? getShopLinks(enabled, { hasOrders }) : []
   return (
       <section className="db-bottom-section container">
 

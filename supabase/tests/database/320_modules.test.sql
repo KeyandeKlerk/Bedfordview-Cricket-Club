@@ -1,6 +1,6 @@
 -- Modules (roadmap 1.1): the public module list, and what still works while a module is off.
 begin;
-select plan(19);
+select plan(22);
 
 select tests.make_persona('player');
 select tests.make_persona('other_player');
@@ -65,8 +65,17 @@ insert into public.memberships (player_id, user_id, tier, status, valid_from, va
 values (tests.player_id('player'), tests.user_id('player'), 'senior', 'active', now() - interval '360 days', now() + interval '5 days');
 select is(private.send_membership_reminders(), 0, 'no_membership_reminder_when_shop_off');
 select is((select count(*)::int from public.notifications where type = 'membership_expiring'), 0, 'no_membership_notification_when_shop_off');
+-- A membership that ends while the shop is off still ends; nobody is told to renew in a shop that is closed.
+insert into public.memberships (player_id, user_id, tier, status, valid_from, valid_until)
+values (tests.player_id('other_player'), tests.user_id('other_player'), 'senior', 'active', now() - interval '366 days', now() - interval '1 day');
+select private.expire_memberships();
+select is((select status from public.memberships where player_id = tests.player_id('other_player')), 'expired', 'membership_still_expires_when_shop_off');
+select is((select count(*)::int from public.notifications where type = 'membership_expired'), 0, 'no_expiry_notice_when_shop_off');
 update public.club_entitlements set features = '{"shop":true,"juniors":false}';
 select is(private.send_membership_reminders(), 1, 'membership_reminder_resumes');
+update public.memberships set status = 'active' where player_id = tests.player_id('other_player');
+select private.expire_memberships();
+select is((select count(*)::int from public.notifications where type = 'membership_expired' and user_id = tests.user_id('other_player')), 1, 'expiry_notice_resumes');
 
 insert into public.safeguarding_checks (subject_user_id, check_type, issued_on, expires_on)
 values (tests.user_id('coach'), 'nrso', current_date - 300, current_date + 5);

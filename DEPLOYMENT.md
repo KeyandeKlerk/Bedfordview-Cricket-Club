@@ -186,7 +186,7 @@ update public.club_entitlements set plan = 'pro',
 ```
 
 A change takes effect on the next page load. Switching a module off hides its menu links and closes its pages (staff see
-that it isn't on the plan, everyone else gets "not found"), refuses new work and stops its reminder emails. Nothing is
+that it isn't on the plan, everyone else gets "not found"), refuses new work and stops its reminder and expiry emails. Nothing is
 deleted: switching it back on restores everything. With the shop off, orders already placed can still be paid, fulfilled,
 cancelled or refunded under **Admin -> Orders**. Switching `juniors` off also closes the safeguarding register, so leave it
 on for any club that coaches children.
