@@ -51,7 +51,7 @@ export default function FixtureDayPage() {
         const competitions = (await listCompetitions(db, { seasonId: season.id })).filter((c) => c.is_active)
         const active = teams.filter((t) => t.is_active)
         const pro = scoringOn && settings.default_scoring_mode === 'professional' && (!ent || hasFeature(ent, 'professional_scoring'))
-        setRows(Object.fromEntries(active.map((t) => [t.id, newRow(t, competitions)])))
+        setRows((r) => ({ ...Object.fromEntries(active.map((t) => [t.id, newRow(t, competitions)])), ...r }))
         setData({ season, teams: active, competitions, opponents, grounds, xiSize: settings.default_xi_size, scoringMode: pro ? 'professional' : 'club' })
       } catch (e) { setError(toDbError(e).message) }
     }
@@ -218,7 +218,8 @@ export default function FixtureDayPage() {
                       </div>
                       <div>
                         <label className="fd-label" htmlFor={`${id}-time`}>Start time *</label>
-                        <input id={`${id}-time`} className="fd-in" type="time" value={row.time ?? shared.time} onChange={(e) => edit(t.id, { time: e.target.value || null })} />
+                        <input id={`${id}-time`} className="fd-in" type="time" value={row.time ?? shared.time} onChange={(e) => edit(t.id, { time: e.target.value })}
+                          onBlur={() => { if (row.time === '') edit(t.id, { time: null }) }} />
                       </div>
                       <div>
                         <label className="fd-label" htmlFor={`${id}-side`}>We are playing</label>
