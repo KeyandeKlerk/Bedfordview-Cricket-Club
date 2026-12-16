@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+import { MODULES } from '@/lib/modules'
 import * as M from '../lib/modules.mjs'
 import * as S from '../lib/set-modules.mjs'
 import * as P from '../lib/provision.mjs'
@@ -13,14 +15,14 @@ describe('bundles', () => {
   })
   it('each one builds on the one before it', () => {
     expect(M.BUNDLES.store).toEqual(['shop', 'memberships'])
-    expect(M.BUNDLES.scoring).toEqual([])
-    expect(M.BUNDLES.school).toEqual(['team_management', 'juniors', 'media'])
+    expect(M.BUNDLES.scoring).toEqual(['matches', 'scoring'])
+    expect(M.BUNDLES.school).toEqual([...M.BUNDLES.scoring, 'team_management', 'juniors', 'media'])
     expect(M.BUNDLES.club).toEqual([...M.BUNDLES.school, 'memberships', 'shop'])
     expect([...M.BUNDLES.club_pro].sort()).toEqual([...P.KNOWN_FEATURES].sort())
   })
   it('fill in every switch, and what the manifest states itself wins', () => {
-    expect(M.resolveFeatures({ bundle: 'school' })).toEqual(all(['team_management', 'juniors', 'media']))
-    expect(M.resolveFeatures({ bundle: 'school', features: { shop: true, media: false } })).toEqual(all(['team_management', 'juniors', 'shop']))
+    expect(M.resolveFeatures({ bundle: 'school' })).toEqual(all(M.BUNDLES.school))
+    expect(M.resolveFeatures({ bundle: 'school', features: { shop: true, media: false } })).toEqual(all(['matches', 'scoring', 'team_management', 'juniors', 'shop']))
     expect(M.resolveFeatures({ features: all(['shop']) })).toEqual(all(['shop']))
   })
   it('a manifest may name a bundle instead of listing every module', () => {
@@ -29,6 +31,17 @@ describe('bundles', () => {
     expect(P.validateManifest(manifest({ bundle: 'gold' })).join()).toMatch(/unknown bundle "gold" \(store, scoring, school, club, club_pro\)/)
     expect(P.validateManifest(manifest({ bundle: 'toString' })).join()).toMatch(/unknown bundle/)
     expect(P.validateManifest(manifest({})).join()).toMatch(/a bundle or every module/)
+  })
+  it('a module without what it needs is refused before anything is sent', () => {
+    expect(P.validateManifest(manifest({ bundle: 'store', features: { team_management: true } })).join()).toMatch(/team_management needs matches/)
+    expect(P.validateManifest(manifest({ bundle: 'club', features: { matches: false } })).join()).toMatch(/scoring needs matches.*team_management needs matches/)
+    expect(P.validateManifest(manifest({ bundle: 'store', features: { matches: true } }))).toEqual([])
+    for (const keys of Object.values(M.BUNDLES)) expect(M.missingNeeds(all(keys as string[]))).toEqual([])
+  })
+  it('needs are the ones the database enforces, and the ones the app shows', () => {
+    const sql = readFileSync('supabase/migrations/20261223000100_matches_scoring_modules.sql', 'utf8')
+    expect(JSON.parse(/module_needs\(\)[^$]*\$\$ select '([^']+)'/.exec(sql)![1])).toEqual(M.MODULE_NEEDS)
+    expect(Object.fromEntries(MODULES.filter((x) => x.needs).map((x) => [x.key, x.needs]))).toEqual(M.MODULE_NEEDS)
   })
   it('a misspelled key beside a bundle is refused, not ignored', () => {
     expect(P.validateManifest(manifest({ bundle: 'club', feature: { analytics: true } })).join()).toMatch(/entitlements: unknown key "feature"/)
@@ -56,7 +69,7 @@ describe('setModules', () => {
   }
 
   it('a dry run shows what would change, names what is switched off, and writes nothing', async () => {
-    const s = setup(all(['shop', 'juniors', 'media']))
+    const s = setup(all(['matches', 'scoring', 'shop', 'juniors', 'media']))
     expect(await s.run()).toEqual({ changed: false, changes: [{ key: 'shop', from: true, to: false }, { key: 'team_management', from: false, to: true }] })
     expect(s.writes()).toEqual([])
     expect(s.text()).toMatch(/shop: on -> off/)
@@ -68,7 +81,7 @@ describe('setModules', () => {
     const s = setup(all(['shop']))
     expect((await s.run({ apply: true })).changed).toBe(true)
     expect(s.writes()).toHaveLength(1)
-    expect(s.writes()[0]).toContain(JSON.stringify(all(['team_management', 'juniors', 'media'])))
+    expect(s.writes()[0]).toContain(JSON.stringify(all(M.BUNDLES.school)))
     expect(s.writes()[0]).not.toMatch(/billing|grace|trial/)
   })
   it('--apply needs the slug confirmed', async () => {
@@ -77,7 +90,7 @@ describe('setModules', () => {
     expect(s.queries).toEqual([])
   })
   it('nothing to change writes nothing, even with --apply', async () => {
-    const s = setup(all(['team_management', 'juniors', 'media']))
+    const s = setup(all(M.BUNDLES.school))
     expect(await s.run({ apply: true })).toEqual({ changed: false, changes: [] })
     expect(s.writes()).toEqual([])
     expect(s.text()).toMatch(/already matches/)

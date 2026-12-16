@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BUNDLES, KNOWN_FEATURES, isBundle, resolveFeatures } from './modules.mjs'
+import { BUNDLES, KNOWN_FEATURES, isBundle, missingNeeds, resolveFeatures } from './modules.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const SUPABASE_API = 'https://api.supabase.com'
@@ -73,6 +73,7 @@ export function validateManifest(m) {
     req(KNOWN_FEATURES.includes(k), `entitlements.features: unknown feature "${k}"`)
     req(typeof v === 'boolean', `entitlements.features.${k} must be true/false`)
   }
+  for (const n of ent ? missingNeeds(resolveFeatures(ent)) : []) errs.push(`entitlements: ${n.key} needs ${n.needs}`)
   // Without a bundle nothing is assumed: a module left out would silently be off.
   if (ent?.bundle === undefined) {
     if (!ent?.features) errs.push('entitlements.features is required: name a bundle or every module')

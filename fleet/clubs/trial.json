@@ -10,6 +10,8 @@
   "entitlements": {
     "plan": "standard",
     "features": {
+      "matches": true,
+      "scoring": true,
       "shop": true,
       "memberships": true,
       "juniors": true,

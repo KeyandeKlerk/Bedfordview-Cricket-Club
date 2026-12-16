@@ -45,7 +45,7 @@ select is((select count(*)::int from storage.objects where bucket_id = 'gallery'
 select tests.clear_authentication();
 
 -- ══ Team management off ════════════════════════════════════════════════════════════════════════════
-update public.club_entitlements set features = '{"media":true}';
+update public.club_entitlements set features = '{"matches":true,"scoring":true,"media":true}';
 select tests.authenticate_as_persona('coach');
 select tests.expect_error(pg_temp.pick(), 'FEATURE_DISABLED');
 select tests.expect_error(format($$select public.announce_selection(%L)$$, pg_temp.tv('match')), 'FEATURE_DISABLED');
@@ -65,7 +65,7 @@ select tests.authenticate_as_persona('coach');
 select lives_ok($$select public.save_gallery_album(null, 'Second', null, null, null, false)$$, 'gallery_unaffected_by_team_management');
 select tests.clear_authentication();
 -- Scoring depends on neither module.
-update public.club_entitlements set features = '{}';
+update public.club_entitlements set features = '{"matches":true,"scoring":true}';
 select tests.authenticate_as_persona('scorer');
 select public.acquire_scoring_lock(pg_temp.tv('match'), '00000000-0000-4000-8000-000000000340');
 select lives_ok(format($$select public.start_match(%L, %L::jsonb, %L::jsonb, 'home', 'bat')$$,
@@ -73,7 +73,7 @@ select lives_ok(format($$select public.start_match(%L, %L::jsonb, %L::jsonb, 'ho
 select tests.clear_authentication();
 
 -- ══ Media off ══════════════════════════════════════════════════════════════════════════════════════
-update public.club_entitlements set features = '{"team_management":true}';
+update public.club_entitlements set features = '{"matches":true,"scoring":true,"team_management":true}';
 select tests.authenticate_as_anon();
 select is((select count(*)::int from public.public_gallery_photos), 0, 'no_public_photos');
 select is((select count(*)::int from public.public_gallery_people), 0, 'no_public_photo_names');
@@ -95,7 +95,7 @@ select lives_ok($$select public.prepare_my_erasure()$$, 'erasure_with_media_off'
 select tests.clear_authentication();
 
 -- ══ Back on: nothing was lost ══════════════════════════════════════════════════════════════════════
-update public.club_entitlements set features = '{"team_management":true,"media":true}';
+update public.club_entitlements set features = '{"matches":true,"scoring":true,"team_management":true,"media":true}';
 select tests.authenticate_as_anon();
 select is((select count(*)::int from public.public_gallery_photos), 1, 'photo_returns');
 select tests.authenticate_as_persona('admin');

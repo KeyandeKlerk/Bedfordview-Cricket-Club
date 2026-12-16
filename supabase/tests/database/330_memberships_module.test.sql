@@ -88,13 +88,13 @@ select is((select body from public.notifications where type = 'membership_expire
 
 -- ══ "Membership required for selection" goes quiet ═════════════════════════════════════════════════
 update public.club_settings set require_membership_for_selection = true;
-update public.club_entitlements set features = '{"memberships":true,"team_management":true}';
+update public.club_entitlements set features = '{"matches":true,"scoring":true,"memberships":true,"team_management":true}';
 insert into t values ('match', tests.seed_upcoming_match()::text);
 select tests.authenticate_as_persona('coach');
 select tests.expect_error(format($$select public.save_selection(%L, jsonb_build_array(jsonb_build_object('player_id', %L::uuid)))$$,
   (select v from t where k = 'match'), tests.player_id('other_player')), 'MEMBERSHIP_REQUIRED');
 select tests.clear_authentication();
-update public.club_entitlements set features = '{"shop":true,"memberships":false,"team_management":true}';
+update public.club_entitlements set features = '{"matches":true,"scoring":true,"shop":true,"memberships":false,"team_management":true}';
 select tests.authenticate_as_persona('coach');
 select lives_ok(format($$select public.save_selection(%L, jsonb_build_array(jsonb_build_object('player_id', %L::uuid)))$$,
   (select v from t where k = 'match'), tests.player_id('other_player')), 'selection_ignores_the_rule_with_memberships_off');

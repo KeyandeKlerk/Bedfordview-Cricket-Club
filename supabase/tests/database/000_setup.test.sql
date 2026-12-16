@@ -407,6 +407,7 @@ language sql
 immutable
 as $$
   select case name
+    when 'record_match_result' then $a$gen_random_uuid(), '{"result_type":"win"}'::jsonb$a$
     when 'abandon_match' then $a$gen_random_uuid(), 'rain'$a$
     when 'accept_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'acquire_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
