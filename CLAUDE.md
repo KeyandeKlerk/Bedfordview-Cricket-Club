@@ -202,6 +202,7 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 ### Admin (`app/admin/layout.tsx` + per-section `guardSection`; nav filtered by capability)
 - admin: `/admin/users` (accounts, roles, claim approvals), `/admin/settings`, `/admin/setup`, `/admin/seasons`, `/admin/teams` (add, edit, retire, merge, coaches), `/admin/competitions`, `/admin/grounds`, `/admin/opponents`, `/admin/news`, `/admin/audit`, `/admin/enquiries`, `/admin/safeguarding`
 - admin: `/admin/safeguarding` (register of checks per coach/volunteer, record/edit/remove, history)
+- coach: `/admin/matches/day` (Fixture day 3.2: one date, a row per team; shared opponent/ground/time/side with per-row overrides, pure state in `lib/fixture-day.ts`; saved as ONE multi-row insert so all or none; playing conditions for both fixture forms come from `lib/cricket/fixture-input.ts`)
 - coach: `/admin/squads` (`?team=`; tick a team's players for a season, copy last season's), `/admin/gallery`, `/admin/gallery/[id]` (albums; multi-file upload resized in the browser to 2000px + 480px thumb JPEG, EXIF dropped; alt text, caption, tags, publish, order, delete), `/admin/players`, `/admin/availability`, `/admin/availability/[id]`, `/admin/matches/new`, `/admin/matches/[id]/select`
 - scorer: `/admin/matches` (list), `/admin/matches/[id]/score` (ScorerShell)
 - shop: `/admin/orders` (lifecycle + CSV export), `/admin/products`, `/admin/memberships` (outstanding fees + CSV)

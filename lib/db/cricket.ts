@@ -200,6 +200,18 @@ export async function createFixture(db: Db, input: FixtureInput): Promise<Match>
   return unwrap(await db.from('matches').insert(input as Tables['matches']['Insert']).select().single())
 }
 
+/** Creates every fixture or, when one is refused, none (a single insert). */
+export async function createFixtures(db: Db, inputs: FixtureInput[]): Promise<void> {
+  unwrap(await db.from('matches').insert(inputs as Tables['matches']['Insert'][]).select('id'))
+}
+
+export type DayMatch = { id: string; team_id: string; opponent: { canonical_name: string } }
+/** The matches (not cancelled) starting in [from, to): what a fixture day would be added to. */
+export async function listMatchesBetween(db: Db, from: string, to: string): Promise<DayMatch[]> {
+  return unwrap(await db.from('matches').select('id, team_id, opponent:opponents(canonical_name)')
+    .gte('match_date', from).lt('match_date', to).neq('status', 'cancelled').order('match_date').limit(200)) as unknown as DayMatch[]
+}
+
 export async function updateFixture(db: Db, id: string, patch: FixturePatch): Promise<Match> {
   return firstRow(unwrap(await db.from('matches').update(patch).eq('id', id).select())) // zero rows == RLS / not upcoming
 }
