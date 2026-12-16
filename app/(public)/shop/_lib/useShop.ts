@@ -6,7 +6,7 @@ import { useClub, useClubStatus, useSession } from '@/components/layout/SessionP
 import { canRenew } from '@/lib/membership'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { createOrder, listMemberships, listProducts, type Membership, type Product } from '@/lib/db/commerce'
-import { getClubSettings, getEntitlements, hasFeature } from '@/lib/db/club'
+import { getClubSettings } from '@/lib/db/club'
 import { getMyPlayer, listMyDependants } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
 import {
@@ -29,7 +29,6 @@ export function useShop() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [shopOff, setShopOff] = useState(false)
   const [cart, setCart] = useState<CartItem[]>([])
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({})
   const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -61,10 +60,6 @@ export function useShop() {
     let cancelled = false
     async function load() {
       try {
-        if (userId) {
-          const ent = await getEntitlements(db)
-          if (!hasFeature(ent, 'shop')) { if (!cancelled) setShopOff(true); return }
-        }
         const [prods, settings] = await Promise.all([listProducts(db), getClubSettings(db)])
         if (cancelled) return
         setProducts(prods)
@@ -185,7 +180,7 @@ export function useShop() {
     }
   }
   return {
-    db, userId, sessionEmail, club, readOnly, roTitle, currency, setCurrency, formatPrice, products, setProducts, loading, setLoading, loadError, setLoadError, shopOff, setShopOff, cart, setCart, selectedSizes, setSelectedSizes, checkoutOpen, setCheckoutOpen, submitting, setSubmitting, submitError, setSubmitError, memberships, setMemberships, activeMembershipForm, setActiveMembershipForm, memForm, setMemForm, memSubmitting, setMemSubmitting, memSubmitError, setMemSubmitError, buyers, setBuyers, orderingForPlayerId, setOrderingForPlayerId, form, setForm, membership, renewable, kitProducts, membershipProducts, handleMembershipJoin, selectSize, addToCart, removeFromCart, updateQty, cartTotal, cartCount, handleCheckout
+    db, userId, sessionEmail, club, readOnly, roTitle, currency, setCurrency, formatPrice, products, setProducts, loading, setLoading, loadError, setLoadError, cart, setCart, selectedSizes, setSelectedSizes, checkoutOpen, setCheckoutOpen, submitting, setSubmitting, submitError, setSubmitError, memberships, setMemberships, activeMembershipForm, setActiveMembershipForm, memForm, setMemForm, memSubmitting, setMemSubmitting, memSubmitError, setMemSubmitError, buyers, setBuyers, orderingForPlayerId, setOrderingForPlayerId, form, setForm, membership, renewable, kitProducts, membershipProducts, handleMembershipJoin, selectSize, addToCart, removeFromCart, updateQty, cartTotal, cartCount, handleCheckout
   }
 }
 

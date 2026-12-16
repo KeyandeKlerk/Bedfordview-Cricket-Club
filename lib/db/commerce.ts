@@ -7,7 +7,8 @@ type Tables = Database['public']['Tables']
 export type Product = Tables['products']['Row']
 /** Orders expose every column except `guest_token_hash` (column-level grant). */
 export type Order = Omit<Tables['orders']['Row'], 'guest_token_hash'>
-export type OrderStatus = Order['status']
+/** Mirrors the check constraint on orders.status (the generated type is only `string`). */
+export type OrderStatus = 'pending_payment' | 'paid' | 'fulfilled' | 'cancelled' | 'refunded'
 export type OrderItem = Tables['order_items']['Row']
 export type OrderWithItems = Order & { items: (OrderItem & { product: { name: string } | null })[] }
 export type Membership = Tables['memberships']['Row']
@@ -122,6 +123,11 @@ export async function listOrdersAdmin(db: Db, opts?: PageOpts & { status?: Order
   let q = db.from('orders').select(ORDER_COLUMNS)
   if (opts?.status) q = q.eq('status', opts.status)
   return unwrap(await q.order('created_at', { ascending: false }).order('id').range(a, b)) as unknown as Order[]
+}
+
+/** Shop/admin: whether there are any orders at all; delivered ones count, they can still be refunded (false for callers RLS shows none). */
+export async function hasOrders(db: Db): Promise<boolean> {
+  return unwrap(await db.from('orders').select('id').limit(1)).length > 0
 }
 
 export type AdminOrder = Order & { items: (OrderItem & { product: { name: string; category: string } | null })[] }

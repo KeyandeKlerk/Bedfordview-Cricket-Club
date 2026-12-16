@@ -4,7 +4,8 @@ import { createServerDb } from '@/lib/supabase/server'
 import { getSession, listMyRoles } from '@/lib/db/session'
 import { getClubSettings } from '@/lib/db/club'
 import { safeNext } from '@/lib/auth/safe-next'
-import { mfaRedirectNeeded, navSectionsFor } from '@/lib/auth/sections'
+import { mfaRedirectNeeded } from '@/lib/auth/sections'
+import { loadNavSections } from '@/lib/auth/nav-sections'
 import SessionGuard from '@/components/layout/SessionGuard'
 import AdminNav from '@/components/admin/AdminNav'
 
@@ -30,7 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (session.capabilities.length === 0) redirect('/dashboard')
   }
 
-  const sections = navSectionsFor(session.capabilities).map(({ key, label, href }) => ({ key, label, href }))
+  const sections = (await loadNavSections(db, session.capabilities)).map(({ key, label, href }) => ({ key, label, href }))
   return (
     <>
       <SessionGuard />

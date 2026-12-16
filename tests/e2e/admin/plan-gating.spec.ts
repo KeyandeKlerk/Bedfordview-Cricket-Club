@@ -1,28 +1,39 @@
 import { test, expect } from '@playwright/test'
 import { serviceDb } from '../helpers/db'
-import { authFile } from '../helpers/personas'
+import { ANON_STATE, authFile } from '../helpers/personas'
+import { anonDbWithHeaders } from '../../integration/helpers'
+import { createOrder, listProducts } from '@/lib/db/commerce'
 import type { Json } from '@/lib/database.types'
 
 /**
  * P3-4: with plan features off (operator-only, set with the service role and restored afterwards) staff are told
- * it is a plan matter, members see a neutral line with no plan language, and gated controls are not offered.
+ * it is a plan matter, visitors and members get "not found" and no menu link, gated controls are not offered, and an
+ * order placed before the switch can still be finished (roadmap 1.1).
  */
 test.describe.configure({ mode: 'serial' })
 
 let original: NonNullable<Json> = {}
+let order: { reference: string; guestAccessToken: string | null }
+const setFeatures = async (features: NonNullable<Json>) => {
+  const { error } = await serviceDb().from('club_entitlements').update({ features }).not('id', 'is', null)
+  if (error) throw error
+}
 
 test.beforeAll(async () => {
   const { data, error } = await serviceDb().from('club_entitlements').select('features').single()
   if (error) throw error
   original = data.features ?? {}
+  // Placed while the shop is open; a random client IP keeps repeated runs under the per-IP order limit.
+  const n = () => Math.floor(Math.random() * 250)
+  const anon = anonDbWithHeaders({ 'x-client-ip': `10.${n()}.${n()}.${n()}` })
+  const kit = (await listProducts(anon)).find((p) => p.category === 'kit' && (p.sizes?.length ?? 0) > 0)!
+  order = await createOrder(anon, [{ product_id: kit.id, size: kit.sizes![0], qty: 1 }], { name: 'Before Switch', email: 'before@example.com' })
   const off = { professional_scoring: false, analytics: false, shop: false, juniors: false }
-  const { error: e2 } = await serviceDb().from('club_entitlements').update({ features: off }).not('id', 'is', null)
-  if (e2) throw e2
+  await setFeatures(off)
 })
 
 test.afterAll(async () => {
-  const { error } = await serviceDb().from('club_entitlements').update({ features: original }).not('id', 'is', null)
-  if (error) throw error
+  await setFeatures(original)
 })
 
 test('admin: analytics and shop pages explain the plan; settings lists every feature off', async ({ page }) => {
@@ -30,6 +41,10 @@ test('admin: analytics and shop pages explain the plan; settings lists every fea
   await expect(page.getByTestId('feature-off-analytics')).toContainText('Analytics isn’t on your club’s plan')
   await page.goto('/shop')
   await expect(page.getByTestId('feature-off-shop')).toContainText('isn’t on your club’s plan')
+  await page.goto('/admin/products')
+  await expect(page.getByTestId('feature-off-shop')).toBeVisible()
+  await page.goto('/admin/safeguarding')
+  await expect(page.getByTestId('feature-off-juniors')).toBeVisible()
   await page.goto('/admin/settings')
   const plan = page.getByTestId('entitlements')
   for (const f of ['professional_scoring', 'analytics', 'shop', 'juniors']) {
@@ -46,13 +61,49 @@ test('coach: professional scoring is not offered when creating a match', async (
   await ctx.close()
 })
 
-test('members: neutral copy, no plan language; guardians cannot start adding a child', async ({ browser }) => {
+test('visitor: no Shop in the menu, the page is not found, an existing order still opens', async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: ANON_STATE })
+  const page = await ctx.newPage()
+  await page.goto('/')
+  const menu = page.locator('.nav-links')
+  await expect(menu.getByRole('link', { name: 'Fixtures' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Shop' })).toHaveCount(0)
+  expect((await page.goto('/shop'))!.status()).toBe(404)
+  expect((await page.goto('/analytics'))!.status()).toBe(404)
+  await page.goto(`/order?token=${order.guestAccessToken}`)
+  await expect(page.getByTestId('order-reference')).toHaveText(order.reference)
+  await expect(page.getByRole('link', { name: 'Continue Shopping' })).toHaveCount(0)
+  await ctx.close()
+})
+
+test('shop staff: Orders stays while there are orders to finish, and one can be marked paid', async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: authFile('shop') })
+  const page = await ctx.newPage()
+  await page.goto('/admin')
+  const nav = page.getByRole('navigation', { name: 'Admin sections' })
+  await expect(nav.getByRole('link', { name: 'Orders' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Products' })).toHaveCount(0)
+  await nav.getByRole('link', { name: 'Orders' }).click()
+  const row = page.locator('tr:has(.ord-ref)', { hasText: order.reference })
+  await row.getByRole('button', { name: 'Mark Paid' }).click()
+  const form = page.getByRole('group', { name: `Mark ${order.reference} paid` })
+  await form.getByLabel('Bank reference').fill('EFT-OFF')
+  await form.getByRole('button', { name: 'Confirm paid' }).click()
+  await expect(row).not.toContainText('Pending payment')
+  await expect(row).toContainText('Paid')
+  await page.goto('/admin/memberships')
+  await expect(page.getByTestId('feature-off-shop')).toBeVisible()
+  await ctx.close()
+})
+
+test('members: the shop is not found and not offered; guardians cannot start adding a child', async ({ browser }) => {
   const player = await browser.newContext({ storageState: authFile('player') })
   const p = await player.newPage()
-  await p.goto('/shop')
-  const shop = p.getByTestId('feature-off-shop')
-  await expect(shop).toContainText('The shop isn’t available')
-  await expect(shop).not.toContainText(/plan|upgrade|provider/i)
+  expect((await p.goto('/shop'))!.status()).toBe(404)
+  expect((await p.goto('/dashboard/safeguarding'))!.status()).toBe(404)
+  await p.goto('/dashboard')
+  await expect(p.getByText('My Profile')).toBeVisible()
+  await expect(p.locator('a[href^="/shop"]')).toHaveCount(0)
   await player.close()
 
   const guardian = await browser.newContext({ storageState: authFile('guardian') })
@@ -61,4 +112,14 @@ test('members: neutral copy, no plan language; guardians cannot start adding a c
   await expect(g.getByTestId('feature-off-juniors')).toContainText('Junior profiles aren’t available at this club.')
   await expect(g.getByRole('button', { name: '+ Add Child' })).toHaveCount(0)
   await guardian.close()
+})
+
+test('switching the shop back on shows on the next page load', async ({ browser }) => {
+  await setFeatures({ professional_scoring: false, analytics: false, shop: true, juniors: false })
+  const ctx = await browser.newContext({ storageState: ANON_STATE })
+  const page = await ctx.newPage()
+  await page.goto('/')
+  await expect(page.locator('.nav-links').getByRole('link', { name: 'Shop' })).toBeVisible()
+  expect((await page.goto('/shop'))!.status()).toBe(200)
+  await ctx.close()
 })

@@ -174,7 +174,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired','gallery_photo_visible','gallery_object_visible','public_gallery_people_rows']::text[];
+  select array['club_writable','feature_enabled','known_features','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired','gallery_photo_visible','gallery_object_visible','public_gallery_people_rows']::text[];
 $$;
 
 create function tests.make_persona(kind text)

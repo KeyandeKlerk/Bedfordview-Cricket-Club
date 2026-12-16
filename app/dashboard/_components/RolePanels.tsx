@@ -1,9 +1,11 @@
 import Link from 'next/link'
-import { getAdminLinks, SCORER_LINKS, SHOP_LINKS } from '../_lib/links'
+import { getAdminLinks, getShopLinks, SCORER_LINKS } from '../_lib/links'
+import { moduleOn } from '@/lib/modules'
 import type { DashboardData } from '../_lib/loadDashboard'
 
 export function RolePanels({ d }: { d: DashboardData }) {
-  const { isAdminRole, isCoachRole, isShopRole, hasToolsPanel, pro, setupSteps, setupDone, allSetupDone, pendingOrderCount } = d
+  const { isAdminRole, isCoachRole, isShopRole, hasToolsPanel, enabled, hasOrders, setupSteps, setupDone, allSetupDone, pendingOrderCount } = d
+  const shopLinks = isShopRole ? getShopLinks(enabled, { hasOrders }) : []
   return (
       <section className="db-bottom-section container">
 
@@ -23,7 +25,7 @@ export function RolePanels({ d }: { d: DashboardData }) {
                 <div className="db-tile-label">Privacy</div>
                 <div className="db-tile-sub">Consents, your data</div>
               </Link>
-              {isCoachRole && (
+              {isCoachRole && moduleOn(enabled, 'juniors') && (
                 <Link href="/dashboard/safeguarding" className="db-tile" data-testid="safeguarding-tile">
                   <div className="db-tile-icon">🛡️</div>
                   <div className="db-tile-label">Safeguarding</div>
@@ -62,7 +64,7 @@ export function RolePanels({ d }: { d: DashboardData }) {
                 <span className="db-bottom-panel-title">Admin Panel</span>
               </div>
               <div className="db-tiles">
-                {getAdminLinks(pro).map(link => (
+                {getAdminLinks(enabled).map(link => (
                   <Link key={link.href} href={link.href} className="db-tile">
                     <div className="db-tile-icon">{link.icon}</div>
                     <div className="db-tile-label">{link.label}</div>
@@ -73,7 +75,7 @@ export function RolePanels({ d }: { d: DashboardData }) {
             </div>
           )}
 
-          {isShopRole && (
+          {shopLinks.length > 0 && (
             <div className="db-bottom-panel">
               <div className="db-bottom-panel-head">
                 <span style={{ fontSize: 14 }}>🛒</span>
@@ -83,7 +85,7 @@ export function RolePanels({ d }: { d: DashboardData }) {
                 )}
               </div>
               <div className="db-tiles">
-                {SHOP_LINKS.map(link => (
+                {shopLinks.map(link => (
                   <Link key={link.href} href={link.href} className="db-tile">
                     <div className="db-tile-icon">{link.icon}</div>
                     <div className="db-tile-label">{link.label}</div>

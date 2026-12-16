@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import type { Session } from '@/lib/db/session'
 import { CLUB_OK, type ClubStatus } from '@/lib/club-status'
+import type { EnabledModules } from '@/lib/modules'
 
 export interface ClubIdentity {
   name: string
@@ -15,10 +16,11 @@ export interface ClubIdentity {
 
 const SessionContext = createContext<Session | null>(null)
 const ClubStatusContext = createContext<ClubStatus>(CLUB_OK)
+const ModulesContext = createContext<EnabledModules>(null)
 const ClubContext = createContext<ClubIdentity>({ name: 'Cricket Club', shortName: 'CC', logoUrl: null })
 
 /** Server-resolved session (from app/layout.tsx); refreshes server components on auth changes. */
-export default function SessionProvider({ session, club, clubStatus = CLUB_OK, children }: { session: Session; club: ClubIdentity; clubStatus?: ClubStatus; children: React.ReactNode }) {
+export default function SessionProvider({ session, club, clubStatus = CLUB_OK, modules = null, children }: { session: Session; club: ClubIdentity; clubStatus?: ClubStatus; modules?: EnabledModules; children: React.ReactNode }) {
   const router = useRouter()
 
   useEffect(() => {
@@ -35,7 +37,9 @@ export default function SessionProvider({ session, club, clubStatus = CLUB_OK, c
   return (
     <SessionContext.Provider value={session}>
       <ClubContext.Provider value={club}>
-        <ClubStatusContext.Provider value={clubStatus}>{children}</ClubStatusContext.Provider>
+        <ClubStatusContext.Provider value={clubStatus}>
+          <ModulesContext.Provider value={modules}>{children}</ModulesContext.Provider>
+        </ClubStatusContext.Provider>
       </ClubContext.Provider>
     </SessionContext.Provider>
   )
@@ -53,4 +57,9 @@ export function useClub(): ClubIdentity {
 
 export function useClubStatus(): ClubStatus {
   return useContext(ClubStatusContext)
+}
+
+/** The club's modules (null = could not be read, or outside the provider): pass to `moduleOn`. */
+export function useModules(): EnabledModules {
+  return useContext(ModulesContext)
 }

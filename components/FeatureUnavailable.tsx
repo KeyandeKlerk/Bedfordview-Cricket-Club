@@ -1,13 +1,12 @@
 'use client'
-import type { Feature } from '@/lib/db/club'
-import { FEATURE_LABELS, FEATURE_NEUTRAL, operatorContactEmail, upgradeMailto } from '@/lib/features'
+import { moduleLabel, moduleNeutral, operatorContactEmail, upgradeMailto, type ModuleKey } from '@/lib/modules'
 import { useClub, useSession } from '@/components/layout/SessionProvider'
 
 /**
  * A plan feature is off (P3-4). Staff learn it is a plan matter (admins also get the operator contact); members and
  * visitors get a neutral line with no plan or upgrade language.
  */
-export default function FeatureUnavailable({ feature, variant = 'inline' }: { feature: Feature; variant?: 'page' | 'inline' }) {
+export default function FeatureUnavailable({ feature, variant = 'inline' }: { feature: ModuleKey; variant?: 'page' | 'inline' }) {
   const { capabilities } = useSession()
   const club = useClub()
   const isAdmin = capabilities.includes('admin')
@@ -17,14 +16,14 @@ export default function FeatureUnavailable({ feature, variant = 'inline' }: { fe
 
   const body = isStaff ? (
     <>
-      <strong style={{ color: 'var(--text)' }}>{FEATURE_LABELS[feature]}</strong> isn’t on your club’s plan.{' '}
+      <strong style={{ color: 'var(--text)' }}>{moduleLabel(feature)}</strong> isn’t on your club’s plan.{' '}
       {!isAdmin
         ? <>Ask a club admin to add it.</>
         : mailto
           ? <>To add it, contact <a href={mailto} style={{ color: 'var(--sky)' }}>{email}</a>.</>
           : <>Contact your provider to add it.</>}
     </>
-  ) : FEATURE_NEUTRAL[feature]
+  ) : moduleNeutral(feature)
 
   if (variant === 'page') {
     return (

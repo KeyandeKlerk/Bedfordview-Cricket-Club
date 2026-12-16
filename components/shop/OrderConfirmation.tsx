@@ -1,6 +1,6 @@
-import Link from 'next/link'
 import CopyButton from './CopyButton'
 import PrintButton from './PrintButton'
+import ShopLink from './ShopLink'
 import { formatMoney } from '@/lib/shop'
 
 export type OrderConfirmationProps = {
@@ -365,9 +365,9 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
 
                 <div className="action-btns no-print">
                   <PrintButton />
-                  <Link href="/shop" className="action-btn">
+                  <ShopLink className="action-btn">
                     {isMem ? 'Back to Membership' : 'Continue Shopping'}
-                  </Link>
+                  </ShopLink>
                 </div>
               </div>
             </div>

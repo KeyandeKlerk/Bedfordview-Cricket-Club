@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  ADMIN_SECTIONS, sectionForPath, sectionsFor, canAccessPath, mfaRedirectNeeded,
+  ADMIN_SECTIONS, sectionForPath, sectionsFor, canAccessPath, mfaRedirectNeeded, navSectionsFor,
 } from '../sections'
 
 const keys = (caps: Parameters<typeof sectionsFor>[0]) => sectionsFor(caps).map((s) => s.key).sort()
@@ -52,6 +52,16 @@ describe('admin sections', () => {
     expect(canAccessPath(['scorer'], '/admin/matches/1/select')).toBe(false)
     expect(canAccessPath(['admin'], '/admin/audit')).toBe(true)
     expect(canAccessPath(['shop'], '/admin/mfa')).toBe(true)
+  })
+
+  it('nav drops the sections of a module that is off; Orders stays while orders are open', () => {
+    const nav = (...a: Parameters<typeof navSectionsFor>) => navSectionsFor(...a).map((x) => x.key)
+    expect(nav(['shop'], [])).toEqual([])
+    expect(nav(['shop'], [], { hasOrders: true })).toEqual(['orders'])
+    expect(nav(['shop'], ['shop'])).toEqual(['orders', 'products', 'memberships'])
+    expect(nav(['admin'], ['shop'])).not.toContain('safeguarding')
+    expect(nav(['admin'], null)).toContain('safeguarding')
+    expect(nav(['coach'], [])).toEqual(['players', 'availability', 'gallery', 'matches'])
   })
 
   it('mfaRedirectNeeded only for raw admin/shop roles at aal1 with the setting on', () => {

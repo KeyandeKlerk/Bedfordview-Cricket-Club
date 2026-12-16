@@ -6,19 +6,9 @@ import { usePathname } from 'next/navigation'
 import { clearOfflineScorerData } from '@/components/scorer/useOfflineShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches } from '@/lib/db/cricket'
-import { useSession } from '@/components/layout/SessionProvider'
+import { useModules, useSession } from '@/components/layout/SessionProvider'
+import { publicLinks } from '@/lib/nav-links'
 import NotificationBell from '@/components/layout/NotificationBell'
-
-const NAV_LINKS = [
-  { href: '/fixtures', label: 'Fixtures' },
-  { href: '/results',  label: 'Results' },
-  { href: '/squad',    label: 'Squad' },
-  { href: '/stats',    label: 'Stats' },
-  { href: '/records',  label: 'Records' },
-  { href: '/news',     label: 'News' },
-  { href: '/shop',     label: 'Shop' },
-  { href: '/contact',  label: 'Contact' },
-]
 
 export interface NavClub {
   name: string
@@ -33,6 +23,7 @@ interface NavProps {
 export default function Nav({ club }: NavProps) {
   const pathname = usePathname()
   const session = useSession()
+  const navLinks = publicLinks(useModules())
   const user = session.userId ? { email: session.email } : null
   // Raw roles too: an admin who has not entered their MFA code yet has no capabilities, and /admin takes them to
   // the code screen. The database still refuses every admin action until then.
@@ -501,7 +492,7 @@ export default function Nav({ club }: NavProps) {
           </Link>
 
           <ul className="nav-links">
-            {NAV_LINKS.map(l => (
+            {navLinks.map(l => (
               <li key={l.href}>
                 <Link
                   href={l.href}
@@ -563,7 +554,7 @@ export default function Nav({ club }: NavProps) {
             <span className="mobile-user-name">{firstName || displayName}</span>
           </div>
         )}
-        {NAV_LINKS.map(l => (
+        {navLinks.map(l => (
           <Link key={l.href} href={l.href} onClick={() => setMenuOpen(false)}>{l.label}</Link>
         ))}
         {user ? (

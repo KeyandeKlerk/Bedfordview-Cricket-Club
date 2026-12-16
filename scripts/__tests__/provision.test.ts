@@ -23,8 +23,8 @@ describe('validateManifest', () => {
     expect(errs.join('\n')).toMatch(/unknown feature "analytcs"/)
   })
   it('KNOWN_FEATURES matches the app allowlist', async () => {
-    const { FEATURES } = await import('@/lib/features')
-    expect(P.KNOWN_FEATURES).toEqual([...FEATURES])
+    const { MODULES } = await import('@/lib/modules')
+    expect(P.KNOWN_FEATURES).toEqual(MODULES.map(m => m.key))
   })
 })
 

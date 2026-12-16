@@ -2,6 +2,8 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
+import { useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { getMySafeguarding, type MySafeguarding } from '@/lib/db/safeguarding'
 import { checkLabel, isClear } from '@/lib/safeguarding'
 
@@ -12,10 +14,12 @@ import { checkLabel, isClear } from '@/lib/safeguarding'
  */
 export default function SafeguardingWarning({ context }: { context: string }) {
   const [mine, setMine] = useState<MySafeguarding | null>(null)
+  const juniorsOn = moduleOn(useModules(), 'juniors')
   useEffect(() => {
+    if (!juniorsOn) return
     getMySafeguarding(createBrowserDb()).then(setMine).catch(() => setMine(null))
-  }, [])
-  if (!mine || !mine.require_for_junior_coaching || isClear(mine.status)) return null
+  }, [juniorsOn])
+  if (!juniorsOn || !mine || !mine.require_for_junior_coaching || isClear(mine.status)) return null
   const problems = [
     ...mine.missing.map((t) => `${checkLabel(t)}: not on record`),
     ...mine.checks.filter((c) => c.status === 'expired').map((c) => `${checkLabel(c.check_type)}: expired`),

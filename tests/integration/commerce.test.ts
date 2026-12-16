@@ -3,7 +3,7 @@ import { anonDb, signInAs } from './helpers'
 import { isDbError } from '@/lib/db/errors'
 import { listSquad } from '@/lib/db/people'
 import {
-  listProducts, listProductsAdmin, upsertProduct, deleteProduct, createOrder, getOrderByToken, getMyOrder,
+  listProducts, listProductsAdmin, upsertProduct, deleteProduct, createOrder, getOrderByToken, getMyOrder, hasOrders,
   listMyOrders, listOrdersAdmin, markOrderPaid, fulfilOrder, cancelOrder, refundOrder, listMemberships, ordersCsvRows,
 } from '@/lib/db/commerce'
 import { membershipStatus } from '@/lib/db/availability'
@@ -59,6 +59,17 @@ describe('commerce', () => {
     await expect(refundOrder(shop, res.orderId, 'nope')).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
     await refundOrder(await signInAs('admin'), res.orderId, 'test refund')
     expect((await getMyOrder(player, res.orderId)).status).toBe('refunded')
+  })
+
+  it('delivered_orders_still_count_as_orders_to_manage', async () => {
+    // A delivered order can be refunded, so the Orders link must stay when nothing else is open.
+    const shop = await signInAs('shop')
+    const kit = (await listProducts(anonDb())).find((p) => p.category === 'kit')!
+    await createOrder(anonDb(), [{ product_id: kit.id, size: kit.sizes?.[0], qty: 1 }], { name: 'Delivered Order', email: 'delivered@example.com' })
+    for (const o of await listOrdersAdmin(shop, { status: 'pending_payment' })) await markOrderPaid(shop, o.id, 'EFT')
+    for (const o of await listOrdersAdmin(shop, { status: 'paid' })) await fulfilOrder(shop, o.id)
+    expect(await hasOrders(shop)).toBe(true)
+    expect(await hasOrders(await signInAs('coach'))).toBe(false)
   })
 
   it('cancel_pending_order', async () => {

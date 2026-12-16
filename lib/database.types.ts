@@ -1536,6 +1536,9 @@ isOneToOne: false
 "email_delivery_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"enabled_modules":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "end_innings":
 { Args: { "innings_id": string,"reason": string,"session_id": string }; Returns: undefined
                            },
