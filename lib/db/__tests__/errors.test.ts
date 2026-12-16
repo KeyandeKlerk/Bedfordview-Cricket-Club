@@ -3,7 +3,7 @@ import { toDbError, userMessage, isDbError, DB_ERROR_CODES, unwrap, unwrapMaybe 
 
 describe('db errors', () => {
   it('every_code_has_message', () => {
-    expect(DB_ERROR_CODES.filter((c) => c !== 'UNKNOWN')).toHaveLength(22)
+    expect(DB_ERROR_CODES.filter((c) => c !== 'UNKNOWN')).toHaveLength(23)
     for (const c of DB_ERROR_CODES) {
       expect(userMessage(c).length).toBeGreaterThan(0)
       expect(userMessage(c)).not.toBe(c)

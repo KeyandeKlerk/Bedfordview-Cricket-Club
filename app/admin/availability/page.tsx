@@ -4,6 +4,7 @@ import { AvailabilityStyles } from './_components/AvailabilityStyles'
 import { AvailabilityHero } from './_components/AvailabilityHero'
 import { CreateWindowForm } from './_components/CreateWindowForm'
 import SafeguardingWarning from '@/components/safeguarding/SafeguardingWarning'
+import NoTeamYet from '@/components/NoTeamYet'
 import { WindowList } from './_components/WindowList'
 
 export default function AvailabilityWindowsPage() {
@@ -25,6 +26,7 @@ export default function AvailabilityWindowsPage() {
           </div>
         )}
 
+        <NoTeamYet />
         <SafeguardingWarning context="running junior availability" />
 
         {/* ── CREATE FORM ── */}

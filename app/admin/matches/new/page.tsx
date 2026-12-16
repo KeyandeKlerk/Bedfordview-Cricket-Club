@@ -10,6 +10,8 @@ import { hasCapability } from '@/lib/db/session'
 import { createFixture } from '@/lib/db/cricket'
 import { createOpponent, getClubSettings, getEntitlements, hasFeature, listCompetitions, listGrounds, listOpponents, listSeasons, listTeams } from '@/lib/db/club'
 import type { Competition, Ground, Opponent, Season, TeamWithEntries } from '@/lib/db/club'
+import NoTeamYet from '@/components/NoTeamYet'
+import { hasNoTeam, ownTeams } from '@/lib/coach-teams'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 const FRIENDLY = 'friendly'
@@ -31,7 +33,8 @@ export default function NewMatchPage() {
   const [opponentId, setOpponentId]       = useState('')
   const [groundId, setGroundId]           = useState('')
   const [matchDate, setMatchDate]         = useState('')
-  const [teams, setTeams]                 = useState<TeamWithEntries[]>([])
+  const [allTeams, setTeams]              = useState<TeamWithEntries[]>([])
+  const teams = ownTeams(session, allTeams)
   const [teamsLoaded, setTeamsLoaded]     = useState(false)
   const [teamId, setTeamId]               = useState('')
   const [conditions, setConditions]       = useState({ overs: '20', players: '11', maxOvers: '', lastManStands: false })
@@ -186,6 +189,7 @@ export default function NewMatchPage() {
         </div>
 
         <div className="container" style={{ maxWidth: 600, paddingTop: 40 }}>
+          <NoTeamYet />
           <form onSubmit={handleSubmit}>
             {/* Season — read-only if active */}
             <div className="form-section">
@@ -210,7 +214,7 @@ export default function NewMatchPage() {
                 <option value="">Select team...</option>
                 {teams.map(t => <option key={t.id} value={t.id}>{t.name} ({t.age_group ?? t.category})</option>)}
               </select>
-              {teamsLoaded && teams.length === 0 && (
+              {teamsLoaded && teams.length === 0 && !hasNoTeam(session) && (
                 <p data-testid="no-teams" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
                   No teams yet. {isAdmin ? <><Link href="/admin/teams">Add one in Teams</Link> first.</> : 'Ask a club admin to add one.'}
                 </p>

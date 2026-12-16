@@ -148,3 +148,22 @@ export async function updateOpponent(db: Db, id: string, patch: Tables['opponent
 export async function deleteOpponent(db: Db, id: string): Promise<void> {
   firstRow(unwrap(await db.from('opponents').delete().eq('id', id).select('id')))
 }
+
+// ── coaches of a team ───────────────────────────────────────────────────────
+
+export type TeamCoach = { user_id: string; name: string; team_ids: string[] }
+
+/** Admin: everyone with the coach role, and the teams they coach. */
+export async function listCoaches(db: Db): Promise<TeamCoach[]> {
+  return unwrap(await db.rpc('list_coaches'))
+}
+
+/** Admin: sets who coaches a team. */
+export async function saveTeamCoaches(db: Db, teamId: string, userIds: string[]): Promise<number> {
+  return unwrap(await db.rpc('save_team_coaches', { team_id: teamId, user_ids: userIds }))
+}
+
+/** Whether coaches work with their own teams only (staff read; visitors cannot). */
+export async function coachesAreLimited(db: Db): Promise<boolean> {
+  return unwrap(await db.from('club_settings').select('limit_coaches_to_teams').single()).limit_coaches_to_teams
+}

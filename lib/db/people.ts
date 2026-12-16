@@ -43,13 +43,20 @@ export async function listPlayersAdmin(db: Db, opts?: PageOpts & { status?: Play
   return unwrap(await q.order('last_name').order('first_name').order('id').range(a, b)) as unknown as Player[]
 }
 
-/** Players a guardian answers for (staff read every link). */
+/** Players who have a guardian to answer for them (not who: a coach may not be allowed to read the link). */
 export async function listGuardedPlayerIds(db: Db): Promise<string[]> {
-  const rows = await allPages(async (page) => {
+  return allPages(async (page) => {
     const [a, b] = pageRange({ page })
-    return unwrap(await db.from('player_guardians').select('player_id').order('player_id').order('guardian_user_id').range(a, b))
+    return unwrap(await db.rpc('list_guarded_players').range(a, b))
   })
-  return [...new Set(rows.map((r) => r.player_id))]
+}
+
+/** Players this coach may change (their own teams', and those in no squad); everyone when the club does not limit coaches. */
+export async function listEditablePlayerIds(db: Db): Promise<string[]> {
+  return allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.rpc('my_editable_players').range(a, b))
+  })
 }
 
 /** Count of players awaiting activation (a count query, so it is exact beyond one page). */

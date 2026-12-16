@@ -12,7 +12,7 @@ import AnnouncedXi from '@/components/share/AnnouncedXi'
 
 export default function SelectXIPage() {
   const s = useSelectXI()
-  const { error, loading, selectedCount, xiSize, overrideTarget, toastMsg, match, players } = s
+  const { error, loading, selectedCount, xiSize, overrideTarget, toastMsg, match, players, otherTeam } = s
 
   return (
     <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 100 }}>
@@ -28,6 +28,8 @@ export default function SelectXIPage() {
             <span>{error}</span>
           </div>
         )}
+
+        {otherTeam && <p role="note" data-testid="other-team" style={{ color: 'var(--muted)', fontSize: 14 }}>You don’t coach {match?.team.name}, so you can look at this side but not change it.</p>}
 
         {match && picksJuniors(match.team.category, players) && <SafeguardingWarning context={match.team.category === 'junior' ? 'picking junior teams' : 'picking junior players'} />}
 

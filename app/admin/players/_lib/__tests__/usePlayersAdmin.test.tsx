@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ getPlayerPrivate: vi.fn(), setPlayerDateOfBirth: vi.fn(), updatePlayer: vi.fn() }))
+const s = vi.hoisted(() => ({ caps: ['admin'], teams: null as string[] | null }))
+const m = vi.hoisted(() => ({ listEditablePlayerIds: vi.fn(), getPlayerPrivate: vi.fn(), setPlayerDateOfBirth: vi.fn(), updatePlayer: vi.fn() }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
 vi.mock('@/components/layout/SessionProvider', () => ({
   useClubStatus: () => ({ readOnly: false }),
-  useSession: () => ({ capabilities: ['admin'] }),
+  useSession: () => ({ capabilities: s.caps, coachedTeamIds: s.teams }),
 }))
 vi.mock('@/lib/db/age-groups', () => ({
   listPlayerAgeGroups: async () => new Map(),
@@ -58,5 +59,20 @@ describe('usePlayersAdmin: date of birth (P4-15)', () => {
     act(() => r.current.setDob('2013-03-03'))
     await act(async () => r.current.handleSave())
     expect(m.setPlayerDateOfBirth).toHaveBeenCalledWith({}, 'a', '2013-03-03')
+  })
+})
+
+describe('usePlayersAdmin: a coach limited to their own teams', () => {
+  it('may change only the players the server names; nobody before it has answered', async () => {
+    s.caps = ['coach']; s.teams = ['first']
+    let answer: (ids: string[]) => void = () => {}
+    m.listEditablePlayerIds.mockReturnValue(new Promise(r => { answer = r }))
+    const pa = await mount()
+    expect(pa.current.canChange(player('mine'))).toBe(false)
+    await act(async () => answer(['mine']))
+    expect(pa.current.canChange(player('mine'))).toBe(true)
+    expect(pa.current.canChange(player('theirs'))).toBe(false)
+    expect(pa.current.roNew.disabled).toBe(false)
+    s.caps = ['admin']; s.teams = null
   })
 })

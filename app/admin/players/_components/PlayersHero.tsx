@@ -2,7 +2,7 @@
 import type { PlayersState } from '../_lib/usePlayersAdmin'
 
 export function PlayersHero({ pa }: { pa: PlayersState }) {
-  const { ro, openNew } = pa
+  const { roNew, openNew } = pa
   return (
       <div className="ap-hero">
         <div className="container">
@@ -11,7 +11,7 @@ export function PlayersHero({ pa }: { pa: PlayersState }) {
               <div className="ap-eyebrow">Admin</div>
               <div className="ap-title">Players</div>
             </div>
-            <button className="btn btn-primary" onClick={openNew} {...ro}>+ Add Player</button>
+            <button className="btn btn-primary" onClick={openNew} {...roNew}>+ Add Player</button>
           </div>
         </div>
       </div>

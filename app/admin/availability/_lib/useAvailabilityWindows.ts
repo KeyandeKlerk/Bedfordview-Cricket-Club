@@ -1,25 +1,30 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { listSeasons, listTeams, type Season, type TeamWithEntries } from '@/lib/db/club'
 import { listSeasonSquads, type SquadRow } from '@/lib/db/squads'
 import { createWindow, listUnlinkedUpcomingMatches, listWindows, setMatchesWindow } from '@/lib/db/availability'
+import { coachesTeam, hasNoTeam, ownTeams, seesRequest } from '@/lib/coach-teams'
 import { EMPTY_FORM } from './types'
 import type { AvailabilityWindow, Match } from './types'
 
 export function useAvailabilityWindows() {
   const { readOnly } = useClubStatus()
-  const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
-  const [windows, setWindows] = useState<AvailabilityWindow[]>([])
+  const session = useSession()
+  const limited = session.coachedTeamIds !== null
+  const ro = { disabled: readOnly || hasNoTeam(session), title: readOnly ? READ_ONLY_HINT : undefined }
+  const [allWindows, setWindows] = useState<AvailabilityWindow[]>([])
   const [seasons, setSeasons] = useState<Season[]>([])
   const [teams, setTeams] = useState<TeamWithEntries[]>([])
   const [squads, setSquads] = useState<{ season: string; rows: SquadRow[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState(EMPTY_FORM)
+  // A coach limited to their own teams cannot ask everyone; with one team there is nothing to choose.
+  const emptyForm = { ...EMPTY_FORM, team_ids: limited ? (session.coachedTeamIds!.length === 1 ? session.coachedTeamIds : []) : EMPTY_FORM.team_ids }
+  const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -58,7 +63,7 @@ export function useAvailabilityWindows() {
   async function loadFormMatches() {
     setFormMatchesLoading(true)
     try {
-      setFormMatches(await listUnlinkedUpcomingMatches(createBrowserDb()))
+      setFormMatches((await listUnlinkedUpcomingMatches(createBrowserDb())).filter(m => coachesTeam(session, m.team.id)))
     } catch (e) { setFormError(toDbError(e).message) }
     setFormMatchesLoading(false)
   }
@@ -83,7 +88,7 @@ export function useAvailabilityWindows() {
       return
     }
     if (form.team_ids?.length === 0) {
-      setFormError('Choose at least one team, or ask everyone.')
+      setFormError(limited ? 'Choose at least one team.' : 'Choose at least one team, or ask everyone.')
       return
     }
     setSaving(true)
@@ -98,7 +103,7 @@ export function useAvailabilityWindows() {
         team_ids: form.team_ids,
       })
       setWindows(prev => [{ ...created, season: seasons.find(x => x.id === created.season_id) ?? null }, ...prev])
-      setForm(f => ({ ...EMPTY_FORM, season_id: f.season_id }))
+      setForm(f => ({ ...emptyForm, season_id: f.season_id }))
       setShowForm(false)
       if (formSelectedMatchIds.size > 0) {
         try { await setMatchesWindow(db, [...formSelectedMatchIds], created.id) }
@@ -112,10 +117,11 @@ export function useAvailabilityWindows() {
   }
 
   const now = new Date()
+  const windows = allWindows.filter(w => seesRequest(session, w.team_ids))
   const activeWindows = windows.filter(w => new Date(w.deadline) > now)
   const pastWindows   = windows.filter(w => new Date(w.deadline) <= now)
   return {
-    readOnly, ro, windows, setWindows, teams, squads: squads?.season === form.season_id ? squads.rows : null, seasons, setSeasons, loading, setLoading, showForm, setShowForm, form, setForm, saving, setSaving, error, setError, formError, setFormError, formMatches, setFormMatches, formMatchesLoading, setFormMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, loadFormMatches, handleCreate, now, activeWindows, pastWindows
+    readOnly, ro, limited, windows, setWindows, teams, ownTeams: ownTeams(session, teams), squads: squads?.season === form.season_id ? squads.rows : null, seasons, setSeasons, loading, setLoading, showForm, setShowForm, form, setForm, saving, setSaving, error, setError, formError, setFormError, formMatches, setFormMatches, formMatchesLoading, setFormMatchesLoading, formSelectedMatchIds, setFormSelectedMatchIds, loadFormMatches, handleCreate, now, activeWindows, pastWindows
   }
 }
 

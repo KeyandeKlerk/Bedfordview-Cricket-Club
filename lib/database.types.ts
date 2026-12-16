@@ -147,14 +147,14 @@ isOneToOne: false
                   ]
                 },"club_settings": {
                   Row: {
-                    "address": string | null,"age_bands": NonNullable<Json>,"age_cutoff_day": number,"age_cutoff_month": number,"audit_retention_years": NonNullable<Json>,"bank_account_name": string | null,"bank_account_number": string | null,"bank_branch_code": string | null,"bank_name": string | null,"contact_email": string | null,"currency": string,"default_scoring_mode": string,"default_xi_size": number,"favicon_url": string | null,"id": boolean,"junior_display": string,"logo_url": string | null,"name": string,"order_ref_prefix": string,"primary_colour": string,"require_admin_mfa": boolean,"require_membership_for_selection": boolean,"require_safeguarding_for_junior_coaching": boolean,"safeguarding_required_types": (string)[],"secondary_colour": string,"short_name": string,"social_links": NonNullable<Json>,"timezone": string,"updated_at": string
+                    "address": string | null,"age_bands": NonNullable<Json>,"age_cutoff_day": number,"age_cutoff_month": number,"audit_retention_years": NonNullable<Json>,"bank_account_name": string | null,"bank_account_number": string | null,"bank_branch_code": string | null,"bank_name": string | null,"contact_email": string | null,"currency": string,"default_scoring_mode": string,"default_xi_size": number,"favicon_url": string | null,"id": boolean,"junior_display": string,"limit_coaches_to_teams": boolean,"logo_url": string | null,"name": string,"order_ref_prefix": string,"primary_colour": string,"require_admin_mfa": boolean,"require_membership_for_selection": boolean,"require_safeguarding_for_junior_coaching": boolean,"safeguarding_required_types": (string)[],"secondary_colour": string,"short_name": string,"social_links": NonNullable<Json>,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"age_bands"?: NonNullable<Json>,"age_cutoff_day"?: number,"age_cutoff_month"?: number,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"require_safeguarding_for_junior_coaching"?: boolean,"safeguarding_required_types"?: (string)[],"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"age_bands"?: NonNullable<Json>,"age_cutoff_day"?: number,"age_cutoff_month"?: number,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"limit_coaches_to_teams"?: boolean,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"require_safeguarding_for_junior_coaching"?: boolean,"safeguarding_required_types"?: (string)[],"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"age_bands"?: NonNullable<Json>,"age_cutoff_day"?: number,"age_cutoff_month"?: number,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"require_safeguarding_for_junior_coaching"?: boolean,"safeguarding_required_types"?: (string)[],"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"age_bands"?: NonNullable<Json>,"age_cutoff_day"?: number,"age_cutoff_month"?: number,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"limit_coaches_to_teams"?: boolean,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"require_safeguarding_for_junior_coaching"?: boolean,"safeguarding_required_types"?: (string)[],"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -1119,6 +1119,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_staff": {
+                  Row: {
+                    "created_at": string,"team_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"team_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"team_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_staff_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"teams": {
                   Row: {
                     "age_group": string | null,"category": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"short_name": string | null,"sort_order": number,"updated_at": string
@@ -1810,10 +1830,18 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"list_coaches":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "name": string,"team_ids": (string)[],"user_id": string
+            }[]
+                           },
 "list_email_failures":
 { Args: { "max_rows"?: number }; Returns: {
               "attempts": number,"created_at": string,"dead_at": string,"id": string,"kind": string,"last_error": string,"subject": string,"to_email": string
             }[]
+                           },
+"list_guarded_players":
+{ Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "list_outstanding_fees":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1839,6 +1867,12 @@ isOneToOne: false
                            },
 "my_capabilities":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["capability"])[]
+                           },
+"my_coached_teams":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"my_editable_players":
+{ Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "my_pending_handover":
 { Args: { "match_id": string }; Returns: boolean
@@ -1936,6 +1970,9 @@ isOneToOne: false
                            },
 "save_squad":
 { Args: { "expected"?: (string)[],"player_ids": (string)[],"season_id": string,"team_id": string }; Returns: number
+                           },
+"save_team_coaches":
+{ Args: { "team_id": string,"user_ids": (string)[] }; Returns: number
                            },
 "set_email_notifications":
 { Args: { "enabled": boolean }; Returns: undefined

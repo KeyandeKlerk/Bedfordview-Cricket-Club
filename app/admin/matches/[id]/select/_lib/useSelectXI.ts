@@ -3,7 +3,7 @@ import { ageLimit } from '@/lib/cricket/match-label'
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useModules } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules, useSession } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
@@ -17,6 +17,7 @@ import {
 } from '@/lib/db/availability'
 import { getAgeSettings, listPlayerAgeGroups } from '@/lib/db/age-groups'
 import { isOverAge, type AgeBand } from '@/lib/age-groups'
+import { coachesTeam, OTHER_TEAM_HINT } from '@/lib/coach-teams'
 import { listTeamSquad } from '@/lib/db/squads'
 import { buildPicks, comparePool, eligibleForCategory, missingOverrides } from '@/lib/selection'
 import type { Match, Player } from './types'
@@ -24,11 +25,14 @@ import type { Match, Player } from './types'
 export function useSelectXI() {
   const params = useParams()
   const matchId = params.id as string
-  const { readOnly } = useClubStatus()
+  const { readOnly: suspended } = useClubStatus()
+  const session = useSession()
   const membershipsOn = moduleOn(useModules(), 'memberships')
-  const roTitle = readOnly ? READ_ONLY_HINT : undefined
 
   const [match, setMatch] = useState<Match | null>(null)
+  const otherTeam = !!match && !coachesTeam(session, match.team.id)
+  const readOnly = suspended || otherTeam
+  const roTitle = suspended ? READ_ONLY_HINT : otherTeam ? OTHER_TEAM_HINT : undefined
   const [players, setPlayers] = useState<Player[]>([])
   const [membershipRule, setMembershipRule] = useState(false)
   // Without the memberships module nobody can buy one, so the club's rule does nothing (save_selection agrees).
@@ -223,9 +227,18 @@ export function useSelectXI() {
       setError(toDbError(e).message)
     }
     setSaving(false)
-    if (ok) showToast('Selection saved')
+    if (ok) {
+      showToast('Selection saved')
+      // A coach limited to their own teams may read the age group of a player from elsewhere only once they are picked.
+      if (match && session.coachedTeamIds) {
+        listPlayerAgeGroups(createBrowserDb()).then(ages => setPlayers(prev => prev.map(p => ({
+          ...p, age_group: ages.get(p.id)?.age_group ?? null, age_rank: ages.get(p.id)?.age_group_rank ?? null,
+          over_age: isOverAge(ages.get(p.id)?.age_group_rank, ageLimit(match), bands),
+        })))).catch(() => { /* the warning is an extra */ })
+      }
+    }
     return ok
-  }, [players, matchId, saving, missing.length])
+  }, [players, matchId, saving, missing.length, match, bands, session.coachedTeamIds])
 
   // ── Announce ───────────────────────────────────────────────────────────
 
@@ -252,7 +265,7 @@ export function useSelectXI() {
     : '/admin/matches'
 
   return {
-    ageFilter, setAgeFilter, bands, matchId, readOnly, roTitle, match, setMatch, players, setPlayers, requireMembership, membershipsOn, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
+    ageFilter, setAgeFilter, bands, matchId, readOnly, otherTeam, roTitle, match, setMatch, players, setPlayers, requireMembership, membershipsOn, loading, setLoading, saving, setSaving, announcing, setAnnouncing, error, setError, toastMsg, setToastMsg, overrideTarget, setOverrideTarget, overrideReason, setOverrideReason, overrideError, setOverrideError, selectedPlayers, selectedCount, xiSize, missing, togglePlayer, selectPlayer, confirmOverride, movePosition, showToast, setPickReason, saveSelection, announceSelection, category, backHref
   }
 }
 

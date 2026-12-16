@@ -6,7 +6,9 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { hasCapability } from '@/lib/db/session'
-import { createPlayer, listPlayersAdmin, setPlayerActive, type Player } from '@/lib/db/people'
+import { hasNoTeam, OTHER_PLAYER_HINT } from '@/lib/coach-teams'
+import NoTeamYet from '@/components/NoTeamYet'
+import { createPlayer, listEditablePlayerIds, listPlayersAdmin, setPlayerActive, type Player } from '@/lib/db/people'
 import { PAGE_SIZE } from '@/lib/db/paging'
 import { toDbError } from '@/lib/db/errors'
 
@@ -23,8 +25,12 @@ export default function PlayersPage() {
   const uid = useId()
   const router = useRouter()
   const session = useSession()
-  const { readOnly } = useClubStatus()
-  const roProps = { title: readOnly ? READ_ONLY_HINT : undefined }
+  const { readOnly: suspended } = useClubStatus()
+  const limited = session.coachedTeamIds !== null
+  const readOnly = suspended || hasNoTeam(session)
+  // A coach limited to their own teams: who they may change. Null = not read yet.
+  const [editable, setEditable] = useState<Set<string> | null>(null)
+  const roProps = { title: suspended ? READ_ONLY_HINT : undefined }
   const canManage = hasCapability(session, 'coach')
   const [players, setPlayers] = useState<Player[]>([])
   const [loading, setLoading] = useState(true)
@@ -55,6 +61,10 @@ export default function PlayersPage() {
     loadPage(0).catch(e => setError(toDbError(e).message)).finally(() => setLoading(false))
   }, [session.userId, canManage]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (limited) listEditablePlayerIds(createBrowserDb()).then(ids => setEditable(new Set(ids))).catch(e => setError(toDbError(e).message))
+  }, [limited])
+
   function openForm() {
     setForm(EMPTY_FORM)
     setCreated(null)
@@ -78,6 +88,7 @@ export default function PlayersPage() {
         is_junior: false, is_active: true,
       })
       setPlayers(ps => [...ps, player].sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name)))
+      setEditable(prev => prev && new Set(prev).add(player.id))
       setCreated(fullName(player))
     } catch (err) {
       setError(toDbError(err).message)
@@ -324,6 +335,7 @@ export default function PlayersPage() {
         </div>
 
         <div className="container">
+          <NoTeamYet />
           {error && <div className="error-box">{error}</div>}
 
           {/* SUCCESS BANNER */}
@@ -424,6 +436,8 @@ export default function PlayersPage() {
                     <td>
                       {p.archived_at ? (
                         <span style={{ fontSize: 12, color: 'var(--muted)' }}>Archived</span>
+                      ) : limited && !editable?.has(p.id) ? (
+                        <span style={{ fontSize: 12, color: 'var(--muted)' }} title={OTHER_PLAYER_HINT}>{p.is_active ? 'Active' : 'Inactive'}</span>
                       ) : (
                         <button
                           className="copy-btn"

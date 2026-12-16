@@ -1,13 +1,16 @@
 import { READ_ONLY_HINT } from '@/lib/club-status'
+import { OTHER_PLAYER_HINT } from '@/lib/coach-teams'
+import NoTeamYet from '@/components/NoTeamYet'
 import { getInitials } from '../_lib/players'
 import { PlayerSkeleton } from './PlayerSkeleton'
 import type { PlayersState } from '../_lib/usePlayersAdmin'
 
 export function PlayersList({ pa }: { pa: PlayersState }) {
-  const { readOnly, ro, tab, setTab, pendingCount, loading, hasMore, page, setPage, listError, actioning, setDeactivateTarget, search, setSearch, load, openNew, openEdit, activate, reject, visiblePlayers, ageGroups, bands, ageFilter, setAgeFilter } = pa
+  const { readOnly, ro, roNew, canChange, tab, setTab, pendingCount, loading, hasMore, page, setPage, listError, actioning, setDeactivateTarget, search, setSearch, load, openNew, openEdit, activate, reject, visiblePlayers, ageGroups, bands, ageFilter, setAgeFilter } = pa
   return (
       <div className="container" style={{ paddingTop: 24 }}>
 
+        <NoTeamYet />
         <div className="ap-stats" role="tablist">
           <button role="tab" aria-selected={tab === 'active'} className={`ap-toggle${tab === 'active' ? ' active' : ''}`} onClick={() => setTab('active')}>Active</button>
           <button role="tab" aria-selected={tab === 'pending'} className={`ap-toggle${tab === 'pending' ? ' active' : ''}`} onClick={() => setTab('pending')}>
@@ -43,7 +46,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
             {tab === 'pending' ? <>No inactive players.</>
               : search
               ? <>No players match &ldquo;{search}&rdquo;.</>
-              : <><button onClick={openNew} {...ro} style={{ color: 'var(--blue-mid)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Add the first player →</button></>
+              : <><button onClick={openNew} {...roNew} style={{ color: 'var(--blue-mid)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Add the first player →</button></>
             }
           </div>
         ) : (
@@ -69,7 +72,9 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
                 </div>
 
                 <div className="ap-player-actions">
-                  {tab === 'pending' ? (
+                  {!canChange(p) ? (
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }} title={OTHER_PLAYER_HINT}>Another team’s player</span>
+                  ) : tab === 'pending' ? (
                     <>
                       <button className="btn btn-primary" style={{ fontSize: 12, padding: '5px 14px', minHeight: 30 }}
                         disabled={readOnly || !!actioning} title={readOnly ? READ_ONLY_HINT : undefined} onClick={() => activate(p)}>
