@@ -39,6 +39,12 @@ export type Database = {
       foreignKeyName: "articles_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "articles_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     }
@@ -141,28 +147,28 @@ isOneToOne: false
                   ]
                 },"club_settings": {
                   Row: {
-                    "address": string | null,"audit_retention_years": NonNullable<Json>,"bank_account_name": string | null,"bank_account_number": string | null,"bank_branch_code": string | null,"bank_name": string | null,"contact_email": string | null,"currency": string,"default_scoring_mode": string,"default_xi_size": number,"favicon_url": string | null,"id": boolean,"junior_display": string,"logo_url": string | null,"name": string,"order_ref_prefix": string,"primary_colour": string,"require_admin_mfa": boolean,"require_membership_for_selection": boolean,"secondary_colour": string,"short_name": string,"social_links": NonNullable<Json>,"timezone": string,"updated_at": string
+                    "address": string | null,"age_bands": NonNullable<Json>,"age_cutoff_day": number,"age_cutoff_month": number,"audit_retention_years": NonNullable<Json>,"bank_account_name": string | null,"bank_account_number": string | null,"bank_branch_code": string | null,"bank_name": string | null,"contact_email": string | null,"currency": string,"default_scoring_mode": string,"default_xi_size": number,"favicon_url": string | null,"id": boolean,"junior_display": string,"logo_url": string | null,"name": string,"order_ref_prefix": string,"primary_colour": string,"require_admin_mfa": boolean,"require_membership_for_selection": boolean,"require_safeguarding_for_junior_coaching": boolean,"safeguarding_required_types": (string)[],"secondary_colour": string,"short_name": string,"social_links": NonNullable<Json>,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"age_bands"?: NonNullable<Json>,"age_cutoff_day"?: number,"age_cutoff_month"?: number,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"require_safeguarding_for_junior_coaching"?: boolean,"safeguarding_required_types"?: (string)[],"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"age_bands"?: NonNullable<Json>,"age_cutoff_day"?: number,"age_cutoff_month"?: number,"audit_retention_years"?: NonNullable<Json>,"bank_account_name"?: string | null,"bank_account_number"?: string | null,"bank_branch_code"?: string | null,"bank_name"?: string | null,"contact_email"?: string | null,"currency"?: string,"default_scoring_mode"?: string,"default_xi_size"?: number,"favicon_url"?: string | null,"id"?: boolean,"junior_display"?: string,"logo_url"?: string | null,"name"?: string,"order_ref_prefix"?: string,"primary_colour"?: string,"require_admin_mfa"?: boolean,"require_membership_for_selection"?: boolean,"require_safeguarding_for_junior_coaching"?: boolean,"safeguarding_required_types"?: (string)[],"secondary_colour"?: string,"short_name"?: string,"social_links"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
                   ]
                 },"competitions": {
                   Row: {
-                    "category": string,"created_at": string,"free_hit_on_no_ball": boolean,"id": string,"is_active": boolean,"last_man_stands": boolean,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler": number | null,"name": string,"overs_per_innings": number,"season_id": string,"type": Database["public"]['Enums']["competition_type"],"updated_at": string,"xi_size": number
+                    "age_group": string | null,"category": string,"created_at": string,"free_hit_on_no_ball": boolean,"id": string,"is_active": boolean,"last_man_stands": boolean,"match_format": Database["public"]['Enums']["match_format"],"max_overs_per_bowler": number | null,"name": string,"overs_per_innings": number,"season_id": string,"type": Database["public"]['Enums']["competition_type"],"updated_at": string,"xi_size": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string,"created_at"?: string,"free_hit_on_no_ball"?: boolean,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name": string,"overs_per_innings"?: number,"season_id": string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
+                    "age_group"?: string | null,"category"?: string,"created_at"?: string,"free_hit_on_no_ball"?: boolean,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name": string,"overs_per_innings"?: number,"season_id": string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"free_hit_on_no_ball"?: boolean,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name"?: string,"overs_per_innings"?: number,"season_id"?: string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
+                    "age_group"?: string | null,"category"?: string,"created_at"?: string,"free_hit_on_no_ball"?: boolean,"id"?: string,"is_active"?: boolean,"last_man_stands"?: boolean,"match_format"?: Database["public"]['Enums']["match_format"],"max_overs_per_bowler"?: number | null,"name"?: string,"overs_per_innings"?: number,"season_id"?: string,"type"?: Database["public"]['Enums']["competition_type"],"updated_at"?: string,"xi_size"?: number
                   }
                   Relationships: [
                     {
@@ -189,6 +195,12 @@ isOneToOne: false
       foreignKeyName: "consents_subject_player_id_fkey"
       columns: ["subject_player_id"]
 isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "consents_subject_player_id_fkey"
+      columns: ["subject_player_id"]
+isOneToOne: false
       referencedRelation: "player_reliability"
       referencedColumns: ["player_id"]
     },{
@@ -212,6 +224,96 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"gallery_albums": {
+                  Row: {
+                    "created_at": string,"description": string | null,"event_date": string,"id": string,"is_published": boolean,"match_id": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string | null,"event_date"?: string,"id"?: string,"is_published"?: boolean,"match_id"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string | null,"event_date"?: string,"id"?: string,"is_published"?: boolean,"match_id"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gallery_albums_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "gallery_albums_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "matches"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gallery_photo_players": {
+                  Row: {
+                    "photo_id": string,"player_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "photo_id": string,"player_id": string
+                  }
+                  Update: {
+                    "photo_id"?: string,"player_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gallery_photo_players_photo_id_fkey"
+      columns: ["photo_id"]
+isOneToOne: false
+      referencedRelation: "gallery_photos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photo_players_photo_id_fkey"
+      columns: ["photo_id"]
+isOneToOne: false
+      referencedRelation: "public_gallery_photos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_reliability"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gallery_photos": {
+                  Row: {
+                    "album_id": string,"alt_text": string,"caption": string | null,"created_at": string,"height": number,"id": string,"is_published": boolean,"sort_order": number,"updated_at": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "album_id": string,"alt_text": string,"caption"?: string | null,"created_at"?: string,"height": number,"id"?: string,"is_published"?: boolean,"sort_order"?: number,"updated_at"?: string,"width": number
+                  }
+                  Update: {
+                    "album_id"?: string,"alt_text"?: string,"caption"?: string | null,"created_at"?: string,"height"?: number,"id"?: string,"is_published"?: boolean,"sort_order"?: number,"updated_at"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gallery_photos_album_id_fkey"
+      columns: ["album_id"]
+isOneToOne: false
+      referencedRelation: "gallery_albums"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"grounds": {
                   Row: {
@@ -240,6 +342,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "innings_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
       foreignKeyName: "innings_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
@@ -281,6 +389,12 @@ isOneToOne: false
       foreignKeyName: "match_players_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "match_players_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     },{
@@ -289,6 +403,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "opposition_players"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "match_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
     },{
       foreignKeyName: "match_players_player_id_fkey"
       columns: ["player_id"]
@@ -369,6 +489,12 @@ isOneToOne: false
       foreignKeyName: "memberships_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "memberships_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
       referencedRelation: "player_reliability"
       referencedColumns: ["player_id"]
     },{
@@ -443,6 +569,12 @@ isOneToOne: false
       foreignKeyName: "opposition_players_first_match_id_fkey"
       columns: ["first_match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "opposition_players_first_match_id_fkey"
+      columns: ["first_match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     },{
@@ -481,17 +613,23 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "amount_total_cents": number,"cancelled_at": string | null,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string | null,"fulfilled_at": string | null,"guest_token_hash": string | null,"id": string,"paid_at": string | null,"payment_ref": string | null,"player_id": string | null,"reference": string,"refunded_at": string | null,"shipping_address": string | null,"status": string,"status_note": string | null,"updated_at": string,"user_id": string | null
+                    "amount_total_cents": number,"cancelled_at": string | null,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string | null,"fulfilled_at": string | null,"guest_token_hash": string | null,"id": string,"paid_at": string | null,"payment_amount_cents": number | null,"payment_date": string | null,"payment_method": string | null,"payment_note": string | null,"payment_ref": string | null,"player_id": string | null,"proof_content_type": string | null,"proof_path": string | null,"proof_uploaded_at": string | null,"reference": string,"refunded_at": string | null,"shipping_address": string | null,"status": string,"status_note": string | null,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_total_cents": number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email": string,"customer_name": string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"reference": string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "amount_total_cents": number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email": string,"customer_name": string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_amount_cents"?: number | null,"payment_date"?: string | null,"payment_method"?: string | null,"payment_note"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"proof_content_type"?: string | null,"proof_path"?: string | null,"proof_uploaded_at"?: string | null,"reference": string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "amount_total_cents"?: number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"reference"?: string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "amount_total_cents"?: number,"cancelled_at"?: string | null,"created_at"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string | null,"fulfilled_at"?: string | null,"guest_token_hash"?: string | null,"id"?: string,"paid_at"?: string | null,"payment_amount_cents"?: number | null,"payment_date"?: string | null,"payment_method"?: string | null,"payment_note"?: string | null,"payment_ref"?: string | null,"player_id"?: string | null,"proof_content_type"?: string | null,"proof_path"?: string | null,"proof_uploaded_at"?: string | null,"reference"?: string,"refunded_at"?: string | null,"shipping_address"?: string | null,"status"?: string,"status_note"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "orders_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "orders_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
@@ -533,23 +671,47 @@ isOneToOne: false
       foreignKeyName: "penalty_awards_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "penalty_awards_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
     }
                   ]
                 },"player_availability": {
                   Row: {
-                    "note": string | null,"player_id": string,"status": string,"submitted_at": string,"submitted_by": string | null,"updated_at": string,"window_id": string
+                    "id": string,"match_id": string | null,"note": string | null,"player_id": string,"status": string,"submitted_at": string,"submitted_by": string | null,"updated_at": string,"window_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "note"?: string | null,"player_id": string,"status": string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id": string
+                    "id"?: string,"match_id"?: string | null,"note"?: string | null,"player_id": string,"status": string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id": string
                   }
                   Update: {
-                    "note"?: string | null,"player_id"?: string,"status"?: string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id"?: string
+                    "id"?: string,"match_id"?: string | null,"note"?: string | null,"player_id"?: string,"status"?: string,"submitted_at"?: string,"submitted_by"?: string | null,"updated_at"?: string,"window_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "player_availability_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "player_availability_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
+      referencedRelation: "matches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "player_availability_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
@@ -585,6 +747,12 @@ isOneToOne: false
       foreignKeyName: "player_claim_invites_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: true
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "player_claim_invites_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
       referencedRelation: "player_reliability"
       referencedColumns: ["player_id"]
     },{
@@ -608,6 +776,12 @@ isOneToOne: true
                   }
                   Relationships: [
                     {
+      foreignKeyName: "player_claims_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "player_claims_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
@@ -637,6 +811,12 @@ isOneToOne: false
       foreignKeyName: "player_guardians_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "player_guardians_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
       referencedRelation: "player_reliability"
       referencedColumns: ["player_id"]
     },{
@@ -660,6 +840,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "player_private_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
       foreignKeyName: "player_private_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: true
@@ -701,6 +887,20 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"safeguarding_checks": {
+                  Row: {
+                    "check_type": string,"created_at": string,"expires_on": string | null,"id": string,"issued_on": string,"notes": string | null,"reference": string | null,"subject_user_id": string | null,"updated_at": string,"verified_by": string | null,"verified_on": string,"volunteer_name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "check_type": string,"created_at"?: string,"expires_on"?: string | null,"id"?: string,"issued_on": string,"notes"?: string | null,"reference"?: string | null,"subject_user_id"?: string | null,"updated_at"?: string,"verified_by"?: string | null,"verified_on"?: string,"volunteer_name"?: string | null
+                  }
+                  Update: {
+                    "check_type"?: string,"created_at"?: string,"expires_on"?: string | null,"id"?: string,"issued_on"?: string,"notes"?: string | null,"reference"?: string | null,"subject_user_id"?: string | null,"updated_at"?: string,"verified_by"?: string | null,"verified_on"?: string,"volunteer_name"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"seasons": {
                   Row: {
                     "created_at": string,"end_date": string,"id": string,"is_active": boolean,"name": string,"start_date": string,"updated_at": string
@@ -731,8 +931,20 @@ isOneToOne: true
       foreignKeyName: "selections_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "selections_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "selections_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
     },{
       foreignKeyName: "selections_player_id_fkey"
       columns: ["player_id"]
@@ -918,6 +1130,50 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"gallery_tag_status": {
+                  Row: {
+                    "album_id": string,"is_cleared": boolean | null,"photo_id": string,"player_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "gallery_photo_players_photo_id_fkey"
+      columns: ["photo_id"]
+isOneToOne: false
+      referencedRelation: "gallery_photos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photo_players_photo_id_fkey"
+      columns: ["photo_id"]
+isOneToOne: false
+      referencedRelation: "public_gallery_photos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_reliability"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "gallery_photo_players_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photos_album_id_fkey"
+      columns: ["album_id"]
+isOneToOne: false
+      referencedRelation: "gallery_albums"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"live_match_state": {
                   Row: {
                     "batting_side": Database["public"]['Enums']["team_side"],"current_bowler_id": string | null,"current_non_striker_id": string | null,"current_striker_id": string | null,"extras_byes": number | null,"extras_leg_byes": number | null,"extras_no_balls": number | null,"extras_wides": number | null,"innings_id": string,"innings_number": number,"legal_balls": number | null,"match_id": string,"next_ball_is_free_hit": boolean | null,"status": Database["public"]['Enums']["innings_status"],"total_runs": number | null,"wickets": number | null
@@ -946,7 +1202,45 @@ isOneToOne: false
       foreignKeyName: "innings_match_id_fkey"
       columns: ["match_id"]
 isOneToOne: false
+      referencedRelation: "match_availability"
+      referencedColumns: ["match_id"]
+    },{
+      foreignKeyName: "innings_match_id_fkey"
+      columns: ["match_id"]
+isOneToOne: false
       referencedRelation: "matches"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"match_availability": {
+                  Row: {
+                    "match_id": string,"note": string | null,"player_id": string,"status": string,"submitted_at": string,"whole_window": boolean | null,"window_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_age_groups"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_reliability"
+      referencedColumns: ["player_id"]
+    },{
+      foreignKeyName: "player_availability_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_availability_window_id_fkey"
+      columns: ["window_id"]
+isOneToOne: false
+      referencedRelation: "availability_windows"
       referencedColumns: ["id"]
     }
                   ]
@@ -1014,6 +1308,14 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"player_age_groups": {
+                  Row: {
+                    "age_group": string | null,"age_group_rank": number | null,"flag_mismatch": boolean | null,"player_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
                 },"player_membership_status": {
                   Row: {
                     "is_member": boolean | null,"player_id": string | null,"tier": string | null,"valid_until": string | null
@@ -1029,6 +1331,34 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     
+                  ]
+                },"public_gallery_people": {
+                  Row: {
+                    "album_id": string | null,"display_name": string | null,"photo_id": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"public_gallery_photos": {
+                  Row: {
+                    "album_id": string,"alt_text": string,"caption": string | null,"created_at": string,"height": number,"id": string,"sort_order": number,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "album_id"?: string | null,"alt_text"?: string | null,"caption"?: string | null,"created_at"?: string | null,"height"?: number | null,"id"?: string | null,"sort_order"?: number | null,"width"?: number | null
+                         }
+                        Update: {
+                           "album_id"?: string | null,"alt_text"?: string | null,"caption"?: string | null,"created_at"?: string | null,"height"?: number | null,"id"?: string | null,"sort_order"?: number | null,"width"?: number | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "gallery_photos_album_id_fkey"
+      columns: ["album_id"]
+isOneToOne: false
+      referencedRelation: "gallery_albums"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"public_match_players": {
                   Row: {
@@ -1115,11 +1445,17 @@ isOneToOne: false
 "add_dependant":
 { Args: { "date_of_birth": string,"first_name": string,"last_name": string,"relationship": string }; Returns: string
                            },
+"add_gallery_photo":
+{ Args: { "album_id": string,"alt_text": string,"caption": string,"height": number,"photo_id": string,"width": number }; Returns: string
+                           },
 "amend_match_setup":
 { Args: { "away_xi": Json,"home_xi": Json,"match_id": string }; Returns: undefined
                            },
 "announce_selection":
 { Args: { "match_id": string }; Returns: number
+                           },
+"attach_payment_proof":
+{ Args: { "file_path": string,"order_id": string,"token": string }; Returns: Json
                            },
 "award_penalty_runs":
 { Args: { "match_id": string,"reason": string,"runs": number,"session_id": string,"to_side": Database["public"]['Enums']["team_side"] }; Returns: undefined
@@ -1188,6 +1524,15 @@ isOneToOne: false
 "declare_innings":
 { Args: { "innings_id": string,"session_id": string }; Returns: undefined
                            },
+"delete_gallery_album":
+{ Args: { "album_id": string }; Returns: undefined
+                           },
+"delete_gallery_photo":
+{ Args: { "photo_id": string }; Returns: undefined
+                           },
+"delete_safeguarding_check":
+{ Args: { "check_id": string }; Returns: undefined
+                           },
 "email_delivery_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1248,6 +1593,9 @@ isOneToOne: false
               "amount_cents": number,"first_name": string,"is_junior": boolean,"last_name": string,"order_created_at": string,"order_id": string,"order_reference": string,"player_id": string,"status": string,"tier": string,"valid_until": string
             }[]
                            },
+"list_safeguarding_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "list_scorers":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"user_id": string
@@ -1257,13 +1605,16 @@ isOneToOne: false
 { Args: { "ids": (string)[] }; Returns: number
                            },
 "mark_order_paid":
-{ Args: { "order_id": string,"payment_ref": string }; Returns: undefined
+{ Args: { "amount_cents"?: number,"order_id": string,"override_note"?: string,"paid_on"?: string,"payment_method"?: string,"payment_ref"?: string }; Returns: undefined
                            },
 "my_capabilities":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["capability"])[]
                            },
 "my_pending_handover":
 { Args: { "match_id": string }; Returns: boolean
+                           },
+"my_safeguarding_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "prepare_my_erasure":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1323,8 +1674,14 @@ isOneToOne: false
 "renew_scoring_lock":
 { Args: { "match_id": string,"session_id": string }; Returns: Json
                            },
+"reorder_gallery_photos":
+{ Args: { "album_id": string,"photo_ids": (string)[] }; Returns: undefined
+                           },
 "request_handover":
 { Args: { "match_id": string,"to_user_id": string }; Returns: undefined
+                           },
+"request_payment_proof_upload":
+{ Args: { "content_type": string,"order_id": string,"size_bytes": number,"token": string }; Returns: Json
                            },
 "retry_email":
 { Args: { "email_id": string }; Returns: undefined
@@ -1338,11 +1695,20 @@ isOneToOne: false
 "revoke_role":
 { Args: { "role": Database["public"]['Enums']["capability"],"user_id": string }; Returns: undefined
                            },
+"save_gallery_album":
+{ Args: { "album_id": string,"description": string,"event_date": string,"is_published": boolean,"match_id": string,"title": string }; Returns: string
+                           },
+"save_safeguarding_check":
+{ Args: { "check_id": string,"check_type": string,"expires_on": string,"issued_on": string,"notes": string,"reference": string,"subject_user_id": string,"volunteer_name": string }; Returns: string
+                           },
 "save_selection":
 { Args: { "match_id": string,"picks": Json }; Returns: number
                            },
 "set_email_notifications":
 { Args: { "enabled": boolean }; Returns: undefined
+                           },
+"set_gallery_photos_published":
+{ Args: { "photo_ids": (string)[],"published": boolean }; Returns: number
                            },
 "set_match_free_hit":
 { Args: { "free_hit": boolean,"match_id": string,"session_id"?: string }; Returns: undefined
@@ -1362,8 +1728,14 @@ isOneToOne: false
 "submit_enquiry":
 { Args: { "email": string,"message": string,"name": string,"phone": string,"subject": string }; Returns: string
                            },
+"submit_match_availability":
+{ Args: { "match_id": string,"note": string,"player_id": string,"status": string,"window_id": string }; Returns: undefined
+                           },
 "undo_last_ball":
 { Args: { "innings_id": string,"session_id": string }; Returns: string
+                           },
+"update_gallery_photo":
+{ Args: { "alt_text": string,"caption": string,"photo_id": string,"player_ids": (string)[] }; Returns: undefined
                            },
 "update_my_player_private":
 { Args: { "patch": Json,"player_id": string }; Returns: undefined

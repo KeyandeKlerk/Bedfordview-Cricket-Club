@@ -35,3 +35,10 @@ describe('notificationIcon', () => {
     expect(notificationIcon('unknown')).toBe('🔔')
   })
 })
+
+describe('safeguarding notification links (P4-15)', () => {
+  it('sends a person to their own standing and admins to the register', () => {
+    expect(notificationLink('safeguarding_expiring', { check_id: 'c1' })).toBe('/dashboard/safeguarding')
+    expect(notificationLink('safeguarding_admin', { check_id: 'c1' })).toBe('/admin/safeguarding')
+  })
+})

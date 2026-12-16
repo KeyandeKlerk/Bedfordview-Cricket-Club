@@ -17,7 +17,7 @@ export function SelectHero({ s }: { s: SelectState }) {
             vs {match.opponent?.canonical_name ?? '—'}
             {category && (
               <span className={`badge ${category === 'JUNIOR' ? 'badge-gold' : 'badge-blue'}`}>
-                {category}
+                {category}{match.competition.age_group ? ` · ${match.competition.age_group}` : ''}
               </span>
             )}
             <span style={{ opacity: 0.5 }}>·</span>

@@ -4,6 +4,8 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { listFixtures, type MatchWithRefs } from '@/lib/db/cricket'
 import { useClub } from '@/components/layout/SessionProvider'
 import LiveNowStrip from '@/components/LiveNowStrip'
+import FixtureActions from '@/components/share/FixtureActions'
+import SubscribeCalendar from '@/components/share/SubscribeCalendar'
 
 type Category = 'all' | 'senior' | 'junior'
 
@@ -189,6 +191,8 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
             ))}
           </div>
 
+          <SubscribeCalendar filter={category === 'all' ? undefined : { category }} />
+
           {loading ? (
             <div className="empty-page"><p>Loading fixtures…</p></div>
           ) : Object.keys(grouped).length === 0 ? (
@@ -218,6 +222,7 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
                             {m.ground?.name && <span className="fixture-meta-item">📍 {m.ground.name}</span>}
                             {m.competition?.name && <span className="fixture-meta-item">🏆 {m.competition.name}</span>}
                           </div>
+                          <FixtureActions match={m} />
                         </div>
                         <div className="fixture-right">
                           <span className={`format-badge ${m.match_format === 't20' ? 'format-t20' : 'format-od'}`}>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlayerRows, countStatuses } from '../rows'
+import { buildPlayerRows, countStatuses, effectiveResponse } from '../rows'
 import type { AvailabilityResponse } from '../types'
 
 const players = [
@@ -27,5 +27,15 @@ describe('availability detail rows', () => {
   it('counts each status', () => {
     const { playerRows } = buildPlayerRows(players, [resp('a', 'available'), resp('b', 'available')])
     expect(countStatuses(playerRows)).toEqual({ available: 2, unavailable: 0, tentative: 0, no_response: 2 })
+  })
+
+  it('uses the per-match answer, else the whole-window one', () => {
+    const whole = { ...resp('a', 'available'), match_id: null } as AvailabilityResponse
+    const sun = { ...resp('a', 'unavailable'), match_id: 'sun' } as AvailabilityResponse
+    expect(effectiveResponse([whole, sun], 'a', 'sun')?.status).toBe('unavailable')
+    expect(effectiveResponse([whole, sun], 'a', 'sat')?.status).toBe('available')
+    expect(effectiveResponse([sun], 'a', 'sat')).toBeNull()
+    expect(effectiveResponse([sun], 'a', null)).toBeNull()
+    expect(buildPlayerRows(players, [whole, sun], 'sun').sortedRows.find(r => r.player.id === 'a')?.status).toBe('unavailable')
   })
 })

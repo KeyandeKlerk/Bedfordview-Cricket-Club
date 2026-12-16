@@ -22,7 +22,11 @@ const BG = '#050c1a'
 
 export async function generateMetadata(): Promise<Metadata> {
   const name = (await getClubBranding())?.name ?? FALLBACK_NAME
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? '').trim()
+  let metadataBase: URL | undefined
+  try { metadataBase = site ? new URL(site) : undefined } catch { /* malformed: leave unset */ }
   return {
+    metadataBase,
     title: name,
     description: `Official home of ${name} — fixtures, results, stats and live scoring.`,
   }
@@ -48,6 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     name: settings?.name ?? FALLBACK_NAME,
     shortName: settings?.short_name ?? 'CC',
     logoUrl: settings?.logo_url ?? null,
+    timezone: settings?.timezone,
   }
   const primaryRgb = hexToRgb(primary)
   const highlightRgb = hexToRgb(highlight)

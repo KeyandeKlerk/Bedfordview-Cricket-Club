@@ -9,6 +9,8 @@ export interface ClubIdentity {
   name: string
   shortName: string
   logoUrl: string | null
+  /** IANA zone the club plays in (share text and calendar links write times in it). */
+  timezone?: string
 }
 
 const SessionContext = createContext<Session | null>(null)

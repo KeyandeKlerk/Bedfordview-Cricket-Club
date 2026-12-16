@@ -1,5 +1,5 @@
 import type { AdminOrder as Order } from '@/lib/db/commerce'
-import { orderType } from './orders'
+import { hasProofPending, orderType } from './orders'
 
 export interface OrderFilters {
   statusFilter: string
@@ -7,12 +7,15 @@ export interface OrderFilters {
   dateFrom: string
   dateTo: string
   search: string
+  /** Only orders awaiting payment that have proof of payment on file. */
+  proofOnly?: boolean
 }
 
-export function filterOrders(allOrders: Order[], { statusFilter, typeFilter, dateFrom, dateTo, search }: OrderFilters): Order[] {
+export function filterOrders(allOrders: Order[], { statusFilter, typeFilter, dateFrom, dateTo, search, proofOnly }: OrderFilters): Order[] {
   const q = search.trim().toLowerCase()
   return allOrders.filter(o => {
     if (statusFilter !== 'all' && o.status !== statusFilter) return false
+    if (proofOnly && !hasProofPending(o)) return false
     if (typeFilter !== 'all' && orderType(o) !== typeFilter) return false
     const day = o.created_at.slice(0, 10)
     if (dateFrom && day < dateFrom) return false

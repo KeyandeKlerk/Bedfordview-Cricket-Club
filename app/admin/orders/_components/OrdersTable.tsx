@@ -1,6 +1,8 @@
 import { OrderSkeleton } from '@/components/admin/OrderCharts'
 import { STATUS_CLASS, STATUS_LABEL, formatPrice, formatDate, itemsText, orderType } from '../_lib/orders'
 import { OrderActions } from './OrderActions'
+import { PaymentDetails } from './PaymentDetails'
+import { ProofBadge } from './ProofView'
 import type { OrdersState } from '../_lib/useOrders'
 
 export function OrdersTable({ o }: { o: OrdersState }) {
@@ -57,6 +59,7 @@ export function OrdersTable({ o }: { o: OrdersState }) {
                     <span className={`badge ${STATUS_CLASS[order.status] || 'badge-muted'}`}>
                       {STATUS_LABEL[order.status] || order.status}
                     </span>
+                    {order.status === 'pending_payment' && <ProofBadge order={order} />}
                   </td>
                   <td style={{ color: 'var(--muted)', whiteSpace: 'nowrap', fontSize: 12 }}>
                     {formatDate(order.created_at)}
@@ -94,12 +97,7 @@ export function OrdersTable({ o }: { o: OrdersState }) {
                               </div>
                             </>
                           )}
-                          {order.paid_at && (
-                            <div style={{ marginTop: 10 }}>
-                              <div className="expand-title">Paid</div>
-                              <div style={{ fontSize: 12, color: '#86efac' }}>{formatDate(order.paid_at)}</div>
-                            </div>
-                          )}
+                          <PaymentDetails order={order} onError={setError} />
                         </div>
                       </div>
                     </td>

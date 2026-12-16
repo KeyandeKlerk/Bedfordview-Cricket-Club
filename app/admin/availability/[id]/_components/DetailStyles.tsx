@@ -59,6 +59,14 @@ export function DetailStyles() {
         border-bottom: 1px solid var(--border);
         margin-bottom: 24px;
       }
+      .avd-match-tabs { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; }
+      .avd-match-tab {
+        flex: 1 0 auto; min-height: 44px; padding: 8px 14px; border-radius: 10px; cursor: pointer;
+        border: 1px solid var(--border); background: rgba(255,255,255,0.02); color: var(--muted);
+        font-size: 13px; font-weight: 700; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      }
+      .avd-match-tab.active { border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.12); color: #93c5fd; }
+      .avd-match-tab-sub { font-size: 11px; font-weight: 500; opacity: 0.85; }
       .avd-chip {
         display: flex; align-items: center; gap: 8px;
         padding: 10px 16px;

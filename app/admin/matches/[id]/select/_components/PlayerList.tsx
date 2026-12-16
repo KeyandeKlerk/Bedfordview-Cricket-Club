@@ -4,7 +4,7 @@ import { PlayerRowSkeleton } from './PlayerRowSkeleton'
 import type { SelectState } from '../_lib/useSelectXI'
 
 export function PlayerList({ s }: { s: SelectState }) {
-  const { readOnly, roTitle, players, requireMembership, loading, selectedCount, xiSize, togglePlayer, setPickReason } = s
+  const { ageFilter, setAgeFilter, bands, match, readOnly, roTitle, players, requireMembership, loading, selectedCount, xiSize, togglePlayer, setPickReason } = s
   return (
       <div className="card" style={{ overflow: 'hidden', marginBottom: 0 }}>
         <div className="sx-section-label">
@@ -15,6 +15,16 @@ export function PlayerList({ s }: { s: SelectState }) {
           </span>
         </div>
 
+        {!loading && bands.length > 0 && (
+          <div style={{ padding: '0 16px 10px' }}>
+            <select className="input" aria-label="Filter by age group" value={ageFilter} onChange={e => setAgeFilter(e.target.value)} style={{ maxWidth: 200 }}>
+              <option value="">All age groups</option>
+              {bands.map(b => <option key={b.label} value={b.label}>{b.label}</option>)}
+              <option value="Senior">Senior</option>
+              <option value="__none">No date of birth</option>
+            </select>
+          </div>
+        )}
         {loading ? (
           Array.from({ length: 8 }).map((_, i) => <PlayerRowSkeleton key={i} />)
         ) : players.length === 0 ? (
@@ -22,7 +32,7 @@ export function PlayerList({ s }: { s: SelectState }) {
             No active players found.
           </div>
         ) : (
-          players.map(player => {
+          players.filter(pl => !ageFilter || (ageFilter === '__none' ? !pl.age_group : pl.age_group === ageFilter) || pl.selected).map(player => {
             const canAdd = !player.selected && selectedCount < xiSize
             const isClickable = player.selected || canAdd || player.avail_status === 'unavailable'
             const needsReason = player.selected && requireMembership && !player.is_member
@@ -46,6 +56,12 @@ export function PlayerList({ s }: { s: SelectState }) {
                     <div className="sx-player-style">{styleInfo(player)}</div>
                   )}
                 </div>
+                {player.age_group && (
+                  <span className={`sx-avail-pill ${player.over_age ? 'sx-avail-unavailable' : 'sx-avail-no_response'}`} data-testid="age-group">{player.age_group}</span>
+                )}
+                {match?.competition.age_group && !player.age_group && (
+                  <span className="sx-avail-pill sx-avail-no_response" data-testid="no-dob">No date of birth</span>
+                )}
                 {player.withdrawn && (
                   <span className="sx-avail-pill sx-avail-withdrawn">↩ Withdrawn</span>
                 )}
@@ -62,6 +78,11 @@ export function PlayerList({ s }: { s: SelectState }) {
                   {player.avail_status === 'no_response' && '— No response'}
                 </span>
               </div>
+              {player.over_age && player.selected && (
+                <div role="alert" data-testid="over-age" style={{ padding: '0 16px 10px 60px', fontSize: 12, color: '#fbbf24' }}>
+                  ⚠ {player.age_group} is older than this competition&apos;s {match?.competition.age_group}. You can still select them.
+                </div>
+              )}
               {needsReason && (
                 <div style={{ padding: '0 16px 12px 60px', borderBottom: '1px solid var(--border)' }}>
                   <label htmlFor={`override-${player.id}`} style={{ fontSize: 12, color: 'var(--muted)' }}>

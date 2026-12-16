@@ -7,7 +7,7 @@ import { createFixture, deleteFixture } from '@/lib/db/cricket'
 import { listCompetitions, listGrounds, listOpponents } from '@/lib/db/club'
 import type { Db } from '@/lib/db/types'
 import {
-  listWindows, createWindow, updateWindow, getWindowResponses, getMyAvailability, submitAvailability,
+  listWindows, createWindow, updateWindow, getWindowResponses, getMyAvailability, submitAvailability, submitMatchAvailability, getMatchAvailability, setMatchesWindow,
   getSelection, saveSelection, announceSelection, confirmSelection, withdrawSelection, reliability, membershipStatus,
 } from '@/lib/db/availability'
 import { listMyDependants } from '@/lib/db/people'
@@ -56,6 +56,34 @@ describe('availability', () => {
     expect((await getMyAvailability(g, wid)).find((r) => r.player_id === kid.id)?.status).toBe('unavailable')
     const player = await signInAs('player')
     await expect(submitAvailability(player, wid, kid.id, 'available')).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
+  })
+
+  it('per_match_answers_and_effective_availability', async () => {
+    const coach = await signInAs('coach')
+    const [season] = await listSeasons(anonDb())
+    const w = await createWindow(coach, {
+      season_id: season.id, title: `T5 per-match ${Date.now()}`, starts_on: '2027-02-06', ends_on: '2027-02-07',
+      deadline: new Date(Date.now() + 86400_000).toISOString(),
+    })
+    await withFreshFixture(coach, async (m1) => {
+      await withFreshFixture(coach, async (m2) => {
+        await setMatchesWindow(coach, [m1, m2], w.id)
+        const player = await signInAs('player')
+        const [mine] = (await listSquad(player)).filter((p) => p.display_name?.startsWith('Pat'))
+        await submitMatchAvailability(player, w.id, mine.id!, m1, 'available')
+        await submitMatchAvailability(player, w.id, mine.id!, m2, 'unavailable', 'away')
+        expect((await getMatchAvailability(coach, m1)).find((r) => r.player_id === mine.id)).toMatchObject({ status: 'available', whole_window: false })
+        expect((await getMatchAvailability(coach, m2)).find((r) => r.player_id === mine.id)).toMatchObject({ status: 'unavailable', note: 'away' })
+        // a whole-window answer covers both matches and replaces the per-match answers
+        await submitAvailability(player, w.id, mine.id!, 'tentative')
+        for (const m of [m1, m2]) expect((await getMatchAvailability(coach, m)).find((r) => r.player_id === mine.id)).toMatchObject({ status: 'tentative', whole_window: true })
+        // another player may not answer for them; a match outside the window is rejected
+        const other = await signInAs('guardian')
+        await expect(submitMatchAvailability(other, w.id, mine.id!, m1, 'available')).rejects.toSatisfy((e) => isDbError(e, 'FORBIDDEN'))
+        await expect(submitMatchAvailability(player, w.id, mine.id!, crypto.randomUUID(), 'available')).rejects.toSatisfy((e) => isDbError(e, 'NOT_FOUND'))
+        await setMatchesWindow(coach, [m1, m2], null)
+      })
+    })
   })
 
   it('window_crud_and_deadline', async () => {

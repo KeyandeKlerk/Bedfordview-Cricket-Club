@@ -23,6 +23,13 @@ export function RolePanels({ d }: { d: DashboardData }) {
                 <div className="db-tile-label">Privacy</div>
                 <div className="db-tile-sub">Consents, your data</div>
               </Link>
+              {isCoachRole && (
+                <Link href="/dashboard/safeguarding" className="db-tile" data-testid="safeguarding-tile">
+                  <div className="db-tile-icon">🛡️</div>
+                  <div className="db-tile-label">Safeguarding</div>
+                  <div className="db-tile-sub">Your checks</div>
+                </Link>
+              )}
             </div>
           </div>
 

@@ -1,15 +1,26 @@
 'use client'
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { getAgeSettings, listPlayerAgeGroups, type PlayerAgeGroup } from '@/lib/db/age-groups'
+import type { AgeBand } from '@/lib/age-groups'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { PAGE_SIZE } from '@/lib/db/paging'
-import { archivePlayer, countPendingPlayers, createPlayer, listPlayersAdmin, setPlayerActive, updatePlayer, type Player } from '@/lib/db/people'
+import { archivePlayer, countPendingPlayers, createPlayer, getPlayerPrivate, listPlayersAdmin, setPlayerActive, setPlayerDateOfBirth, updatePlayer, type Player } from '@/lib/db/people'
 import type { Tab } from './players'
 
 export function usePlayersAdmin() {
   const { readOnly } = useClubStatus()
+  const { capabilities } = useSession()
+  const canEditDob = capabilities.includes('admin')
+  const [ageGroups, setAgeGroups] = useState<Map<string, PlayerAgeGroup>>(new Map())
+  const [bands, setBands] = useState<AgeBand[]>([])
+  const [ageFilter, setAgeFilter] = useState('')
+  const [dob, setDob] = useState('')
+  const [dobLoaded, setDobLoaded] = useState('')
+  // The player whose form is open: a slow DOB load for another one is dropped.
+  const dobFor = useRef<string | null>(null)
   const ro = { disabled: readOnly, title: readOnly ? READ_ONLY_HINT : undefined }
   const [tab, setTab]               = useState<Tab>('active')
   const [players, setPlayers]       = useState<Player[]>([])
@@ -50,6 +61,11 @@ export function usePlayersAdmin() {
   /* eslint-disable react-hooks/set-state-in-effect -- initial loads; state is set after awaited fetches */
   useEffect(() => { setPage(0); load(tab, 0) }, [tab, load])
   useEffect(() => { loadPendingCount() }, [loadPendingCount])
+  useEffect(() => {
+    const db = createBrowserDb()
+    listPlayerAgeGroups(db).then(setAgeGroups).catch(() => { /* age groups are an extra */ })
+    getAgeSettings(db).then(s => setBands(s.bands)).catch(() => { /* idem */ })
+  }, [])
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // ── Player CRUD ────────────────────────────────────────────────────────────
@@ -64,9 +80,14 @@ export function usePlayersAdmin() {
     setForm({ ...player })
     setEditPlayer(player)
     setFormError(null)
+    setDob(''); setDobLoaded('')
+    dobFor.current = player.id
+    if (canEditDob) {
+      getPlayerPrivate(createBrowserDb(), player.id).then(pp => { if (dobFor.current !== player.id) return; setDob(pp?.date_of_birth ?? ''); setDobLoaded(pp?.date_of_birth ?? '') }).catch(() => { /* DOB stays blank */ })
+    }
   }
 
-  function closeModal() { setEditPlayer(null); setFormError(null) }
+  function closeModal() { dobFor.current = null; setEditPlayer(null); setFormError(null) }
 
   async function handleSave() {
     if (!form.first_name?.trim() || !form.last_name?.trim()) {
@@ -89,6 +110,10 @@ export function usePlayersAdmin() {
       } else if (editPlayer) {
         const data = await updatePlayer(db, (editPlayer as Player).id, fields)
         setPlayers(prev => prev.map(p => p.id === data.id ? data : p))
+        if (canEditDob && dob !== dobLoaded) {
+          await setPlayerDateOfBirth(db, data.id, dob || null)
+          listPlayerAgeGroups(db).then(setAgeGroups).catch(() => { /* keep the old groups */ })
+        }
       }
       closeModal()
     } catch (e) {
@@ -132,6 +157,8 @@ export function usePlayersAdmin() {
 
   const visiblePlayers = players.filter(p => {
     const q = search.trim().toLowerCase()
+    if (ageFilter === '__none') { if (ageGroups.has(p.id)) return false }
+    else if (ageFilter && ageGroups.get(p.id)?.age_group !== ageFilter) return false
     return !q || `${p.first_name} ${p.last_name}`.toLowerCase().includes(q)
   })
   const isNew = editPlayer === 'new'
@@ -139,7 +166,7 @@ export function usePlayersAdmin() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return {
-    readOnly, ro, tab, setTab, players, setPlayers, pendingCount, setPendingCount, loading, setLoading, hasMore, setHasMore, page, setPage, listError, setListError, actioning, setActioning, editPlayer, setEditPlayer, form, setForm, saving, setSaving, formError, setFormError, deactivateTarget, setDeactivateTarget, deactivating, setDeactivating, search, setSearch, load, loadPendingCount, openNew, openEdit, closeModal, handleSave, confirmDeactivate, activate, reject, visiblePlayers, isNew
+    readOnly, ro, tab, setTab, ageGroups, bands, ageFilter, setAgeFilter, dob, setDob, canEditDob, players, setPlayers, pendingCount, setPendingCount, loading, setLoading, hasMore, setHasMore, page, setPage, listError, setListError, actioning, setActioning, editPlayer, setEditPlayer, form, setForm, saving, setSaving, formError, setFormError, deactivateTarget, setDeactivateTarget, deactivating, setDeactivating, search, setSearch, load, loadPendingCount, openNew, openEdit, closeModal, handleSave, confirmDeactivate, activate, reject, visiblePlayers, isNew
   }
 }
 

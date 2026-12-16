@@ -4,6 +4,7 @@ import { getMyOrder } from '@/lib/db/commerce'
 import { getClubSettings } from '@/lib/db/club'
 import { isDbError } from '@/lib/db/errors'
 import OrderConfirmation from '@/components/shop/OrderConfirmation'
+import PaymentProofCard from '@/components/shop/PaymentProofCard'
 
 export default async function ShopOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -31,6 +32,7 @@ export default async function ShopOrderPage({ params }: { params: Promise<{ id: 
       shippingAddress={order.shipping_address}
       bank={{ name: settings.bank_name, accountName: settings.bank_account_name, accountNumber: settings.bank_account_number, branchCode: settings.bank_branch_code }}
       currency={settings.currency}
+      proofSlot={<PaymentProofCard orderId={order.id} status={order.status} uploadedAt={order.proof_uploaded_at} proofPath={order.proof_path} />}
     />
   )
 }

@@ -1,4 +1,6 @@
 'use client'
+import type { AgeBand } from '@/lib/age-groups'
+import { getAgeSettings } from '@/lib/db/age-groups'
 import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClubStatus } from '@/components/layout/SessionProvider'
@@ -24,6 +26,7 @@ interface Competition {
   match_format: MatchFormat
   is_active: boolean
   category: 'senior' | 'junior'
+  age_group: string | null
 }
 
 const FORMATS: MatchFormat[] = ['t20', 'odi', 'test', 'hundred', 'club']
@@ -36,12 +39,13 @@ export default function AdminCompetitionsPage() {
   const [loading, setLoading]             = useState(true)
   const [editId, setEditId]               = useState<string | null>(null)
   const [form, setForm]                   = useState({
-    name: '', season_id: '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior',
+    name: '', season_id: '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior', age_group: '',
     xi_size: '11', last_man_stands: false, free_hit_on_no_ball: true, max_overs_per_bowler: '',
   })
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
   const { readOnly } = useClubStatus()
+  const [bands, setBands] = useState<AgeBand[]>([])
 
   useEffect(() => {
     async function load() {
@@ -52,6 +56,7 @@ export default function AdminCompetitionsPage() {
         const active = s.find(x => x.is_active)
         if (active) setFilterSeason(active.id)
         setCompetitions(c as Competition[])
+        setBands((await getAgeSettings(db)).bands)
       } catch (e) { setError(toDbError(e).message) }
       setLoading(false)
     }
@@ -61,14 +66,14 @@ export default function AdminCompetitionsPage() {
   function startEdit(c: Competition | null) {
     if (!c) {
       const active = seasons.find(s => s.is_active)
-      setForm({ name: '', season_id: active?.id ?? '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior',
+      setForm({ name: '', season_id: active?.id ?? '', type: 'league', overs_per_innings: '20', match_format: 'club', category: 'senior', age_group: '',
         xi_size: '11', last_man_stands: false, free_hit_on_no_ball: true, max_overs_per_bowler: '' })
       setEditId('new')
     } else {
       setForm({
         name: c.name, season_id: c.season_id, type: c.type as string,
         overs_per_innings: String(c.overs_per_innings), match_format: c.match_format as string,
-        category: c.category ?? 'senior',
+        category: c.category ?? 'senior', age_group: c.age_group ?? '',
         xi_size: String(c.xi_size ?? 11), last_man_stands: !!c.last_man_stands,
         free_hit_on_no_ball: c.free_hit_on_no_ball !== false,
         max_overs_per_bowler: c.max_overs_per_bowler != null ? String(c.max_overs_per_bowler) : '',
@@ -96,6 +101,7 @@ export default function AdminCompetitionsPage() {
       max_overs_per_bowler: maxOvers,
       match_format: form.match_format as MatchFormat,
       category: form.category,
+      age_group: form.age_group || null,
     }
     const db = createBrowserDb()
     try {
@@ -167,6 +173,13 @@ export default function AdminCompetitionsPage() {
                 <option value="senior">Senior</option>
                 <option value="junior">Junior</option>
               </select>
+              <select style={inputStyle} aria-label="Age group" value={form.age_group} onChange={e => f('age_group', e.target.value)}>
+                <option value="">Any age group</option>
+                {bands.map(b => <option key={b.label} value={b.label}>{b.label} (under {b.under})</option>)}
+                {form.age_group && !bands.some(b => b.label === form.age_group) && (
+                  <option value={form.age_group}>{form.age_group} (no longer in settings)</option>
+                )}
+              </select>
               <select style={inputStyle} value={form.type} onChange={e => f('type', e.target.value)}>
                 {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
@@ -229,7 +242,7 @@ export default function AdminCompetitionsPage() {
                     <td style={{ color: 'var(--muted)', fontSize: 13 }}>{seasonName(c.season_id)}</td>
                     <td>
                       <span className={`badge ${c.category === 'junior' ? 'badge-green' : 'badge-blue'}`} style={{ fontSize: 11 }}>
-                        {c.category === 'junior' ? 'Junior' : 'Senior'}
+                        {c.category === 'junior' ? 'Junior' : 'Senior'}{c.age_group ? ` · ${c.age_group}` : ''}
                       </span>
                     </td>
                     <td style={{ color: 'var(--muted)', fontSize: 13 }}>

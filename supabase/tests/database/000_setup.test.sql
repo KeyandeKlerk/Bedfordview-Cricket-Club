@@ -174,7 +174,7 @@ returns text[]
 language sql
 immutable
 as $$
-  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase']::text[];
+  select array['club_writable','feature_enabled','assert_writable','has_capability','public_players_rows','is_legal_delivery','counts_as_ball_faced','is_bowler_wicket','is_team_wicket','bowler_runs','breaks_maiden','public_match_players_rows','match_scoring_status_rows','public_selections_rows','create_order_impl','get_order_by_token_impl','submit_enquiry_impl','innings_runs','player_names_rows','create_order_with_confirmation','over_phase','request_payment_proof_upload_impl','attach_payment_proof_impl','proof_upload_allowed','proof_file_retired','gallery_photo_visible','gallery_object_visible','public_gallery_people_rows']::text[];
 $$;
 
 create function tests.make_persona(kind text)
@@ -378,7 +378,7 @@ immutable
 as $$
   select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events',
                'list_scorers','my_pending_handover','set_email_notifications','email_delivery_status',
-               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock']::text[];
+               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock','list_safeguarding_overview','my_safeguarding_status']::text[];
 $$;
 
 create function tests.write_rpcs()
@@ -412,6 +412,7 @@ as $$
     when 'acquire_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'add_dependant' then $a$'Dee', 'Pendant', current_date - 3650, 'parent'$a$
     when 'amend_match_setup' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb$a$
+    when 'attach_payment_proof' then $a$gen_random_uuid(), null::text, 'x/y.png'$a$
     when 'announce_selection' then $a$gen_random_uuid()$a$
     when 'award_penalty_runs' then $a$gen_random_uuid(), 'home'::public.team_side, 1, 'reason', gen_random_uuid()$a$
     when 'cancel_claim' then $a$gen_random_uuid()$a$
@@ -424,24 +425,35 @@ as $$
     when 'declare_innings' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'end_innings' then $a$gen_random_uuid(), 'reason', gen_random_uuid()$a$
     when 'fulfil_order' then $a$gen_random_uuid()$a$
+    when 'add_gallery_photo' then $a$gen_random_uuid(), gen_random_uuid(), 'alt', null::text, 10, 10$a$
+    when 'delete_gallery_album' then $a$gen_random_uuid()$a$
+    when 'delete_gallery_photo' then $a$gen_random_uuid()$a$
+    when 'reorder_gallery_photos' then $a$gen_random_uuid(), '{}'::uuid[]$a$
+    when 'save_gallery_album' then $a$null::uuid, 'Title', null::text, current_date, null::uuid, false$a$
+    when 'set_gallery_photos_published' then $a$'{}'::uuid[], true$a$
+    when 'update_gallery_photo' then $a$gen_random_uuid(), 'alt', null::text, '{}'::uuid[]$a$
     when 'give_consent' then $a$gen_random_uuid(), 'photo', 'v1'$a$
     when 'grant_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
     when 'invite_dependant_claim' then $a$gen_random_uuid(), 'invitee@test.local'$a$
     when 'mark_order_paid' then $a$gen_random_uuid(), 'ref'$a$
     when 'record_ball' then $a$jsonb_build_object('id', gen_random_uuid(), 'innings_id', gen_random_uuid()), 1, gen_random_uuid()$a$
     when 'refund_order' then $a$gen_random_uuid(), 'reason'$a$
+    when 'request_payment_proof_upload' then $a$gen_random_uuid(), null::text, 'image/png', 1000$a$
     when 'renew_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'request_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'revise_innings' then $a$gen_random_uuid(), 10, null::int, false, gen_random_uuid()$a$
     when 'retry_email' then $a$gen_random_uuid()$a$
     when 'review_claim' then $a$gen_random_uuid(), true, 'note'$a$
     when 'revoke_role' then $a$gen_random_uuid(), 'coach'::public.capability$a$
+    when 'save_safeguarding_check' then $a$null::uuid, gen_random_uuid(), null::text, 'nrso', null::text, current_date, null::date, null::text$a$
+    when 'delete_safeguarding_check' then $a$gen_random_uuid()$a$
     when 'save_selection' then $a$gen_random_uuid(), '[]'::jsonb$a$
     when 'set_match_free_hit' then $a$gen_random_uuid(), false, gen_random_uuid()$a$
     when 'rename_opposition_player' then $a$gen_random_uuid(), 'x', 'y'$a$
     when 'start_innings' then $a$gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid()$a$
     when 'start_match' then $a$gen_random_uuid(), '{}'::jsonb, '{}'::jsonb, 'home'::public.team_side, 'bat'::public.toss_decision$a$
     when 'submit_availability' then $a$gen_random_uuid(), gen_random_uuid(), 'available', null::text$a$
+    when 'submit_match_availability' then $a$gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'available', null::text$a$
     when 'submit_claim' then $a$gen_random_uuid(), null::text$a$
     when 'submit_enquiry' then $a$'Name', 'enquirer@test.local', null::text, 'Subject', 'Message'$a$
     when 'undo_last_ball' then $a$gen_random_uuid(), gen_random_uuid()$a$

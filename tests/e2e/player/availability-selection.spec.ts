@@ -44,6 +44,9 @@ test('player available → coach selects and announces → player confirms', asy
   await expect(coach.locator('.sx-footer-count')).toContainText('2 / 2 selected')
   await coach.getByRole('button', { name: 'Announce →' }).click()
   await expect(coach.getByText('Selection announced!')).toBeVisible()
+  // P4-7: the announced team can be shared straight away (WhatsApp deep link with public names).
+  const share = coach.getByTestId('announced-xi').getByRole('link', { name: /Share team on WhatsApp/ })
+  await expect(share).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=.*Pat/)
   await coachCtx.close()
 
   await page.goto('/notifications')
@@ -51,6 +54,8 @@ test('player available → coach selects and announces → player confirms', asy
 
   await page.goto(`/selection/${matchId}`)
   await expect(page.locator('.team-list')).toContainText('Alex')
+  await expect(page.getByTestId('fixture-actions').locator('a[href^="/api/calendar.ics?match="]')).toHaveAttribute('href', `/api/calendar.ics?match=${matchId}`)
+  await expect(page.getByTestId('announced-xi').getByRole('link', { name: /Share team on WhatsApp/ })).toBeVisible()
   await page.getByRole('button', { name: /CONFIRM I'LL PLAY/ }).click()
   await expect(page.locator('.confirmed-banner')).toBeVisible()
   await page.reload()

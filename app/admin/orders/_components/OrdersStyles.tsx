@@ -334,6 +334,13 @@ export function OrdersStyles() {
       .ord-card-action-btn.fulfill { background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.3); color: #86efac; }
       .ord-card-action-btn.cancel { color: rgba(252,165,165,0.7); border-color: rgba(239,68,68,0.2); }
       .ord-card-action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .markpaid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; min-width: 260px; align-items: end; }
+      .markpaid label, .recon-label { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-display); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .markpaid .date-input { max-width: none; width: 100%; min-height: 36px; }
+      .markpaid-wide { grid-column: 1 / -1; }
+      .markpaid-hint { font-size: 11px; color: #fca5a5; }
+      .recon-label { flex-direction: row; align-items: center; gap: 8px; }
+      .recon-table .ord-table td { vertical-align: top; }
       .ord-card-expand {
         padding: 10px 14px 14px;
         border-top: 1px solid rgba(59,130,246,0.06);

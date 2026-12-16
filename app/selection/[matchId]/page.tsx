@@ -12,6 +12,8 @@ import { getMatch, type MatchWithRefs } from '@/lib/db/cricket'
 import { getClubSettings } from '@/lib/db/club'
 import { listMyDependants, listSquad } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
+import FixtureActions from '@/components/share/FixtureActions'
+import AnnouncedXi from '@/components/share/AnnouncedXi'
 
 type Selection = SelectionEntry
 
@@ -294,6 +296,7 @@ export default function SelectionConfirmPage() {
                 </span>
               )}
             </div>
+            {match && <FixtureActions match={match} />}
           </div>
         </div>
 
@@ -435,6 +438,8 @@ export default function SelectionConfirmPage() {
               </ul>
             </div>
           )}
+
+          {match && <AnnouncedXi match={match} showList={false} refreshKey={teammates.length} />}
 
           <button
             className="btn btn-ghost"

@@ -13,6 +13,8 @@ export type OrderConfirmationProps = {
   shippingAddress: string | null
   bank: { name: string | null; accountName: string | null; accountNumber: string | null; branchCode: string | null }
   currency: string
+  /** Extra card in the payment column (the proof-of-payment upload). */
+  proofSlot?: React.ReactNode
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -358,6 +360,8 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
                     <CopyButton text={p.reference} />
                   </div>
                 </div>
+
+                {p.proofSlot}
 
                 <div className="action-btns no-print">
                   <PrintButton />

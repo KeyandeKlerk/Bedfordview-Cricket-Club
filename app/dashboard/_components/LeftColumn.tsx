@@ -94,6 +94,8 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                       available: '✅ Available',
                       unavailable: '❌ Unavailable',
                       tentative: '❓ Tentative',
+                      mixed: '🔀 Per match',
+                      partial: '⏳ Some matches',
                     }
                     return (
                       <Link key={w.id} href={`/availability/${w.id}`} style={{ textDecoration: 'none', display: 'block', marginBottom: 10 }}>
@@ -108,7 +110,7 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                             background: response ? 'rgba(255,255,255,0.04)' : 'rgba(59,130,246,0.15)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15,
                           }}>
-                            {response ? (response === 'available' ? '✅' : response === 'unavailable' ? '❌' : '❓') : '📅'}
+                            {response ? ({ available: '✅', unavailable: '❌', mixed: '🔀', partial: '⏳' } as Record<string, string>)[response] ?? '❓' : '📅'}
                           </div>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text)', marginBottom: 2 }}>{w.title}</div>
@@ -128,7 +130,7 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                                 {isUrgent ? `${hoursLeft}h left` : `${Math.floor(hoursLeft / 24)}d left`}
                               </span>
                             )}
-                            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{response ? 'Tap to change' : 'Respond →'}</div>
+                            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{response === 'partial' ? 'Finish →' : response ? 'Tap to change' : 'Respond →'}</div>
                           </div>
                         </div>
                       </Link>

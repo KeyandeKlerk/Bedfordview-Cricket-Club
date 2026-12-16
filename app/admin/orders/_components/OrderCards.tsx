@@ -1,5 +1,7 @@
 import { STATUS_CLASS, STATUS_LABEL, actionsFor, formatPrice, itemsText } from '../_lib/orders'
 import { OrderActions } from './OrderActions'
+import { PaymentDetails } from './PaymentDetails'
+import { ProofBadge } from './ProofView'
 import type { OrdersState } from '../_lib/useOrders'
 
 export function OrderCards({ o }: { o: OrdersState }) {
@@ -30,6 +32,7 @@ export function OrderCards({ o }: { o: OrdersState }) {
                   <span className={`badge ${STATUS_CLASS[order.status] || 'badge-muted'}`}>
                     {STATUS_LABEL[order.status] || order.status}
                   </span>
+                  {order.status === 'pending_payment' && <ProofBadge order={order} />}
                   <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 800, color: '#60a5fa' }}>
                     {formatPrice(order.amount_total_cents)}
                   </span>
@@ -49,8 +52,9 @@ export function OrderCards({ o }: { o: OrdersState }) {
                       </div>
                     </div>
                   )}
+                  <PaymentDetails order={order} onError={setError} />
                   {order.customer_email && (
-                    <div>
+                    <div style={{ marginTop: 8 }}>
                       <div style={{ fontFamily: 'var(--font-display)', fontSize: 9, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4 }}>Email</div>
                       <div style={{ color: 'var(--text)', fontSize: 12 }}>{order.customer_email}</div>
                     </div>

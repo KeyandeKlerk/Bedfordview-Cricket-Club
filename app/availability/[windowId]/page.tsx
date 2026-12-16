@@ -5,9 +5,10 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
-  getMyAvailability, getWindow, listWindowMatches, submitAvailability,
-  type AvailabilityWindow, type WindowMatch,
+  getMyAvailability, getWindow, listWindowMatches, submitAvailability, submitMatchAvailability,
+  type AvailabilityWindow, type PlayerAvailability, type WindowMatch,
 } from '@/lib/db/availability'
+import { MatchAnswerCards } from './_components/MatchAnswerCards'
 import { listMyDependants } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
 
@@ -51,7 +52,9 @@ export default function AvailabilityPage() {
   const [matches, setMatches] = useState<WindowMatch[]>([])
   const [actablePlayers, setActablePlayers] = useState<ActablePlayer[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
-  const [responsesByPlayer, setResponsesByPlayer] = useState<Record<string, ExistingResponse>>({})
+  const [rows, setRows] = useState<PlayerAvailability[]>([]) // own + dependants' rows: whole-window (match_id null) and per match
+  const [busy, setBusy] = useState<{ matchId: string | null; status: Status } | null>(null)
+  const [savedMsg, setSavedMsg] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<Status | null>(null)
   const [note, setNote] = useState('')
@@ -83,10 +86,8 @@ export default function AvailabilityPage() {
         setSelectedPlayerId(players[0].id)
 
         const resp = await getMyAvailability(db, windowId)
-        const map: Record<string, ExistingResponse> = {}
-        for (const r of resp) map[r.player_id] = { status: r.status as Status, note: r.note }
-        setResponsesByPlayer(map)
-        setNote(map[players[0].id]?.note ?? '')
+        setRows(resp)
+        setNote(resp.find(r => r.player_id === players[0].id && r.match_id == null)?.note ?? '')
       } catch (e) {
         setError(toDbError(e).message)
       }
@@ -104,9 +105,40 @@ export default function AvailabilityPage() {
 
   function selectPlayer(playerId: string) {
     setSelectedPlayerId(playerId)
-    setNote(responsesByPlayer[playerId]?.note ?? '')
+    setNote(rows.find(r => r.player_id === playerId && r.match_id == null)?.note ?? '')
     setShowNote(false)
     setError(null)
+    setSavedMsg(null)
+  }
+
+  // Mirrors the server: a whole-window answer replaces the player's per-match answers; a match answer upserts one row.
+  function applyRow(playerId: string, matchId: string | null, status: Status, noteText: string | null) {
+    setRows(prev => {
+      const kept = prev.filter(r => !(r.player_id === playerId && (matchId === null ? true : r.match_id === matchId)))
+      const old = prev.find(r => r.player_id === playerId && r.match_id === matchId)
+      const now = new Date().toISOString()
+      const row = { ...(old ?? { id: crypto.randomUUID(), window_id: windowId, player_id: playerId, match_id: matchId, submitted_by: session.userId, submitted_at: now }), status, note: noteText, updated_at: now } as PlayerAvailability
+      return [...kept, row]
+    })
+  }
+
+  async function submitFor(matchId: string | null, status: Status, noteText: string) {
+    if (!selectedPlayerId || !window) return
+    setBusy({ matchId, status }); setError(null); setSavedMsg(null)
+    try {
+      const db = createBrowserDb()
+      const n = noteText.trim()
+      if (matchId === null) await submitAvailability(db, windowId, selectedPlayerId, status, n || undefined)
+      else await submitMatchAvailability(db, windowId, selectedPlayerId, matchId, status, n || undefined)
+      applyRow(selectedPlayerId, matchId, status, n || null)
+      const m = matches.find(x => x.id === matchId)
+      setSavedMsg(`Saved: ${m ? `${formatDate(m.match_date)} vs ${m.opponent?.canonical_name ?? 'Unknown'}` : 'all matches'} — ${status}.`)
+    } catch (e) {
+      const err = toDbError(e)
+      setError(err.message)
+      if (err.code === 'DEADLINE_PASSED') setCountdown(c => ({ ...c, label: 'Deadline passed', urgent: false, expired: true }))
+    }
+    setBusy(null)
   }
 
   async function submit(status: Status) {
@@ -114,7 +146,7 @@ export default function AvailabilityPage() {
     setSaving(status); setError(null)
     try {
       await submitAvailability(createBrowserDb(), windowId, selectedPlayerId, status, note.trim() || undefined)
-      setResponsesByPlayer(prev => ({ ...prev, [selectedPlayerId]: { status, note: note.trim() || null } }))
+      applyRow(selectedPlayerId, null, status, note.trim() || null)
     } catch (e) {
       const err = toDbError(e)
       setError(err.message)
@@ -146,7 +178,11 @@ export default function AvailabilityPage() {
   )
 
   const isExpired = countdown.expired
-  const existing = selectedPlayerId ? responsesByPlayer[selectedPlayerId] : undefined
+  const myRows = rows.filter(r => r.player_id === selectedPlayerId)
+  const multi = matches.length >= 2
+  // One match (or none): a single question. The whole-window answer, else the one match's own answer.
+  const existingRow = myRows.find(r => r.match_id == null) ?? (matches.length === 1 ? myRows.find(r => r.match_id === matches[0].id) : undefined)
+  const existing: ExistingResponse | undefined = existingRow ? { status: existingRow.status as Status, note: existingRow.note } : undefined
   const saved = existing?.status ?? null
 
   const STATUS_CONFIG: Record<Status, { label: string; emoji: string; bg: string; border: string; activeBg: string }> = {
@@ -246,6 +282,30 @@ export default function AvailabilityPage() {
         .matches-section {
           margin-bottom: 28px;
         }
+        .ma-wrap { display: flex; flex-direction: column; gap: 12px; }
+        .ma-progress { font-size: 12px; color: var(--muted); }
+        .ma-card { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255,255,255,0.02); }
+        .ma-card-head { margin-bottom: 10px; }
+        .ma-card-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: #f0f8ff; }
+        .ma-card-meta, .ma-hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+        .ma-hint { margin: 8px 0 0; }
+        .ma-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+        .ma-option {
+          min-height: 48px; padding: 6px 4px; border-radius: 10px; cursor: pointer; border: 2px solid var(--border);
+          background: rgba(255,255,255,0.02); color: #f0f8ff; font-size: 12px; font-weight: 700;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.15;
+        }
+        .ma-option:disabled { opacity: 0.5; cursor: not-allowed; }
+        .ma-option.active.ma-available { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.7); }
+        .ma-option.active.ma-tentative { background: rgba(234,179,8,0.15); border-color: rgba(234,179,8,0.7); }
+        .ma-option.active.ma-unavailable { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.7); }
+        .ma-note { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+        .ma-note-input {
+          flex: 1 1 140px; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 10px; border-radius: 10px;
+          background: rgba(255,255,255,0.03); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 14px;
+        }
+        .ma-note-input:focus { outline: none; border-color: rgba(59,130,246,0.5); }
+        .ma-note-save { min-height: 44px; }
         .matches-label {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted);
@@ -314,7 +374,13 @@ export default function AvailabilityPage() {
             </div>
           )}
 
-          {saved && !isExpired && (
+          {multi && !isExpired && (
+            <div className="saved-banner" role="status" aria-live="polite">
+              {savedMsg ?? 'Answer for each match, or use All matches. You can change them anytime before the deadline.'}
+            </div>
+          )}
+
+          {!multi && saved && !isExpired && (
             <div className="saved-banner">
               <strong style={{ color: '#93c5fd' }}>Response saved.</strong> You can change it anytime before the deadline.
             </div>
@@ -326,9 +392,9 @@ export default function AvailabilityPage() {
             </div>
           )}
 
-          {matches.length > 0 && (
+          {!multi && matches.length > 0 && (
             <div className="matches-section">
-              <div className="matches-label">Matches this weekend</div>
+              <div className="matches-label">{multi ? 'Matches' : 'Match'}</div>
               {matches.map(match => {
                 const category = match.competition?.category
                 return (
@@ -355,6 +421,21 @@ export default function AvailabilityPage() {
             </div>
           )}
 
+          {multi && (
+            <MatchAnswerCards
+              key={selectedPlayerId ?? ''}
+              matches={matches}
+              shortName={club.shortName}
+              rows={myRows}
+              disabled={isExpired}
+              readOnly={readOnly}
+              busy={busy}
+              onAnswer={submitFor}
+            />
+          )}
+
+          {!multi && (
+            <>
           <div style={{ marginBottom: 8 }}>
             {((['available', 'tentative', 'unavailable'] as Status[])).map(status => {
               const cfg = STATUS_CONFIG[status]
@@ -425,6 +506,9 @@ export default function AvailabilityPage() {
               <span style={{ color: '#93c5fd', fontWeight: 600 }}>Your note: </span>
               {existing.note}
             </div>
+          )}
+
+            </>
           )}
 
           <button

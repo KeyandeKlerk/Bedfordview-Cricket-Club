@@ -7,6 +7,8 @@ import { PAGE_SIZE } from '@/lib/db/paging'
 import { hasCapability } from '@/lib/db/session'
 import { listMemberships, listOrdersAdminWithItems, type AdminOrder as Order } from '@/lib/db/commerce'
 import { PAGE_LIMIT, ROWS_PER_PAGE } from './orders'
+import { hasProofPending } from './orders'
+import { reconcile, unpaidOlderThan } from './reconciliation'
 import { computeStats, filterOrders, monthlyRevenueFor, sizeBreakdownFor } from './orderStats'
 
 export function useOrders() {
@@ -22,6 +24,11 @@ export function useOrders() {
   // Filters
   const [statusFilter, setStatusFilter] = useState('all')
   const [typeFilter, setTypeFilter] = useState('all')
+  const [proofOnly, setProofOnly] = useState(false)
+  const [view, setView] = useState<'orders' | 'reconcile'>('orders')
+  const [reconFrom, setReconFrom] = useState(() => new Date().toISOString().slice(0, 8) + '01')
+  const [reconTo, setReconTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [unpaidDays, setUnpaidDays] = useState(7)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [search, setSearch] = useState('')
@@ -55,12 +62,17 @@ export function useOrders() {
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const orders = useMemo(
-    () => filterOrders(allOrders, { statusFilter, typeFilter, dateFrom, dateTo, search }),
-    [allOrders, statusFilter, typeFilter, dateFrom, dateTo, search],
+    () => filterOrders(allOrders, { statusFilter, typeFilter, dateFrom, dateTo, search, proofOnly }),
+    [allOrders, statusFilter, typeFilter, dateFrom, dateTo, search, proofOnly],
   )
 
   const total = orders.length
   const pageOrders = orders.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE)
+
+  const proofCount = useMemo(() => allOrders.filter(hasProofPending).length, [allOrders])
+  const recon = useMemo(() => reconcile(allOrders, { from: reconFrom, to: reconTo }), [allOrders, reconFrom, reconTo])
+  const unpaidOld = useMemo(() => unpaidOlderThan(allOrders, unpaidDays, new Date()), [allOrders, unpaidDays])
+  const reconExportHref = `/api/orders/export?${new URLSearchParams({ basis: 'paid', ...(reconFrom && { from: reconFrom }), ...(reconTo && { to: reconTo }) })}`
 
   const stats = useMemo(() => computeStats(allOrders, activeMemberships), [allOrders, activeMemberships])
 
@@ -97,6 +109,8 @@ export function useOrders() {
 
   return {
     readOnly, isAdmin, loading, error, setError, expandedId, setExpandedId, page, setPage,
+    proofOnly, setProofOnly, proofCount, view, setView, reconFrom, setReconFrom, reconTo, setReconTo, unpaidDays, setUnpaidDays,
+    recon, unpaidOld, reconExportHref,
     statusFilter, typeFilter, dateFrom, setDateFrom, dateTo, setDateTo, searchInput,
     handleSearchChange, applyFilter, handleDone, exportHref, pageOrders, total, totalPages,
     stats, monthlyRevenue, sizeBreakdown,

@@ -9,6 +9,10 @@ export interface Player {
   batting_style: string | null
   bowling_style: string | null
   is_junior: boolean
+  // age group from the date of birth (null when none is on record)
+  age_group: string | null
+  age_rank: number | null
+  over_age: boolean
   // merged from availability
   avail_status: 'available' | 'tentative' | 'unavailable' | 'no_response'
   avail_note: string | null

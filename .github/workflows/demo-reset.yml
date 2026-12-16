@@ -22,6 +22,9 @@ jobs:
         env:
           DEPLOYMENT_KIND: demo
           DEMO_DB_URL: ${{ secrets.DEMO_DB_URL }}
+          # Optional: lets the reset also empty the gallery and payment-proofs buckets (Storage API).
+          DEMO_SUPABASE_URL: ${{ secrets.DEMO_SUPABASE_URL }}
+          DEMO_SERVICE_ROLE_KEY: ${{ secrets.DEMO_SERVICE_ROLE_KEY }}
         run: |
           if [ -z "$DEMO_DB_URL" ]; then echo "No DEMO_DB_URL in the demo environment; nothing to reset."; exit 0; fi
           node scripts/reset-demo.mjs --apply

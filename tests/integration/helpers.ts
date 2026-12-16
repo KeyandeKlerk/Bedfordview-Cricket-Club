@@ -66,8 +66,10 @@ export function loadAdminEnv(): void {
   }
   const url = m.get('API_URL')
   const service = m.get('SERVICE_ROLE_KEY')
-  if (!url || !service) throw new Error('Local Supabase not running (npm run db:start)')
+  const anon = m.get('ANON_KEY')
+  if (!url || !service || !anon) throw new Error('Local Supabase not running (npm run db:start)')
   process.env.NEXT_PUBLIC_SUPABASE_URL = url
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = anon
   process.env.SUPABASE_SERVICE_ROLE_KEY = service
   process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000'
 }
