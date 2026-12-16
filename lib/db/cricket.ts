@@ -47,11 +47,12 @@ const LIVE_STATUSES: Match['status'][] = ['in_progress', 'innings_break']
 
 // ── lists ───────────────────────────────────────────────────────────────────
 
-export async function listFixtures(db: Db, opts?: PageOpts & { from?: string; category?: string }): Promise<MatchWithRefs[]> {
+export async function listFixtures(db: Db, opts?: PageOpts & { from?: string; category?: string; teamId?: string }): Promise<MatchWithRefs[]> {
   const [a, b] = pageRange(opts)
   let q = db.from('matches').select(MATCH_SELECT).eq('status', 'upcoming')
   if (opts?.from) q = q.gte('match_date', opts.from)
   if (opts?.category) q = q.eq('team.category', opts.category)
+  if (opts?.teamId) q = q.eq('team_id', opts.teamId)
   return unwrap(await q.order('match_date').order('id').range(a, b)) as unknown as MatchWithRefs[]
 }
 
@@ -61,11 +62,12 @@ export async function listMatchesAdmin(db: Db, opts?: PageOpts): Promise<MatchWi
   return unwrap(await db.from('matches').select(MATCH_SELECT).order('match_date', { ascending: false }).order('id').range(a, b)) as unknown as MatchWithRefs[]
 }
 
-export async function listResults(db: Db, opts?: PageOpts & { seasonId?: string; category?: string }): Promise<MatchWithRefs[]> {
+export async function listResults(db: Db, opts?: PageOpts & { seasonId?: string; category?: string; teamId?: string }): Promise<MatchWithRefs[]> {
   const [a, b] = pageRange(opts)
   let q = db.from('matches').select(MATCH_SELECT).eq('status', 'completed')
   if (opts?.seasonId) q = q.eq('season_id', opts.seasonId)
   if (opts?.category) q = q.eq('team.category', opts.category)
+  if (opts?.teamId) q = q.eq('team_id', opts.teamId)
   return unwrap(await q.order('match_date', { ascending: false }).order('id').range(a, b)) as unknown as MatchWithRefs[]
 }
 
@@ -315,13 +317,14 @@ export async function setOppositionPlayerArchived(db: Db, id: string, archived: 
  */
 export async function listCalendarMatches(
   db: Db,
-  opts: { from: string; category?: string; competitionId?: string },
+  opts: { from: string; category?: string; competitionId?: string; teamId?: string },
 ): Promise<MatchWithRefs[]> {
   return allPages(async (page) => {
     const [a, b] = pageRange({ page })
     let q = db.from('matches').select(MATCH_SELECT).gte('match_date', opts.from)
     if (opts.category) q = q.eq('team.category', opts.category)
     if (opts.competitionId) q = q.eq('competition_id', opts.competitionId)
+    if (opts.teamId) q = q.eq('team_id', opts.teamId)
     return unwrap(await q.order('match_date').order('id').range(a, b)) as unknown as MatchWithRefs[]
   })
 }

@@ -1,4 +1,6 @@
 'use client'
+import TeamFilter, { teamOptions } from '@/components/TeamFilter'
+import { listPublicTeams, type PublicTeam } from '@/lib/db/club'
 import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState, useMemo } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -19,9 +21,11 @@ function formatTime(d: string) {
   return new Date(d).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })
 }
 
-export default function FixturesContent({ initialCategory = 'all' }: { initialCategory?: Category }) {
+export default function FixturesContent({ initialCategory = 'all', initialTeam = '' }: { initialCategory?: Category; initialTeam?: string }) {
   const [allFixtures, setAllFixtures] = useState<MatchWithRefs[]>([])
   const [category, setCategory] = useState<Category>(initialCategory)
+  const [teams, setTeams] = useState<PublicTeam[]>([])
+  const [teamId, setTeamId] = useState(initialTeam)
   const [loading, setLoading] = useState(true)
   const club = useClub()
 
@@ -30,13 +34,16 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
     ;(async () => {
       try {
         const db = createBrowserDb()
+        // Without the list there is no filter; the matches still show.
+        const teamRows = listPublicTeams(db).catch(() => [])
         const all: MatchWithRefs[] = []
         for (let page = 0; page < 20; page++) {
           const rows = await listFixtures(db, { page })
           all.push(...rows)
           if (rows.length < 100) break
         }
-        if (!cancelled) setAllFixtures(all)
+        const loadedTeams = await teamRows
+        if (!cancelled) { setAllFixtures(all); setTeams(loadedTeams) }
       } catch {
         if (!cancelled) setAllFixtures([])
       } finally {
@@ -46,9 +53,12 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
     return () => { cancelled = true }
   }, [])
 
+  const options = useMemo(() => teamOptions(teams, category, new Set(allFixtures.map(m => m.team.id))), [teams, category, allFixtures])
+  // A team that is gone (merged, or an old link), or of the other category, narrows nothing.
+  const chosen = options.find(t => t.id === teamId)?.id ?? ''
   const fixtures = useMemo(() =>
-    category === 'all' ? allFixtures : allFixtures.filter((m: MatchWithRefs) => m.team.category === category),
-    [allFixtures, category]
+    allFixtures.filter((m: MatchWithRefs) => (category === 'all' || m.team.category === category) && (!chosen || m.team.id === chosen)),
+    [allFixtures, category, chosen]
   )
 
   const grouped = useMemo(() => {
@@ -191,8 +201,9 @@ export default function FixturesContent({ initialCategory = 'all' }: { initialCa
               </button>
             ))}
           </div>
+          <TeamFilter options={options} value={chosen} onChange={setTeamId} />
 
-          <SubscribeCalendar filter={category === 'all' ? undefined : { category }} />
+          <SubscribeCalendar filter={chosen ? { team: chosen } : category === 'all' ? undefined : { category }} />
 
           {loading ? (
             <div className="empty-page"><p>Loading fixtures…</p></div>

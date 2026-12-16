@@ -102,7 +102,7 @@ export function googleCalendarUrl(m: CalendarMatch, ctx: CalendarContext): strin
   return `https://calendar.google.com/calendar/render?${q.toString()}`
 }
 
-export interface FeedFilter { category?: 'senior' | 'junior'; competition?: string }
+export interface FeedFilter { category?: 'senior' | 'junior'; competition?: string; team?: string }
 
 /** Path (with query) of the subscribable feed for a filter, or of the single-event download when `matchId` is given. */
 export function calendarPath(opts: FeedFilter & { matchId?: string } = {}): string {
@@ -111,6 +111,7 @@ export function calendarPath(opts: FeedFilter & { matchId?: string } = {}): stri
   else {
     if (opts.category) q.set('category', opts.category)
     if (opts.competition) q.set('competition', opts.competition)
+    if (opts.team) q.set('team', opts.team)
   }
   const s = q.toString()
   return `/api/calendar.ics${s ? `?${s}` : ''}`

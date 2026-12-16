@@ -128,3 +128,7 @@ describe('durations and links', () => {
     expect(webcalUrl('http://localhost:3000', '/a')).toBe('webcal://localhost:3000/a')
   })
 })
+
+it('the feed for one team', () => {
+  expect(calendarPath({ team: 't1' })).toBe('/api/calendar.ics?team=t1')
+})

@@ -1,4 +1,6 @@
 'use client'
+import TeamFilter, { teamOptions } from '@/components/TeamFilter'
+import { listPublicTeams, type PublicTeam } from '@/lib/db/club'
 import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
@@ -13,9 +15,11 @@ function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export default function ResultsContent({ initialCategory = 'all' }: { initialCategory?: Category }) {
+export default function ResultsContent({ initialCategory = 'all', initialTeam = '' }: { initialCategory?: Category; initialTeam?: string }) {
   const [allResults, setAllResults] = useState<MatchWithRefs[]>([])
   const [category, setCategory] = useState<Category>(initialCategory)
+  const [teams, setTeams] = useState<PublicTeam[]>([])
+  const [teamId, setTeamId] = useState(initialTeam)
   const [loading, setLoading] = useState(true)
   const club = useClub()
 
@@ -24,13 +28,16 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
     ;(async () => {
       try {
         const db = createBrowserDb()
+        // Without the list there is no filter; the matches still show.
+        const teamRows = listPublicTeams(db).catch(() => [])
         const all: MatchWithRefs[] = []
         for (let page = 0; page < 20; page++) {
           const rows = await listResults(db, { page })
           all.push(...rows)
           if (rows.length < 100) break
         }
-        if (!cancelled) setAllResults(all)
+        const loadedTeams = await teamRows
+        if (!cancelled) { setAllResults(all); setTeams(loadedTeams) }
       } catch {
         if (!cancelled) setAllResults([])
       } finally {
@@ -40,9 +47,12 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
     return () => { cancelled = true }
   }, [])
 
+  const options = useMemo(() => teamOptions(teams, category, new Set(allResults.map(m => m.team.id))), [teams, category, allResults])
+  // A team that is gone (merged, or an old link), or of the other category, narrows nothing.
+  const chosen = options.find(t => t.id === teamId)?.id ?? ''
   const results = useMemo(() =>
-    category === 'all' ? allResults : allResults.filter((m: MatchWithRefs) => m.team.category === category),
-    [allResults, category]
+    allResults.filter((m: MatchWithRefs) => (category === 'all' || m.team.category === category) && (!chosen || m.team.id === chosen)),
+    [allResults, category, chosen]
   )
 
   return (
@@ -162,6 +172,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
               </button>
             ))}
           </div>
+          <TeamFilter options={options} value={chosen} onChange={setTeamId} />
 
           {loading ? (
             <div className="empty-page"><p>Loading results…</p></div>

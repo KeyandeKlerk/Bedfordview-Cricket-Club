@@ -91,6 +91,20 @@ export async function listTeams(db: Db): Promise<TeamWithEntries[]> {
   })
   return rows.map(({ matches, ...t }) => ({ ...t, matchCount: matches[0]?.count ?? 0 }))
 }
+/** Teams for public pages, retired ones included. The age group is left out: pages never show it. */
+export type PublicTeam = Pick<Team, 'id' | 'name' | 'category' | 'is_active'>
+const PUBLIC_TEAM_COLUMNS = 'id, name, category, is_active'
+export async function listPublicTeams(db: Db): Promise<PublicTeam[]> {
+  return allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.from('teams').select(PUBLIC_TEAM_COLUMNS).order('sort_order').order('name').order('id').range(a, b))
+  })
+}
+/** Null for an unknown id, and for one that is not an id at all. */
+export async function getPublicTeam(db: Db, id: string): Promise<PublicTeam | null> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null
+  return unwrap(await db.from('teams').select(PUBLIC_TEAM_COLUMNS).eq('id', id).maybeSingle())
+}
 export type TeamInput = Pick<Team, 'name' | 'short_name' | 'category' | 'age_group' | 'is_active'>
 export async function createTeam(db: Db, input: TeamInput): Promise<Team> {
   return unwrap(await db.from('teams').insert(input).select().single())

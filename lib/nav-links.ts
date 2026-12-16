@@ -5,6 +5,7 @@ type PublicLink = { href: string; label: string; module?: ModuleKey | readonly M
 const PUBLIC_LINKS: PublicLink[] = [
   { href: '/fixtures', label: 'Fixtures' },
   { href: '/results',  label: 'Results' },
+  { href: '/teams',    label: 'Teams' },
   { href: '/squad',    label: 'Squad' },
   { href: '/stats',    label: 'Stats' },
   { href: '/records',  label: 'Records' },
