@@ -3,7 +3,8 @@ import { useEffect, useState, useId } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules, useSession } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { hasCapability } from '@/lib/db/session'
@@ -42,6 +43,7 @@ export default function NewMatchPage() {
   const [freeHit, setFreeHit]             = useState(true)
   const [scoringMode, setScoringMode]     = useState<'club' | 'professional'>('club')
   const [proOn, setProOn]                 = useState(true)
+  const scoringOn = moduleOn(useModules(), 'scoring')
   const [newOpponentName, setNewOpponentName] = useState('')
   const [addingOpponent, setAddingOpponent]   = useState(false)
 
@@ -362,30 +364,32 @@ export default function NewMatchPage() {
             </div>
 
             {/* Scoring Mode */}
-            <div className="form-section">
-              <label className="form-label" id={`${uid}-mode`}>Scoring Mode</label>
-              <div role="group" aria-labelledby={`${uid}-mode`} style={{ display: 'flex', gap: 10 }}>
-                {(['club', 'professional'] as const).map(mode => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={scoringMode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
-                    aria-pressed={scoringMode === mode}
-                    onClick={() => setScoringMode(mode)}
-                    disabled={mode === 'professional' && !proOn}
-                    style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
-                  >
-                    {mode === 'club' ? 'Club' : 'Professional'}
-                  </button>
-                ))}
+            {scoringOn && (
+              <div className="form-section">
+                <label className="form-label" id={`${uid}-mode`}>Scoring Mode</label>
+                <div role="group" aria-labelledby={`${uid}-mode`} style={{ display: 'flex', gap: 10 }}>
+                  {(['club', 'professional'] as const).map(mode => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={scoringMode === mode ? 'btn btn-primary' : 'btn btn-ghost'}
+                      aria-pressed={scoringMode === mode}
+                      onClick={() => setScoringMode(mode)}
+                      disabled={mode === 'professional' && !proOn}
+                      style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
+                    >
+                      {mode === 'club' ? 'Club' : 'Professional'}
+                    </button>
+                  ))}
+                </div>
+                {!proOn && <div style={{ marginTop: 8 }}><FeatureUnavailable feature="professional_scoring" /></div>}
+                {scoringMode === 'professional' && (
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+                    After each ball the scorer can optionally record wagon wheel, pitch map, shot type, and bowling type.
+                  </p>
+                )}
               </div>
-              {!proOn && <div style={{ marginTop: 8 }}><FeatureUnavailable feature="professional_scoring" /></div>}
-              {scoringMode === 'professional' && (
-                <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-                  After each ball the scorer can optionally record wagon wheel, pitch map, shot type, and bowling type.
-                </p>
-              )}
-            </div>
+            )}
 
             {error && (
               <div style={{ color: 'var(--red)', marginBottom: 16, fontSize: 14 }}>{error}</div>

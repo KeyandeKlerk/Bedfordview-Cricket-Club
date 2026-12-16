@@ -7,6 +7,7 @@ import { clearOfflineScorerData } from '@/components/scorer/useOfflineShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches } from '@/lib/db/cricket'
 import { useModules, useSession } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { publicLinks } from '@/lib/nav-links'
 import NotificationBell from '@/components/layout/NotificationBell'
 
@@ -23,7 +24,9 @@ interface NavProps {
 export default function Nav({ club }: NavProps) {
   const pathname = usePathname()
   const session = useSession()
-  const navLinks = publicLinks(useModules())
+  const modules = useModules()
+  const navLinks = publicLinks(modules)
+  const scoringOn = moduleOn(modules, 'scoring')
   const user = session.userId ? { email: session.email } : null
   // Raw roles too: an admin who has not entered their MFA code yet has no capabilities, and /admin takes them to
   // the code screen. The database still refuses every admin action until then.
@@ -40,12 +43,13 @@ export default function Nav({ club }: NavProps) {
   const [isLive, setIsLive] = useState(false)
 
   useEffect(() => {
+    if (!scoringOn) return
     let cancelled = false
     listLiveMatches(createBrowserDb())
       .then((m) => { if (!cancelled) setIsLive(m.length > 0) })
       .catch(() => { if (!cancelled) setIsLive(false) })
     return () => { cancelled = true }
-  }, [])
+  }, [scoringOn])
 
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 20)

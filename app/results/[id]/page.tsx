@@ -13,6 +13,7 @@ import { sanitizeArticleHtml } from '@/lib/content/sanitize'
 import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
 import type { BallEvent } from '@/lib/cricket/types'
 import { matchMetadata } from '@/lib/share/metadata'
+import MatchScores from '@/components/MatchScores'
 import MatchShare from '@/components/share/MatchShare'
 import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 
@@ -73,6 +74,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const enabled = await getEnabledModules()
   const db = await createServerDb()
   const settingsP = getClubSettings(db)
   const ourName = settingsP.then(st => st.short_name, () => 'Our team')
@@ -81,7 +83,11 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   const clubShortName = settings.status === 'fulfilled' ? settings.value.short_name : 'CC'
   const canEdit = session.status === 'fulfilled' && session.value.capabilities.includes('admin')
 
-  const { match, inningsWithState, playerNameMap, clubPlayerNames, article } = result.value
+  const { match, inningsWithState: scored, playerNameMap, clubPlayerNames, article } = result.value
+  // The scorecard belongs to scoring; without it a scored match shows its totals.
+  const inningsWithState = moduleOn(enabled, 'scoring') ? scored : []
+  const total = (ours: boolean) => scored.filter(({ inn }) => (inn.batting_side === match.our_team_side) === ours)
+    .map(({ inn, state }) => `${state.totalRuns + (inn.bonus_runs ?? 0)}/${state.wickets} (${state.oversDisplay})`).join(' & ') || null
 
   return (
     <>
@@ -417,7 +423,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
             <div className="result-breadcrumb">
               <Link href="/results">Results</Link>
               <span className="result-breadcrumb-sep">/</span>
-              Match Scorecard
+              {inningsWithState.length > 0 ? 'Match Scorecard' : 'Match'}
             </div>
             <div className="result-title">
               {clubShortName}
@@ -450,9 +456,13 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           )}
 
           {inningsWithState.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>
-              Scoring has not started yet.
-            </div>
+            match.status === 'completed' || match.status === 'abandoned' ? (
+              <MatchScores ourName={clubShortName} theirName={match.opponent?.canonical_name ?? 'Opposition'} ours={match.our_score ?? total(true)} theirs={match.their_score ?? total(false)} />
+            ) : (
+              <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>
+                {moduleOn(enabled, 'scoring') ? 'Scoring has not started yet.' : 'The result will appear here after the match.'}
+              </div>
+            )
           ) : (
             <div className="innings-blocks">
               {inningsWithState.map(({ inn, state, partnerships, hatTrickBowlers, batting, bowling }) => (

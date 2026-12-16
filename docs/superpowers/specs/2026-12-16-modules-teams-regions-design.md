@@ -150,7 +150,7 @@ Size is relative: S, M, L.
 | 1.1 | Registry and menus | `lib/modules.ts`, dependencies, menus/pages driven by it, for the four switches that exist. Fixes "Shop" showing in the menu when off | – | M | Done (`feat/modules`); rule 2 (dependencies) moves to 1.4, where the first one appears |
 | 1.2 | Memberships apart from Shop | `memberships` key; checkout checks each item's module | 1.1 | M | Done (`feat/memberships-module`) |
 | 1.3 | Media and Team management switches | Two new keys | 1.1 | S | Done (`feat/media-team-modules`) |
-| 1.4 | Matches and Scoring switches | Two new keys; a home page that works with neither; entering a result by hand when Scoring is off | 1.1 | L | Open |
+| 1.4 | Matches and Scoring switches | Two new keys; a home page that works with neither; entering a result by hand when Scoring is off | 1.1 | L | Done (`feat/matches-scoring-modules`) |
 | 1.5 | Bundles and operator tooling | Presets in the client manifest; a command to change a client's modules, dry run first | 1.1 | S | Done (`feat/module-bundles`) |
 
 **Sellable after Stage 1:** store only, scoring only, or any mix.

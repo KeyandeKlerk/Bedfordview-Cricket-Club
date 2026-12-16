@@ -22,11 +22,11 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('users', 'Accounts', 'admin'),
   s('settings', 'Settings', 'admin'),
   s('setup', 'Setup', 'admin'),
-  s('seasons', 'Seasons', 'admin'),
-  s('teams', 'Teams', 'admin'),
-  s('competitions', 'Competitions', 'admin'),
-  s('grounds', 'Grounds', 'admin'),
-  s('opponents', 'Opponents', 'admin'),
+  { ...s('seasons', 'Seasons', 'admin'), module: 'matches' },
+  { ...s('teams', 'Teams', 'admin'), module: 'matches' },
+  { ...s('competitions', 'Competitions', 'admin'), module: 'matches' },
+  { ...s('grounds', 'Grounds', 'admin'), module: 'matches' },
+  { ...s('opponents', 'Opponents', 'admin'), module: 'matches' },
   { ...s('news', 'News', 'admin'), module: 'media' },
   s('audit', 'Audit log', 'admin'),
   s('enquiries', 'Enquiries', 'admin'),
@@ -38,9 +38,9 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   // Selection lives under /admin/matches/[id]/select; it has no nav entry of its own.
   { key: 'selection', label: 'Selection', href: '/admin/matches', capability: 'coach', prefixes: ['/admin/matches/*/select'] },
   // Scorers may open the matches list itself (their entry point to scoring), but not /new or /select.
-  { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'] },
+  { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'], module: 'matches' },
   // Scoring shares the matches list as its entry point.
-  { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'] },
+  { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'], module: 'scoring' },
   { ...s('orders', 'Orders', 'shop'), module: SELLING },
   { ...s('products', 'Products', 'shop'), module: SELLING },
   { ...s('memberships', 'Memberships', 'shop'), module: 'memberships' },

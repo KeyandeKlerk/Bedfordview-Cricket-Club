@@ -10,6 +10,11 @@ describe('getSetupSteps (P3-6)', () => {
     expect(keys(base)).toEqual(['branding', 'contact', 'staff', 'bank', 'season', 'team', 'competition', 'opponent', 'players', 'fixture', 'availability'])
   })
 
+  it('a club without matches is not asked for seasons, players or fixtures', () => {
+    expect(keys({ ...base, matchesOn: false, scoringOn: false, teamManagementOn: false })).toEqual(['branding', 'contact', 'staff', 'bank'])
+    expect(getSetupSteps({ ...base, matchesOn: false }).find(s => s.key === 'staff')!.label).toBe('Invite your helpers')
+  })
+
   it('bank details only when the shop is on', () => {
     expect(keys({ ...base, admin: { ...admin, shopOn: false } })).not.toContain('bank')
   })

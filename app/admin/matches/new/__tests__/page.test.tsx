@@ -6,7 +6,7 @@ const comp = (o: object) => ({ is_active: true, category: 'senior', match_format
 const m = vi.hoisted(() => ({ push: vi.fn(), createFixture: vi.fn(), teams: [] as object[], caps: ['admin'], coached: null as string[] | null }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: false }), useSession: () => ({ userId: 'u', capabilities: m.caps, coachedTeamIds: m.coached }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: false }), useModules: () => null, useSession: () => ({ userId: 'u', capabilities: m.caps, coachedTeamIds: m.coached }) }))
 vi.mock('@/lib/db/cricket', () => ({ createFixture: m.createFixture }))
 vi.mock('@/lib/db/club', async (orig) => ({
   ...(await orig<typeof import('@/lib/db/club')>()),

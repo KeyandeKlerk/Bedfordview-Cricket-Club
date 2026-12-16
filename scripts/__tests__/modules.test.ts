@@ -39,7 +39,7 @@ describe('bundles', () => {
     for (const keys of Object.values(M.BUNDLES)) expect(M.missingNeeds(all(keys as string[]))).toEqual([])
   })
   it('needs are the ones the database enforces, and the ones the app shows', () => {
-    const sql = readFileSync('supabase/migrations/20261223000100_matches_scoring_modules.sql', 'utf8')
+    const sql = readFileSync('supabase/migrations/20261224000100_matches_scoring_modules.sql', 'utf8')
     expect(JSON.parse(/module_needs\(\)[^$]*\$\$ select '([^']+)'/.exec(sql)![1])).toEqual(M.MODULE_NEEDS)
     expect(Object.fromEntries(MODULES.filter((x) => x.needs).map((x) => [x.key, x.needs]))).toEqual(M.MODULE_NEEDS)
   })
@@ -97,7 +97,7 @@ describe('setModules', () => {
   })
   it('a module the client has never heard of counts as off', async () => {
     const s = setup({ shop: true, juniors: true })
-    expect((await s.run()).changes.map((c: { key: string }) => c.key)).toEqual(['shop', 'team_management', 'media'])
+    expect((await s.run()).changes.map((c: { key: string }) => c.key)).toEqual(['matches', 'scoring', 'shop', 'team_management', 'media'])
   })
   it('stops when the client is behind on migrations', async () => {
     const s = setup(all([]), { known: ['professional_scoring', 'analytics', 'shop', 'juniors'] })

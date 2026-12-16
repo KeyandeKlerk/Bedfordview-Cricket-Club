@@ -6,6 +6,7 @@ import type { DashboardData } from '../_lib/loadDashboard'
 
 export function RightColumn({ d }: { d: DashboardData }) {
   const { session, settings, recentAll, recent, email, fullName, initials, roleLabel, membership, enabled } = d
+  const matchesOn = moduleOn(enabled, 'matches')
   const membershipsOn = moduleOn(enabled, 'memberships')
   return (
           <div className="db-col-right">
@@ -59,7 +60,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                   </div>
                 )}
 
-                <Link href="/stats" style={{
+                {moduleOn(enabled, 'scoring') && <Link href="/stats" style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   marginTop: 14, padding: '9px 12px',
                   background: 'rgba(37,99,235,0.07)', border: '1px solid rgba(59,130,246,0.18)',
@@ -69,12 +70,12 @@ export function RightColumn({ d }: { d: DashboardData }) {
                   transition: 'border-color 0.15s, background 0.15s', minHeight: 40,
                 }}>
                   Club Statistics <span>→</span>
-                </Link>
+                </Link>}
               </div>
             </div>
 
             {/* Recent results card */}
-            <div className="db-card">
+            {matchesOn && <div className="db-card">
               <div className="db-card-head">
                 <span className="db-card-title">Recent Results</span>
                 <span style={{ fontSize: 11, color: 'var(--muted)' }}>{recentAll.length} played</span>
@@ -96,7 +97,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                 ))}
                 <Link href="/results" className="all-link">View all results →</Link>
               </div>
-            </div>
+            </div>}
 
           </div>
   )

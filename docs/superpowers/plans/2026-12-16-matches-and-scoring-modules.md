@@ -38,13 +38,13 @@
 
 ### Task 1: Keys and needs rules
 
-**Files:** Create `supabase/migrations/20261223000100_matches_scoring_modules.sql`, `supabase/tests/database/390_matches_scoring_modules.test.sql`. Modify `lib/modules.ts`, `scripts/lib/modules.mjs` and their parity tests.
+**Files:** Create `supabase/migrations/20261224000100_matches_scoring_modules.sql`, `supabase/tests/database/400_matches_scoring_modules.test.sql`. Modify `lib/modules.ts`, `scripts/lib/modules.mjs` and their parity tests.
 
 **Produces:** `ModuleKey` gains `'matches' | 'scoring'`; `MODULES[].needs?: ModuleKey`; `missingNeeds(features): { key, needs }[]` in `scripts/lib/modules.mjs`; trigger function `private.check_module_needs()`.
 
-- [ ] Tests fail first: both keys known; existing clients have both true; each of the four broken combinations raises `INVALID_INPUT`; `missingNeeds` agrees with the trigger for all 512 combinations of the nine keys.
-- [ ] Bundles: `store` = shop, memberships; `scoring` = matches, scoring; `school` and up add both. A manifest that breaks a rule is refused before anything is written.
-- [ ] Run: pgTAP and `npx vitest run scripts lib`. Expected: PASS. Commit.
+- [x] Tests fail first: both keys known; existing clients have both true; each of the four broken combinations raises `INVALID_INPUT`; `missingNeeds` agrees with the trigger for all 512 combinations of the nine keys.
+- [x] Bundles: `store` = shop, memberships; `scoring` = matches, scoring; `school` and up add both. A manifest that breaks a rule is refused before anything is written.
+- [x] Run: pgTAP and `npx vitest run scripts lib`. Expected: PASS. Commit.
 
 ### Task 2: The database refuses what is off
 
@@ -52,8 +52,8 @@
 
 **Produces:** policies on `matches`, `seasons`, `competitions`, `grounds`, `opponents`, `teams` (insert, update, delete) also require `feature_enabled('matches')`; `start_match_impl` and `acquire_scoring_lock_impl` require `scoring` unless the match is `in_progress` or `innings_break`.
 
-- [ ] Tests fail first: each write refused with its module off; a match in progress is scored, corrected and completed with `scoring` off; everything is readable again when switched back on.
-- [ ] Run pgTAP. Expected: PASS. Commit.
+- [x] Tests fail first: each write refused with its module off; a match in progress is scored, corrected and completed with `scoring` off; everything is readable again when switched back on.
+- [x] Run pgTAP. Expected: PASS. Commit.
 
 ### Task 3: A result entered by hand
 
@@ -61,21 +61,21 @@
 
 **Produces:** columns `matches.our_score`, `matches.their_score` (text, at most 30 characters, anon may read); RPC `record_match_result(match_id uuid, result jsonb)` with `{ result_type, winning_side, margin_runs, margin_wickets, our_score, their_score }`; `recordMatchResult(db, matchId, input)`.
 
-- [ ] Tests fail first: coach yes, scorer and member no; a future match, a scored match and a match with a live scoring lock refused; result text worded as for a scored match; correcting replaces it; players in an announced team are notified once.
-- [ ] The form: who won, by how many runs or wickets, or tie / draw / no result / abandoned; optional scores. The result page shows the scores and no empty scorecard.
-- [ ] Run pgTAP and `npx vitest run app/admin/matches app/results`. Expected: PASS. Commit.
+- [x] Tests fail first: coach yes, scorer and member no; a future match, a scored match and a match with a live scoring lock refused; result text worded as for a scored match; correcting replaces it; players in an announced team are notified once.
+- [x] The form: who won, by how many runs or wickets, or tie / draw / no result / abandoned; optional scores. The result page shows the scores and no empty scorecard.
+- [x] Run pgTAP and `npx vitest run app/admin/matches app/results`. Expected: PASS. Commit.
 
 ### Task 4: Menus, pages and the home page
 
 **Files:** `lib/nav-links.ts`, `lib/auth/sections.ts`, `app/dashboard/_lib/links.ts`, `lib/onboarding.ts`, layouts with `ModuleGate` for each page in the table above, `app/page.tsx` split into `app/_home/*`, `app/api/calendar.ics/route.ts`.
 
-- [ ] Tests fail first: links and sections for store-only, fixtures-only and everything; setup steps follow the modules; the calendar feed is 404 with `matches` off.
-- [ ] Home page: with `matches` off it shows the club, then products or memberships, then news when on, then contact; with `scoring` off it has no live or statistics links.
-- [ ] Run `npx vitest run` and lint. Expected: PASS. Commit.
+- [x] Tests fail first: links and sections for store-only, fixtures-only and everything; setup steps follow the modules; the calendar feed is 404 with `matches` off.
+- [x] Home page: with `matches` off it shows the club, then products or memberships, then news when on, then contact; with `scoring` off it has no live or statistics links.
+- [x] Run `npx vitest run` and lint. Expected: PASS. Commit.
 
 ### Task 5: Journeys and docs
 
 **Files:** `tests/e2e/admin/modules-matches.spec.ts`, `tests/integration/match-result.test.ts`, `CLAUDE.md`, the roadmap's status table.
 
-- [ ] Store-only: visit every public page and the home page, at phone size. Fixtures-only: a coach enters a result; a visitor sees it on Results, the team page and the home page.
-- [ ] Full suites, then one fresh review of the branch; fix Critical and Important with failing tests first. Push.
+- [x] Store-only: visit every public page and the home page, at phone size. Fixtures-only: a coach enters a result; a visitor sees it on Results, the team page and the home page.
+- [x] Full suites, then one fresh review of the branch; fix Critical and Important with failing tests first. Push.

@@ -2,7 +2,8 @@ import Link from 'next/link'
 import type { AnalyticsState } from '../_lib/useAnalytics'
 
 export function MatchLinksSection({ a }: { a: AnalyticsState }) {
-  const { filteredMatches } = a
+  // A result entered by hand has no balls to analyse (and no toss).
+  const filteredMatches = a.filteredMatches.filter((m: any) => m.toss_decision)
   return (
     <>
     {filteredMatches.length > 0 && (

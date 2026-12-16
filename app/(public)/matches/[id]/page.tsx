@@ -12,6 +12,7 @@ import { inningsBreakTarget, pickActiveInnings } from '@/lib/cricket/publicInnin
 import { ballLabels, publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
 import { useClub } from '@/components/layout/SessionProvider'
+import MatchScores from '@/components/MatchScores'
 import MatchShare from '@/components/share/MatchShare'
 import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 
@@ -106,6 +107,9 @@ export default function PublicMatchPage() {
   const atBreak = match.status === 'innings_break' && selectedId === null && activeInnings?.status !== 'in_progress'
   const state = computeInningsState(balls as unknown as BallEvent[], playerNameMap)
   const ballText = (b: BallPublic) => publicBallText(b, id => playerNameMap.get(id) ?? 'Player')
+
+  // A result entered by hand: there is no scorecard to show.
+  const byHand = innings.length === 0 && (match.status === 'completed' || match.status === 'abandoned')
 
   function exportCSV() {
     const rows = [
@@ -255,6 +259,7 @@ export default function PublicMatchPage() {
                     <><span className="live-dot" />Innings break{atBreak && <> · Target {inningsBreakTarget(innings, activeInnings, state.totalRuns)}</>}</>
                   ) : match.status.replace('_', ' ')}
                 </div>
+                {byHand ? match.result_text && <p style={{ fontWeight: 700, fontSize: 20, margin: 0 }}>{match.result_text}</p> : (<>
                 <div className="score-big">
                   {state.totalRuns}<span className="score-big-wkts">/{state.wickets}</span>
                 </div>
@@ -262,6 +267,7 @@ export default function PublicMatchPage() {
                   {state.oversDisplay} overs
                   {state.legalBalls > 0 && ` · RR ${((state.totalRuns / state.legalBalls) * 6).toFixed(2)}`}
                 </div>
+                </>)}
                 {match.status !== 'completed' && activeInnings?.target && (activeInnings.target - state.totalRuns) > 0 && (
                   <div className="score-target">
                     Need {activeInnings.target - state.totalRuns} off {(((match.overs_per_innings ?? 0) * 6) - state.legalBalls)} balls
@@ -271,15 +277,16 @@ export default function PublicMatchPage() {
                 <MatchShare match={match} refreshKey={`${state.totalRuns}-${state.wickets}-${state.legalBalls}`} />
                 <MatchPhotosLink matchId={match.id} />
               </div>
-              <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignSelf: 'flex-end' }}>
+              {!byHand && <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignSelf: 'flex-end' }}>
                 <button className="btn btn-ghost" onClick={exportCSV} style={{ fontSize: 12 }}>Export CSV</button>
                 <button className="btn btn-ghost" onClick={() => window.print()} style={{ fontSize: 12 }}>Print</button>
-              </div>
+              </div>}
             </div>
           </div>
         </div>
 
         <div className="container">
+          {byHand && <MatchScores ourName={club.shortName} theirName={match.opponent?.canonical_name ?? 'Opposition'} ours={match.our_score} theirs={match.their_score} />}
           {innings.length > 1 && (
             <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
               {innings.map(i => (

@@ -1,3 +1,4 @@
+import { moduleOn } from '@/lib/modules'
 import { loadDashboard } from './_lib/loadDashboard'
 import { DashboardStyles } from './_components/DashboardStyles'
 import { WelcomeRow } from './_components/WelcomeRow'
@@ -10,6 +11,8 @@ export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
   const d = await loadDashboard()
+  // Without matches there may be nothing for the left column; the profile then takes the full width.
+  const leftEmpty = !moduleOn(d.enabled, 'matches') && d.cardState === 'none' && d.windows.length === 0 && !(d.liveMatch && d.isScorerRole)
 
   return (
     <>
@@ -25,10 +28,10 @@ export default async function DashboardPage() {
 
         {/* ── 3. TWO-COLUMN GRID ── */}
         <main className="db-main-area container">
-          <div className="db-grid">
+          <div className="db-grid" style={leftEmpty ? { gridTemplateColumns: '1fr' } : undefined}>
 
             {/* LEFT COLUMN */}
-            <LeftColumn d={d} />
+            {!leftEmpty && <LeftColumn d={d} />}
 
             {/* RIGHT COLUMN */}
             <RightColumn d={d} />
