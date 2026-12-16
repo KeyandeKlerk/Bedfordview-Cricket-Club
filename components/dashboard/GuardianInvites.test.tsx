@@ -11,7 +11,7 @@ import GuardianInvites from './GuardianInvites'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  m.list.mockResolvedValue([{ player_id: 'p1', first_name: 'Thabo', last_initial: 'D' }])
+  m.list.mockResolvedValue([{ player_id: 'p1', first_name: 'Thabo', last_initial: 'D', waiting: true }])
 })
 
 it('agreeing needs the tick, and records who agreed', async () => {

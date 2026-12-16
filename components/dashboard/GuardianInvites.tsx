@@ -63,7 +63,7 @@ function Invite({ invite, onAnswered }: { invite: MyGuardianInvite; onAnswered: 
   }
 
   async function decline() {
-    if (!await confirm({ message: `Say no for ${name}? ${club.name} will see that you did not agree. ${invite.first_name} stays hidden from visitors.`, confirmLabel: 'Do not agree' })) return
+    if (!await confirm({ message: `Say no for ${name}? ${club.name} will see that you did not agree. ${invite.waiting ? `${invite.first_name} stays hidden from visitors.` : ''}`, confirmLabel: 'Do not agree' })) return
     await answer(() => declineGuardianInvite(createBrowserDb(), invite.player_id), `${club.name} will see that you did not agree for ${name}`)
   }
 
@@ -72,7 +72,7 @@ function Invite({ invite, onAnswered }: { invite: MyGuardianInvite; onAnswered: 
       {dialog}
       <strong style={{ color: 'var(--text)', fontSize: 16 }}>Is {name} your child?</strong>
       <p style={{ fontSize: 14, color: 'var(--muted)', margin: '6px 0 12px' }}>
-        {club.name} added {invite.first_name} for cricket and needs a parent or guardian to agree. Until then visitors do not see {invite.first_name}’s name.
+        {club.name} added {invite.first_name} for cricket and needs a parent or guardian to agree.{invite.waiting && ` Until then visitors do not see ${invite.first_name}’s name.`}
       </p>
       <label htmlFor={`${uid}-rel`} style={{ display: 'block', fontSize: 13, color: 'var(--muted)', marginBottom: 6 }}>I am the child’s</label>
       <select id={`${uid}-rel`} value={relationship} onChange={(e) => setRelationship(e.target.value as Relationship)} disabled={saving || readOnly}

@@ -143,9 +143,9 @@ export async function addDependant(
 export type LearnerInput = { first_name: string; last_name: string; date_of_birth: string; team_id: string | null; guardian_email: string | null }
 export type ImportResult = { added: number; matched: number; squads: number; invited: number; emailed: number }
 
-/** Admin only; adds everyone or no one. `invited` = new invitations, `emailed` = addresses an email went to. */
-export async function importLearners(db: Db, seasonId: string, learners: LearnerInput[]): Promise<ImportResult> {
-  return unwrap(await db.rpc('import_learners', { season_id: seasonId, learners })) as unknown as ImportResult
+/** Admin only; adds everyone or no one. The season may be null when no row has a team. `invited` = new invitations, `emailed` = addresses an email went to. */
+export async function importLearners(db: Db, seasonId: string | null, learners: LearnerInput[]): Promise<ImportResult> {
+  return unwrap(await db.rpc('import_learners', { season_id: seasonId as string, learners })) as unknown as ImportResult
 }
 
 export type GuardianInvite = {
@@ -168,7 +168,7 @@ export async function remindGuardians(db: Db): Promise<number> {
   return unwrap(await db.rpc('remind_guardians'))
 }
 
-export type MyGuardianInvite = { player_id: string; first_name: string; last_initial: string }
+export type MyGuardianInvite = { player_id: string; first_name: string; last_initial: string; waiting: boolean }
 /** Children the caller was asked to confirm, by their confirmed email address. */
 export async function listMyGuardianInvites(db: Db): Promise<MyGuardianInvite[]> {
   return unwrap(await db.rpc('my_guardian_invites')) as unknown as MyGuardianInvite[]

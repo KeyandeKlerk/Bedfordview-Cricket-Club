@@ -46,6 +46,10 @@ describe('readLearners', () => {
     expect(rows[0]).toMatchObject({ team_id: 's', problems: [], notes: ['18 or older: added as an adult, no guardian needed'] })
     expect(rows[1].problems).toEqual(['More than one team is called “Colts”'])
   })
+  it('the same person with two guardian addresses has to be settled first', () => {
+    const { rows } = read(`${HEAD}Thabo,Dlamini,2014-03-05,U13 A,a@h.test\nThabo,Dlamini,2014-03-05,,b@h.test\nThabo,Dlamini,2014-03-05,,\n`)
+    expect(rows.map((r) => r.problems)).toEqual([[], ['Same person as line 2, with another guardian email: keep one'], []])
+  })
   it('notes a missing guardian and a repeated person (in two teams, say)', () => {
     const { rows } = read(`${HEAD}Thabo,Dlamini,2014-03-05,U13 A,\nTHABO,dlamini,5/3/2014,,m@h.test\nThabo,Dlamini,2015-03-05,,m@h.test\n`)
     expect(rows.map((r) => r.notes)).toEqual([['No guardian email: stays protected until you add one'], ['Same person as line 2'], []])

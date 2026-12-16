@@ -1931,7 +1931,7 @@ isOneToOne: false
                            },
 "my_guardian_invites":
 { Args: Record<PropertyKey, never>; Returns: {
-              "first_name": string,"last_initial": string,"player_id": string
+              "first_name": string,"last_initial": string,"player_id": string,"waiting": boolean
             }[]
                            },
 "my_pending_handover":

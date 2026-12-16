@@ -48,6 +48,9 @@ export default function LearnerImportPage() {
     if (/\.(xlsx?|ods|numbers)$/i.test(file.name)) { setError('This is an Excel file. Save it as CSV first, or copy the cells and paste them below.'); return }
     if (file.size > 2_000_000) { setError('This file is too large (2 MB at most).'); return }
     const bytes = await file.arrayBuffer()
+    // "Unicode text" from Excel is UTF-16.
+    const head = new Uint8Array(bytes.slice(0, 2))
+    if (head[0] === 0xff && head[1] === 0xfe) { setText(new TextDecoder('utf-16le').decode(bytes)); return }
     // Excel on Windows may still save CSV in its old encoding: names with accents would otherwise arrive broken.
     try { setText(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) } catch { setText(new TextDecoder('windows-1252').decode(bytes)) }
   }
@@ -58,7 +61,7 @@ export default function LearnerImportPage() {
     setSaving(true)
     setError(null)
     try {
-      setResult(await importLearners(createBrowserDb(), seasonId, rows.map((r) => ({
+      setResult(await importLearners(createBrowserDb(), seasonId || null, rows.map((r) => ({
         first_name: r.first_name, last_name: r.last_name, date_of_birth: r.date_of_birth, team_id: r.team_id, guardian_email: r.guardian_email || null,
       }))))
       setText('')

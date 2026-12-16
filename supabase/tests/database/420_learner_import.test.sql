@@ -1,6 +1,6 @@
 -- Learner import, guardian invitations, and protection until a guardian agrees (roadmap 3.3).
 begin;
-select plan(58);
+select plan(67);
 select tests.make_persona('player');
 select tests.make_persona('coach');
 select tests.make_persona('admin');
@@ -63,6 +63,19 @@ select tests.clear_authentication();
 select is(pg_temp.mails('mum@home.test'), 1::bigint, 'one_email_for_two_children');
 select ok((select payload ->> 'text' like '%Lerato, Thabo%' and payload ->> 'text' like '%https://x.test/dashboard/family%'
              and payload ->> 'text' not like '%Dlamini%' from private.outbox where kind = 'guardian_invite' and payload ->> 'to' = 'mum@home.test'), 'first_names_only_and_a_link');
+
+-- ══ Someone already here under the same name ═══════════════════════════════════════════════════════
+insert into public.players (first_name, last_name, is_junior) values ('Sam', 'Adult', false), ('Kid', 'Nodate', true);
+insert into public.players (first_name, last_name, is_junior, user_id) values ('Own', 'Login', true, tests.user_id('stranger'));
+select tests.authenticate_as_persona('admin');
+select is(public.import_learners(null, jsonb_build_array(pg_temp.row('Sam', 'Adult', '2014-01-01'), pg_temp.row('Own', 'Login', '2014-01-01'), pg_temp.row('Kid', 'Nodate', '2014-01-01'))) - 'invited',
+  '{"added":2,"matched":1,"squads":0,"emailed":0}'::jsonb, 'without_a_date_only_a_child_without_a_login_matches');
+select is((select count(*) from public.players where last_name in ('Adult', 'Login') and is_junior and awaiting_consent), 2::bigint, 'the_children_are_protected_on_their_own');
+select tests.expect_error($$select public.import_learners(null, jsonb_build_array(pg_temp.row('Needs', 'Season', '2014-01-01', 'U13A')))$$, 'NOT_FOUND');
+select tests.authenticate_as_persona('coach');
+select tests.expect_error(format($$update public.players set is_junior = false where id = %L$$, pg_temp.kid('Thabo')), 'FORBIDDEN');
+select tests.clear_authentication();
+delete from public.players where last_name in ('Adult', 'Login', 'Nodate');
 
 -- ══ Staff see who is outstanding; nobody else sees addresses ══════════════════════════════════════
 select tests.authenticate_as_persona('admin');
@@ -134,6 +147,19 @@ select tests.clear_authentication();
 select lives_ok($$select private.prepare_my_erasure_impl() from (select set_config('request.jwt.claims', json_build_object('sub', tests.user_id('stranger'), 'role', 'authenticated')::text, true)) s$$, 'erasure');
 select tests.clear_authentication();
 select is((select count(*) from public.guardian_invites where invitee_email = 'stranger@test.local'), 0::bigint, 'removes_invitations');
+select ok((select count(*) from audit.log where table_name = 'guardian_invites' and coalesce(new_values, old_values) ->> 'invitee_email' = 'stranger@test.local') > 0, 'address_in_the_audit_log');
+select tests.authenticate_as_service_role();
+reset role;
+select ok(audit.pseudonymise_subject(tests.user_id('stranger'), null, 'stranger@test.local') > 0, 'erased');
+select is((select count(*) from audit.log where table_name = 'guardian_invites' and (old_values ->> 'invitee_email' = 'stranger@test.local' or new_values ->> 'invitee_email' = 'stranger@test.local')), 0::bigint, 'and_gone_from_it');
+select tests.clear_authentication();
+update public.club_entitlements set features = features || '{"juniors":false}';
+select tests.authenticate_as('mum');
+select tests.expect_error(format($$select public.decline_guardian_invite(%L)$$, pg_temp.tv('lerato')), 'FEATURE_DISABLED');
+select tests.authenticate_as_persona('admin');
+select tests.expect_error($$select public.import_learners(null, jsonb_build_array(pg_temp.row('A', 'B', '2014-01-01')))$$, 'FEATURE_DISABLED');
+select tests.clear_authentication();
+update public.club_entitlements set features = features || '{"juniors":true}';
 delete from vault.secrets where name = 'email_api_key';
 select tests.authenticate_as_persona('admin');
 select is(public.import_learners(pg_temp.tv('season'), jsonb_build_array(pg_temp.row('Ayanda', 'Zulu', '2014-05-01', null, 'z@home.test'))),

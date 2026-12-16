@@ -96,7 +96,7 @@ export function readLearners(text: string, teams: Team[] | null, today: string):
   const missing = (['first', 'last', 'dob'] as const).filter((c) => col[c] < 0).map((c) => LABELS[c])
   if (missing.length > 0) return { rows: [], missing }
 
-  const seen = new Map<string, number>()
+  const seen = new Map<string, { line: number; email: string }>()
   const rows: ImportRow[] = []
   sheet.forEach((r, i) => {
     if (i <= at || !r.some(Boolean)) return
@@ -121,8 +121,9 @@ export function readLearners(text: string, teams: Team[] | null, today: string):
     if (first && last && dob) {
       const key = `${same(first)}|${same(last)}|${dob}`
       const before = seen.get(key)
-      if (before) notes.push(`Same person as line ${before}`)
-      else seen.set(key, i + 1)
+      if (!before) seen.set(key, { line: i + 1, email })
+      else if (email && before.email && email !== before.email) problems.push(`Same person as line ${before.line}, with another guardian email: keep one`)
+      else { notes.push(`Same person as line ${before.line}`); before.email ||= email }
     }
     rows.push({ line: i + 1, first_name: first, last_name: last, date_of_birth: dob ?? '', team_id: team?.id ?? null, team_name: teamName, guardian_email: email, problems, notes })
   })

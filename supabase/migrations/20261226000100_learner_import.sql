@@ -42,6 +42,24 @@ revoke all on function private.consent_ends_wait() from public;
 create trigger consents_end_wait after insert on public.consents
   for each row when (new.kind = 'guardian_consent') execute function private.consent_ends_wait();
 
+-- A waiting child would become public as an "adult": only an admin may correct the flag (no-one signed in = a job or erasure).
+create function private.players_waiting_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is not null and not private.has_capability('admin') then
+    perform private.raise_error('FORBIDDEN', 'A guardian still has to agree: only an admin can mark this learner as an adult.');
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.players_waiting_guard() from public;
+create trigger players_waiting_guard before update of is_junior on public.players
+  for each row when (old.awaiting_consent and old.is_junior and not new.is_junior) execute function private.players_waiting_guard();
+
 -- ══ Visitors: a waiting learner is a hidden junior (only that condition is new in these) ═══════════
 CREATE OR REPLACE FUNCTION private.public_players_rows()
  RETURNS TABLE(id uuid, display_name text, is_junior boolean, playing_role text, batting_style text, bowling_style text, jersey_number integer, is_active boolean)
@@ -185,9 +203,10 @@ declare
   site text := rtrim(coalesce((private.email_config_active()).site_url, ''), '/');
   org text := coalesce((select s.name from public.club_settings s limit 1), '');
   names text[];
+  hidden boolean;
   sent uuid;
 begin
-  select array_agg(p.first_name order by p.first_name) into names
+  select array_agg(p.first_name order by p.first_name), bool_and(p.awaiting_consent) into names, hidden
     from public.guardian_invites i join public.players p on p.id = i.player_id
    where i.invitee_email = addr and i.declined_at is null and p.archived_at is null and p.is_junior;
   if names is null then
@@ -197,7 +216,8 @@ begin
     'Hello' || E'\n\n' || org || ' has added ' || array_to_string(names, ', ', '') || ' for cricket and needs a parent or guardian to agree.'
       || E'\n\n1. Create an account, or sign in, with this email address (' || addr || '): ' || site || '/register'
       || E'\n2. Open Family on your dashboard and answer: ' || site || '/dashboard/family'
-      || E'\n\nUntil you agree, visitors to the site do not see your child''s name. If this is not about your child, you can say so there or ignore this email.'
+      || case when hidden then E'\n\nUntil you agree, visitors to the site do not see your child''s name.' else '' end
+      || E'\n\nIf this is not about your child, you can say so there or ignore this email.'
       || private.email_footer('You get this email because ' || org || ' has this address as the contact for a parent or guardian.'),
     'guardian_invite');
   if sent is null then
@@ -283,7 +303,9 @@ begin
      where x.archived_at is null
        and lower(regexp_replace(btrim(x.first_name), '\s+', ' ', 'g')) = lower(fn)
        and lower(regexp_replace(btrim(x.last_name), '\s+', ' ', 'g')) = lower(ln)
-       and (pp.date_of_birth = dob or pp.date_of_birth is null)
+       -- No date on file: only a junior without an account can be this child, and only an adult this adult.
+       and (pp.date_of_birth = dob
+            or (pp.date_of_birth is null and x.user_id is null and x.is_junior = (dob > current_date - interval '18 years')))
      order by pp.date_of_birth nulls last, x.created_at, x.id limit 1;
     if p.id is null then
       insert into public.players (first_name, last_name, is_junior, is_active, awaiting_consent)
@@ -443,7 +465,7 @@ as $$
 $$;
 
 create function private.my_guardian_invites_impl()
-returns table (player_id uuid, first_name text, last_initial text)
+returns table (player_id uuid, first_name text, last_initial text, waiting boolean)
 language plpgsql
 security definer
 set search_path = ''
@@ -451,7 +473,7 @@ as $$
 begin
   perform private.begin_rpc('my_guardian_invites');
   return query
-    select p.id, p.first_name, left(p.last_name, 1)
+    select p.id, p.first_name, left(p.last_name, 1), p.awaiting_consent
       from public.guardian_invites i join public.players p on p.id = i.player_id
      where i.invitee_email = private.my_confirmed_email() and i.declined_at is null
        and p.archived_at is null and p.is_junior
@@ -459,7 +481,7 @@ begin
 end;
 $$;
 create function public.my_guardian_invites()
-returns table (player_id uuid, first_name text, last_initial text)
+returns table (player_id uuid, first_name text, last_initial text, waiting boolean)
 language sql security invoker set search_path = ''
 as $$ select * from private.my_guardian_invites_impl(); $$;
 
@@ -650,6 +672,84 @@ begin
 end;
 $function$;
 
+
+-- Erasing a guardian also clears their address from the audit rows of invitations (otherwise unchanged from 20261205000400).
+create or replace function audit.pseudonymise_subject(user_id uuid, player_id uuid, subject_email text default null)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  subject_keys constant jsonb := '{
+    "players": ["id", "user_id"],
+    "player_private": ["player_id"],
+    "player_guardians": ["guardian_user_id", "player_id"],
+    "player_claims": ["user_id", "player_id"],
+    "player_claim_invites": ["player_id"],
+    "guardian_invites": ["player_id"],
+    "orders": ["user_id", "player_id"],
+    "memberships": ["user_id", "player_id"],
+    "consents": ["subject_player_id", "given_by_user_id"],
+    "notifications": ["user_id"],
+    "notification_settings": ["user_id"],
+    "user_roles": ["user_id"],
+    "match_players": ["player_id"],
+    "safeguarding_checks": ["subject_user_id"]
+  }'::jsonb;
+  uid_t text := coalesce(pseudonymise_subject.user_id::text, '');
+  pid_t text := coalesce(pseudonymise_subject.player_id::text, '');
+  subject text[] := array_remove(array[pseudonymise_subject.user_id::text, pseudonymise_subject.player_id::text], null);
+  email_l text := nullif(lower(btrim(coalesce(subject_email, ''))), '');
+  pseudonym text := gen_random_uuid()::text;
+  n int;
+begin
+  -- Operator only: service_role (or a direct owner connection); EXECUTE is granted to service_role alone.
+  if coalesce((select auth.jwt()) ->> 'role', 'service_role') <> 'service_role' then
+    perform private.raise_error('FORBIDDEN', 'Operator only.');
+  end if;
+  if cardinality(subject) = 0 and email_l is null then
+    perform private.raise_error('INVALID_INPUT', 'A user_id, player_id or subject_email is required.');
+  end if;
+
+  perform set_config('app.audit_maintenance', 'on', true);
+  with about as (
+    -- Records (table, record_id) whose data subject is this person, judged on the original ids.
+    select distinct a.table_name, a.record_id
+      from audit.log a
+     where (subject_keys ? a.table_name
+            and (exists (select 1 from unnest(string_to_array(a.record_id, ':')) c where c = any (subject))
+                 or exists (select 1 from jsonb_array_elements_text(subject_keys -> a.table_name) k
+                             where a.old_values ->> k = any (subject) or a.new_values ->> k = any (subject))))
+        or (a.table_name = 'enquiries' and email_l is not null
+            and (lower(a.old_values ->> 'email') = email_l or lower(a.new_values ->> 'email') = email_l))
+        or (a.table_name = 'guardian_invites' and email_l is not null
+            and (a.old_values ->> 'invitee_email' = email_l or a.new_values ->> 'invitee_email' = email_l))
+  ),
+  target as (
+    select l.id, (l.table_name, l.record_id) in (select * from about) as is_about
+      from audit.log l
+     where (l.table_name, l.record_id) in (select * from about)
+        or exists (select 1 from unnest(subject) s
+                    where l.actor_user_id::text = s
+                       or strpos(l.record_id, s) > 0
+                       or strpos(coalesce(l.old_values::text, ''), s) > 0
+                       or strpos(coalesce(l.new_values::text, ''), s) > 0)
+  )
+  update audit.log l
+     set actor_user_id = case when l.actor_user_id::text = any (subject) then pseudonym::uuid else l.actor_user_id end,
+         record_id = replace(replace(l.record_id, uid_t, pseudonym), pid_t, pseudonym),
+         old_values = replace(replace((case when t.is_about then audit.redact_pii(l.old_values, l.table_name)
+                                            else l.old_values end)::text, uid_t, pseudonym), pid_t, pseudonym)::jsonb,
+         new_values = replace(replace((case when t.is_about then audit.redact_pii(l.new_values, l.table_name)
+                                            else l.new_values end)::text, uid_t, pseudonym), pid_t, pseudonym)::jsonb
+    from target t
+   where t.id = l.id;
+  get diagnostics n = row_count;
+  perform set_config('app.audit_maintenance', 'off', true);
+  return n;
+end;
+$$;
 
 -- ══ Rights ════════════════════════════════════════════════════════════════════════════════════════
 revoke all on function private.assert_learner_admin(), private.email_guardian(text), private.valid_invite_email(text),

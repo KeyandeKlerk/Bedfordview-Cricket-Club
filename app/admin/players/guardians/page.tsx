@@ -50,7 +50,7 @@ export default function GuardiansPage() {
       <div className="page-hero"><div className="container">
         <div className="section-label"><Link href="/admin/players">{w.People}</Link></div>
         <h1>Guardian Consent</h1>
-        <p style={{ marginTop: 12, fontSize: 15 }}>Children whose parent or guardian still has to agree. Visitors see “Junior player” until then; you can pick and score them as usual.</p>
+        <p style={{ marginTop: 12, fontSize: 15 }}>Children whose parent or guardian still has to agree. Those added by an import show to visitors as “Junior player” until then. You can pick and score them as usual.</p>
       </div></div>
       <div className="container" style={{ maxWidth: 900, paddingTop: 32 }}>
         {error && <div role="alert" style={{ color: 'var(--red)', marginBottom: 16 }}>{error}</div>}
@@ -72,6 +72,7 @@ export default function GuardiansPage() {
                       <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                         <strong>{name}</strong> <span className={`badge ${STATUS[r.status].badge}`}>{STATUS[r.status].label}</span>
                         <div style={{ color: 'var(--muted)', fontSize: 13, overflowWrap: 'anywhere' }}>
+                          {!r.waiting && 'Already shown to visitors · '}
                           {[r.teams.join(', '), r.email, r.emailed_at && `emailed ${new Date(r.emailed_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}
                         </div>
                       </div>
