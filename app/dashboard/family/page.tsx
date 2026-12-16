@@ -13,6 +13,7 @@ import { consentCopy, PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { age, isOldEnoughToClaim, validateDependentForm } from '@/lib/family'
 import { isAwaitingApproval } from '@/lib/profile-state'
 import { getEntitlements, hasFeature } from '@/lib/db/club'
+import GuardianInvites from '@/components/dashboard/GuardianInvites'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 type Row = { dep: Dependant; priv: PlayerPrivate | null }
@@ -198,6 +199,7 @@ export default function FamilyPage() {
         </div>
 
         <div className="fam-body">
+          {juniorsOn && <GuardianInvites onAnswered={load} />}
           {error && (
             <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 16 }}>
               {error}

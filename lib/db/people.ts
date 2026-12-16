@@ -20,7 +20,7 @@ export type PlayerPatch = Partial<PlayerInput> & { archived_at?: string | null }
 export type PlayerPrivatePatch = Partial<Omit<PlayerPrivate, 'player_id'>>
 
 const PLAYER_COLUMNS =
-  'id, user_id, first_name, last_name, is_junior, is_active, archived_at, batting_style, bowling_style, playing_role, jersey_number, created_at, updated_at'
+  'id, user_id, first_name, last_name, is_junior, is_active, archived_at, batting_style, bowling_style, playing_role, jersey_number, awaiting_consent, created_at, updated_at'
 
 // ── squad / admin lists ─────────────────────────────────────────────────────
 
@@ -136,6 +136,50 @@ export async function addDependant(
   input: { first_name: string; last_name: string; date_of_birth: string; relationship: 'parent' | 'guardian' | 'other' },
 ): Promise<string> {
   return unwrap(await db.rpc('add_dependant', input))
+}
+
+// ── learner import and guardian invitations (roadmap 3.3) ───────────────────
+
+export type LearnerInput = { first_name: string; last_name: string; date_of_birth: string; team_id: string | null; guardian_email: string | null }
+export type ImportResult = { added: number; matched: number; squads: number; invited: number; emailed: number }
+
+/** Admin only; adds everyone or no one. `invited` = new invitations, `emailed` = addresses an email went to. */
+export async function importLearners(db: Db, seasonId: string, learners: LearnerInput[]): Promise<ImportResult> {
+  return unwrap(await db.rpc('import_learners', { season_id: seasonId, learners })) as unknown as ImportResult
+}
+
+export type GuardianInvite = {
+  player_id: string; first_name: string; last_name: string; teams: string[]; email: string | null
+  status: 'no_email' | 'invited' | 'declined'; emailed_at: string | null; waiting: boolean
+}
+/** Admin only: juniors whose guardian has not agreed yet. */
+export async function listGuardianInvites(db: Db): Promise<GuardianInvite[]> {
+  return allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.rpc('list_guardian_invites').range(a, b)) as unknown as GuardianInvite[]
+  })
+}
+/** Invites, corrects the address or sends again; false when no email went out (email is off). */
+export async function inviteGuardian(db: Db, playerId: string, email: string): Promise<boolean> {
+  return unwrap(await db.rpc('invite_guardian', { player_id: playerId, email }))
+}
+/** Emails everyone outstanding not emailed in the last 24 hours; returns how many emails went out. */
+export async function remindGuardians(db: Db): Promise<number> {
+  return unwrap(await db.rpc('remind_guardians'))
+}
+
+export type MyGuardianInvite = { player_id: string; first_name: string; last_initial: string }
+/** Children the caller was asked to confirm, by their confirmed email address. */
+export async function listMyGuardianInvites(db: Db): Promise<MyGuardianInvite[]> {
+  return unwrap(await db.rpc('my_guardian_invites')) as unknown as MyGuardianInvite[]
+}
+export async function acceptGuardianInvite(db: Db, playerId: string, relationship: 'parent' | 'guardian' | 'other', version: string): Promise<void> {
+  const { error } = await db.rpc('accept_guardian_invite', { player_id: playerId, relationship, version })
+  if (error) throw toDbError(error)
+}
+export async function declineGuardianInvite(db: Db, playerId: string): Promise<void> {
+  const { error } = await db.rpc('decline_guardian_invite', { player_id: playerId })
+  if (error) throw toDbError(error)
 }
 
 export type Dependant = Player & { relationship: string }

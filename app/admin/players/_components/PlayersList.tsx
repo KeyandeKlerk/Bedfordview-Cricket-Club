@@ -63,6 +63,7 @@ export function PlayersList({ pa }: { pa: PlayersState }) {
                     {p.is_junior && <span className="ap-player-nick"> (junior)</span>}
                     {ageGroups.get(p.id)?.age_group && <span className="badge badge-blue" data-testid="age-group" style={{ marginLeft: 8, fontSize: 10 }}>{ageGroups.get(p.id)!.age_group}</span>}
                     {ageGroups.get(p.id)?.flag_mismatch && <span className="badge badge-gold" data-testid="age-flag-mismatch" style={{ marginLeft: 6, fontSize: 10 }} title="The date of birth and the junior flag disagree">Check junior flag</span>}
+                    {p.is_junior && p.awaiting_consent && <span className="badge badge-gold" style={{ marginLeft: 6, fontSize: 10 }} title="Visitors see “Junior player” until a parent or guardian agrees">Waiting for guardian</span>}
                   </div>
                   <div className="ap-player-meta">
                     {p.batting_style && <span>{p.batting_style}</span>}

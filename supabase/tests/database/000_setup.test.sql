@@ -378,7 +378,7 @@ immutable
 as $$
   select array['mark_notifications_read','withdraw_consent','get_order_by_token','my_capabilities','list_audit_events',
                'list_scorers','my_pending_handover','set_email_notifications','email_delivery_status',
-               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock','list_safeguarding_overview','list_coaches','my_safeguarding_status']::text[];
+               'list_email_failures','list_outstanding_fees','export_my_data','prepare_my_erasure','erase_audit_subject','release_scoring_lock','list_safeguarding_overview','list_coaches','my_safeguarding_status','list_guardian_invites','my_guardian_invites']::text[];
 $$;
 
 create function tests.write_rpcs()
@@ -408,6 +408,11 @@ immutable
 as $$
   select case name
     when 'record_match_result' then $a$gen_random_uuid(), '{"result_type":"win"}'::jsonb$a$
+    when 'import_learners' then $a$gen_random_uuid(), '[]'::jsonb$a$
+    when 'invite_guardian' then $a$gen_random_uuid(), 'invitee@test.local'$a$
+    when 'remind_guardians' then $a$$a$
+    when 'accept_guardian_invite' then $a$gen_random_uuid(), 'parent', 'v1'$a$
+    when 'decline_guardian_invite' then $a$gen_random_uuid()$a$
     when 'abandon_match' then $a$gen_random_uuid(), 'rain'$a$
     when 'accept_handover' then $a$gen_random_uuid(), gen_random_uuid()$a$
     when 'acquire_scoring_lock' then $a$gen_random_uuid(), gen_random_uuid()$a$
