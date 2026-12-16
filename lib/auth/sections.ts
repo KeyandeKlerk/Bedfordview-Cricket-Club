@@ -32,6 +32,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('enquiries', 'Enquiries', 'admin'),
   { ...s('safeguarding', 'Safeguarding', 'admin'), module: 'juniors' },
   s('players', 'Players', 'coach'),
+  { ...s('squads', 'Squads', 'coach'), module: 'team_management' },
   { ...s('availability', 'Availability', 'coach'), module: 'team_management' },
   { ...s('gallery', 'Gallery', 'coach'), module: 'media' },
   // Selection lives under /admin/matches/[id]/select; it has no nav entry of its own.

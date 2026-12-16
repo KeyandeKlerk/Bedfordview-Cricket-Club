@@ -16,11 +16,11 @@ export type MatchAvailability = Views['match_availability']['Row']
 export type Reliability = Views['player_reliability']['Row']
 export type MembershipStatus = Views['player_membership_status']['Row']
 
-export type WindowInput = Pick<Tables['availability_windows']['Insert'], 'season_id' | 'title' | 'starts_on' | 'ends_on' | 'deadline'>
-export type WindowPatch = Partial<Omit<WindowInput, 'season_id'>>
+export type WindowInput = Pick<Tables['availability_windows']['Insert'], 'season_id' | 'title' | 'starts_on' | 'ends_on' | 'deadline' | 'team_ids'>
+export type WindowPatch = Partial<Omit<WindowInput, 'season_id' | 'team_ids'>>
 export type SelectionPick = { player_id: string; position?: number | null; role?: 'player' | 'reserve' | '12th_man'; override_reason?: string | null }
 
-const WINDOW_COLUMNS = 'id, season_id, title, starts_on, ends_on, deadline, created_by, created_at, updated_at'
+const WINDOW_COLUMNS = 'id, season_id, title, starts_on, ends_on, deadline, team_ids, created_by, created_at, updated_at'
 const SELECTION_COLUMNS =
   'match_id, player_id, status, position, role, override_reason, announced_at, confirmed_at, confirmed_by, ' +
   'withdrawn_at, withdrawn_reason, withdrawal_kind, withdrawn_by, selected_by, created_at, updated_at'

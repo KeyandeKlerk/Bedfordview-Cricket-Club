@@ -17,9 +17,9 @@ import {
 } from '@/lib/db/availability'
 import { getAgeSettings, listPlayerAgeGroups } from '@/lib/db/age-groups'
 import { isOverAge, type AgeBand } from '@/lib/age-groups'
-import { buildPicks, eligibleForCategory, missingOverrides } from '@/lib/selection'
+import { listTeamSquad } from '@/lib/db/squads'
+import { buildPicks, comparePool, eligibleForCategory, missingOverrides } from '@/lib/selection'
 import type { Match, Player } from './types'
-import { AVAIL_ORDER } from './types'
 
 export function useSelectXI() {
   const params = useParams()
@@ -56,18 +56,19 @@ export function useSelectXI() {
         const m = await getMatch(db, matchId)
         setMatch(m)
 
-        const [settings, selection, avail, ageSettings, ageMap] = await Promise.all([
+        const [settings, selection, avail, ageSettings, ageMap, squadIds] = await Promise.all([
           getClubSettings(db),
           getSelection(db, matchId),
           // This match's answer: their per-match response, else their whole-window one.
           getMatchAvailability(db, matchId),
           getAgeSettings(db),
           listPlayerAgeGroups(db),
+          listTeamSquad(db, m.team.id, m.season_id),
         ])
         setBands(ageSettings.bands)
         setMembershipRule(settings.require_membership_for_selection)
 
-        // Player pool: active players of the competition's category (the RPC rejects the rest).
+        // Player pool: active players who may play for the team (the RPC rejects the rest).
         const pool = []
         for (let page = 0; page < 20; page++) {
           const rows = await listPlayersAdmin(db, { status: 'active', page })
@@ -81,6 +82,7 @@ export function useSelectXI() {
         const memberMap = new Map(memberships.map(ms => [ms.player_id, !!ms.is_member]))
         const selMap = new Map(selection.map(sel => [sel.player_id, sel]))
 
+        const squad = new Set(squadIds)
         const merged: Player[] = eligible.map(pl => {
           const a = availMap.get(pl.id)
           const sel = selMap.get(pl.id)
@@ -93,6 +95,7 @@ export function useSelectXI() {
             batting_style: pl.batting_style,
             bowling_style: pl.bowling_style,
             is_junior: pl.is_junior,
+            in_squad: squad.has(pl.id),
             age_group: ageMap.get(pl.id)?.age_group ?? null,
             age_rank: ageMap.get(pl.id)?.age_group_rank ?? null,
             over_age: isOverAge(ageMap.get(pl.id)?.age_group_rank, ageLimit(m), ageSettings.bands),
@@ -107,14 +110,7 @@ export function useSelectXI() {
           }
         })
 
-        // Sort: selected (by position) first, then by availability, then name
-        merged.sort((a, b) => {
-          if (a.selected !== b.selected) return a.selected ? -1 : 1
-          const ao = AVAIL_ORDER[a.avail_status] ?? 2
-          const bo = AVAIL_ORDER[b.avail_status] ?? 2
-          if (ao !== bo) return ao - bo
-          return a.last_name.localeCompare(b.last_name)
-        })
+        merged.sort(comparePool)
 
         setPlayers(merged)
       } catch (e) { setError(toDbError(e).message) }

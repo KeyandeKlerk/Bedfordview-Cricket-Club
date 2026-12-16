@@ -11,6 +11,7 @@ import {
 } from '@/lib/db/availability'
 import { MatchAnswerCards } from './_components/MatchAnswerCards'
 import { listMyDependants } from '@/lib/db/people'
+import { listAsked } from '@/lib/db/squads'
 import { toDbError } from '@/lib/db/errors'
 
 type Window = AvailabilityWindow
@@ -56,6 +57,7 @@ export default function AvailabilityPage() {
   const [rows, setRows] = useState<PlayerAvailability[]>([]) // own + dependants' rows: whole-window (match_id null) and per match
   const [busy, setBusy] = useState<{ matchId: string | null; status: Status } | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  const [notAsked, setNotAsked] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<Status | null>(null)
   const [note, setNote] = useState('')
@@ -78,10 +80,16 @@ export default function AvailabilityPage() {
         setCountdown(deadlineCountdown(win.deadline))
         setMatches(winMatches)
 
-        const players: ActablePlayer[] = []
+        let players: ActablePlayer[] = []
         if (session.playerId) players.push({ id: session.playerId, name: 'You' })
         for (const p of deps.filter(d => d.user_id == null)) players.push({ id: p.id, name: `${p.first_name} ${p.last_name}` })
 
+        // Sent to some teams only: answer for those who were asked. If that is nobody here, say so but still take an answer.
+        if (win.team_ids && players.length) {
+          const asked = new Set((await listAsked(db, [win.id], players.map(p => p.id))).map(r => r.player_id))
+          if (asked.size) players = players.filter(p => asked.has(p.id))
+          else setNotAsked(true)
+        }
         setActablePlayers(players)
         if (players.length === 0) { setLoading(false); return }
         setSelectedPlayerId(players[0].id)
@@ -355,7 +363,11 @@ export default function AvailabilityPage() {
         </div>
 
         <div className="avail-body">
-          {actablePlayers.length > 1 && (
+          {notAsked && (
+            <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 0 }}>This request was sent to other teams. You can still answer if you would like to play.</p>
+          )}
+
+          {(actablePlayers.length > 1 || actablePlayers[0].name !== 'You') && (
             <div className="player-switcher">
               {actablePlayers.map(p => (
                 <button

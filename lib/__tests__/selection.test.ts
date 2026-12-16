@@ -1,15 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { buildPicks, eligibleForCategory, missingOverrides, needsMembershipOverride, type PickCandidate } from '../selection'
+import { buildPicks, comparePool, eligibleForCategory, playsUp, missingOverrides, needsMembershipOverride, type PickCandidate } from '../selection'
 
 const p = (id: string, o: Partial<PickCandidate> = {}): PickCandidate =>
   ({ id, is_junior: false, selected: true, position: null, is_member: true, override_reason: null, ...o })
 
 describe('selection helpers', () => {
-  it('filters the pool by competition category', () => {
+  it('juniors may play for a senior team; adults never for a junior team', () => {
     expect(eligibleForCategory({ is_junior: false }, 'senior')).toBe(true)
-    expect(eligibleForCategory({ is_junior: true }, 'senior')).toBe(false)
+    expect(eligibleForCategory({ is_junior: true }, 'senior')).toBe(true)
     expect(eligibleForCategory({ is_junior: true }, 'junior')).toBe(true)
     expect(eligibleForCategory({ is_junior: false }, 'junior')).toBe(false)
+  })
+
+  it('a junior in a senior match is playing up', () => {
+    expect(playsUp({ is_junior: true }, 'senior')).toBe(true)
+    expect(playsUp({ is_junior: true }, 'junior')).toBe(false)
+    expect(playsUp({ is_junior: false }, 'senior')).toBe(false)
+  })
+
+  it('lists the squad first; inside each group picked, then available, then by name', () => {
+    const q = (id: string, in_squad: boolean, selected: boolean, avail_status: string, last_name = id) => ({ id, in_squad, selected, avail_status, last_name })
+    const list = [q('other-available', false, false, 'available'), q('b', true, false, 'available'), q('squad-no', true, false, 'unavailable'),
+      q('other-picked', false, true, 'no_response'), q('a', true, false, 'available'), q('squad-picked', true, true, 'no_response')]
+    expect(list.sort(comparePool).map(x => x.id)).toEqual(['squad-picked', 'a', 'b', 'squad-no', 'other-picked', 'other-available'])
   })
 
   it('needs an override only when required, no membership and no reason', () => {

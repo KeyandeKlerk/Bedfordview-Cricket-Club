@@ -9,6 +9,8 @@ export interface Player {
   batting_style: string | null
   bowling_style: string | null
   is_junior: boolean
+  /** In this team's squad for the match's season. */
+  in_squad: boolean
   // age group from the date of birth (null when none is on record)
   age_group: string | null
   age_rank: number | null
@@ -24,13 +26,6 @@ export interface Player {
   withdrawn: boolean
   position: number | null
   override_reason: string | null
-}
-
-export const AVAIL_ORDER: Record<string, number> = {
-  available: 0,
-  tentative: 1,
-  no_response: 2,
-  unavailable: 3,
 }
 
 export function formatDate(d: string) {

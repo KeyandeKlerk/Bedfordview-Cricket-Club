@@ -12,12 +12,12 @@ describe('admin sections', () => {
     expect(keys(['admin'])).toEqual(ADMIN_SECTIONS.map((s) => s.key).sort())
     expect(keys(['admin'])).toEqual(expect.arrayContaining([
       'users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries', 'safeguarding',
-      'teams', 'competitions', 'players', 'availability', 'gallery', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
+      'teams', 'squads', 'competitions', 'players', 'availability', 'gallery', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
     ]))
   })
 
   it('coach_sections', () => {
-    expect(keys(['coach'])).toEqual(['availability', 'gallery', 'matches', 'players', 'selection'])
+    expect(keys(['coach'])).toEqual(['availability', 'gallery', 'matches', 'players', 'selection', 'squads'])
   })
 
   it('scorer_only_scoring', () => {
@@ -64,7 +64,7 @@ describe('admin sections', () => {
     expect(nav(['admin'], ['shop'])).not.toContain('safeguarding')
     expect(nav(['admin'], null)).toContain('safeguarding')
     expect(nav(['coach'], [])).toEqual(['players', 'matches'])
-    expect(nav(['coach'], ['team_management', 'media'])).toEqual(['players', 'availability', 'gallery', 'matches'])
+    expect(nav(['coach'], ['team_management', 'media'])).toEqual(['players', 'squads', 'availability', 'gallery', 'matches'])
     expect(nav(['admin'], ['juniors'])).not.toContain('news')
   })
 

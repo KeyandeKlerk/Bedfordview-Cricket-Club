@@ -9,9 +9,22 @@ export type PickCandidate = {
   override_reason: string | null
 }
 
-/** Senior competitions field adults, junior competitions field juniors (the save_selection RPC enforces the same). */
+/** Adults never play for a junior team; juniors may play for a senior one (the save_selection RPC enforces the same). */
 export function eligibleForCategory(p: { is_junior: boolean }, category: string | null | undefined): boolean {
-  return p.is_junior === (category === 'junior')
+  return p.is_junior || category !== 'junior'
+}
+
+/** A junior in a senior match. */
+export function playsUp(p: { is_junior: boolean }, category: string | null | undefined): boolean {
+  return p.is_junior && category !== 'junior'
+}
+
+const AVAIL_ORDER: Record<string, number> = { available: 0, tentative: 1, no_response: 2, unavailable: 3 }
+type PoolPlayer = { in_squad: boolean; selected: boolean; avail_status: string; last_name: string }
+/** The selection list: the team's squad, then everyone else; in each, picked players, then by availability and name. */
+export function comparePool(a: PoolPlayer, b: PoolPlayer): number {
+  return Number(b.in_squad) - Number(a.in_squad) || Number(b.selected) - Number(a.selected)
+    || AVAIL_ORDER[a.avail_status] - AVAIL_ORDER[b.avail_status] || a.last_name.localeCompare(b.last_name)
 }
 
 /** A pick needs a typed reason when memberships are required and the player has none (blank reasons do not count). */

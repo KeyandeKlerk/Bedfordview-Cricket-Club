@@ -3,6 +3,7 @@ import { createServerDb } from '@/lib/supabase/server'
 import { getSession, hasCapability } from '@/lib/db/session'
 import { getMyPlayer, hasPendingClaim, listPlayersAdmin } from '@/lib/db/people'
 import { listFixtures, listLiveMatches, listResults } from '@/lib/db/cricket'
+import { listAsked } from '@/lib/db/squads'
 import { getMyAvailability, listWindowMatches, listWindows, membershipStatus } from '@/lib/db/availability'
 import { getClubSettings, getEntitlements, listCompetitions, listOpponents, listSeasons, listTeams } from '@/lib/db/club'
 import { listOrdersAdmin } from '@/lib/db/commerce'
@@ -80,8 +81,12 @@ export async function loadDashboard() {
 
   // Open availability windows + this player's responses
   const nowMs = Date.now()
-  const windows = (moduleOn(enabled, 'team_management') ? allWindows : [])
-    .filter(w => new Date(w.deadline).getTime() > nowMs)
+  const openWindows = (moduleOn(enabled, 'team_management') ? allWindows : []).filter(w => new Date(w.deadline).getTime() > nowMs)
+  // A request to some teams is shown only to those it asks: this player, or a child they answer for.
+  const myPlayers = [...(session.playerId ? [session.playerId] : []), ...session.dependantIds]
+  const asked = new Set((await listAsked(db, openWindows.filter(w => w.team_ids).map(w => w.id), myPlayers)).map(r => r.window_id))
+  const windows = openWindows
+    .filter(w => !w.team_ids || asked.has(w.id))
     .sort((x, y) => x.deadline.localeCompare(y.deadline))
     .slice(0, 5)
   // Per window: the answer when it is the same for every match, 'mixed' when the matches got different answers,

@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { AgeBand } from '@/lib/age-groups'
 import { getAgeSettings } from '@/lib/db/age-groups'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import Link from 'next/link'
+import { useClubStatus, useModules } from '@/components/layout/SessionProvider'
+import { moduleOn } from '@/lib/modules'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
@@ -21,6 +23,7 @@ const competitionNames = (t: TeamWithEntries) => [...new Set(t.entries.map(e => 
 
 export default function AdminTeamsPage() {
   const { readOnly } = useClubStatus()
+  const squadsOn = moduleOn(useModules(), 'team_management')
   const [confirmDialog, confirm] = useConfirm()
   const [teams, setTeams] = useState<TeamWithEntries[]>([])
   const [bands, setBands] = useState<AgeBand[]>([])
@@ -201,6 +204,7 @@ export default function AdminTeamsPage() {
                       ) : (
                         <div className="team-actions">
                           <button className="btn btn-ghost" aria-label={`Edit ${t.name}`} onClick={() => startEdit(t)} {...blocked}>Edit</button>
+                          {squadsOn && t.is_active && <Link className="btn btn-ghost" aria-label={`Squad of ${t.name}`} href={`/admin/squads?team=${t.id}`}>Squad</Link>}
                           {teams.some(o => o.id !== t.id && o.category === t.category) && (
                             <button className="btn btn-ghost" aria-label={`Merge ${t.name}`} onClick={() => { setMergeId(t.id); setIntoId(''); setEditId(null) }} {...blocked}>Merge</button>
                           )}

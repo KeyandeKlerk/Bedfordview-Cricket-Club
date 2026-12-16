@@ -2,7 +2,7 @@ import type { Database } from '@/lib/database.types'
 import type { Json } from '@/lib/database.types'
 import type { ConsentKind } from '@/lib/privacy'
 import { DbError, toDbError, unwrap, unwrapCount } from './errors'
-import { firstRow, pageRange, type PageOpts } from './paging'
+import { allPages, firstRow, pageRange, type PageOpts } from './paging'
 import type { Capability, Db } from './types'
 
 type Tables = Database['public']['Tables']
@@ -41,6 +41,15 @@ export async function listPlayersAdmin(db: Db, opts?: PageOpts & { status?: Play
   else if (opts?.status === 'pending') q = q.eq('is_active', false).is('archived_at', null)
   else if (opts?.status === 'archived') q = q.not('archived_at', 'is', null)
   return unwrap(await q.order('last_name').order('first_name').order('id').range(a, b)) as unknown as Player[]
+}
+
+/** Players a guardian answers for (staff read every link). */
+export async function listGuardedPlayerIds(db: Db): Promise<string[]> {
+  const rows = await allPages(async (page) => {
+    const [a, b] = pageRange({ page })
+    return unwrap(await db.from('player_guardians').select('player_id').order('player_id').order('guardian_user_id').range(a, b))
+  })
+  return [...new Set(rows.map((r) => r.player_id))]
 }
 
 /** Count of players awaiting activation (a count query, so it is exact beyond one page). */

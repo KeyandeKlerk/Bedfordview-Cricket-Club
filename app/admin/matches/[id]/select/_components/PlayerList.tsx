@@ -1,15 +1,16 @@
 import { ageLimit } from '@/lib/cricket/match-label'
-import { needsMembershipOverride } from '@/lib/selection'
+import { needsMembershipOverride, playsUp } from '@/lib/selection'
 import { styleInfo } from '../_lib/types'
 import { PlayerRowSkeleton } from './PlayerRowSkeleton'
 import type { SelectState } from '../_lib/useSelectXI'
 
 export function PlayerList({ s }: { s: SelectState }) {
   const { ageFilter, setAgeFilter, bands, match, readOnly, roTitle, players, requireMembership, membershipsOn, loading, selectedCount, xiSize, togglePlayer, setPickReason } = s
+  const hasSquad = players.some(p => p.in_squad)
   return (
       <div className="card" style={{ overflow: 'hidden', marginBottom: 0 }}>
         <div className="sx-section-label">
-          Squad
+          Players
           <div className="sx-section-line" />
           <span style={{ color: selectedCount === xiSize ? 'var(--green)' : 'var(--sky)', fontWeight: 800 }}>
             {selectedCount}/{xiSize}
@@ -33,12 +34,15 @@ export function PlayerList({ s }: { s: SelectState }) {
             No active players found.
           </div>
         ) : (
-          players.filter(pl => !ageFilter || (ageFilter === '__none' ? !pl.age_group : pl.age_group === ageFilter) || pl.selected).map(player => {
+          players.filter(pl => !ageFilter || (ageFilter === '__none' ? !pl.age_group : pl.age_group === ageFilter) || pl.selected).map((player, i, shown) => {
+            // With a squad, two groups; the list is sorted so each is in one piece.
+            const heading = hasSquad && shown[i - 1]?.in_squad !== player.in_squad ? (player.in_squad ? `${match?.team.name} squad` : 'Other players') : null
             const canAdd = !player.selected && selectedCount < xiSize
             const isClickable = player.selected || canAdd || player.avail_status === 'unavailable'
             const needsReason = player.selected && requireMembership && !player.is_member
             return (
               <div key={player.id}>
+              {heading && <h3 style={{ margin: 0, padding: '14px 16px 6px', fontSize: 12, color: 'var(--muted)' }}>{heading}</h3>}
               <div
                 className={`sx-player-row${player.selected ? ' selected' : ''}${player.avail_status === 'unavailable' ? ' unavailable' : ''}`}
                 onClick={() => isClickable && togglePlayer(player)}
@@ -62,6 +66,9 @@ export function PlayerList({ s }: { s: SelectState }) {
                 )}
                 {match && ageLimit(match) && !player.age_group && (
                   <span className="sx-avail-pill sx-avail-no_response" data-testid="no-dob">No date of birth</span>
+                )}
+                {match && playsUp(player, match.team.category) && (
+                  <span className="sx-avail-pill sx-avail-tentative" data-testid="plays-up">Junior playing up</span>
                 )}
                 {player.withdrawn && (
                   <span className="sx-avail-pill sx-avail-withdrawn">↩ Withdrawn</span>
