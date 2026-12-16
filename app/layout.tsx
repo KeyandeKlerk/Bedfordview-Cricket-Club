@@ -6,6 +6,7 @@ import { createServerDb } from '@/lib/supabase/server'
 import { getSession } from '@/lib/db/session'
 import { getEntitlements } from '@/lib/db/club'
 import { getClubBranding } from '@/lib/club-branding'
+import { getEnabledModules } from '@/lib/modules-server'
 import { clubStatusFrom } from '@/lib/club-status'
 import ClubStatusBanner from '@/components/layout/ClubStatusBanner'
 import DemoBanner from '@/components/layout/DemoBanner'
@@ -40,9 +41,10 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const db = await createServerDb()
-  const [settings, session] = await Promise.all([
+  const [settings, session, modules] = await Promise.all([
     getClubBranding(),
     getSession(db).catch(() => ({ userId: null, email: null, capabilities: [], roles: [], playerId: null, dependantIds: [] })),
+    getEnabledModules(),
   ])
   const ent = session.userId ? await getEntitlements(db).catch(() => null) : null
   const clubStatus = clubStatusFrom(!!session.userId, ent)
@@ -86,7 +88,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {settings?.favicon_url && <link rel="icon" href={settings.favicon_url} />}
       </head>
       <body>
-        <SessionProvider session={session} club={club} clubStatus={clubStatus}>
+        <SessionProvider session={session} club={club} clubStatus={clubStatus} modules={modules}>
           <Nav club={club} />
           <ClubStatusBanner />
           {process.env.DEPLOYMENT_KIND === 'demo' && <DemoBanner />}

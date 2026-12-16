@@ -1,4 +1,5 @@
 import type { Database } from '@/lib/database.types'
+import type { ModuleKey } from '@/lib/modules'
 import { unwrap } from './errors'
 import { firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
@@ -12,7 +13,7 @@ export type Competition = Tables['competitions']['Row']
 export type Ground = Tables['grounds']['Row']
 export type Opponent = Tables['opponents']['Row']
 
-export type Feature = 'professional_scoring' | 'analytics' | 'shop' | 'juniors'
+export type Feature = ModuleKey
 
 // Mirrors the anon column-level grant on club_settings; anon must never `select('*')`.
 const PUBLIC_SETTINGS_COLUMNS =
@@ -37,6 +38,11 @@ export async function updateClubSettings(db: Db, patch: Tables['club_settings'][
 
 export async function getEntitlements(db: Db): Promise<Entitlements> {
   return unwrap(await db.from('club_entitlements').select('*').single())
+}
+
+/** The modules that are on. Anyone may call it (visitors cannot read `club_entitlements`). */
+export async function listEnabledModules(db: Db): Promise<ModuleKey[]> {
+  return unwrap(await db.rpc('enabled_modules')) as ModuleKey[]
 }
 
 export function hasFeature(ent: Pick<Entitlements, 'features'>, name: Feature): boolean {

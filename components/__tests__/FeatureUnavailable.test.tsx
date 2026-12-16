@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import FeatureUnavailable from '../FeatureUnavailable'
-import { upgradeMailto } from '@/lib/features'
+import { upgradeMailto } from '@/lib/modules'
 
 const session = { capabilities: [] as string[] }
 vi.mock('@/components/layout/SessionProvider', () => ({

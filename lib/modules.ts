@@ -1,0 +1,47 @@
+// lib/modules.ts: the modules a club can have (roadmap: docs/superpowers/specs/2026-12-16-modules-teams-regions-design.md).
+// Keys must match `private.known_features()` and scripts/lib/provision.mjs KNOWN_FEATURES (parity-tested). Which ones are
+// on comes from `enabled_modules()`: useModules() in client components, getEnabledModules() on the server.
+
+export type ModuleKey = 'professional_scoring' | 'analytics' | 'shop' | 'juniors'
+
+/** The modules that are on; null when the list could not be read. */
+export type EnabledModules = readonly ModuleKey[] | null
+
+/** `neutral` is what a member or visitor sees when the module is off: no plan or upgrade language. */
+export const MODULES: readonly { key: ModuleKey; label: string; neutral: string }[] = [
+  { key: 'professional_scoring', label: 'Professional scoring', neutral: 'Professional scoring isn’t available.' },
+  { key: 'analytics', label: 'Analytics', neutral: 'Analytics aren’t available.' },
+  { key: 'shop', label: 'Shop & memberships', neutral: 'The shop isn’t available. Please check back later or contact the club.' },
+  { key: 'juniors', label: 'Junior players', neutral: 'Junior profiles aren’t available at this club.' },
+]
+
+/**
+ * Whether to show something that belongs to `key` (undefined = belongs to no module). An unreadable list shows
+ * everything: a failed read must not empty the site, and the database refuses what is off anyway.
+ */
+export function moduleOn(enabled: EnabledModules, key: ModuleKey | undefined): boolean {
+  return !key || !enabled || enabled.includes(key)
+}
+
+const byKey = (key: ModuleKey) => MODULES.find(m => m.key === key)!
+
+export function moduleLabel(key: ModuleKey): string {
+  return byKey(key).label
+}
+
+export function moduleNeutral(key: ModuleKey): string {
+  return byKey(key).neutral
+}
+
+/** The operator's contact for plan changes (per deployment); null when unset. */
+export function operatorContactEmail(): string | null {
+  const v = process.env.NEXT_PUBLIC_OPERATOR_CONTACT_EMAIL?.trim()
+  return v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : null
+}
+
+/** mailto link asking the operator to add a module; null without an operator email. */
+export function upgradeMailto(key: ModuleKey, clubName: string, email = operatorContactEmail()): string | null {
+  if (!email) return null
+  const subject = `Add ${moduleLabel(key)} for ${clubName}`
+  return `mailto:${email}?subject=${encodeURIComponent(subject)}`
+}

@@ -11,7 +11,7 @@ import { useClubStatus } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { getClubSettings, getEntitlements, hasFeature, updateClubSettings, type ClubSettings, type Entitlements } from '@/lib/db/club'
-import { FEATURES, FEATURE_LABELS, operatorContactEmail, upgradeMailto } from '@/lib/features'
+import { MODULES, operatorContactEmail, upgradeMailto } from '@/lib/modules'
 import { SOCIAL_KEYS, SOCIAL_LABELS, socialLinksToForm, validateSocialLinks, type SocialKey } from '@/lib/club/social-links'
 
 interface Form {
@@ -439,13 +439,13 @@ export default function ClubSettingsPage() {
                     {operatorEmail ? <>: <a href={`mailto:${operatorEmail}`} style={{ color: 'var(--sky)' }}>{operatorEmail}</a></> : null}.
                   </p>
                   <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
-                    {FEATURES.map(f => {
+                    {MODULES.map(({ key: f, label }) => {
                       const on = ent && hasFeature(ent, f)
                       const mailto = on ? null : upgradeMailto(f, form.name || 'our club')
                       return (
                         <li key={f} data-feature={f} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
                           <span className={`badge ${on ? 'badge-lime' : 'badge-muted'}`}>{on ? 'On' : 'Off'}</span>
-                          <span style={{ color: 'var(--text)' }}>{FEATURE_LABELS[f]}</span>
+                          <span style={{ color: 'var(--text)' }}>{label}</span>
                           {mailto && <a href={mailto} style={{ color: 'var(--sky)', marginLeft: 'auto' }}>Ask to add</a>}
                         </li>
                       )
