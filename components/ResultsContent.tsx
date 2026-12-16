@@ -1,4 +1,5 @@
 'use client'
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -40,7 +41,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
   }, [])
 
   const results = useMemo(() =>
-    category === 'all' ? allResults : allResults.filter((m: MatchWithRefs) => m.competition?.category === category),
+    category === 'all' ? allResults : allResults.filter((m: MatchWithRefs) => m.team.category === category),
     [allResults, category]
   )
 
@@ -171,7 +172,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
             </div>
           ) : (
             results.map((m: MatchWithRefs) => {
-              const isJunior = m.competition?.category === 'junior'
+              const isJunior = m.team.category === 'junior'
               return (
                 <Link key={m.id} href={`/results/${m.id}`} className="result-card">
                   <div className={`result-accent${isJunior ? ' result-accent-junior' : ''}`} />
@@ -185,7 +186,7 @@ export default function ResultsContent({ initialCategory = 'all' }: { initialCat
                       <div className="result-meta">
                         {formatDate(m.match_date)}
                         {m.ground?.name && <><span className="result-meta-sep" />{m.ground.name}</>}
-                        {m.competition?.name && <><span className="result-meta-sep" />{m.competition.name}</>}
+                        <span className="result-meta-sep" />{competitionLabel(m)}
                       </div>
                     </div>
                     <div className="result-right">

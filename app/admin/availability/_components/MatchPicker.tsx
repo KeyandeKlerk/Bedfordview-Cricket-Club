@@ -1,3 +1,4 @@
+import { competitionLabel } from '@/lib/cricket/match-label'
 import type { Match } from '../_lib/types'
 import { formatMatchDate } from '../_lib/format'
 
@@ -22,7 +23,7 @@ export function MatchPicker({
       ) : (
         matches.map(match => {
           const selected = selectedIds.has(match.id)
-          const category = match.competition?.category
+          const category = match.team.category
           return (
             <button
               type="button"
@@ -48,9 +49,7 @@ export function MatchPicker({
                       {category.charAt(0).toUpperCase() + category.slice(1)}
                     </span>
                   )}
-                  {match.competition?.name && (
-                    <span className="badge badge-muted" style={{ fontSize: 10 }}>{match.competition.name}</span>
-                  )}
+                  <span className="badge badge-muted" style={{ fontSize: 10 }}>{competitionLabel(match)}</span>
                 </span>
               </span>
             </button>

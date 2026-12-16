@@ -10,8 +10,8 @@ type BaseFilter = PageOpts & { playerId?: string }
 /** Filters are typed per view: a view only accepts the dimensions it has a column for (no silent ignoring). */
 export type StatsFilter = BaseFilter
 export type SeasonStatsFilter = BaseFilter & { seasonId?: string }
-export type CompetitionStatsFilter = BaseFilter & { competitionId?: string }
-export type SeasonCompetitionStatsFilter = BaseFilter & { seasonId?: string; competitionId?: string }
+export type CompetitionStatsFilter = BaseFilter & { competitionId?: string | null }
+export type SeasonCompetitionStatsFilter = BaseFilter & { seasonId?: string; competitionId?: string | null }
 
 type Order = readonly [column: string, ascending?: boolean]
 type Spec = {
@@ -24,6 +24,7 @@ type Spec = {
 type ViewQuery = PromiseLike<{ data: unknown; error: unknown }> & {
   or(filters: string): ViewQuery
   eq(column: string, value: string): ViewQuery
+  is(column: string, value: null): ViewQuery
   order(column: string, opts: { ascending: boolean }): ViewQuery
   range(from: number, to: number): ViewQuery
 }
@@ -36,7 +37,8 @@ async function fetchView<V extends keyof Views>(
   let q = (db as unknown as { from(v: string): { select(c: string): ViewQuery } }).from(view as string).select('*')
   if (f?.playerId) q = q.or(spec.player.map((c) => `${c}.eq.${f.playerId}`).join(','))
   if (f?.seasonId) q = q.eq('season_id', f.seasonId)
-  if (f?.competitionId) q = q.eq('competition_id', f.competitionId)
+  if (f?.competitionId === null) q = q.is('competition_id', null) // friendlies
+  else if (f?.competitionId) q = q.eq('competition_id', f.competitionId)
   for (const [col, asc = true] of spec.order) q = q.order(col, { ascending: asc })
   return unwrap(await q.range(a, b)) as Views[V]['Row'][]
 }

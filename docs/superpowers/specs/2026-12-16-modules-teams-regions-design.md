@@ -159,7 +159,7 @@ Size is relative: S, M, L.
 
 | # | Checkpoint | Delivers | Needs | Size | Status |
 |---|---|---|---|---|---|
-| 2.1 | Teams and data move | Tables, `matches.team_id`, existing matches linked, review and merge screen, team on the fixture form | – | L | Open |
+| 2.1 | Teams and data move | Tables, `matches.team_id`, existing matches linked, review and merge screen, team on the fixture form | – | L | Done (`feat/teams`) |
 | 2.2 | Squads and selection | Squads per season; juniors can play up; availability requests to chosen teams | 2.1 | M | Open |
 | 2.3 | Team pages and stats | Public team page; team filter on fixtures, results, stats and calendar feed | 2.1 | M | Open |
 | 2.4 | Team coaches | Coaches limited to their own teams (optional) | 2.1 | L | Open |

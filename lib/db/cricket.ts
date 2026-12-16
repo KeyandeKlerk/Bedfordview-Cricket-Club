@@ -2,12 +2,12 @@ import type { Database } from '@/lib/database.types'
 import { DbError, unwrap, unwrapCount } from './errors'
 import { allPages, firstRow, pageRange, type PageOpts } from './paging'
 import type { Db } from './types'
-import type { Competition, Ground, Opponent } from './club'
+import type { Competition, Ground, Opponent, Team } from './club'
 
 type Tables = Database['public']['Tables']
 type Views = Database['public']['Views']
 export type Match = Tables['matches']['Row']
-export type MatchWithRefs = Match & { opponent: Opponent; ground: Ground | null; competition: Competition }
+export type MatchWithRefs = Match & { opponent: Opponent; ground: Ground | null; team: Team; competition: Competition | null }
 export type InningsPublic = Omit<Tables['innings']['Row'], 'end_reason'>
 export type BallPublic = Omit<Tables['ball_events']['Row'], 'commentary' | 'fielder_substitute_name' | 'fielder2_substitute_name' | 'penalty_reason'>
 export type BattingLine = Views['batting_scorecard']['Row']
@@ -18,11 +18,11 @@ export type Scorecard = { innings: InningsPublic[]; batting: BattingLine[]; bowl
 export type LiveMatch = { match: MatchWithRefs; innings: LiveInningsState[]; inningsRows: InningsPublic[] }
 
 /** Fixture metadata: the only matches columns authenticated may insert/update directly (status/result come from RPCs). */
-/** free_hit_on_no_ball may be left out: the database takes the competition's playing condition. */
+/** Left out, the database fills in: free_hit_on_no_ball from the competition, team_id with the team entered in it. */
 export type FixtureInput = Pick<Tables['matches']['Insert'],
   'season_id' | 'competition_id' | 'opponent_id' | 'ground_id' | 'match_date' | 'our_team_side' | 'match_format' |
   'scoring_mode' | 'overs_per_innings' | 'xi_size' | 'last_man_stands' | 'max_overs_per_bowler'> &
-  Partial<Pick<Tables['matches']['Insert'], 'free_hit_on_no_ball'>>
+  Partial<Pick<Tables['matches']['Insert'], 'free_hit_on_no_ball' | 'team_id'>>
 export type FixturePatch = Partial<FixtureInput>
 
 // Mirror the anon column-level grants on innings / ball_events; anon must never `select('*')` these.
@@ -37,11 +37,11 @@ const BALL_COLUMNS =
 
 // Explicit columns: anon has no grant on matches.created_by, so '*' would fail for visitors.
 const MATCH_COLUMNS =
-  'id, season_id, competition_id, opponent_id, ground_id, match_date, our_team_side, match_format, scoring_mode, ' +
+  'id, season_id, team_id, competition_id, opponent_id, ground_id, match_date, our_team_side, match_format, scoring_mode, ' +
   'overs_per_innings, xi_size, last_man_stands, max_overs_per_bowler, free_hit_on_no_ball, status, toss_won_by, ' +
   'toss_decision, result_type, winning_side, margin_runs, margin_wickets, result_text, availability_window_id, ' +
   'created_at, updated_at'
-const MATCH_SELECT = `${MATCH_COLUMNS}, opponent:opponents(*), ground:grounds(*), competition:competitions!inner(*)`
+const MATCH_SELECT = `${MATCH_COLUMNS}, opponent:opponents(*), ground:grounds(*), team:teams!inner(*), competition:competitions(*)`
 const BALLS_PAGE_SIZE = 500 // per-match list: a full T20 is ~250-300 deliveries
 const LIVE_STATUSES: Match['status'][] = ['in_progress', 'innings_break']
 
@@ -51,7 +51,7 @@ export async function listFixtures(db: Db, opts?: PageOpts & { from?: string; ca
   const [a, b] = pageRange(opts)
   let q = db.from('matches').select(MATCH_SELECT).eq('status', 'upcoming')
   if (opts?.from) q = q.gte('match_date', opts.from)
-  if (opts?.category) q = q.eq('competition.category', opts.category)
+  if (opts?.category) q = q.eq('team.category', opts.category)
   return unwrap(await q.order('match_date').order('id').range(a, b)) as unknown as MatchWithRefs[]
 }
 
@@ -65,7 +65,7 @@ export async function listResults(db: Db, opts?: PageOpts & { seasonId?: string;
   const [a, b] = pageRange(opts)
   let q = db.from('matches').select(MATCH_SELECT).eq('status', 'completed')
   if (opts?.seasonId) q = q.eq('season_id', opts.seasonId)
-  if (opts?.category) q = q.eq('competition.category', opts.category)
+  if (opts?.category) q = q.eq('team.category', opts.category)
   return unwrap(await q.order('match_date', { ascending: false }).order('id').range(a, b)) as unknown as MatchWithRefs[]
 }
 
@@ -320,7 +320,7 @@ export async function listCalendarMatches(
   return allPages(async (page) => {
     const [a, b] = pageRange({ page })
     let q = db.from('matches').select(MATCH_SELECT).gte('match_date', opts.from)
-    if (opts.category) q = q.eq('competition.category', opts.category)
+    if (opts.category) q = q.eq('team.category', opts.category)
     if (opts.competitionId) q = q.eq('competition_id', opts.competitionId)
     return unwrap(await q.order('match_date').order('id').range(a, b)) as unknown as MatchWithRefs[]
   })

@@ -12,7 +12,8 @@ export type ActivePlayer = Pick<Player, 'id' | 'first_name' | 'last_name'>
 export interface Match {
   id: string
   match_date: string
-  competition: { name: string; category: string } | null
+  team: { name: string; category: string }
+  competition: { name: string } | null
   opponent: { canonical_name: string } | null
 }
 

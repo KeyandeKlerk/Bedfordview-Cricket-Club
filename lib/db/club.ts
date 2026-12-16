@@ -9,6 +9,7 @@ export type ClubSettings = Tables['club_settings']['Row']
 export type ClubSettingsPublic = Omit<ClubSettings, 'bank_name' | 'bank_account_name' | 'bank_account_number' | 'bank_branch_code' | 'audit_retention_years'>
 export type Entitlements = Tables['club_entitlements']['Row']
 export type Season = Tables['seasons']['Row']
+export type Team = Tables['teams']['Row']
 export type Competition = Tables['competitions']['Row']
 export type Ground = Tables['grounds']['Row']
 export type Opponent = Tables['opponents']['Row']
@@ -77,6 +78,31 @@ export async function updateCompetition(db: Db, id: string, patch: Tables['compe
 }
 export async function deleteCompetition(db: Db, id: string): Promise<void> {
   firstRow(unwrap(await db.from('competitions').delete().eq('id', id).select('id')))
+}
+
+/** Every team with the competitions it is entered in. */
+export type TeamWithEntries = Team & { entries: { competition: Pick<Competition, 'id' | 'name' | 'season_id'> }[]; matchCount: number }
+export async function listTeams(db: Db, opts?: PageOpts): Promise<TeamWithEntries[]> {
+  const [a, b] = pageRange(opts)
+  const rows = unwrap(await db.from('teams')
+    .select('*, entries:team_competitions(competition:competitions(id, name, season_id)), matches(count)')
+    .order('sort_order').order('name').order('id').range(a, b)) as unknown as (Omit<TeamWithEntries, 'matchCount'> & { matches: { count: number }[] })[]
+  return rows.map(({ matches, ...t }) => ({ ...t, matchCount: matches[0]?.count ?? 0 }))
+}
+export type TeamInput = Pick<Team, 'name' | 'short_name' | 'category' | 'age_group' | 'is_active'>
+export async function createTeam(db: Db, input: TeamInput): Promise<Team> {
+  return unwrap(await db.from('teams').insert(input).select().single())
+}
+export async function updateTeam(db: Db, id: string, patch: Partial<TeamInput>): Promise<Team> {
+  return firstRow(unwrap(await db.from('teams').update(patch).eq('id', id).select()))
+}
+/** Only a team without matches can be deleted (IN_USE otherwise). */
+export async function deleteTeam(db: Db, id: string): Promise<void> {
+  firstRow(unwrap(await db.from('teams').delete().eq('id', id).select('id')))
+}
+/** Moves every match to the other team and removes the first; returns how many moved. */
+export async function mergeTeams(db: Db, fromId: string, intoId: string): Promise<number> {
+  return unwrap(await db.rpc('merge_teams', { from_team_id: fromId, into_team_id: intoId }))
 }
 
 export async function listGrounds(db: Db, opts?: PageOpts): Promise<Ground[]> {

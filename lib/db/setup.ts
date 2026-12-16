@@ -1,6 +1,6 @@
 import type { Db } from './types'
 import { moduleOn, SELLING } from '@/lib/modules'
-import { getClubSettings, getEntitlements, hasFeature, listCompetitions, listEnabledModules, listOpponents, listSeasons } from './club'
+import { getClubSettings, getEntitlements, hasFeature, listCompetitions, listEnabledModules, listOpponents, listSeasons, listTeams } from './club'
 import { listPlayersAdmin, listRoles } from './people'
 import { listSafeguardingOverview } from './safeguarding'
 import { isClear } from '@/lib/safeguarding'
@@ -13,9 +13,10 @@ import type { SetupCheckData } from '@/lib/onboarding'
  * read only for admins. First pages are enough: the steps only need "at least 11 / any".
  */
 export async function getSetupCheckData(db: Db, viewer: { admin: boolean }): Promise<SetupCheckData> {
-  const [players, seasons, competitions, opponents, upcoming, results, windows, enabled, admin] = await Promise.all([
+  const [players, seasons, teams, competitions, opponents, upcoming, results, windows, enabled, admin] = await Promise.all([
     listPlayersAdmin(db, { status: 'active' }),
     listSeasons(db),
+    listTeams(db),
     listCompetitions(db),
     listOpponents(db),
     listFixtures(db, { from: '1970-01-01' }),
@@ -27,6 +28,7 @@ export async function getSetupCheckData(db: Db, viewer: { admin: boolean }): Pro
   return {
     playerCount: players.length,
     seasonCount: seasons.length,
+    teamCount: teams.length,
     competitionCount: competitions.filter(c => c.is_active).length,
     opponentCount: opponents.length,
     matchCount: upcoming.length + results.length,

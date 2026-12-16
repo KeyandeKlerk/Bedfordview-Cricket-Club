@@ -1,3 +1,4 @@
+import { ageLimit } from '@/lib/cricket/match-label'
 import { needsMembershipOverride } from '@/lib/selection'
 import { styleInfo } from '../_lib/types'
 import { PlayerRowSkeleton } from './PlayerRowSkeleton'
@@ -59,7 +60,7 @@ export function PlayerList({ s }: { s: SelectState }) {
                 {player.age_group && (
                   <span className={`sx-avail-pill ${player.over_age ? 'sx-avail-unavailable' : 'sx-avail-no_response'}`} data-testid="age-group">{player.age_group}</span>
                 )}
-                {match?.competition.age_group && !player.age_group && (
+                {match && ageLimit(match) && !player.age_group && (
                   <span className="sx-avail-pill sx-avail-no_response" data-testid="no-dob">No date of birth</span>
                 )}
                 {player.withdrawn && (
@@ -82,7 +83,7 @@ export function PlayerList({ s }: { s: SelectState }) {
               </div>
               {player.over_age && player.selected && (
                 <div role="alert" data-testid="over-age" style={{ padding: '0 16px 10px 60px', fontSize: 12, color: '#fbbf24' }}>
-                  ⚠ {player.age_group} is older than this competition&apos;s {match?.competition.age_group}. You can still select them.
+                  ⚠ {player.age_group} is older than {match && ageLimit(match)}, the limit for this match. You can still select them.
                 </div>
               )}
               {needsReason && (

@@ -40,14 +40,15 @@ export async function getWindow(db: Db, id: string): Promise<AvailabilityWindow 
 export type WindowMatch = {
   id: string
   match_date: string
-  competition: { name: string; category: string } | null
+  team: { name: string; category: string }
+  competition: { name: string } | null
   opponent: { canonical_name: string } | null
 }
 
 /** Matches attached to an availability window (a weekend has a handful). */
 export async function listWindowMatches(db: Db, windowId: string): Promise<WindowMatch[]> {
   return unwrap(
-    await db.from('matches').select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
+    await db.from('matches').select('id, match_date, team:teams(name, category), competition:competitions(name), opponent:opponents(canonical_name)')
       .eq('availability_window_id', windowId).order('match_date').order('id').range(0, 49),
   ) as unknown as WindowMatch[]
 }
@@ -68,7 +69,7 @@ export async function deleteWindow(db: Db, id: string): Promise<void> {
 /** Upcoming matches not yet attached to any window (candidates to link). */
 export async function listUnlinkedUpcomingMatches(db: Db): Promise<WindowMatch[]> {
   return unwrap(
-    await db.from('matches').select('id, match_date, competition:competitions(name, category), opponent:opponents(canonical_name)')
+    await db.from('matches').select('id, match_date, team:teams(name, category), competition:competitions(name), opponent:opponents(canonical_name)')
       .is('availability_window_id', null).eq('status', 'upcoming').order('match_date').order('id').range(0, 99),
   ) as unknown as WindowMatch[]
 }

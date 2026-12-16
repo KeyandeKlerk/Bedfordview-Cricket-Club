@@ -12,7 +12,7 @@ describe('admin sections', () => {
     expect(keys(['admin'])).toEqual(ADMIN_SECTIONS.map((s) => s.key).sort())
     expect(keys(['admin'])).toEqual(expect.arrayContaining([
       'users', 'settings', 'setup', 'seasons', 'grounds', 'opponents', 'news', 'audit', 'enquiries', 'safeguarding',
-      'competitions', 'players', 'availability', 'gallery', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
+      'teams', 'competitions', 'players', 'availability', 'gallery', 'selection', 'matches', 'scoring', 'orders', 'products', 'memberships',
     ]))
   })
 

@@ -1,4 +1,5 @@
 'use client'
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -45,7 +46,7 @@ export default function LiveNowStrip() {
           <span className="live-now-badge"><span className="live-now-dot" aria-hidden="true" />{m.status === 'innings_break' ? 'INNINGS BREAK' : 'LIVE'}</span>
           <span className="live-now-teams">
             {club.name} v {m.opponent?.canonical_name ?? 'Opposition'}
-            {m.competition?.name && <span className="live-now-comp">{m.competition.name}</span>}
+            <span className="live-now-comp">{competitionLabel(m)}</span>
           </span>
           <span className="live-now-cta">Follow live →</span>
         </Link>

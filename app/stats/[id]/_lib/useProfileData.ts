@@ -201,7 +201,7 @@ export function useProfileData() {
       for (const m of matchInfo) {
         resMap[m.id] = m.result_text ?? ''
         oppMatchMap[m.id] = m.opponent?.canonical_name ?? 'Unknown'
-        catMap[m.id] = m.competition?.category ?? 'senior'
+        catMap[m.id] = m.team.category ?? 'senior'
         winMap[m.id] = m.result_type === 'win' && m.winning_side === m.our_team_side
       }
       setMatchResultMap(resMap)

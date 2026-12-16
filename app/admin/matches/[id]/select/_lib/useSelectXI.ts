@@ -1,4 +1,5 @@
 'use client'
+import { ageLimit } from '@/lib/cricket/match-label'
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -73,7 +74,7 @@ export function useSelectXI() {
           pool.push(...rows)
           if (rows.length < PAGE_SIZE) break
         }
-        const eligible = pool.filter(pl => eligibleForCategory(pl, m.competition.category))
+        const eligible = pool.filter(pl => eligibleForCategory(pl, m.team.category))
         const memberships = await membershipStatus(db, eligible.map(pl => pl.id))
 
         const availMap = new Map(avail.map(a => [a.player_id, a]))
@@ -94,7 +95,7 @@ export function useSelectXI() {
             is_junior: pl.is_junior,
             age_group: ageMap.get(pl.id)?.age_group ?? null,
             age_rank: ageMap.get(pl.id)?.age_group_rank ?? null,
-            over_age: isOverAge(ageMap.get(pl.id)?.age_group_rank, m.competition.age_group, ageSettings.bands),
+            over_age: isOverAge(ageMap.get(pl.id)?.age_group_rank, ageLimit(m), ageSettings.bands),
             avail_status: (a?.status as Player['avail_status']) ?? 'no_response',
             avail_note: a?.note ?? null,
             is_member: memberMap.get(pl.id) ?? false,
@@ -249,7 +250,7 @@ export function useSelectXI() {
 
   // ── Render ─────────────────────────────────────────────────────────────
 
-  const category = match?.competition?.category?.toUpperCase() ?? null
+  const category = match?.team.category?.toUpperCase() ?? null
   const backHref = match?.availability_window_id
     ? `/admin/availability/${match.availability_window_id}`
     : '/admin/matches'

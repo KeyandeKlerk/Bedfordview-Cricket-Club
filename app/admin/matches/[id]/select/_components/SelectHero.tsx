@@ -1,3 +1,4 @@
+import { ageLimit } from '@/lib/cricket/match-label'
 import Link from 'next/link'
 import { formatDate } from '../_lib/types'
 import type { SelectState } from '../_lib/useSelectXI'
@@ -17,7 +18,7 @@ export function SelectHero({ s }: { s: SelectState }) {
             vs {match.opponent?.canonical_name ?? '—'}
             {category && (
               <span className={`badge ${category === 'JUNIOR' ? 'badge-gold' : 'badge-blue'}`}>
-                {category}{match.competition.age_group ? ` · ${match.competition.age_group}` : ''}
+                {category}{ageLimit(match) ? ` · ${ageLimit(match)}` : ''}
               </span>
             )}
             <span style={{ opacity: 0.5 }}>·</span>

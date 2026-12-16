@@ -28,7 +28,7 @@ export default function SelectXIPage() {
           </div>
         )}
 
-        {match?.competition.category === 'junior' && <SafeguardingWarning context="picking junior teams" />}
+        {match?.team.category === 'junior' && <SafeguardingWarning context="picking junior teams" />}
 
         {/* ── REORDER SECTION (visible once the XI is full) ── */}
         {!loading && selectedCount === xiSize && <ReorderSection s={s} />}

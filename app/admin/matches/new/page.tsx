@@ -8,9 +8,11 @@ import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { hasCapability } from '@/lib/db/session'
 import { createFixture } from '@/lib/db/cricket'
-import { createOpponent, getClubSettings, getEntitlements, hasFeature, listCompetitions, listGrounds, listOpponents, listSeasons } from '@/lib/db/club'
-import type { Competition, Ground, Opponent, Season } from '@/lib/db/club'
+import { createOpponent, getClubSettings, getEntitlements, hasFeature, listCompetitions, listGrounds, listOpponents, listSeasons, listTeams } from '@/lib/db/club'
+import type { Competition, Ground, Opponent, Season, TeamWithEntries } from '@/lib/db/club'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
+
+const FRIENDLY = 'friendly'
 
 export default function NewMatchPage() {
   const uid = useId()
@@ -29,7 +31,10 @@ export default function NewMatchPage() {
   const [opponentId, setOpponentId]       = useState('')
   const [groundId, setGroundId]           = useState('')
   const [matchDate, setMatchDate]         = useState('')
-  const [teamCategory, setTeamCategory]   = useState<'senior' | 'junior'>('senior')
+  const [teams, setTeams]                 = useState<TeamWithEntries[]>([])
+  const [teamsLoaded, setTeamsLoaded]     = useState(false)
+  const [teamId, setTeamId]               = useState('')
+  const [conditions, setConditions]       = useState({ overs: '20', players: '11', maxOvers: '', lastManStands: false })
   const [ourTeamSide, setOurTeamSide]     = useState<'home' | 'away'>('home')
   const [freeHit, setFreeHit]             = useState(true)
   const [scoringMode, setScoringMode]     = useState<'club' | 'professional'>('club')
@@ -44,9 +49,12 @@ export default function NewMatchPage() {
     async function load() {
       try {
         const db = createBrowserDb()
-        const [seasonRows, opponentRows, groundRows, settings, ent] = await Promise.all([
-          listSeasons(db), listOpponents(db), listGrounds(db), getClubSettings(db), getEntitlements(db).catch(() => null),
+        const [seasonRows, opponentRows, groundRows, settings, ent, teamRows] = await Promise.all([
+          listSeasons(db), listOpponents(db), listGrounds(db), getClubSettings(db), getEntitlements(db).catch(() => null), listTeams(db),
         ])
+        setTeams(teamRows.filter(t => t.is_active))
+        setTeamsLoaded(true)
+        setConditions(c => ({ ...c, players: String(settings.default_xi_size) }))
         const pro = !ent || hasFeature(ent, 'professional_scoring')
         setProOn(pro)
         setSeasons(seasonRows)
@@ -70,22 +78,29 @@ export default function NewMatchPage() {
       .catch(e => setError(toDbError(e).message))
   }, [seasonId])
 
-  // The competition decides the team category; the toggle narrows the list.
+  const activeSeason = seasons.find(x => x.id === seasonId)
+  const team = teams.find(t => t.id === teamId)
+  const friendly = competitionId === FRIENDLY
+  const selectedComp = competitions.find(c => c.id === competitionId)
+  const entered = (t: TeamWithEntries, compId: string) => t.entries.some(e => e.competition.id === compId)
+  // The team's kind narrows the list; the competitions it already plays in come first.
+  const visibleCompetitions = competitions
+    .filter(c => !team || c.category === team.category || entered(team, c.id))
+    .sort((a, b) => Number(!!team && entered(team, b.id)) - Number(!!team && entered(team, a.id)))
+
   function handleCompetitionChange(id: string) {
     setCompetitionId(id)
     const comp = competitions.find(c => c.id === id)
-    if (comp?.category === 'senior' || comp?.category === 'junior') setTeamCategory(comp.category)
     if (comp) setFreeHit(comp.free_hit_on_no_ball) // the competition's playing condition; can still be changed here
+    const only = teams.filter(t => entered(t, id))
+    if (!teamId && only.length === 1) setTeamId(only[0].id)
   }
 
-  function handleCategoryChange(cat: 'senior' | 'junior') {
-    setTeamCategory(cat)
-    if (selectedComp && selectedComp.category !== cat) setCompetitionId('')
+  function handleTeamChange(id: string) {
+    setTeamId(id)
+    const t = teams.find(x => x.id === id)
+    if (t && selectedComp && selectedComp.category !== t.category && !entered(t, selectedComp.id)) setCompetitionId('')
   }
-
-  const activeSeason = seasons.find(x => x.id === seasonId)
-  const selectedComp = competitions.find(c => c.id === competitionId)
-  const visibleCompetitions = competitions.filter(c => c.category === teamCategory)
 
   async function addNewOpponent() {
     if (!newOpponentName.trim()) return
@@ -100,8 +115,15 @@ export default function NewMatchPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!seasonId || !selectedComp || !opponentId || !matchDate) {
+    if (!seasonId || !team || !(selectedComp || friendly) || !opponentId || !matchDate) {
       setError('All required fields must be filled.')
+      return
+    }
+
+    const overs = Number(conditions.overs), players = Number(conditions.players), maxOvers = conditions.maxOvers === '' ? null : Number(conditions.maxOvers)
+    if (friendly && !(Number.isInteger(overs) && overs >= 1 && overs <= 100 && Number.isInteger(players) && players >= 2 && players <= 15
+      && (maxOvers === null || (Number.isInteger(maxOvers) && maxOvers >= 1)))) {
+      setError('Check the overs and players: 1 to 100 overs, 2 to 15 players a side.')
       return
     }
 
@@ -111,17 +133,26 @@ export default function NewMatchPage() {
     try {
       await createFixture(createBrowserDb(), {
         season_id: seasonId,
-        competition_id: selectedComp.id,
+        team_id: team.id,
+        competition_id: selectedComp?.id ?? null,
         opponent_id: opponentId,
         ground_id: groundId || null,
         match_date: new Date(matchDate).toISOString(),
         our_team_side: ourTeamSide,
         free_hit_on_no_ball: freeHit,
-        match_format: selectedComp.match_format,
-        overs_per_innings: selectedComp.overs_per_innings,
-        xi_size: selectedComp.xi_size,
-        last_man_stands: selectedComp.last_man_stands,
-        max_overs_per_bowler: selectedComp.max_overs_per_bowler,
+        ...(selectedComp ? {
+          match_format: selectedComp.match_format,
+          overs_per_innings: selectedComp.overs_per_innings,
+          xi_size: selectedComp.xi_size,
+          last_man_stands: selectedComp.last_man_stands,
+          max_overs_per_bowler: selectedComp.max_overs_per_bowler,
+        } : {
+          match_format: overs === 20 ? 't20' as const : 'club' as const,
+          overs_per_innings: overs,
+          xi_size: players,
+          last_man_stands: conditions.lastManStands,
+          max_overs_per_bowler: maxOvers,
+        }),
         scoring_mode: scoringMode,
       })
       router.push('/admin/matches')
@@ -172,6 +203,20 @@ export default function NewMatchPage() {
               {!activeSeason && <p style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>No active season found. Create one first.</p>}
             </div>
 
+            {/* Team */}
+            <div className="form-section">
+              <label className="form-label" htmlFor={`${uid}-team`}>Team *</label>
+              <select id={`${uid}-team`} className="form-select" value={teamId} onChange={e => handleTeamChange(e.target.value)} required>
+                <option value="">Select team...</option>
+                {teams.map(t => <option key={t.id} value={t.id}>{t.name} ({t.age_group ?? t.category})</option>)}
+              </select>
+              {teamsLoaded && teams.length === 0 && (
+                <p data-testid="no-teams" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
+                  No teams yet. {isAdmin ? <><Link href="/admin/teams">Add one in Teams</Link> first.</> : 'Ask a club admin to add one.'}
+                </p>
+              )}
+            </div>
+
             {/* Competition */}
             <div className="form-section">
               <label className="form-label" htmlFor={`${uid}-1`}>Competition *</label>
@@ -187,11 +232,12 @@ export default function NewMatchPage() {
                     {c.name} ({c.overs_per_innings} ov · {c.category ?? 'senior'})
                   </option>
                 ))}
+                <option value={FRIENDLY}>Friendly (no competition)</option>
               </select>
               {seasonId && competitionsSeason === seasonId && visibleCompetitions.length === 0 && (
-                <p data-testid="no-competitions" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
-                  No active {teamCategory} competitions in this season.{' '}
-                  {isAdmin ? <><Link href="/admin/competitions">Create one in Competitions</Link> first.</> : 'Ask a club admin to add one.'}
+                <p data-testid="no-competitions" style={{ color: 'var(--muted)', fontSize: 12, marginTop: 4 }}>
+                  No active {team ? `${team.category} ` : ''}competitions in this season, so this can only be a friendly.{' '}
+                  {isAdmin ? <Link href="/admin/competitions">Add a competition</Link> : 'A club admin can add a competition.'}
                 </p>
               )}
               {selectedComp && (
@@ -201,24 +247,23 @@ export default function NewMatchPage() {
               )}
             </div>
 
-            {/* Senior / Junior */}
-            <div className="form-section">
-              <label className="form-label" id={`${uid}-team`}>Team *</label>
-              <div role="group" aria-labelledby={`${uid}-team`} style={{ display: 'flex', gap: 10 }}>
-                {(['senior', 'junior'] as const).map(cat => (
-                  <button
-                    key={cat}
-                    type="button"
-                    className={teamCategory === cat ? 'btn btn-primary' : 'btn btn-ghost'}
-                    aria-pressed={teamCategory === cat}
-                    onClick={() => handleCategoryChange(cat)}
-                    style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
-                  >
-                    {cat === 'senior' ? 'Senior XI' : 'Junior XI'}
-                  </button>
+            {/* A friendly has no competition to take these from */}
+            {friendly && (
+              <div className="form-section" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+                {([['overs', 'Overs per innings', 1, 100], ['players', 'Players per side', 2, 15], ['maxOvers', 'Max overs per bowler', 1, 100]] as const).map(([key, label, min, max]) => (
+                  <div key={key}>
+                    <label className="form-label" htmlFor={`${uid}-${key}`}>{label}</label>
+                    <input id={`${uid}-${key}`} className="form-input" type="number" inputMode="numeric" min={min} max={max} required={key !== 'maxOvers'}
+                      placeholder={key === 'maxOvers' ? 'No limit' : undefined}
+                      value={conditions[key]} onChange={e => setConditions(c => ({ ...c, [key]: e.target.value }))} />
+                  </div>
                 ))}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, minHeight: 44 }}>
+                  <input type="checkbox" checked={conditions.lastManStands} onChange={e => setConditions(c => ({ ...c, lastManStands: e.target.checked }))} />
+                  Last man stands
+                </label>
               </div>
-            </div>
+            )}
 
             {/* Opponent */}
             <div className="form-section">

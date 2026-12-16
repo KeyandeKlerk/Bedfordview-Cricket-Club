@@ -34,7 +34,7 @@ describe('cricket', () => {
     const m = results[0]
     expect(m.status).toBe('completed')
     expect(m.opponent.canonical_name).toBe('Riverside CC')
-    expect(m.competition.name).toBeTruthy()
+    expect(m.competition?.name).toBeTruthy()
   })
 
   it('fixtures_list_upcoming', async () => {

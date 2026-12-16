@@ -170,7 +170,7 @@ export default function SelectionConfirmPage() {
 
   const selection = selectedPlayerId ? selectionsByPlayer[selectedPlayerId] : undefined
 
-  const category = match?.competition?.category
+  const category = match?.team.category
   const isWithdrawn = selection?.status === 'withdrawn'
   const isConfirmed = selection?.status === 'confirmed' || !!selection?.confirmed_at
 

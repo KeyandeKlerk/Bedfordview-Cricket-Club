@@ -1,3 +1,4 @@
+import { competitionLabel } from '@/lib/cricket/match-label'
 import Link from 'next/link'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { formatMatchDate } from '../_lib/format'
@@ -34,7 +35,7 @@ export function MatchList({ av }: { av: DetailState }) {
       ) : (
         matches.map(match => {
           const hasSelections = !!selections[match.id]
-          const category = match.competition?.category
+          const category = match.team.category
           return (
             <div key={match.id} className="avd-match-card">
               <div className="avd-match-card-header">
@@ -47,9 +48,7 @@ export function MatchList({ av }: { av: DetailState }) {
                       {category.charAt(0).toUpperCase() + category.slice(1)}
                     </span>
                   )}
-                  {match.competition?.name && (
-                    <span className="badge badge-muted">{match.competition.name}</span>
-                  )}
+                  <span className="badge badge-muted">{competitionLabel(match)}</span>
                 </div>
               </div>
               <div className="avd-match-meta">

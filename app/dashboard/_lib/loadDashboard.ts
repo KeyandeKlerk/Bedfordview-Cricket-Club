@@ -4,7 +4,7 @@ import { getSession, hasCapability } from '@/lib/db/session'
 import { getMyPlayer, hasPendingClaim, listPlayersAdmin } from '@/lib/db/people'
 import { listFixtures, listLiveMatches, listResults } from '@/lib/db/cricket'
 import { getMyAvailability, listWindowMatches, listWindows, membershipStatus } from '@/lib/db/availability'
-import { getClubSettings, getEntitlements, listCompetitions, listOpponents, listSeasons } from '@/lib/db/club'
+import { getClubSettings, getEntitlements, listCompetitions, listOpponents, listSeasons, listTeams } from '@/lib/db/club'
 import { listOrdersAdmin } from '@/lib/db/commerce'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
 import { getSetupAdminFacts } from '@/lib/db/setup'
@@ -37,15 +37,16 @@ export async function loadDashboard() {
   const hasOrders = await shopOrdersToManage(db, session.capabilities, enabled)
 
   // Only fetch setup data for roles that see the setup card
-  const [players, seasons, competitions, opponents, adminFacts] = isCoachRole
+  const [players, seasons, teams, competitions, opponents, adminFacts] = isCoachRole
     ? await Promise.all([
-        listPlayersAdmin(db, { status: 'active' }), listSeasons(db), listCompetitions(db), listOpponents(db),
+        listPlayersAdmin(db, { status: 'active' }), listSeasons(db), listTeams(db), listCompetitions(db), listOpponents(db),
         isAdminRole ? getSetupAdminFacts(db).catch(() => undefined) : Promise.resolve(undefined),
       ])
-    : [[], [], [], [], undefined]
+    : [[], [], [], [], [], undefined]
   const setupSteps = getSetupSteps({
     playerCount: players.length,
     seasonCount: seasons.length,
+    teamCount: teams.length,
     competitionCount: competitions.filter(c => c.is_active).length,
     opponentCount: opponents.length,
     matchCount: upcomingAll.length + recentAll.length + liveMatches.length,

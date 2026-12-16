@@ -1,4 +1,5 @@
 'use client'
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
@@ -396,7 +397,7 @@ export default function AvailabilityPage() {
             <div className="matches-section">
               <div className="matches-label">{multi ? 'Matches' : 'Match'}</div>
               {matches.map(match => {
-                const category = match.competition?.category
+                const category = match.team.category
                 return (
                   <div key={match.id} className="match-row">
                     <div className="match-row-info">
@@ -410,9 +411,7 @@ export default function AvailabilityPage() {
                             {category.charAt(0).toUpperCase() + category.slice(1)}
                           </span>
                         )}
-                        {match.competition?.name && (
-                          <span className="badge badge-muted" style={{ fontSize: 10 }}>{match.competition.name}</span>
-                        )}
+                        <span className="badge badge-muted" style={{ fontSize: 10 }}>{competitionLabel(match)}</span>
                       </div>
                     </div>
                   </div>

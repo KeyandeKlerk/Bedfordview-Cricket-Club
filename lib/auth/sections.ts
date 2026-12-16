@@ -23,6 +23,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   s('settings', 'Settings', 'admin'),
   s('setup', 'Setup', 'admin'),
   s('seasons', 'Seasons', 'admin'),
+  s('teams', 'Teams', 'admin'),
   s('competitions', 'Competitions', 'admin'),
   s('grounds', 'Grounds', 'admin'),
   s('opponents', 'Opponents', 'admin'),

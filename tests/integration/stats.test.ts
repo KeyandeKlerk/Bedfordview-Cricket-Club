@@ -38,6 +38,8 @@ describe('stats', () => {
     expect(seasonal.length).toBeGreaterThan(0)
     expect(await stats.seasonBatting(db, { seasonId: '00000000-0000-0000-0000-000000000000' })).toEqual([])
     expect((await stats.competitionBatting(db)).length).toBeGreaterThan(0)
+    // null = matches without a competition (friendlies); never "no filter".
+    expect((await stats.competitionBatting(db, { competitionId: null })).every((r) => r.competition_id === null)).toBe(true)
     expect((await stats.careerBowling(db)).length).toBeGreaterThan(0)
     expect((await stats.seasonBowling(db)).length).toBeGreaterThan(0)
     expect(Array.isArray(await stats.careerFielding(db))).toBe(true)

@@ -35,7 +35,7 @@ export async function createMatch(opts: { xiSize?: number; overs?: number; inDay
   })
 }
 
-/** A fresh junior competition in the seeded season (juniors may only be selected for junior competitions). */
+/** A fresh junior competition in the seeded season (a match in it gets a junior team, the only kind juniors may be selected for). */
 export async function createJuniorCompetition(name: string): Promise<string> {
   const admin = await signInAs('admin')
   const [season] = await listSeasons(admin)

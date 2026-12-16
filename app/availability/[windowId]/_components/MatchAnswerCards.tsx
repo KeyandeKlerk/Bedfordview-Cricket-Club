@@ -1,4 +1,5 @@
 'use client'
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { useState } from 'react'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { PlayerAvailability, WindowMatch } from '@/lib/db/availability'
@@ -111,7 +112,7 @@ export function MatchAnswerCards({ matches, shortName, rows, disabled, readOnly,
           <AnswerCard
             key={`${m.id}:${own?.status ?? ''}:${own?.note ?? ''}`}
             title={`${formatDate(m.match_date)} vs ${m.opponent?.canonical_name ?? 'Unknown'}`}
-            meta={[shortName, m.competition?.name].filter(Boolean).join(' · ')}
+            meta={[shortName, competitionLabel(m)].filter(Boolean).join(' · ')}
             hint={!own && whole ? 'Using your all-matches answer' : undefined}
             current={shown ? (shown.status as Status) : null}
             note={own?.note ?? null}

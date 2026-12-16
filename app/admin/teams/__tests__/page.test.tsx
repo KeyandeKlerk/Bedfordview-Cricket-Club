@@ -1,0 +1,82 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, it, vi } from 'vitest'
+
+const team = (o: object) => ({ short_name: null, age_group: null, is_active: true, sort_order: 0, entries: [], matchCount: 0, ...o })
+const m = vi.hoisted(() => ({ readOnly: false, confirm: vi.fn(), db: { listTeams: vi.fn(), createTeam: vi.fn(), updateTeam: vi.fn(), deleteTeam: vi.fn(), mergeTeams: vi.fn() } }))
+vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: m.readOnly }) }))
+vi.mock('@/components/ui/ConfirmDialog', () => ({ useConfirm: () => [null, m.confirm] }))
+vi.mock('@/lib/db/age-groups', () => ({ getAgeSettings: async () => ({ bands: [{ label: 'U13', under: 13 }], cutoffMonth: 9, cutoffDay: 1 }) }))
+vi.mock('@/lib/db/club', () => m.db)
+
+import Page from '../page'
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  m.readOnly = false
+  m.confirm.mockResolvedValue(true)
+  m.db.listTeams.mockResolvedValue([
+    team({ id: 'a', name: 'Premier League', category: 'senior', matchCount: 19, entries: [{ competition: { id: 'c1', name: 'Premier League', season_id: 's1' } }, { competition: { id: 'c2', name: 'Premier League', season_id: 's2' } }] }),
+    team({ id: 'b', name: 'Cup', category: 'senior', matchCount: 1 }),
+    team({ id: 'c', name: 'U13 A', category: 'junior', age_group: 'U13' }),
+  ])
+})
+const row = async (name: string) => (await screen.findByText(name, { selector: 'td *, td' })).closest('tr')!
+
+it('asks the admin to review teams while a category has several, and lists each competition once', async () => {
+  render(<Page />)
+  expect(await screen.findByTestId('review-teams')).toHaveTextContent(/merge/i)
+  expect(within(await row('Cup')).getByText('1 match')).toBeInTheDocument()
+  expect(screen.getAllByText('Premier League')).toHaveLength(2) // the team, and the competition once for two seasons
+})
+
+it('merging offers only teams of the same kind, says what will happen, then does it', async () => {
+  m.db.mergeTeams.mockResolvedValue(1)
+  render(<Page />)
+  await userEvent.click(within(await row('Cup')).getByRole('button', { name: 'Merge Cup' }))
+  const select = screen.getByLabelText('Merge Cup into')
+  expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual(['Choose a team', 'Premier League'])
+  await userEvent.selectOptions(select, 'a')
+  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+  expect(JSON.stringify(m.confirm.mock.calls[0])).toMatch(/1 match.*Premier League/)
+  expect(m.db.mergeTeams).toHaveBeenCalledWith(expect.anything(), 'b', 'a')
+  expect(m.db.listTeams).toHaveBeenCalledTimes(2)
+})
+
+it('a merge that is not confirmed does nothing', async () => {
+  m.confirm.mockResolvedValue(false)
+  render(<Page />)
+  await userEvent.click(within(await row('Cup')).getByRole('button', { name: 'Merge Cup' }))
+  await userEvent.selectOptions(screen.getByLabelText('Merge Cup into'), 'a')
+  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+  expect(m.db.mergeTeams).not.toHaveBeenCalled()
+})
+
+it('only a team without matches can be deleted', async () => {
+  render(<Page />)
+  expect(within(await row('Cup')).queryByRole('button', { name: /Delete/ })).toBeNull()
+  await userEvent.click(within(await row('U13 A')).getByRole('button', { name: 'Delete U13 A' }))
+  expect(m.db.deleteTeam).toHaveBeenCalledWith(expect.anything(), 'c')
+})
+
+it('adds a team', async () => {
+  render(<Page />)
+  await userEvent.click(await screen.findByRole('button', { name: '+ Add team' }))
+  await userEvent.type(screen.getByLabelText('Team name *'), '  2nd XI ')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(m.db.createTeam).toHaveBeenCalledWith(expect.anything(), { name: '2nd XI', short_name: null, category: 'senior', age_group: null, is_active: true })
+})
+
+it('warns that changing senior to junior moves past statistics', async () => {
+  render(<Page />)
+  await userEvent.click(within(await row('Cup')).getByRole('button', { name: 'Edit Cup' }))
+  await userEvent.selectOptions(screen.getByLabelText('Senior or junior'), 'junior')
+  expect(screen.getByText(/statistics of its 1 match/i)).toBeInTheDocument()
+})
+
+it('a suspended club cannot change teams', async () => {
+  m.readOnly = true
+  render(<Page />)
+  expect(await screen.findByRole('button', { name: '+ Add team' })).toBeDisabled()
+})

@@ -1,4 +1,5 @@
 'use client'
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import DialogFrame from '@/components/ui/DialogFrame'
 import Link from 'next/link'
@@ -564,7 +565,7 @@ function MatchCard({ m, onDelete, isCoach, isAdmin, readOnly }: { m: Match; onDe
         <div className="am-card-info">
           <div className="am-card-vs">vs {label}</div>
           <div className="am-card-meta">
-            {m.competition?.name ?? 'Friendly'}
+            {competitionLabel(m)}
             {m.overs_per_innings > 0 && (
               <>
                 <span className="am-card-meta-sep" />

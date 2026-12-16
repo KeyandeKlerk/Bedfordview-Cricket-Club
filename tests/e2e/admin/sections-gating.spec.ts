@@ -27,7 +27,7 @@ const all: P[] = [...ADMIN_ONLY, ...COACH, ...MATCH_LIST, ...SCORING, ...SHOP]
 const cases: { persona: Persona; allowed: P[]; nav: string[] }[] = [
   {
     persona: 'admin', allowed: all,
-    nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Competitions', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries', 'Safeguarding',
+    nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Teams', 'Competitions', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries', 'Safeguarding',
       'Players', 'Availability', 'Gallery', 'Matches', 'Orders', 'Products', 'Memberships'],
   },
   { persona: 'coach', allowed: [...COACH, ...MATCH_LIST], nav: ['Players', 'Availability', 'Gallery', 'Matches'] },

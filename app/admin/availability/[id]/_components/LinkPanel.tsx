@@ -1,3 +1,4 @@
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { formatMatchDate } from '../_lib/format'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { DetailState } from '../_lib/useAvailabilityDetail'
@@ -43,7 +44,7 @@ export function LinkPanel({ av }: { av: DetailState }) {
           ) : (
             <>
               {(showAllUnlinked ? unlinkableMatches : unlinkableMatches.slice(0, 8)).map(match => {
-                const category = match.competition?.category
+                const category = match.team.category
                 return (
                   <div key={match.id} style={{
                     display: 'flex', alignItems: 'center', gap: 12,
@@ -64,9 +65,7 @@ export function LinkPanel({ av }: { av: DetailState }) {
                             {category.charAt(0).toUpperCase() + category.slice(1)}
                           </span>
                         )}
-                        {match.competition?.name && (
-                          <span className="badge badge-muted" style={{ fontSize: 10 }}>{match.competition.name}</span>
-                        )}
+                        <span className="badge badge-muted" style={{ fontSize: 10 }}>{competitionLabel(match)}</span>
                       </div>
                     </div>
                     <button

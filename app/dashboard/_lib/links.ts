@@ -11,6 +11,7 @@ export function getAdminLinks(enabled: EnabledModules): DashboardLink[] {
     { href: '/admin/seasons',      icon: '📆', label: 'Seasons',      sub: 'Manage seasons'          },
     { href: '/admin/opponents',    icon: '🏏', label: 'Opponents',    sub: 'Opposition clubs'        },
     { href: '/admin/grounds',      icon: '📍', label: 'Grounds',      sub: 'Match venues'            },
+    { href: '/admin/teams',        icon: '👥', label: 'Teams',        sub: 'The sides you put out'   },
     { href: '/admin/competitions', icon: '🏆', label: 'Competitions', sub: 'Leagues & cups'          },
     { href: '/admin/safeguarding', icon: '🛡️', label: 'Safeguarding', sub: 'Coach & volunteer checks', module: 'juniors' },
     { href: '/admin/settings',     icon: '🎨', label: 'Branding',     sub: 'Logo, colours & name'    },

@@ -5,8 +5,9 @@ import {
   getClubSettings, updateClubSettings, getEntitlements, hasFeature,
   listSeasons, createSeason, updateSeason,
   listCompetitions, createCompetition, updateCompetition, deleteCompetition, listGrounds, createGround, updateGround, deleteGround,
-  listOpponents, createOpponent, updateOpponent, deleteOpponent,
+  listOpponents, createOpponent, updateOpponent, deleteOpponent, listTeams, createTeam, updateTeam, deleteTeam, mergeTeams,
 } from '@/lib/db/club'
+import { createFixture, deleteFixture, getMatch, listFixtures } from '@/lib/db/cricket'
 
 describe('club', () => {
   it('anon_settings_without_bank', async () => {
@@ -90,6 +91,33 @@ describe('club', () => {
     expect((await updateCompetition(admin, c.id, { name: `Comp2 ${tag}` })).name).toBe(`Comp2 ${tag}`)
     await deleteCompetition(admin, c.id)
     expect(await listCompetitions(admin, { seasonId: s1.id })).toEqual([])
+  })
+
+  it('teams: admin adds, merges and deletes; a friendly needs no competition', async () => {
+    const admin = await signInAs('admin')
+    const coach = await signInAs('coach')
+    const tag = Date.now()
+    const input = (name: string) => ({ name: `${name} ${tag}`, short_name: null, category: 'junior', age_group: null, is_active: true })
+    await expect(createTeam(coach, input('Coach side'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const a = await createTeam(admin, input('Side A'))
+    const b = await createTeam(admin, input('Side B'))
+    const [[opponent], [season]] = await Promise.all([listOpponents(coach), listSeasons(coach)])
+    const match = await createFixture(coach, {
+      season_id: season.id, team_id: a.id, competition_id: null, opponent_id: opponent.id, ground_id: null,
+      match_date: new Date(Date.now() + 40 * 86400_000).toISOString(), match_format: 't20', scoring_mode: 'club',
+      overs_per_innings: 20, xi_size: 11, last_man_stands: false,
+    })
+    const read = await getMatch(anonDb(), match.id)
+    expect([read.competition, read.team.name]).toEqual([null, a.name])
+    expect((await listFixtures(anonDb(), { category: 'junior' })).map((m) => m.id)).toContain(match.id)
+    expect((await listFixtures(anonDb(), { category: 'senior' })).map((m) => m.id)).not.toContain(match.id)
+    expect((await listTeams(anonDb())).find((t) => t.id === a.id)).toMatchObject({ matchCount: 1, entries: [] })
+    await expect(deleteTeam(admin, a.id)).rejects.toMatchObject({ code: 'IN_USE' })
+    expect(await mergeTeams(admin, a.id, b.id)).toBe(1)
+    expect((await getMatch(anonDb(), match.id)).team.id).toBe(b.id)
+    await deleteFixture(admin, match.id)
+    expect((await updateTeam(admin, b.id, { is_active: false })).is_active).toBe(false)
+    await deleteTeam(admin, b.id)
   })
 
   it('deleting_referenced_reference_data_is_in_use', async () => {

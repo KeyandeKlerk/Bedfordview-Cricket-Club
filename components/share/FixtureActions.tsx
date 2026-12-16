@@ -1,4 +1,5 @@
 'use client'
+import { competitionLabel } from '@/lib/cricket/match-label'
 import { useClub } from '@/components/layout/SessionProvider'
 import { calendarPath, googleCalendarUrl, type CalendarMatch } from '@/lib/calendar/events'
 import { fixtureShareText } from '@/lib/share/text'
@@ -13,7 +14,7 @@ export default function FixtureActions({ match }: { match: CalendarMatch }) {
   const ctx = { clubShortName: club.shortName, siteOrigin: origin, timezone: club.timezone }
   const text = fixtureShareText({
     id: match.id, match_date: match.match_date, opponent: match.opponent?.canonical_name ?? 'TBC',
-    ground: match.ground?.name, competition: match.competition?.name,
+    ground: match.ground?.name, competition: competitionLabel(match),
   }, ctx)
   return (
     <details className="shr-menu" data-testid="fixture-actions">
