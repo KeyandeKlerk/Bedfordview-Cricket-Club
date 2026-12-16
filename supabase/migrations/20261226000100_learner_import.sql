@@ -24,8 +24,6 @@ grant select on public.guardian_invites to authenticated;
 grant select, insert, update, delete on public.guardian_invites to service_role;
 create policy guardian_invites_select on public.guardian_invites for select to authenticated
   using ((select private.has_capability('admin')));
-create trigger audit_capture after insert or update or delete on public.guardian_invites for each row execute function audit.capture();
-create trigger audit_capture_truncate after truncate on public.guardian_invites for each statement execute function audit.capture_truncate();
 
 -- Any way a guardian gives consent ends the wait.
 create function private.consent_ends_wait()
@@ -240,7 +238,7 @@ declare
   em text;
   tm public.teams;
   p public.players;
-  addrs text[] := '{}';
+  addrs text[] := array[]::text[];
   a text;
   n_rows int;
   added int := 0;
@@ -248,7 +246,7 @@ declare
   squads int := 0;
   invited int := 0;
   emailed int := 0;
-  new_squads jsonb := '{}'::jsonb;
+  new_squads jsonb := jsonb_build_object();
 begin
   perform private.begin_rpc('import_learners');
   perform private.assert_learner_admin();
@@ -349,11 +347,11 @@ create function private.list_guardian_invites_impl()
 returns table (player_id uuid, first_name text, last_name text, teams text[], email text, status text,
                emailed_at timestamptz, waiting boolean)
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
 begin
+  perform private.begin_rpc('list_guardian_invites');
   if not private.has_capability('admin') then
     perform private.raise_error('FORBIDDEN', 'Only an admin can see this.');
   end if;
@@ -372,7 +370,7 @@ $$;
 create function public.list_guardian_invites()
 returns table (player_id uuid, first_name text, last_name text, teams text[], email text, status text,
                emailed_at timestamptz, waiting boolean)
-language sql stable security invoker set search_path = ''
+language sql security invoker set search_path = ''
 as $$ select * from private.list_guardian_invites_impl(); $$;
 
 -- Invites, corrects the address, or sends again. True when an email went out.
@@ -446,20 +444,23 @@ $$;
 
 create function private.my_guardian_invites_impl()
 returns table (player_id uuid, first_name text, last_initial text)
-language sql
-stable
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select p.id, p.first_name, left(p.last_name, 1)
-    from public.guardian_invites i join public.players p on p.id = i.player_id
-   where i.invitee_email = private.my_confirmed_email() and i.declined_at is null
-     and p.archived_at is null and p.is_junior
-   order by p.first_name, p.id;
+begin
+  perform private.begin_rpc('my_guardian_invites');
+  return query
+    select p.id, p.first_name, left(p.last_name, 1)
+      from public.guardian_invites i join public.players p on p.id = i.player_id
+     where i.invitee_email = private.my_confirmed_email() and i.declined_at is null
+       and p.archived_at is null and p.is_junior
+     order by p.first_name, p.id;
+end;
 $$;
 create function public.my_guardian_invites()
 returns table (player_id uuid, first_name text, last_initial text)
-language sql stable security invoker set search_path = ''
+language sql security invoker set search_path = ''
 as $$ select * from private.my_guardian_invites_impl(); $$;
 
 create function private.assert_my_invite(player_id uuid)

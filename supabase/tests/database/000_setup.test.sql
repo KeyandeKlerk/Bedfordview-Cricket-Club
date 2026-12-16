@@ -410,7 +410,7 @@ as $$
     when 'record_match_result' then $a$gen_random_uuid(), '{"result_type":"win"}'::jsonb$a$
     when 'import_learners' then $a$gen_random_uuid(), '[]'::jsonb$a$
     when 'invite_guardian' then $a$gen_random_uuid(), 'invitee@test.local'$a$
-    when 'remind_guardians' then $a$$a$
+    when 'remind_guardians' then ''
     when 'accept_guardian_invite' then $a$gen_random_uuid(), 'parent', 'v1'$a$
     when 'decline_guardian_invite' then $a$gen_random_uuid()$a$
     when 'abandon_match' then $a$gen_random_uuid(), 'rain'$a$

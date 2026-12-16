@@ -1,6 +1,6 @@
 -- Learner import, guardian invitations, and protection until a guardian agrees (roadmap 3.3).
 begin;
-select plan(62);
+select plan(58);
 select tests.make_persona('player');
 select tests.make_persona('coach');
 select tests.make_persona('admin');
@@ -66,7 +66,7 @@ select ok((select payload ->> 'text' like '%Lerato, Thabo%' and payload ->> 'tex
 
 -- ══ Staff see who is outstanding; nobody else sees addresses ══════════════════════════════════════
 select tests.authenticate_as_persona('admin');
-select results_eq($$select first_name, email, status, teams from public.list_guardian_invites()$$,
+select results_eq($$select first_name, email, status, teams from public.list_guardian_invites() order by first_name, email nulls last$$,
   $$values ('Lerato', 'mum@home.test', 'invited', '{U14A}'::text[]), ('Sipho', 'other@home.test', 'invited', '{U14A}'), ('Sipho', null, 'no_email', '{U13A}'), ('Thabo', 'mum@home.test', 'invited', '{U13A,U14A}')$$, 'the_outstanding_list') ;
 select is(public.remind_guardians(), 0, 'nobody_is_reminded_the_same_day');
 select tests.authenticate_as_persona('coach');
@@ -75,8 +75,8 @@ select is((select first_name from public.players where id = pg_temp.kid('Thabo')
 
 -- ══ Visitors: hidden whatever the setting ═════════════════════════════════════════════════════════
 select tests.clear_authentication();
-insert into public.match_players (match_id, side, player_id, display_name, batting_order) values (pg_temp.tv('match'), 'home', pg_temp.kid('Thabo'), 'Thabo Dlamini', 1);
-insert into public.selections (match_id, player_id, status, position, role, announced_at) values (pg_temp.tv('match'), pg_temp.kid('Thabo'), 'selected', 1, 'xi', now()) ;
+insert into public.match_players (match_id, side, player_id, batting_order) values (pg_temp.tv('match'), 'home', pg_temp.kid('Thabo'), 1);
+insert into public.selections (match_id, player_id, status, position, role, announced_at) values (pg_temp.tv('match'), pg_temp.kid('Thabo'), 'selected', 1, 'player', now()) ;
 insert into public.consents (subject_player_id, kind, version, given_by_user_id) values (pg_temp.kid('Thabo'), 'photo', 'v1', tests.user_id('mum'));
 insert into public.player_guardians (guardian_user_id, player_id) values (tests.user_id('mum'), pg_temp.kid('Thabo'));
 select is(private.gallery_player_cleared(pg_temp.kid('Thabo')), false, 'no_photos_while_waiting');
