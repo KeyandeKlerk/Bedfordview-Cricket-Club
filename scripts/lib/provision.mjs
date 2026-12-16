@@ -8,11 +8,12 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { BUNDLES, KNOWN_FEATURES, isBundle, resolveFeatures } from './modules.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const SUPABASE_API = 'https://api.supabase.com'
 export const VERCEL_API = 'https://api.vercel.com'
-export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'memberships', 'juniors', 'team_management', 'media']
+export { KNOWN_FEATURES }
 
 // ── Manifest ────────────────────────────────────────────────────────────────
 
@@ -26,7 +27,8 @@ export const KNOWN_FEATURES = ['professional_scoring', 'analytics', 'shop', 'mem
  * @property {'canary'|'general'} rollout
  * @property {string} [domain]        custom domain (P3-11), or a free <name>.vercel.app; defaults to <project>.vercel.app
  * @property {string} [primaryColour]
- * @property {{ plan: string, features: Record<string, boolean>, trialDays?: number }} entitlements
+ * @property {{ plan: string, bundle?: string, features?: Record<string, boolean>, trialDays?: number }} entitlements
+ *   `bundle` (scripts/lib/modules.mjs) fills in every module; `features` overrides it, or lists them all without one
  * @property {{ organizationId: string, region: string }} supabase
  * @property {{ teamId?: string }} [vercel]
  * @property {string} [operatorContactEmail]
@@ -61,14 +63,18 @@ export function validateManifest(m) {
   if (m.siteUrl !== undefined) req(typeof m.siteUrl === 'string' && /^https?:\/\/[^\s/]+$/.test(m.siteUrl), 'siteUrl: http(s)://host[:port], no path')
   const ent = m.entitlements
   req(ent && typeof ent.plan === 'string' && ent.plan.length > 0, 'entitlements.plan is required')
-  if (ent?.features) {
-    for (const [k, v] of Object.entries(ent.features)) {
-      req(KNOWN_FEATURES.includes(k), `entitlements.features: unknown feature "${k}"`)
-      req(typeof v === 'boolean', `entitlements.features.${k} must be true/false`)
-    }
-    // A module left out would be switched off without a word.
-    for (const k of KNOWN_FEATURES) req(k in ent.features, `entitlements.features.${k} must be stated (true/false)`)
-  } else errs.push('entitlements.features is required')
+  if (ent?.bundle !== undefined) {
+    req(isBundle(ent.bundle), `entitlements.bundle: unknown bundle "${ent.bundle}" (${Object.keys(BUNDLES).join(', ')})`)
+  }
+  for (const [k, v] of Object.entries(ent?.features ?? {})) {
+    req(KNOWN_FEATURES.includes(k), `entitlements.features: unknown feature "${k}"`)
+    req(typeof v === 'boolean', `entitlements.features.${k} must be true/false`)
+  }
+  // Without a bundle nothing is assumed: a module left out would silently be off.
+  if (ent?.bundle === undefined) {
+    if (!ent?.features) errs.push('entitlements.features is required: name a bundle or every module')
+    else for (const k of KNOWN_FEATURES) req(k in ent.features, `entitlements.features.${k} must be stated (true/false)`)
+  }
   req(m.supabase && typeof m.supabase.organizationId === 'string' && m.supabase.organizationId.length > 0, 'supabase.organizationId is required')
   req(m.supabase && typeof m.supabase.region === 'string' && m.supabase.region.length > 0, 'supabase.region is required')
   if (m.smtp !== undefined) {
@@ -179,7 +185,7 @@ export function bootstrapSettings(m, now = new Date()) {
     ...(m.primaryColour ? { primary_colour: m.primaryColour } : {}),
     require_admin_mfa: true,
     entitlements: {
-      plan: m.entitlements.plan, features: m.entitlements.features, billing_status: 'trial',
+      plan: m.entitlements.plan, features: resolveFeatures(m.entitlements), billing_status: 'trial',
       trial_ends_at: new Date(now.getTime() + trialDays * 86400_000).toISOString(),
     },
   }
@@ -334,7 +340,7 @@ export function planSteps(m) {
     },
     {
       id: 'supabase.bootstrap',
-      describe: `bootstrap_club: club settings (${m.name}, ${m.orderRefPrefix}), admin role, plan "${m.entitlements.plan}" (${Object.entries(m.entitlements.features).filter(([, v]) => v).map(([k]) => k).join(', ') || 'no features'})`,
+      describe: `bootstrap_club: club settings (${m.name}, ${m.orderRefPrefix}), admin role, plan "${m.entitlements.plan}" (${Object.entries(resolveFeatures(m.entitlements)).filter(([, v]) => v).map(([k]) => k).join(', ') || 'no features'})`,
       async apply(ctx) {
         await ctx.http('POST', `${SUPABASE_API}/v1/projects/${ctx.state.ref}/database/query`, {
           ...sb(ctx), body: { query: bootstrapSql(bootstrapSettings(m), ctx.state.adminUserId) },

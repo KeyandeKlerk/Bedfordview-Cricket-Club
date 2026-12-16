@@ -9,7 +9,8 @@
   "primaryColour": "#1d4ed8",
   "entitlements": {
     "plan": "standard",
-    "features": { "shop": true, "memberships": true, "juniors": true, "team_management": true, "media": true, "analytics": false, "professional_scoring": false },
+    "bundle": "club",
+    "features": { "analytics": false },
     "trialDays": 30
   },
   "supabase": { "organizationId": "your-supabase-org-id", "region": "eu-west-2" },

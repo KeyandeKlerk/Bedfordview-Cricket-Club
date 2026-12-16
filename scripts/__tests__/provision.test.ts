@@ -22,10 +22,9 @@ describe('validateManifest', () => {
     expect(errs.join('\n')).toMatch(/orderRefPrefix/)
     expect(errs.join('\n')).toMatch(/unknown feature "analytcs"/)
   })
-  it('every module must be stated: one left out would be switched off without a word', () => {
-    const { memberships: _left, ...features } = example.entitlements.features as Record<string, boolean>
-    void _left
-    const errs = P.validateManifest(club({ entitlements: { ...example.entitlements, features } }))
+  it('without a bundle every module must be stated: one left out would be switched off without a word', () => {
+    const features = Object.fromEntries(P.KNOWN_FEATURES.filter(k => k !== 'memberships').map(k => [k, true]))
+    const errs = P.validateManifest(club({ entitlements: { plan: 'standard', features } }))
     expect(errs).toEqual(['entitlements.features.memberships must be stated (true/false)'])
   })
   it('KNOWN_FEATURES matches the app allowlist', async () => {

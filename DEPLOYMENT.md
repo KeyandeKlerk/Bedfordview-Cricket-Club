@@ -176,19 +176,33 @@ payments by payment date with totals and orders unpaid for N days; **Export paym
 
 ## Changing a club's plan
 
-Plan, features and billing status live in `club_entitlements`, writable by the service role only (club admins see
-them under **Admin → Settings → Plan**). Feature names must be one of `professional_scoring`, `analytics`, `shop`,
-`memberships`, `juniors`, `team_management` (availability and selection), `media` (news and gallery):
+A client's manifest (`fleet/clubs/<slug>.json`) is the record of what they have. Under `entitlements`, name a `bundle`
+and, if needed, override single modules under `features`:
 
-```sql
-update public.club_entitlements set plan = 'pro',
-  features = '{"professional_scoring":true,"analytics":true,"shop":true,"memberships":true,"juniors":true,"team_management":true,"media":true}';
+| Bundle | Modules |
+|---|---|
+| `store` | `shop`, `memberships` |
+| `scoring` | none: matches, live scoring and stats are part of every client |
+| `school` | `team_management` (availability and selection), `juniors`, `media` (news and gallery) |
+| `club` | `school` + `memberships`, `shop` |
+| `club_pro` | `club` + `professional_scoring`, `analytics` |
+
+Matches, live scoring and stats cannot be switched off yet, so a `store` client still shows them. Without a bundle, state every
+module under `features`.
+
+To change a live client, edit the manifest and run:
+
+```bash
+SUPABASE_ACCESS_TOKEN=… npm run fleet:modules -- fleet/clubs/<slug>.json          # shows the difference, changes nothing
+PROVISION_CONFIRM=<slug> SUPABASE_ACCESS_TOKEN=… npm run fleet:modules -- fleet/clubs/<slug>.json --apply
 ```
 
-List every module: one left out is off. A change takes effect on the next page load. When deploying by hand, apply the
-migrations before the app: a new app reads a missing module as off.
+Only the modules are written: plan and billing status live in the same `club_entitlements` row (writable by the service role
+only; club admins see them under **Admin → Settings → Plan**) and are changed in SQL. A change takes effect on the next page
+load. The command stops if the client is missing a migration. When deploying by hand, apply the migrations before the app: a new
+app reads a missing module as off.
 
- Switching a module off hides its menu links and closes its pages (staff see
+Switching a module off hides its menu links and closes its pages (staff see
 that it isn't on the plan, everyone else gets "not found"), refuses new work and stops its reminder and expiry emails. Nothing is
 deleted: switching it back on restores everything. `shop` is kit and `memberships` is fees: with only one on, the same page
 sells just that. With either off, orders already placed can still be paid, fulfilled,

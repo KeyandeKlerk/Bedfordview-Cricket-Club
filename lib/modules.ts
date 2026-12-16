@@ -1,5 +1,5 @@
 // lib/modules.ts: the modules a club can have (roadmap: docs/superpowers/specs/2026-12-16-modules-teams-regions-design.md).
-// Keys must match `private.known_features()` and scripts/lib/provision.mjs KNOWN_FEATURES (parity-tested). Which ones are
+// Keys must match `private.known_features()` and scripts/lib/modules.mjs KNOWN_FEATURES (parity-tested). Which ones are
 // on comes from `enabled_modules()`: useModules() in client components, getEnabledModules() on the server.
 
 export type ModuleKey = 'professional_scoring' | 'analytics' | 'shop' | 'memberships' | 'juniors' | 'team_management' | 'media'
