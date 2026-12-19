@@ -9,6 +9,7 @@ import { listLiveMatches } from '@/lib/db/cricket'
 import { useModules, useSession, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { publicLinks } from '@/lib/nav-links'
+import MyClubMenu from '@/components/layout/MyClubMenu'
 import NotificationBell from '@/components/layout/NotificationBell'
 import ThemeToggle from './ThemeToggle'
 
@@ -269,14 +270,6 @@ export default function Nav({ club }: NavProps) {
           gap: 8px;
           flex-shrink: 0;
         }
-        .nav-user {
-          font-family: 'Outfit', sans-serif;
-          font-size: 12px;
-          font-weight: 600;
-          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
-          letter-spacing: 0.02em;
-          padding: 0 4px;
-        }
         .nav-btn {
           display: inline-flex;
           align-items: center;
@@ -415,11 +408,6 @@ export default function Nav({ club }: NavProps) {
           .nav-hamburger { display: flex; }
           .nav-inner { padding: 0 16px; gap: 12px; }
         }
-        /* Signed in, the bar also holds the dashboard, admin and account links: it needs the menu button sooner. */
-        @media (max-width: 1400px) {
-          .nav-signed-in .nav-links, .nav-signed-in .nav-right { display: none; }
-          .nav-signed-in .nav-hamburger { display: flex; }
-        }
         @media (max-width: 380px) {
           .nav-logo-text { display: none; }
         }
@@ -534,13 +522,8 @@ export default function Nav({ club }: NavProps) {
               </Link>
             )}
             {user ? (
-              <>
-                {userInitials && <span className="nav-avatar">{userInitials}</span>}
-                {firstName && <span className="nav-user">{firstName}</span>}
-                <Link href="/dashboard" className="nav-btn nav-btn-ghost">Dashboard</Link>
-                {hasAnyCapability && <Link href={adminHref} className="nav-btn nav-btn-ghost">Admin</Link>}
-                <button onClick={handleSignOut} className="nav-btn nav-btn-ghost">Sign Out</button>
-              </>
+              <MyClubMenu label={`My ${w.org}`} initials={userInitials} name={displayName}
+                adminHref={hasAnyCapability ? adminHref : null} onSignOut={handleSignOut} />
             ) : (
               <>
                 <Link href="/login" className="nav-btn nav-btn-ghost">Sign In</Link>
