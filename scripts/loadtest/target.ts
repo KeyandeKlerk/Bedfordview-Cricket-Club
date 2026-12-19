@@ -4,7 +4,7 @@ import type { LoadtestArgs } from './args'
 
 export type Target = { siteUrl: string; supabaseUrl: string; anonKey: string; serviceKey: string; ref: string }
 
-type Deps = { exec?: (cmd: string) => Promise<string>; fetch?: typeof fetch; env?: NodeJS.ProcessEnv }
+type Deps = { exec?: (cmd: string) => Promise<string>; fetch?: typeof fetch; env?: Record<string, string | undefined> }
 
 const run = promisify(execFile)
 const defaultExec = async (cmd: string) => (await run('sh', ['-c', cmd], { maxBuffer: 1 << 20 })).stdout

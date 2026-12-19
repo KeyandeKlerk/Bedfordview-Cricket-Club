@@ -22,7 +22,7 @@ function play(seed: number, overs: number, target?: number) {
   const overBowlers: string[] = []
   for (let d = sim.next(); d; d = sim.next()) {
     const state = computeInningsState(applied, new Map())
-    const v = validateBall(d, state, { overs_per_innings: overs, free_hit_on_no_ball: true })
+    const v = validateBall(d as Partial<BallEvent>, state, { overs_per_innings: overs, free_hit_on_no_ball: true })
     if (!v.valid) throw new Error(`seed ${seed} ball ${applied.length + 1}: ${v.error}`)
     expect(d.batter_id).toBe(sim.state.strikerId)
     expect(d.non_striker_id).toBe(sim.state.nonStrikerId)
@@ -68,7 +68,7 @@ describe('InningsSim', () => {
       sim.apply(d); applied.push(asEvent(d, applied.length + 1))
       if (i % 7 === 6) { sim.undo(); applied.pop() }
       const next = sim.next()!
-      const v = validateBall(next, computeInningsState(applied, new Map()), { overs_per_innings: 20, free_hit_on_no_ball: true })
+      const v = validateBall(next as Partial<BallEvent>, computeInningsState(applied, new Map()), { overs_per_innings: 20, free_hit_on_no_ball: true })
       expect(v).toEqual({ valid: true })
       expect(next.batter_id).toBe(sim.state.strikerId)
     }
