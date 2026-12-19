@@ -1,4 +1,5 @@
 'use client'
+import { sidesOursFirst } from '@/lib/cricket/match-label'
 import ThemeToggle from '@/components/layout/ThemeToggle'
 import DialogFrame from '@/components/ui/DialogFrame'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -1017,7 +1018,7 @@ function ScorerShellInner({
         <div style={{ marginBottom: 20 }}>
           <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>Toss won by</div>
           <div style={{ display: 'flex', gap: 10 }}>
-            {(['home', 'away'] as const).map(side => (
+            {sidesOursFirst(match.our_team_side).map(side => (
               <button key={side} className={tossWonBy === side ? 'btn btn-primary' : 'btn btn-ghost'} disabled={matchStarted}
                 onClick={() => setTossWonBy(side)} style={{ flex: 1, justifyContent: 'center', minHeight: 52, fontSize: 15 }}>
                 {side === match.our_team_side ? `${ourName} (us)` : 'Opposition'}

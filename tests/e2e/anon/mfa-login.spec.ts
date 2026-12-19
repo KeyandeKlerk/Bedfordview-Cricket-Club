@@ -69,6 +69,7 @@ test.describe('admin MFA at login', () => {
     await page.getByLabel('Authentication Code').fill(totp(secret, Date.now() + 30_000))
     await page.getByRole('button', { name: 'Verify' }).click()
     await expect(page).toHaveURL(/\/admin$/)
+    await page.getByRole('button', { name: /My club/ }).click() // the member's links, Admin among them
     await expect(page.getByRole('link', { name: 'Admin', exact: true }).first()).toBeVisible()
   })
 
@@ -77,6 +78,7 @@ test.describe('admin MFA at login', () => {
 
     await signIn(page, admin.email)
     await expect(page).toHaveURL(/\/dashboard$/)
+    await page.getByRole('button', { name: /My club/ }).click()
     await page.getByRole('link', { name: 'Admin', exact: true }).first().click()
     await expect(page).toHaveURL(/\/admin\/mfa/)
     await expect(page.getByText('Scan the QR code with an authenticator app, then enter the 6-digit code.')).toBeVisible()
@@ -90,6 +92,8 @@ test.describe('admin MFA at login', () => {
 
     await signIn(page, email)
     await expect(page).toHaveURL(/\/dashboard$/)
+    await page.getByRole('button', { name: /My club/ }).click()
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0)
   })
 })

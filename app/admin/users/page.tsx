@@ -217,7 +217,7 @@ export default function AdminUsersPage() {
           <>
             <div className="um-count">{filtered.length} account{filtered.length !== 1 ? 's' : ''}</div>
             <div className="um-wrap">
-              <table className="table">
+              <table className="table table-stack">
                 <thead>
                   <tr>
                     <th>Account</th>
