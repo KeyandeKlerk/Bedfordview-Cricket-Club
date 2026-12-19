@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ageLimit, competitionLabel, inningsTeamName, matchLabel } from '../match-label'
+import { ageLimit, competitionLabel, inningsTeamName, matchLabel, sidesOursFirst } from '../match-label'
 import { matchToEvent } from '@/lib/calendar/events'
 import { matchMetadata } from '@/lib/share/metadata'
 
@@ -53,5 +53,12 @@ describe('inningsTeamName', () => {
   })
   it('falls back when the opponent is unknown', () => {
     expect(inningsTeamName('home', { our_team_side: 'away', opponent: null }, 'BCC')).toBe('Opposition')
+  })
+})
+
+describe('sidesOursFirst', () => {
+  it('puts the club first when it is away (B9), and at home', () => {
+    expect(sidesOursFirst('away')).toEqual(['away', 'home'])
+    expect(sidesOursFirst('home')).toEqual(['home', 'away'])
   })
 })
