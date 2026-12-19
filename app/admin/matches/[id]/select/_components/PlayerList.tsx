@@ -55,32 +55,27 @@ export function PlayerList({ s }: { s: SelectState }) {
                 <div className={`sx-pos-badge${player.selected ? ' filled' : ''}`}>
                   {player.selected ? player.position : ''}
                 </div>
+                {/* Name on line 1; one wrapping detail line; availability is the only badge (redesign B3). */}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="sx-player-name">{player.first_name} {player.last_name}</div>
-                  {styleInfo(player) && (
-                    <div className="sx-player-style">{styleInfo(player)}</div>
-                  )}
+                  <div className="sx-player-meta">
+                    {styleInfo(player) && <span>{styleInfo(player)}</span>}
+                    {player.age_group && (
+                      <span className={player.over_age ? 'sx-meta-warn' : undefined} data-testid="age-group">{player.age_group}</span>
+                    )}
+                    {match && ageLimit(match) && !player.age_group && (
+                      <span className="sx-meta-warn" data-testid="no-dob">No date of birth</span>
+                    )}
+                    {match && playsUp(player, match.team.category) && (
+                      <span className="sx-meta-warn" data-testid="plays-up">Junior playing up</span>
+                    )}
+                    {player.withdrawn && <span className="sx-meta-bad">Withdrawn</span>}
+                    {player.announced && <span className="sx-meta-good">Announced</span>}
+                    {membershipsOn && (
+                      <span className={player.is_member ? undefined : 'sx-meta-warn'}>{player.is_member ? 'Member' : 'No membership'}</span>
+                    )}
+                  </div>
                 </div>
-                {player.age_group && (
-                  <span className={`sx-avail-pill ${player.over_age ? 'sx-avail-unavailable' : 'sx-avail-no_response'}`} data-testid="age-group">{player.age_group}</span>
-                )}
-                {match && ageLimit(match) && !player.age_group && (
-                  <span className="sx-avail-pill sx-avail-no_response" data-testid="no-dob">No date of birth</span>
-                )}
-                {match && playsUp(player, match.team.category) && (
-                  <span className="sx-avail-pill sx-avail-tentative" data-testid="plays-up">Junior playing up</span>
-                )}
-                {player.withdrawn && (
-                  <span className="sx-avail-pill sx-avail-withdrawn">↩ Withdrawn</span>
-                )}
-                {player.announced && (
-                  <span className="sx-avail-pill sx-avail-available">Announced</span>
-                )}
-                {membershipsOn && (
-                  <span className={`sx-avail-pill ${player.is_member ? 'sx-avail-available' : 'sx-avail-no_response'}`}>
-                    {player.is_member ? 'Member' : 'No membership'}
-                  </span>
-                )}
                 <span className={`sx-avail-pill sx-avail-${player.avail_status}`}>
                   {player.avail_status === 'available' && '✓ Available'}
                   {player.avail_status === 'tentative' && '? Tentative'}
