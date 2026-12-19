@@ -31,7 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (session.capabilities.length === 0) redirect('/dashboard')
   }
 
-  const sections = (await loadNavSections(db, session.capabilities)).map(({ key, label, href }) => ({ key, label, href }))
+  const sections = (await loadNavSections(db, session.capabilities)).map(({ key, label, href, group }) => ({ key, label, href, group }))
   return (
     <>
       <SessionGuard />

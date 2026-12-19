@@ -39,7 +39,7 @@ export default function EmailDelivery({ className = 'settings-section' }: { clas
   }
 
   return (
-    <div className={className} data-testid="email-delivery">
+    <div className={className} data-testid="email-delivery" id="email">
       <div className="settings-section-title">Email delivery</div>
       {error && <p role="alert" style={{ fontSize: 13, color: 'rgb(var(--c-red-soft))' }}>{error}</p>}
       {status && (

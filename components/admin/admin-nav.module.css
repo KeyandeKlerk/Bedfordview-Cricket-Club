@@ -1,0 +1,24 @@
+/* Admin menu (redesign §4.4). Theme tokens only. */
+.shell { min-height: 100vh; }
+.bar { position: fixed; top: var(--nav-h); left: 0; right: 0; z-index: 90; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: var(--surface); border-bottom: 1px solid var(--border); }
+.back { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--text); border-radius: 8px; }
+.back:hover { background: var(--accent-dim); }
+.barTitle { flex: 1; min-width: 0; font-weight: 700; font-size: 16px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menuButton { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong);
+  background: none; color: var(--text); font: 600 15px var(--font-body), sans-serif; cursor: pointer; }
+.side { display: none; position: fixed; top: calc(var(--nav-h) + 48px); left: 0; right: 0; bottom: 0; z-index: 89; overflow-y: auto; padding: 12px;
+  background: var(--surface); }
+.side.open { display: block; }
+.group { margin-top: 16px; }
+.groupHeading { margin: 0 0 4px; padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: none; letter-spacing: 0; font-family: var(--font-body), sans-serif; }
+.link { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500; }
+.link:hover { background: var(--accent-dim); }
+.link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.active { background: var(--accent-dim); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+.content { padding-top: 48px; }
+@media (min-width: 900px) {
+  .bar { display: none; }
+  .side, .side.open { display: block; top: var(--nav-h); right: auto; width: 240px; border-right: 1px solid var(--border); padding: 16px 12px 40px; }
+  .content { padding-top: 0; margin-left: 240px; }
+}

@@ -27,12 +27,13 @@ const all: P[] = [...ADMIN_ONLY, ...COACH, ...MATCH_LIST, ...SCORING, ...SHOP]
 const cases: { persona: Persona; allowed: P[]; nav: string[] }[] = [
   {
     persona: 'admin', allowed: all,
-    nav: ['Accounts', 'Settings', 'Setup', 'Seasons', 'Teams', 'Competitions', 'Grounds', 'Opponents', 'News', 'Audit log', 'Enquiries', 'Safeguarding',
-      'Players', 'Squads', 'Availability', 'Gallery', 'Matches', 'Orders', 'Products', 'Memberships'],
+    nav: ['Today', 'Fixtures and results', 'Availability', 'Players', 'Teams', 'Squads', 'Safeguarding', 'Accounts and roles',
+      'News', 'Gallery', 'Orders', 'Shop products', 'Memberships', 'Enquiries',
+      'Seasons', 'Competitions', 'Grounds', 'Opponents', 'Club settings', 'Setup checklist', 'Audit log'],
   },
-  { persona: 'coach', allowed: [...COACH, ...MATCH_LIST], nav: ['Players', 'Squads', 'Availability', 'Gallery', 'Matches'] },
-  { persona: 'scorer', allowed: [...MATCH_LIST, ...SCORING], nav: ['Scoring'] },
-  { persona: 'shop', allowed: SHOP, nav: ['Orders', 'Products', 'Memberships'] },
+  { persona: 'coach', allowed: [...COACH, ...MATCH_LIST], nav: ['Today', 'Fixtures and results', 'Availability', 'Players', 'Squads', 'Gallery'] },
+  { persona: 'scorer', allowed: [...MATCH_LIST, ...SCORING], nav: ['Today', 'Scoring'] },
+  { persona: 'shop', allowed: SHOP, nav: ['Today', 'Orders', 'Shop products', 'Memberships'] },
 ]
 
 const resolve = (p: P) => (typeof p === 'function' ? p() : p)
