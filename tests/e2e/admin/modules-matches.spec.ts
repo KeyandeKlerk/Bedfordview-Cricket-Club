@@ -50,8 +50,8 @@ test('scoring off: a coach enters a result by hand and visitors see it', async (
   await expect(page.getByTestId('match-scores')).toContainText('151/6 (19.2)')
   await expect(page.getByTestId('match-scores')).toContainText('150/8 (20)')
   expect((await page.request.get(`/results/${match.id}/opengraph-image`)).status()).toBe(200)
-  for (const path of ['/live', '/stats', '/records']) expect((await page.goto(path))!.status(), path).toBe(404)
-  for (const path of ['/fixtures', '/results', '/teams', '/squad']) {
+  for (const path of ['/stats', '/records']) expect((await page.goto(path))!.status(), path).toBe(404)
+  for (const path of ['/matches', '/matches?view=results', '/teams', '/squad']) {
     expect((await page.goto(path))!.status(), path).toBe(200)
     await expect(page.locator('a[href^="/stats"]')).toHaveCount(0)
   }
@@ -91,10 +91,10 @@ test('matches off: a shop and news site, with no cricket links or empty figures'
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Visit the Shop' })).toBeVisible()
   await expect(page.locator('.hero-stats')).toHaveCount(0)
-  for (const p of ['/fixtures', '/results', '/teams', '/squad', '/stats', '/records', '/live']) {
+  for (const p of ['/matches', '/teams', '/squad', '/stats', '/records']) {
     await expect(page.locator(`a[href^="${p}"]`), p).toHaveCount(0)
   }
-  for (const p of ['/fixtures', '/results', '/teams', '/squad', '/stats', '/records', '/live']) expect((await page.goto(p))!.status(), p).toBe(404)
+  for (const p of ['/matches', '/teams', '/squad', '/stats', '/records']) expect((await page.goto(p))!.status(), p).toBe(404)
   expect((await page.request.get('/api/calendar.ics')).status()).toBe(404)
   await ctx.close()
 
@@ -118,6 +118,6 @@ test('matches off: a shop and news site, with no cricket links or empty figures'
   await member.goto('/dashboard')
   await expect(member.getByText('My Profile')).toBeVisible()
   await expect(member.getByText('Upcoming Fixtures')).toHaveCount(0)
-  await expect(member.locator('main a[href^="/results"], main a[href^="/stats"]')).toHaveCount(0)
+  await expect(member.locator('main a[href^="/matches"], main a[href^="/results"], main a[href^="/stats"]')).toHaveCount(0)
   await memberCtx.close()
 })

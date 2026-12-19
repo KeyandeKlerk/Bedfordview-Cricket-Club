@@ -95,7 +95,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                     </div>
                   </Link>
                 ))}
-                <Link href="/results" className="all-link">View all results →</Link>
+                <Link href="/matches?view=results" className="all-link">View all results →</Link>
               </div>
             </div>}
 

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 for (const width of [1024, 1280, 1400, 1401, 1440, 1920]) {
   test(`signed in, the top bar fits ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto('/fixtures')
+    await page.goto('/matches')
     await expect(page.getByRole('link', { name: 'Notifications' })).toBeVisible()
     const inner = page.locator('.nav-inner')
     const { right, inside } = await inner.evaluate((el) => ({
