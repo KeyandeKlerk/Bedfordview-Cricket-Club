@@ -130,7 +130,7 @@ test('members: the shop is not found and not offered; guardians cannot start add
     expect((await p.goto(path))!.status(), path).toBe(404)
   }
   await p.goto('/dashboard')
-  await expect(p.getByText('My Profile')).toBeVisible()
+  await expect(p.getByRole('heading', { level: 1, name: 'My club' })).toBeVisible()
   await expect(p.locator('a[href^="/club/shop"], a[href^="/club/membership"]')).toHaveCount(0)
   await player.close()
 

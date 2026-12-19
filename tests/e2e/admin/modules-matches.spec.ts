@@ -116,7 +116,7 @@ test('matches off: a shop and news site, with no cricket links or empty figures'
   const memberCtx = await browser.newContext({ storageState: authFile('player') })
   const member = await memberCtx.newPage()
   await member.goto('/dashboard')
-  await expect(member.getByText('My Profile')).toBeVisible()
+  await expect(member.getByRole('heading', { level: 1, name: 'My club' })).toBeVisible()
   await expect(member.getByText('Upcoming Fixtures')).toHaveCount(0)
   await expect(member.locator('main a[href^="/matches"], main a[href^="/results"], main a[href^="/stats"]')).toHaveCount(0)
   await memberCtx.close()

@@ -16,7 +16,7 @@ type Common = {
   children: React.ReactNode
 }
 type AsButton = Common & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children'> & { href?: undefined }
-type AsLink = Common & { href: string; onClick?: React.MouseEventHandler<HTMLAnchorElement>; 'aria-label'?: string }
+type AsLink = Common & { href: string; onClick?: React.MouseEventHandler<HTMLAnchorElement>; 'aria-label'?: string; 'data-testid'?: string }
 
 /** Redesign §3.1. Renders a link when given `href`. */
 export default function Button(props: AsButton | AsLink) {
@@ -26,7 +26,7 @@ export default function Button(props: AsButton | AsLink) {
   const body = <>{loading && <span className={s.spinner} aria-hidden="true" />}{children}</>
 
   if (props.href !== undefined) {
-    return <Link href={props.href} className={cls} onClick={props.onClick} aria-label={props['aria-label']}>{body}</Link>
+    return <Link href={props.href} className={cls} onClick={props.onClick} aria-label={props['aria-label']} data-testid={props['data-testid']}>{body}</Link>
   }
   const { variant: _v, size: _s, loading: _l, disabledReason: _d, className: _c, children: _ch, href: _h, disabled, type, ...rest } = props
   const off = disabled || loading

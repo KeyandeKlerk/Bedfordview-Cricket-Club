@@ -141,6 +141,17 @@ export async function announceSelection(db: Db, matchId: string): Promise<number
   return unwrap(await db.rpc('announce_selection', { match_id: matchId }))
 }
 
+/** Announced selections of these players (own player and dependants), for "My club". RLS limits members to their own. */
+export type MySelectionRow = { match_id: string; player_id: string; announced_at: string | null; confirmed_at: string | null; withdrawn_at: string | null }
+
+export async function listMySelections(db: Db, playerIds: string[]): Promise<MySelectionRow[]> {
+  if (!playerIds.length) return []
+  return unwrap(
+    await db.from('selections').select('match_id, player_id, announced_at, confirmed_at, withdrawn_at')
+      .in('player_id', playerIds).not('announced_at', 'is', null).order('match_id').range(0, 199),
+  ) as unknown as MySelectionRow[]
+}
+
 export async function confirmSelection(db: Db, matchId: string, playerId: string): Promise<void> {
   unwrap(await db.rpc('confirm_selection', { match_id: matchId, player_id: playerId }))
 }

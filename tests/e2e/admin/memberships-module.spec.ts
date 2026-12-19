@@ -88,7 +88,7 @@ test('shop only: kit sells, memberships are not offered, and the selection rule 
   await expect(p.getByText('Senior Membership')).toHaveCount(0)
   expect((await p.goto('/club/membership'))!.status()).toBe(404)
   await p.goto('/dashboard')
-  await expect(p.getByText('My Profile')).toBeVisible()
+  await expect(p.getByRole('heading', { level: 1, name: 'My club' })).toBeVisible()
   await expect(p.getByRole('link', { name: /Join this season/ })).toHaveCount(0)
   await ctx.close()
 
