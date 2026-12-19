@@ -111,6 +111,14 @@ async function checkMatchOptions(page: Page, entries: string[]) {
       const dialog = page.getByRole('dialog').last()
       await expect(dialog).toBeVisible()
       await expectFits(page, entry)
+      if (entry === 'Rain or bad light') {
+        // Each step of the rain flow fits too.
+        for (const opt of ['Shorten the innings', 'Pause, carry on later', 'No more play today']) {
+          await dialog.getByRole('button', { name: new RegExp(`^${opt}`) }).click()
+          await expectFits(page, `rain: ${opt}`)
+          await page.getByRole('button', { name: 'Back', exact: true }).click()
+        }
+      }
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
     }
@@ -128,7 +136,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await checkPadPopups(page)
   await checkMatchOptions(page, [
     'Edit a ball', 'Change bowler for an over', 'More runs (5, 7…)', 'Penalty runs', 'Bowler injured mid-over', 'Hand scoring to someone else',
-    'Rain: shorten the overs', 'End innings now', 'Declare innings', 'Abandon match…',
+    'Rain or bad light', 'End innings now', 'Declare innings', 'Abandon match…',
   ])
 
   // The wicket sheet, with Other… open; Bowled ends a 2-a-side innings (one wicket is all out).
@@ -155,7 +163,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await pickOpeningBowler(page, 'Alex Adams')
   await page.getByRole('button', { name: 'Start scoring' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
-  await checkMatchOptions(page, ['Rain: revise the target (DLS)'])
+  await checkMatchOptions(page, ['Rain or bad light'])
 
   await ball(page, '4', '4/0', '0.1')
   await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()

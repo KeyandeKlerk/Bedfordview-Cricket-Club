@@ -6,6 +6,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react'
+import { dlsTarget } from '@/lib/cricket/dls'
 import ScorerShell from '../ScorerShell'
 import type { BallEvent, MatchPlayer } from '@/lib/cricket/types'
 import { DbError } from '@/lib/db/errors'
@@ -542,38 +543,13 @@ describe('professional annotations', () => {
 
 // ── Match options: overs / DLS revision ───────────────────────────────────────
 
-describe('revise innings', () => {
-  it('Edit overs calls revise_innings with the new overs', async () => {
-    await renderShell()
+describe('rain or bad light (one flow, §6.9)', () => {
+  const rain = async () => {
     fireEvent.click(screen.getByRole('button', { name: 'More…' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Rain: shorten the overs' }))
-    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '15' } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Update overs' })) })
-    expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1', { overs: 15 }, 'session-1')
-  })
-
-  it('DLS revision in innings 2 sends overs and the DLS target', async () => {
-    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 90 }])
-    let result: ReturnType<typeof render> | undefined
-    await act(async () => {
-      result = render(
-        <ScorerShell match={MATCH} innings={{ ...INNINGS, innings_number: 2, batting_side: 'away', target: 151 }}
-          initialBalls={BALLS.map(b => ({ ...b, batter_id: 'mp12', non_striker_id: 'mp13', bowler_id: 'mp1' }))}
-          allPlayers={PLAYERS} availablePlayers={[]} />
-      )
-    })
-    void result
-    fireEvent.click(screen.getByRole('button', { name: 'More…' }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Rain: revise the target (DLS)' })) })
-    expect(screen.getByText(/Team 1 scored/)).toHaveTextContent('Team 1 scored 150 from 15 overs.')
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Team 2 overs' }), { target: { value: '10' } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply new target' })) })
-    expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1',
-      expect.objectContaining({ overs: 10, isDls: true, target: expect.any(Number) }), 'session-1')
-  })
-
-  it('a hand-entered target is a plain revision, not DLS (P2-37)', async () => {
-    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 90 }])
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Rain or bad light' })) })
+    return screen.getByRole('dialog', { name: 'Rain or bad light' })
+  }
+  const renderChase = async () => {
     await act(async () => {
       render(
         <ScorerShell match={MATCH} innings={{ ...INNINGS, innings_number: 2, batting_side: 'away', target: 151 }}
@@ -581,14 +557,90 @@ describe('revise innings', () => {
           allPlayers={PLAYERS} availablePlayers={[]} />
       )
     })
-    fireEvent.click(screen.getByRole('button', { name: 'More…' }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Rain: revise the target (DLS)' })) })
-    expect(screen.getByRole('dialog', { name: 'Revise target' })).toHaveTextContent('DLS target (approx.)')
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Team 2 overs' }), { target: { value: '10' } })
-    fireEvent.change(screen.getByLabelText(/Official \/ agreed target/), { target: { value: '120' } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply new target' })) })
-    expect(scoring.reviseInnings).toHaveBeenLastCalledWith(fakeDb, 'innings-1',
-      expect.objectContaining({ overs: 10, isDls: false, target: 120 }), 'session-1')
+  }
+
+  it('first innings: the context line, then Shorten the innings calls revise_innings with the new overs', async () => {
+    await renderShell()
+    const sheet = await rain()
+    expect(within(sheet).getByTestId('rain-context')).toHaveTextContent(/^TCC are \d+\/\d+ after [\d.]+ overs$/)
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Shorten the innings/ }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Overs for this innings' }), { target: { value: '15' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Shorten to 15 overs' })) })
+    expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1', { overs: 15 }, 'session-1')
+    expect(screen.queryByRole('dialog', { name: /Rain|Shorten/ })).toBeNull()
+  })
+
+  it('Pause changes nothing', async () => {
+    await renderShell()
+    const sheet = await rain()
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Pause, carry on later/ }))
+    expect(screen.getByText(/Nothing changes: the match stays in progress/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }))
+    expect(scoring.reviseInnings).not.toHaveBeenCalled()
+    expect(scoring.abandonMatch).not.toHaveBeenCalled()
+  })
+
+  it('first innings, no more play: the match is abandoned and the finished screen shows', async () => {
+    await renderShell()
+    const sheet = await rain()
+    fireEvent.click(within(sheet).getByRole('button', { name: /^No more play today/ }))
+    expect(screen.getByTestId('rain-stop-result')).toHaveTextContent('there is no result')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Abandon match' })) })
+    expect(scoring.abandonMatch).toHaveBeenCalledWith(fakeDb, 'match-1', 'Rain')
+    expect(screen.getByTestId('finished-result')).toHaveTextContent('Abandoned · Rain')
+  })
+
+  it('the chase: the revised DLS target shows before saving, and is sent with the overs', async () => {
+    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 90 }])
+    await renderChase()
+    const sheet = await rain()
+    expect(within(sheet).getByTestId('rain-context')).toHaveTextContent(/, chasing 151$/)
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Shorten the innings/ }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Overs for the chase' }), { target: { value: '10' } })
+    const expected = dlsTarget(150, 15, 10)
+    expect(screen.getByTestId('rain-revised-target')).toHaveTextContent(`New target ${expected} by DLS from 10 overs`)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save the new target' })) })
+    expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1', { overs: 10, target: expected, isDls: true }, 'session-1')
+  })
+
+  it('a target given by the umpires is a plain revision, not DLS (P2-37)', async () => {
+    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 90 }])
+    await renderChase()
+    const sheet = await rain()
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Shorten the innings/ }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Overs for the chase' }), { target: { value: '10' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Target given by the umpires (optional)' }), { target: { value: '120' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save the new target' })) })
+    expect(scoring.reviseInnings).toHaveBeenLastCalledWith(fakeDb, 'innings-1', { overs: 10, target: 120, isDls: false }, 'session-1')
+  })
+
+  it('the chase, no more play after enough overs: the DLS target at the stop, the innings ends, then the review', async () => {
+    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 120 }])
+    const thirty = Array.from({ length: 30 }, (_, i) => ({ ...BALLS[0], id: `c-${i + 1}`, sequence_number: i + 1, over_number: Math.floor(i / 6),
+      ball_in_over: i % 6, batter_id: 'mp12', non_striker_id: 'mp13', bowler_id: i % 12 < 6 ? 'mp1' : 'mp2', runs_off_bat: 1, extras_type: null, extras_runs: 0,
+      dismissal_type: null, dismissed_player_id: null }))
+    await act(async () => {
+      render(
+        <ScorerShell match={MATCH} innings={{ ...INNINGS, innings_number: 2, batting_side: 'away', target: 151 }}
+          initialBalls={thirty} allPlayers={PLAYERS} availablePlayers={[]} />
+      )
+    })
+    const sheet = await rain()
+    fireEvent.click(within(sheet).getByRole('button', { name: /^No more play today/ }))
+    const t = dlsTarget(150, 20, 5)
+    expect(screen.getByTestId('rain-stop-result')).toHaveTextContent(`needed ${t - 1} to tie after 5.0 overs and have 30`)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'End the innings and review the result' })) })
+    expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1', { overs: 5, target: t, isDls: true }, 'session-1')
+    expect(scoring.endInnings).toHaveBeenCalledWith(fakeDb, 'innings-1', 'No more play (DLS)', 'session-1')
+    expect(screen.getByRole('heading', { level: 1, name: 'Review the result' })).toBeInTheDocument()
+  })
+
+  it('the chase, no more play, too few overs for a result: abandon', async () => {
+    cricket.getInningsStates.mockResolvedValueOnce([{ innings_number: 1, total_runs: 150, legal_balls: 90 }])
+    await renderChase()
+    const sheet = await rain()
+    fireEvent.click(within(sheet).getByRole('button', { name: /^No more play today/ }))
+    expect(screen.getByTestId('rain-stop-result')).toHaveTextContent('Not enough overs for a result: the chase needs 5 overs.')
   })
 })
 
