@@ -25,7 +25,7 @@ const TAB_DEFAULTS: Record<Tab, string> = {
 
 type TeamCategory = 'senior' | 'junior'
 
-export default function StatsContent({ initialCategory = 'senior', initialTeam = '', juniorLists = true }: { initialCategory?: TeamCategory; initialTeam?: string; juniorLists?: boolean }) {
+export default function StatsContent({ initialCategory = 'senior', initialTeam = '', juniorLists = true, viewSwitch = null }: { initialCategory?: TeamCategory; initialTeam?: string; juniorLists?: boolean; viewSwitch?: React.ReactNode }) {
   const [category, setCategory]         = useState<TeamCategory>(initialCategory)
   const [seasons, setSeasons]           = useState<Season[]>([])
   const [competitions, setCompetitions] = useState<Competition[]>([])
@@ -447,6 +447,7 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
         </div>
 
         <div className="container" style={{ paddingBottom: 80 }}>
+          {viewSwitch}
 
           {/* Category filter */}
           <div className="cat-filter">
@@ -674,7 +675,7 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
                               </span>
                             </td>
                             <td className="player-col player-name-cell">
-                              <Link href={`/stats/${p.player_id}`} className="player-link">
+                              <Link href={`/players/${p.player_id}`} className="player-link">
                                 {p.player_name}
                               </Link>
                             </td>

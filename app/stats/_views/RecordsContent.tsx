@@ -7,13 +7,9 @@ import { getWords } from '@/lib/wording-server'
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export default async function RecordsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string }>
-}) {
+/** The Records view of /stats: all-time bests. */
+export default async function RecordsContent({ category, viewSwitch }: { category?: string; viewSwitch: React.ReactNode }) {
   const w = await getWords()
-  const { category } = await searchParams
   const cat = category === 'senior' || category === 'junior' ? category : null
   const db = await createServerDb()
 
@@ -431,15 +427,15 @@ export default async function RecordsPage({
               <h1 className="records-hero-title">{w.Org} Records</h1>
               <p className="records-hero-sub">All-time bests for {clubName}</p>
               <div className="cat-filter">
-                <Link href="/records" className={`cat-btn${!cat ? ' active-all' : ''}`}>
+                <Link href="/stats?view=records" className={`cat-btn${!cat ? ' active-all' : ''}`}>
                   <span className="cat-dot cat-dot-all" />
                   All
                 </Link>
-                <Link href="/records?category=senior" className={`cat-btn${cat === 'senior' ? ' active-senior' : ''}`}>
+                <Link href="/stats?view=records&category=senior" className={`cat-btn${cat === 'senior' ? ' active-senior' : ''}`}>
                   <span className="cat-dot cat-dot-senior" />
                   Senior
                 </Link>
-                <Link href="/records?category=junior" className={`cat-btn${cat === 'junior' ? ' active-junior' : ''}`}>
+                <Link href="/stats?view=records&category=junior" className={`cat-btn${cat === 'junior' ? ' active-junior' : ''}`}>
                   <span className="cat-dot cat-dot-junior" />
                   Junior
                 </Link>
@@ -451,6 +447,7 @@ export default async function RecordsPage({
         {/* ── BODY ── */}
         <div className="records-body">
           <div className="container">
+            {viewSwitch}
             <div className="records-grid">
 
               {/* ── 1. Top Run Scorers ── */}
@@ -469,7 +466,7 @@ export default async function RecordsPage({
                   rs.map((p, i) => (
                     <Link
                       key={`${p.player_id}-${i}`}
-                      href={`/stats/${p.player_id}`}
+                      href={`/players/${p.player_id}`}
                       style={{ textDecoration: 'none', display: 'block' }}
                     >
                       <div className={`rec-row${i === 0 ? ' rec-row--top' : ''}`}>
@@ -511,7 +508,7 @@ export default async function RecordsPage({
                   <>
                     {/* Featured top score */}
                     <Link
-                      href={`/stats/${hs[0].player_id}`}
+                      href={`/players/${hs[0].player_id}`}
                       style={{ textDecoration: 'none', display: 'block' }}
                     >
                       <div className="rec-featured">
@@ -527,7 +524,7 @@ export default async function RecordsPage({
                     {hs.slice(1).map((p, i) => (
                       <Link
                         key={`${p.player_id}-${i}`}
-                        href={`/stats/${p.player_id}`}
+                        href={`/players/${p.player_id}`}
                         style={{ textDecoration: 'none', display: 'block' }}
                       >
                         <div className="rec-hs-row">
@@ -558,7 +555,7 @@ export default async function RecordsPage({
                   wt.map((p, i) => (
                     <Link
                       key={`${p.player_id}-${i}`}
-                      href={`/stats/${p.player_id}`}
+                      href={`/players/${p.player_id}`}
                       style={{ textDecoration: 'none', display: 'block' }}
                     >
                       <div className={`rec-row${i === 0 ? ' rec-row--top' : ''}`}>
@@ -600,7 +597,7 @@ export default async function RecordsPage({
                   bb.map((p, i) => (
                     <Link
                       key={`${p.innings_id}-${i}`}
-                      href={`/stats/${p.player_id}`}
+                      href={`/players/${p.player_id}`}
                       style={{ textDecoration: 'none', display: 'block' }}
                     >
                       <div className={`rec-bowl-row${i === 0 ? ' rec-bowl-row--top' : ''}`}>

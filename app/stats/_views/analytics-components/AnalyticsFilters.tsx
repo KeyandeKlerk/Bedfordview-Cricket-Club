@@ -1,4 +1,4 @@
-import type { AnalyticsState } from '../_lib/useAnalytics'
+import type { AnalyticsState } from '../analytics-lib/useAnalytics'
 
 export function AnalyticsFilters({ a }: { a: AnalyticsState }) {
   const { selectedSeasonId, setSelectedSeasonId, selectedCompetitionId, setSelectedCompetitionId, seasons, competitions } = a

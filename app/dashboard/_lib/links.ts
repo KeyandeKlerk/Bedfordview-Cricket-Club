@@ -16,7 +16,7 @@ export function getAdminLinks(enabled: EnabledModules, w: Words = wordsFor('club
     { href: '/admin/competitions', icon: '🏆', label: 'Competitions', sub: 'Leagues & cups', module: 'matches' },
     { href: '/admin/safeguarding', icon: '🛡️', label: 'Safeguarding', sub: 'Coach & volunteer checks', module: 'juniors' },
     { href: '/admin/settings',     icon: '🎨', label: 'Branding',     sub: 'Logo, colours & name'    },
-    { href: '/analytics', icon: '📈', label: 'Analytics', sub: 'Season & match analytics', module: 'analytics' },
+    { href: '/stats?view=analysis', icon: '📈', label: 'Analytics', sub: 'Season & match analytics', module: 'analytics' },
   ]
   return links.filter(l => moduleOn(enabled, l.module))
 }

@@ -1,5 +1,5 @@
 import ResultsTrajectory from '@/components/analytics/charts/ResultsTrajectory'
-import type { AnalyticsState } from '../_lib/useAnalytics'
+import type { AnalyticsState } from '../analytics-lib/useAnalytics'
 
 export function ResultsSection({ a }: { a: AnalyticsState }) {
   const { results, wins, losses, ties, winRate } = a
