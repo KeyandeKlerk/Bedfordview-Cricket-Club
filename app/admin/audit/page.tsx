@@ -83,7 +83,7 @@ export default function AdminAuditPage() {
         {actorUnknown && <div role="alert" style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>No account matches that actor.</div>}
         {error && <div role="alert" style={{ color: 'var(--red)', border: '1px solid var(--red)', borderRadius: 4, padding: '10px 14px', marginBottom: 16, fontSize: 13 }}>{error}</div>}
         <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
-          <table className="table" style={{ minWidth: 700 }}>
+          <table className="table table-stack" style={{ minWidth: 700 }}>
             <thead><tr><th>When</th><th>Table</th><th>Action</th><th>Record</th><th>Changed</th><th>Actor</th></tr></thead>
             <tbody>
               {events.map(ev => (
@@ -92,8 +92,8 @@ export default function AdminAuditPage() {
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12, color: 'var(--muted)' }}>{ev.occurred_at ? new Date(ev.occurred_at).toLocaleString() : ''}</td>
                     <td style={{ fontWeight: 600 }}>{ev.table_name}</td>
                     <td>{ev.action}</td>
-                    <td style={{ fontFamily: 'monospace', fontSize: 11 }}>{ev.record_id?.slice(0, 8)}</td>
-                    <td style={{ fontSize: 12, color: 'var(--muted)' }}>{(ev.changed_fields ?? []).join(', ')}</td>
+                    <td style={{ fontFamily: 'monospace', fontSize: 11 }} data-label="Record">{ev.record_id?.slice(0, 8)}</td>
+                    <td style={{ fontSize: 12, color: 'var(--muted)' }} data-label="Changed">{(ev.changed_fields ?? []).join(', ')}</td>
                     <td style={{ fontSize: 12 }}>{ev.actor_kind === 'user' ? (ev.actor_roles ?? []).join(', ') || 'user' : ev.actor_kind ?? ev.source}</td>
                   </tr>
                   {open === ev.id && (

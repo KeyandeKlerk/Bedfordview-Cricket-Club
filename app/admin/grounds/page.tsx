@@ -115,7 +115,7 @@ export default function AdminGroundsPage() {
           <div style={{ color: 'var(--muted)', textAlign: 'center', padding: '40px 0' }}>No grounds yet.</div>
         ) : (
           <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
-            <table className="table" style={{ minWidth: 400 }}>
+            <table className="table table-stack" style={{ minWidth: 400 }}>
               <thead>
                 <tr><th>Name</th><th>Location</th><th></th></tr>
               </thead>

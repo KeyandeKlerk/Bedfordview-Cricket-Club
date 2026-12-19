@@ -127,13 +127,13 @@ export default function AdminSafeguardingPage() {
             </div>
             {s.email && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{s.email}</div>}
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ marginTop: 10 }}>
+              <table className="table table-stack" style={{ marginTop: 10 }}>
                 <thead><tr><th>Check</th><th>Reference</th><th>Issued</th><th>Expires</th><th>Status</th><th>Verified by</th></tr></thead>
                 <tbody>
                   {s.checks.map((c) => (
                     <tr key={c.id}>
-                      <td>{checkLabel(c.check_type)}</td><td>{c.reference ?? '—'}</td><td>{fmt(c.issued_on)}</td><td>{fmt(c.expires_on)}</td>
-                      <td><StatusBadge status={c.status} /></td><td>{c.verified_by_name ?? '—'} · {fmt(c.verified_on)}</td>
+                      <td>{checkLabel(c.check_type)}</td><td data-label="Reference">{c.reference ?? '—'}</td><td data-label="Issued">{fmt(c.issued_on)}</td><td data-label="Expires">{fmt(c.expires_on)}</td>
+                      <td><StatusBadge status={c.status} /></td><td data-label="Verified by">{c.verified_by_name ?? '—'} · {fmt(c.verified_on)}</td>
                     </tr>
                   ))}
                   {s.missing.map((t) => (

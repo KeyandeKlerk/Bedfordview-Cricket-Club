@@ -84,7 +84,7 @@ export default function MembershipsAdminPage() {
         <p style={{ color: 'var(--muted)' }} data-testid="fees-empty">Nothing outstanding.</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
-          <table className="table" data-testid="outstanding-fees">
+          <table className="table table-stack" data-testid="outstanding-fees">
             <thead>
               <tr><th>Player</th><th>Status</th><th>Tier</th><th>Ends</th><th>Order</th><th>Amount</th></tr>
             </thead>
@@ -93,10 +93,10 @@ export default function MembershipsAdminPage() {
                 <tr key={r.player_id}>
                   <td>{r.first_name} {r.last_name}{r.is_junior ? <span className="badge badge-muted" style={{ marginLeft: 6 }}>Junior</span> : null}</td>
                   <td><span className={`badge ${BADGE[r.status]}`}>{OUTSTANDING_LABEL[r.status]}</span></td>
-                  <td>{r.tier ?? '—'}</td>
-                  <td>{fmtDate(r.valid_until)}</td>
-                  <td>{r.order_reference ?? '—'}</td>
-                  <td>{fmtMoney(r.amount_cents)}</td>
+                  <td data-label="Tier">{r.tier ?? '—'}</td>
+                  <td data-label="Ends">{fmtDate(r.valid_until)}</td>
+                  <td data-label="Order">{r.order_reference ?? '—'}</td>
+                  <td data-label="Amount">{fmtMoney(r.amount_cents)}</td>
                 </tr>
               ))}
             </tbody>
