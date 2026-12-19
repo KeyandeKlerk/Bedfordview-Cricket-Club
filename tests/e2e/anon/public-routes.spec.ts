@@ -20,7 +20,8 @@ const slug = `e2e-news-${tag()}`
 test.beforeAll(async () => {
   const anon = anonDb()
   const [results, fixtures, squad] = await Promise.all([listResults(anon), listFixtures(anon), listSquad(anon)])
-  completedId = results.find((m) => m.opponent.canonical_name === 'Riverside CC')!.id
+  // The scored seed match: modules-matches adds results entered by hand (our_score set) against the same opponent.
+  completedId = results.find((m) => m.opponent.canonical_name === 'Riverside CC' && !m.our_score)!.id
   upcomingId = fixtures.find((m) => m.opponent.canonical_name === 'Hillcrest CC')!.id
   patId = squad.find((p) => p.display_name?.startsWith('Pat'))!.id!
   const article = await upsertArticle(await signInAs('admin'), {
@@ -43,7 +44,7 @@ const routes: Route[] = [
   { name: '/matches?category=junior', path: () => '/matches?category=junior', expect: ['Matches'] },
   { name: '/matches/:completed?tab=scorecard', path: () => `/matches/${completedId}?tab=scorecard`, expect: ['Riverside', 'Pat', 'Fall of Wickets'] },
   { name: '/matches/:completed', path: () => `/matches/${completedId}`, expect: [/ v Riverside CC/] },
-  { name: '/matches/:upcoming', path: () => `/matches/${upcomingId}`, expect: [/upcoming/i, 'Batting'] },
+  { name: '/matches/:upcoming', path: () => `/matches/${upcomingId}`, expect: ['Upcoming', 'Preview', 'Main Oval', 'Add to calendar'] },
   { name: '/stats', path: () => '/stats', expect: ['Stats', 'Pat'] },
   { name: '/players/:pat', path: () => `/players/${patId}`, expect: ['Pat Player'] },
   { name: '/players', path: () => '/players', expect: ['Players', 'Pat Player', 'Jamie L.'] },

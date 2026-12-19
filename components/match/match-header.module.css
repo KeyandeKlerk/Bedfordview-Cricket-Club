@@ -1,0 +1,20 @@
+/* Match page header (redesign §5.3). Theme tokens only. */
+.wrap { padding-top: calc(var(--nav-h) + 16px); margin-bottom: 24px; }
+.back { display: inline-flex; align-items: center; gap: 4px; color: var(--link); font-size: 15px; font-weight: 600; text-decoration: none; margin-bottom: 12px; }
+.back:hover { text-decoration: underline; }
+.back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; }
+.kicker { font-size: 14px; font-weight: 600; color: var(--muted); }
+.title { margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; font: 700 22px/1.2 var(--font-display), sans-serif; color: var(--text); }
+.team { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.name { min-width: 0; overflow-wrap: anywhere; }
+.score { font-size: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.batting .name::after { content: ' •'; color: var(--accent); }
+.status { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 16px; font-weight: 600; color: var(--text); }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 480px) {
+  .card { padding: 16px; }
+  .title, .score { font-size: 18px; }
+  .score { font-size: 16px; }
+}

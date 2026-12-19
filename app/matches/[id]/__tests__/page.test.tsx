@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   getMatch: vi.fn(),
   getScorecard: vi.fn(),
   getAllMatchBalls: vi.fn(),
+  getInningsStates: vi.fn(async () => [] as unknown[]),
 }))
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'match-1' }) }))
@@ -14,9 +15,10 @@ vi.mock('@/lib/db/cricket', () => ({
   getMatch: m.getMatch,
   getScorecard: m.getScorecard,
   getAllMatchBalls: m.getAllMatchBalls,
+  getInningsStates: m.getInningsStates,
   subscribeMatch: () => () => undefined,
 }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => null, useClub: () => ({ name: 'Test CC' }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => null, useClub: () => ({ name: 'Test CC', shortName: 'TCC' }) }))
 vi.mock('@/components/share/MatchShare', () => ({ default: () => null }))
 
 import PublicMatchPage from '../_components/LiveMatchView'
@@ -34,7 +36,7 @@ const INNINGS_1 = { id: 'i1', match_id: 'match-1', innings_number: 1, batting_si
 const INNINGS_2 = { id: 'i2', match_id: 'match-1', innings_number: 2, batting_side: 'away', status: 'pending', target: 9, bonus_runs: 0, is_dls: false }
 
 function setup(status: string, innings: unknown[], ballsByInnings: Record<string, unknown[]>) {
-  m.getMatch.mockResolvedValue({ id: 'match-1', status, overs_per_innings: 20, opponent: { canonical_name: 'Edenvale CC' } })
+  m.getMatch.mockResolvedValue({ id: 'match-1', status, overs_per_innings: 20, our_team_side: 'home', opponent: { canonical_name: 'Edenvale CC' }, team: { name: 'First XI' }, competition: { name: 'Premier League' } })
   m.getScorecard.mockResolvedValue({ innings, batting: [], bowling: [], players: [] })
   m.getAllMatchBalls.mockImplementation(async (_db: unknown, _id: string, inningsId: string) => ballsByInnings[inningsId] ?? [])
 }
@@ -52,14 +54,15 @@ describe('public match page at the innings break', () => {
   it('shows innings 1 score with the target until innings 2 has a ball', async () => {
     setup('innings_break', [INNINGS_1, INNINGS_2], { i1: innings1Balls })
     await renderPage()
-    expect(screen.getByText(/Innings break · Target 9/)).toBeInTheDocument()
-    expect(document.querySelector('.score-big')?.textContent).toBe('8/0')
+    expect(screen.getByText('Innings break')).toBeInTheDocument()
+    expect(screen.getByText('Target 9')).toBeInTheDocument()
+    expect(screen.getByTestId('match-title')).toHaveTextContent('TCC8/0 (0.2 ov)')
   })
 
   it('once innings 2 is under way the headline follows it (no break text)', async () => {
     setup('in_progress', [INNINGS_1, { ...INNINGS_2, status: 'in_progress' }], { i1: innings1Balls, i2: [ball(3, 'i2', 1)] })
     await renderPage()
     expect(screen.queryByText(/Innings break/)).not.toBeInTheDocument()
-    expect(document.querySelector('.score-big')?.textContent).toBe('1/0')
+    expect(screen.getByTestId('match-title')).toHaveTextContent('Edenvale CC1/0 (0.1 ov)')
   })
 })

@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import {
-  getAllMatchBalls, getMatch, getScorecard, subscribeMatch,
-  type BallPublic, type MatchWithRefs, type Scorecard,
+  getAllMatchBalls, getInningsStates, getMatch, getScorecard, subscribeMatch,
+  type BallPublic, type LiveInningsState, type MatchWithRefs, type Scorecard,
 } from '@/lib/db/cricket'
 import type { BallEvent } from '@/lib/cricket/types'
 import { computeInningsState } from '@/lib/cricket/engine'
@@ -12,7 +12,12 @@ import { inningsBreakTarget, pickActiveInnings } from '@/lib/cricket/publicInnin
 import { ballLabels, publicBallText } from '@/lib/cricket/commentary'
 import OverDots from '@/components/scorer/OverDots'
 import { useClub } from '@/components/layout/SessionProvider'
-import MatchScores from '@/components/MatchScores'
+import MatchHeader from '@/components/match/MatchHeader'
+import Badge from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
+import { matchLabel } from '@/lib/cricket/match-label'
+import { sideNames, sideScores } from '@/lib/match-header'
+import { updatedAgo } from '@/lib/updated-ago'
 import MatchShare from '@/components/share/MatchShare'
 import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 
@@ -25,6 +30,9 @@ export default function LiveMatchView() {
   const [match, setMatch]       = useState<MatchWithRefs | null>(null)
   const [card, setCard]         = useState<Scorecard | null>(null)
   const [balls, setBalls]       = useState<BallPublic[]>([])
+  const [states, setStates]     = useState<LiveInningsState[]>([])
+  const [fetchedAt, setFetchedAt] = useState<Date | null>(null)
+  const [now, setNow]           = useState(() => new Date())
   const [loading, setLoading]   = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null) // null = follow the active innings
   const selectedRef = useRef<string | null>(null)
@@ -34,13 +42,15 @@ export default function LiveMatchView() {
     const seq = ++requestRef.current
     try {
       const db = createBrowserDb()
-      const [m, sc] = await Promise.all([getMatch(db, matchId), getScorecard(db, matchId)])
+      const [m, sc, st] = await Promise.all([getMatch(db, matchId), getScorecard(db, matchId), getInningsStates(db, matchId).catch(() => [])])
       const active = pickActiveInnings(sc.innings, selectedRef.current, m.status)
       const b = active ? await getAllMatchBalls(db, matchId, active.id) : []
       if (seq !== requestRef.current) return // a newer refetch superseded this one
       setMatch(m)
       setCard(sc)
       setBalls(b)
+      setStates(st)
+      setFetchedAt(new Date())
     } catch {
       // keep what we have; a NOT_FOUND match simply stays null
     } finally {
@@ -68,7 +78,9 @@ export default function LiveMatchView() {
     })
     const onVisible = () => { if (document.visibilityState === 'visible') void refetch() }
     document.addEventListener('visibilitychange', onVisible)
+    const tick = setInterval(() => setNow(new Date()), 15_000)
     return () => {
+      clearInterval(tick)
       unsubscribe()
       document.removeEventListener('visibilitychange', onVisible)
       if (timer) clearTimeout(timer)
@@ -110,6 +122,14 @@ export default function LiveMatchView() {
 
   // A result entered by hand: there is no scorecard to show.
   const byHand = innings.length === 0 && (match.status === 'completed' || match.status === 'abandoned')
+  // The selected innings from its balls (freshest), the others from the live state view.
+  const headerStates = [
+    ...states.filter(st => st.innings_id !== activeInnings?.id),
+    ...(activeInnings && balls.length > 0 ? [{ batting_side: activeInnings.batting_side, innings_number: activeInnings.innings_number, total_runs: state.totalRuns, wickets: state.wickets, legal_balls: state.legalBalls }] : []),
+  ]
+  const names = sideNames(match, club.shortName)
+  const scores = sideScores(headerStates, match.our_team_side, byHand ? { ours: match.our_score, theirs: match.their_score } : undefined)
+  const battingSide = match.status === 'in_progress' ? activeInnings?.batting_side ?? null : null
 
   function exportCSV() {
     const rows = [
@@ -135,54 +155,12 @@ export default function LiveMatchView() {
           nav, .no-print { display: none !important; }
           body { background: white; color: black; }
         }
-        .live-page { padding-top: var(--nav-h); min-height: 100vh; padding-bottom: 80px; }
+        .live-page { min-height: 100vh; padding-bottom: 80px; }
 
-        .score-hero {
-          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
-          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.15);
-          padding: 36px 0;
-          margin-bottom: 28px;
-          position: relative; overflow: hidden;
-        }
-        .score-hero::before {
-          content: '';
-          position: absolute; top: -80px; right: -80px;
-          width: 400px; height: 400px;
-          background: radial-gradient(circle, rgba(37,99,235,0.12) 0%, transparent 65%);
-          pointer-events: none;
-        }
 
-        .score-big {
-          font-family: 'Syne', sans-serif;
-          font-size: clamp(56px, 10vw, 80px);
-          font-weight: 800;
-          color: rgb(var(--c-blue-bright));
-          line-height: 1;
-          letter-spacing: -0.03em;
-        }
-        .score-big-wkts { color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k))); }
 
-        .score-status {
-          font-family: 'Outfit', sans-serif;
-          font-size: 11px; font-weight: 700;
-          letter-spacing: 0.2em; text-transform: uppercase;
-          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
-          margin-bottom: 12px;
-          display: flex; align-items: center; gap: 8px;
-        }
-        .score-detail {
-          font-family: 'Outfit', sans-serif;
-          font-size: 13px;
-          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
-          margin-top: 10px;
-        }
-        .score-target {
-          font-family: 'Syne', sans-serif;
-          font-weight: 700;
-          color: rgb(var(--c-amber));
-          margin-top: 6px;
-          font-size: 14px;
-        }
+        .score-detail { font-size: 14px; font-weight: 400; color: var(--muted); }
+        .score-target { display: inline-flex; align-items: center; gap: 8px; color: var(--warn); }
 
         .sc-block {
           background: rgb(var(--c-card) / 0.7);
@@ -230,7 +208,6 @@ export default function LiveMatchView() {
         .sc-table tbody tr:last-child td { border-bottom: none; }
         .sc-table tbody tr:hover { background: rgba(37,99,235,0.04); }
 
-        .score-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: rgb(var(--c-ink)); margin: 0 0 8px; }
 
         .big-num { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: rgb(var(--c-blue-bright)); }
 
@@ -239,54 +216,39 @@ export default function LiveMatchView() {
           .sc-hide { display: none; }
           .sc-table th, .sc-table td { padding: 9px 8px; font-size: 12px; }
           .live-page { padding-bottom: 40px; }
-          .score-hero { padding: 24px 0; }
           .no-print { display: none; }
         }
       `}</style>
 
       <div className="live-page">
-        <div className="score-hero">
-          <div className="container">
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-              <div>
-                <h1 className="score-title" data-testid="match-title">
-                  {club.name} v {match.opponent?.canonical_name ?? 'Opposition'}
-                </h1>
-                <div className="score-status">
-                  {match.status === 'in_progress' ? (
-                    <><span className="live-dot" />Live</>
-                  ) : match.status === 'innings_break' ? (
-                    <><span className="live-dot" />Innings break{atBreak && <> · Target {inningsBreakTarget(innings, activeInnings, state.totalRuns)}</>}</>
-                  ) : match.status.replace('_', ' ')}
-                </div>
-                {byHand ? match.result_text && <p style={{ fontWeight: 700, fontSize: 20, margin: 0 }}>{match.result_text}</p> : (<>
-                <div className="score-big">
-                  {state.totalRuns}<span className="score-big-wkts">/{state.wickets}</span>
-                </div>
-                <div className="score-detail">
-                  {state.oversDisplay} overs
-                  {state.legalBalls > 0 && ` · RR ${((state.totalRuns / state.legalBalls) * 6).toFixed(2)}`}
-                </div>
-                </>)}
-                {match.status !== 'completed' && activeInnings?.target && (activeInnings.target - state.totalRuns) > 0 && (
-                  <div className="score-target">
-                    Need {activeInnings.target - state.totalRuns} off {(((match.overs_per_innings ?? 0) * 6) - state.legalBalls)} balls
-                    {activeInnings.is_dls && <span title="DLS Standard Edition (approximate)" style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'rgb(var(--c-sky-soft))', background: 'rgb(var(--c-sky) / 0.15)', border: '1px solid rgb(var(--c-sky) / 0.35)', borderRadius: 4, padding: '1px 5px', verticalAlign: 'middle' }}>DLS</span>}
-                  </div>
-                )}
-                <MatchShare match={match} refreshKey={`${state.totalRuns}-${state.wickets}-${state.legalBalls}`} />
-                <MatchPhotosLink matchId={match.id} />
-              </div>
-              {!byHand && <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignSelf: 'flex-end' }}>
-                <button className="btn btn-ghost" onClick={exportCSV} style={{ fontSize: 12 }}>Export CSV</button>
-                <button className="btn btn-ghost" onClick={() => window.print()} style={{ fontSize: 12 }}>Print</button>
-              </div>}
-            </div>
-          </div>
+        <div className="container">
+          <MatchHeader titleTestId="match-title"
+            kicker={[matchLabel(match), match.ground?.name].filter(Boolean).join(' · ')}
+            home={{ name: names.home, score: scores.home, batting: battingSide === 'home' }}
+            away={{ name: names.away, score: scores.away, batting: battingSide === 'away' }}
+            status={<>
+              {match.status === 'in_progress' ? <Badge tone="live" />
+                : match.status === 'innings_break' ? <Badge tone="neutral">Innings break</Badge>
+                : byHand ? null : <Badge tone="neutral">{match.status.replace('_', ' ')}</Badge>}
+              {atBreak && <span>Target {inningsBreakTarget(innings, activeInnings, state.totalRuns)}</span>}
+              {byHand && match.result_text && <span>{match.result_text}</span>}
+              {match.status !== 'completed' && activeInnings?.target && (activeInnings.target - state.totalRuns) > 0 && (
+                <span className="score-target">
+                  Need {activeInnings.target - state.totalRuns} off {(((match.overs_per_innings ?? 0) * 6) - state.legalBalls)} balls
+                  {activeInnings.is_dls && <Badge tone="info" className="dls-badge">DLS</Badge>}
+                </span>
+              )}
+              {!byHand && state.legalBalls > 0 && <span className="score-detail">Run rate {((state.totalRuns / state.legalBalls) * 6).toFixed(2)}</span>}
+              {fetchedAt && !byHand && <span className="score-detail">{updatedAgo(fetchedAt, now)}</span>}
+            </>}
+            actions={<>
+              <MatchShare match={match} refreshKey={`${state.totalRuns}-${state.wickets}-${state.legalBalls}`} />
+              <MatchPhotosLink matchId={match.id} />
+              {!byHand && <><Button variant="quiet" onClick={exportCSV}>Export CSV</Button><Button variant="quiet" onClick={() => window.print()}>Print</Button></>}
+            </>} />
         </div>
 
         <div className="container">
-          {byHand && <MatchScores ourName={club.shortName} theirName={match.opponent?.canonical_name ?? 'Opposition'} ours={match.our_score} theirs={match.their_score} />}
           {innings.length > 1 && (
             <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
               {innings.map(i => (
