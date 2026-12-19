@@ -10,7 +10,6 @@ it('a school has its own words; anything else is a club', () => {
 // Fixed "club" text a school would read. Use getWords() / useWords(), or neutral words ("us", "here", "an admin").
 const ALLOWED: Record<string, RegExp> = {
   'lib/wording.ts': /./,
-  'app/_home/About.tsx': /competitive cricket club/,
   'app/admin/settings/page.tsx': /A club<|e\.g\. Riverside Cricket Club/,
   'app/admin/opponents/page.tsx': /e\.g\. Wanderers Cricket Club/,
 }
