@@ -55,7 +55,7 @@ export async function setupFixtures(t: Target, slots: number, file: RunFile = re
   const scorers: Scorer[] = []
   for (let i = 0; i < slots; i++) {
     const email = `${EMAIL_PREFIX}${runId}-${i}${EMAIL_DOMAIN}`
-    const password = randomBytes(18).toString('base64url')
+    const password = `${randomBytes(18).toString('base64url')}aA1` // the auth password rule wants lower, upper and digit
     const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true })
     if (error || !data.user) throw new Error(`Could not create ${email}: ${error?.message}`)
     file.userIds.push(data.user.id); save()

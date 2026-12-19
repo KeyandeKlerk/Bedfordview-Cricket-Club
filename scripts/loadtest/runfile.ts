@@ -5,6 +5,8 @@ import { join } from 'node:path'
 export type RunFile = {
   ref: string
   startedAt: string
+  /** The process running it, so a second run on the same club can refuse to start. */
+  pid?: number
   teamId?: string
   opponentId?: string
   playerIds: string[]
@@ -15,7 +17,13 @@ export type RunFile = {
 const DIR = '.loadtest'
 const path = (ref: string, dir: string) => join(dir, `${ref}.json`)
 
-export const emptyRunFile = (ref: string): RunFile => ({ ref, startedAt: new Date().toISOString(), playerIds: [], matchIds: [], userIds: [] })
+export const emptyRunFile = (ref: string): RunFile => ({ ref, startedAt: new Date().toISOString(), pid: process.pid, playerIds: [], matchIds: [], userIds: [] })
+
+/** Is another live process running a load test on this club (its run file names a process that still exists)? */
+export function otherRunAlive(f: RunFile | null): boolean {
+  if (!f?.pid || f.pid === process.pid) return false
+  try { process.kill(f.pid, 0); return true } catch { return false }
+}
 
 export function readRunFile(ref: string, dir = DIR): RunFile | null {
   const p = path(ref, dir)

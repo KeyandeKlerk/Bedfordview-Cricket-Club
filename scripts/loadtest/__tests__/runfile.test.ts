@@ -19,3 +19,13 @@ describe('run file', () => {
     expect(() => writeRunFile(f, dir)).toThrow(/key/)
   })
 })
+
+describe('otherRunAlive', () => {
+  it('is false for this process, a missing pid, or a dead one; true for a live other process', async () => {
+    const { otherRunAlive } = await import('../runfile')
+    expect(otherRunAlive(null)).toBe(false)
+    expect(otherRunAlive({ ...emptyRunFile('a') })).toBe(false)
+    expect(otherRunAlive({ ...emptyRunFile('a'), pid: 2 ** 22 + 12345 })).toBe(false)
+    expect(otherRunAlive({ ...emptyRunFile('a'), pid: process.ppid })).toBe(true)
+  })
+})

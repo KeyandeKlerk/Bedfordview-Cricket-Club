@@ -26,7 +26,7 @@
     "fleet": "node scripts/fleet.mjs",
     "fleet:deploy": "node scripts/fleet.mjs deploy",
     "fleet:modules": "node scripts/set-modules.mjs",
-    "loadtest": "tsx scripts/loadtest/main.ts"
+    "loadtest": "node --import tsx scripts/loadtest/main.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "^11.27.0",
