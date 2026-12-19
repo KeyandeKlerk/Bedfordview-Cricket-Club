@@ -37,8 +37,9 @@ import ScoringPad from './ScoringPad'
 import WicketModal from './WicketModal'
 import PlayerSelectModal from './PlayerSelectModal'
 import { groupByOver } from './BallPickerSheet'
+import { overText } from './OverDots'
 import UndoButton from './UndoButton'
-import { undoPhrase } from './armedExtra'
+import { undoPhrase, type ArmedExtra } from './armedExtra'
 import MatchPanel from './MatchPanel'
 import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
 import ScorecardPanel from './ScorecardPanel'
@@ -331,6 +332,7 @@ function ScorerShellInner({
   const [handoverOffered, setHandoverOffered] = useState(false)
   const [setupBusy, setSetupBusy]     = useState(false)
   const [showWicketModal, setShowWicketModal]       = useState(false)
+  const [wicketArmed, setWicketArmed] = useState<ArmedExtra | null>(null)
   const [showNewBatter, setShowNewBatter]           = useState(false)
   const [showChangeBowler, setShowChangeBowler]     = useState(false)
   const [changeBowlerPending, setChangeBowlerPending] = useState(false)
@@ -2055,7 +2057,7 @@ function ScorerShellInner({
           {submitting && <div className="scorer-saving-badge" role="status">Saving…</div>}
           <ScoringPad
             onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })}
-            onWicket={() => setShowWicketModal(true)}
+            onWicket={(armed) => { setWicketArmed(armed); setShowWicketModal(true) }}
             onExtra={({ type, extrasRuns, batRuns, noballRunsType }) => submitBall({
               extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns,
               ...(type === 'no_ball' ? { noball_runs_type: noballRunsType ?? 'bat' } : {}),
@@ -2404,6 +2406,7 @@ function ScorerShellInner({
 
       {showWicketModal && (
         <WicketModal
+          armed={wicketArmed}
           strikerId={effectiveStrikerId ?? ''}
           nonStrikerId={effectiveNonStrikerId ?? effectiveStrikerId ?? ''}
           fieldingPlayers={fieldingPlayers}
@@ -2433,9 +2436,9 @@ function ScorerShellInner({
           players={newBatterCandidates}
           playerName={playerName}
           preselectedId={suggestedBatterId}
-          subtitle="Next in the order first"
-          confirmLabel={name => `Send in ${name}`}
+          subtitle="Next in the batting order first"
           footer={undoControl}
+          cancellable={!needsNewBatter}
           excludeIds={[state.currentStrikerId, state.currentNonStrikerId].filter(Boolean) as string[]}
           onSelect={(id) => { setPendingNewBatterId(id); setShowNewBatter(false) }}
           onClose={() => {
@@ -2458,7 +2461,8 @@ function ScorerShellInner({
           excludeIds={[]}
           preselectedId={suggestedBowlerId}
           details={bowlerDetails}
-          confirmLabel={name => `${name} to bowl`}
+          title={oversDone > 0 ? `Over ${oversDone} done · who bowls next?` : 'Who bowls next?'}
+          subtitle={`${state.totalRuns}/${state.wickets}${state.completedOvers[oversDone - 1]?.length ? ` · last over ${overText(state.completedOvers[oversDone - 1])}` : ''}`}
           footer={undoControl}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowChangeBowler(false) }}
           onClose={() => setShowChangeBowler(false)}
@@ -2474,7 +2478,8 @@ function ScorerShellInner({
           blocked={bowlerBlocked}
           excludeIds={state.currentBowlerId ? [state.currentBowlerId] : []}
           details={bowlerDetails}
-          confirmLabel={name => `${name} to bowl`}
+          title="Who finishes the over?"
+          subtitle={state.currentBowlerId ? `${playerName(state.currentBowlerId)} can't go on` : undefined}
           onSelect={(id) => { setPendingNewBowlerId(id); setShowInjuryBowler(false) }}
           onClose={() => setShowInjuryBowler(false)}
         />

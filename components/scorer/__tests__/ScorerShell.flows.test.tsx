@@ -67,25 +67,25 @@ const OVER_ENDING_WICKET = makeBall(6, 'innings-1', { dismissal_type: 'bowled', 
 describe('wicket on the last ball of an over: one dialog at a time', () => {
   it('reload: new batter first, then change bowler', async () => {
     await renderShell([...FIVE_DOTS, OVER_ENDING_WICKET])
-    expect(screen.getByRole('dialog', { name: 'Select Next Batter' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Next batter' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /bowl/i })).not.toBeInTheDocument()
 
-    pickPlayer(screen.getByRole('dialog', { name: 'Select Next Batter' }), 'Player 3')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select Next Batter' })).not.toBeInTheDocument())
-    expect(screen.getByRole('dialog', { name: 'Select Bowler' })).toBeInTheDocument()
+    pickPlayer(screen.getByRole('dialog', { name: 'Next batter' }), 'Player 3')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Next batter' })).not.toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: /bowl/i })).toBeInTheDocument()
   })
 
   it('live: scoring the wicket opens only the batter picker, the bowler picker follows', async () => {
     await renderShell(FIVE_DOTS)
     fireEvent.click(screen.getByText('Wicket'))
     fireEvent.click(screen.getByRole('button', { name: 'Bowled' }))
-    await screen.findByRole('dialog', { name: 'Select Next Batter' })
-    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+    await screen.findByRole('dialog', { name: 'Next batter' })
+    expect(screen.queryByRole('dialog', { name: /bowl/i })).not.toBeInTheDocument()
 
-    const picker = screen.getByRole('dialog', { name: 'Select Next Batter' })
+    const picker = screen.getByRole('dialog', { name: 'Next batter' })
     pickPlayer(picker)
-    await screen.findByRole('dialog', { name: 'Select Bowler' })
-    expect(screen.queryByRole('dialog', { name: 'Select Next Batter' })).not.toBeInTheDocument()
+    await screen.findByRole('dialog', { name: /bowl/i })
+    expect(screen.queryByRole('dialog', { name: 'Next batter' })).not.toBeInTheDocument()
   })
 })
 
@@ -210,7 +210,7 @@ describe('event line', () => {
 
   it('shows a new bowler coming into the attack', async () => {
     await renderShell(Array.from({ length: 6 }, (_, i) => makeBall(i + 1, 'innings-1')))
-    const picker = screen.getByRole('dialog', { name: 'Select Bowler' })
+    const picker = screen.getByRole('dialog', { name: /bowl/i })
     pickPlayer(picker, 'Opp 2')
     await act(async () => {})
     await waitFor(() => expect(screen.getByTestId('event-line')).toHaveTextContent('comes into the attack.'))
@@ -233,39 +233,39 @@ describe('prompts preselect', () => {
 
   it('after a wicket the next batter in the order is preselected', async () => {
     await renderShell([...FIVE_DOTS.slice(0, 2), makeBall(3, 'innings-1', { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })])
-    const dialog = screen.getByRole('dialog', { name: 'Select Next Batter' })
-    expect(within(dialog).getByText('Next in the order first')).toBeInTheDocument()
-    const chosen = within(dialog).getByRole('button', { pressed: true })
+    const dialog = screen.getByRole('dialog', { name: 'Next batter' })
+    expect(within(dialog).getByText('Next in the batting order first')).toBeInTheDocument()
+    const chosen = dialog.querySelector('[data-suggested="true"]') as HTMLElement
     expect(chosen.getAttribute('data-id')).toBe('mp3')
     expect(within(dialog).getAllByRole('listitem')[0]).toContainElement(chosen) // listed first
     const name = document.getElementById(chosen.getAttribute('aria-labelledby')!)!.textContent!
-    fireEvent.click(within(dialog).getByRole('button', { name: `Send in ${name}` }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select Next Batter' })).not.toBeInTheDocument())
+    fireEvent.click(chosen) // one tap
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Next batter' })).not.toBeInTheDocument())
   })
 
   it('at the end of over 3 the bowler of over 2 is preselected when they have overs left', async () => {
     await renderWith(overs('mp12', 'mp13', 'mp12'), 4)
-    const dialog = screen.getByRole('dialog', { name: 'Select Bowler' })
-    const chosen = within(dialog).getByRole('button', { pressed: true })
+    const dialog = screen.getByRole('dialog', { name: /bowl/i })
+    const chosen = dialog.querySelector('[data-suggested="true"]') as HTMLElement
     expect(chosen.getAttribute('data-id')).toBe('mp13')
     expect(chosen).toHaveAccessibleDescription(/1-1-0-0 · 3 left/)
+    expect(dialog).toHaveAccessibleName(/^Over 3 done · who bowls next\?$/)
     const name = document.getElementById(chosen.getAttribute('aria-labelledby')!)!.textContent!
-    fireEvent.click(within(dialog).getByRole('button', { name: `${name} to bowl` }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument())
+    fireEvent.click(chosen) // one tap
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /bowl/i })).not.toBeInTheDocument())
     expect(screen.getByTestId('bowler-name')).toHaveTextContent(name)
   })
 
   it('no bowler is preselected when the over-before-last bowler has reached the limit', async () => {
     await renderWith(overs('mp12', 'mp13', 'mp12'), 1)
-    const dialog = screen.getByRole('dialog', { name: 'Select Bowler' })
-    expect(within(dialog).queryByRole('button', { pressed: true })).toBeNull()
-    expect(within(dialog).getByRole('button', { name: 'Choose a player' })).toBeDisabled()
+    const dialog = screen.getByRole('dialog', { name: /bowl/i })
+    expect(dialog.querySelector('[data-suggested="true"]')).toBeNull()
   })
 
   it('no bowler is preselected for over 2', async () => {
     await renderWith(overs('mp12'), null)
-    const dialog = screen.getByRole('dialog', { name: 'Select Bowler' })
-    expect(within(dialog).queryByRole('button', { pressed: true })).toBeNull()
+    const dialog = screen.getByRole('dialog', { name: /bowl/i })
+    expect(dialog.querySelector('[data-suggested="true"]')).toBeNull()
   })
 })
 
@@ -296,8 +296,8 @@ describe('final review fixes', () => {
       ...Array.from({ length: 6 }, (_, i) => makeBall(i + 13, 'innings-1', { bowler_id: 'mp12' })),
     ]
     await renderShell(balls)
-    const dialog = screen.getByRole('dialog', { name: 'Select Bowler' })
-    expect(within(dialog).queryByRole('button', { pressed: true })).toBeNull()
+    const dialog = screen.getByRole('dialog', { name: /bowl/i })
+    expect(dialog.querySelector('[data-suggested="true"]')).toBeNull()
   })
 })
 

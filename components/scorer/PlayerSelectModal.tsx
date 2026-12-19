@@ -1,7 +1,8 @@
 'use client'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import type { MatchPlayer } from '@/lib/cricket/types'
+import s from './sheet.module.css'
 
 interface Props {
   purpose: 'new_batter' | 'change_bowler' | 'change_batter' | 'opener'
@@ -11,151 +12,103 @@ interface Props {
   /** Players shown but not selectable, with the reason (e.g. bowled their maximum overs). */
   blocked?: Record<string, string>
   excludeIds?: string[]       // already out / on field
-  /** The suggested pick: listed first and already chosen (ignored when that player cannot be picked). */
+  /** The suggested pick: listed first and marked (ignored when that player cannot be picked). */
   preselectedId?: string | null
-  /** The confirm button's text for the chosen player, e.g. "Send in Ann Lee". */
-  confirmLabel: (name: string) => string
+  /** The dialog's title (and accessible name); defaults per purpose. */
+  title?: string
   subtitle?: string
-  /** Per-player detail under the name (e.g. a bowler's figures and overs left). */
+  /** Per-player detail on the right of the row (e.g. a bowler's figures and overs left). */
   details?: Record<string, string>
-  /** Extra actions under the list (the scorer's "Undo last ball", so a mistaken wicket/over can be undone here). */
+  /** Extra actions under the list (the scorer's Undo, so a mistaken wicket/over can be undone here). */
   footer?: ReactNode
+  /** False when the choice must be made (the next batter): no Cancel. */
+  cancellable?: boolean
   onSelect: (matchPlayerId: string) => void
   onClose: () => void
 }
 
 const TITLE: Record<Props['purpose'], string> = {
-  new_batter:    'Select Next Batter',
-  change_bowler: 'Select Bowler',
-  change_batter: 'Change Batter',
-  opener:        'Choose Opener',
+  new_batter:    'Next batter',
+  change_bowler: 'Next bowler',
+  change_batter: 'Change batter',
+  opener:        'Choose opener',
 }
+const SUGGESTED: Record<Props['purpose'], string> = { new_batter: 'Next in', change_bowler: 'Suggested', change_batter: 'Suggested', opener: 'Next in' }
 
 /**
- * A bottom sheet to pick one player: the suggested pick first and chosen, the rest alphabetical; tapping a row
- * chooses it and the confirm button (naming the player) records the choice, so a stray tap never commits.
+ * A bottom sheet to pick one player (redesign §6.4–6.5): the suggested pick first and marked, the rest alphabetical.
+ * One tap picks; there is no confirm step (Undo covers a mistake). Blocked players are shown disabled with the reason.
  */
 export default function PlayerSelectModal({
-  purpose,
-  players,
-  playerName,
-  previousBowlerId,
-  blocked = {},
-  excludeIds = [],
-  preselectedId = null,
-  confirmLabel,
-  subtitle,
-  details = {},
-  footer,
-  onSelect,
-  onClose,
+  purpose, players, playerName, previousBowlerId, blocked = {}, excludeIds = [], preselectedId = null, title, subtitle,
+  details = {}, footer, cancellable = true, onSelect, onClose,
 }: Props) {
   const dialogRef = useDialogA11y<HTMLDivElement>(onClose)
   const uid = useId()
   const reasonFor = (id: string): string | undefined =>
-    purpose === 'change_bowler' && id === previousBowlerId ? 'Can’t bowl consecutive overs' : blocked[id]
+    purpose === 'change_bowler' && id === previousBowlerId ? 'Bowled the last over' : blocked[id]
   const available = players
     .filter(p => !excludeIds.includes(p.id))
     .sort((a, b) => playerName(a.id).localeCompare(playerName(b.id), undefined, { sensitivity: 'base' }))
   const suggested = preselectedId && available.some(p => p.id === preselectedId) && !reasonFor(preselectedId) ? preselectedId : null
   const ordered = suggested ? [...available.filter(p => p.id === suggested), ...available.filter(p => p.id !== suggested)] : available
-  const [chosen, setChosen] = useState<string | null>(suggested)
-  const pick = chosen && available.some(p => p.id === chosen) && !reasonFor(chosen) ? chosen : null
+  const heading = title ?? TITLE[purpose]
 
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)',
-        display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 1000,
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          background: 'var(--panel)', border: '1px solid var(--border)',
-          borderTopLeftRadius: 16, borderTopRightRadius: 16,
-          borderBottomLeftRadius: 0, borderBottomRightRadius: 0,
-          padding: '16px 20px 8px',
-          width: '100%', maxWidth: 480,
-          maxHeight: '85dvh',
-          display: 'flex', flexDirection: 'column',
-        }}
-        ref={dialogRef} role="dialog" aria-modal="true" aria-label={TITLE[purpose]} tabIndex={-1} onClick={e => e.stopPropagation()}
-      >
-        {/* Drag handle */}
-        <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--border)', margin: '0 auto 12px' }} />
+    <div className={s.overlay} onClick={onClose}>
+      <div className={s.sheet} ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} tabIndex={-1} onClick={e => e.stopPropagation()}>
+        <div className={s.handle} />
+        <div className={s.head}>
+          <h2 id={`${uid}-t`} className={s.title}>{heading}</h2>
+          {subtitle && <p className={s.subtitle}>{subtitle}</p>}
+        </div>
 
-        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', marginBottom: subtitle ? 2 : 12 }}>
-          {TITLE[purpose]}
-        </h3>
-        {subtitle && <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>{subtitle}</p>}
+        {available.length === 0 && <p className={s.empty}>No players available.</p>}
 
-        {available.length === 0 && (
-          <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 16 }}>No players available.</p>
-        )}
-
-        <ul style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto', padding: '0 0 8px', margin: 0, listStyle: 'none' }}>
+        <ul className={s.list}>
           {ordered.map(p => {
             const reason = reasonFor(p.id)
-            const isChosen = pick === p.id
+            const isSuggested = suggested === p.id
             const mark = [p.is_captain && 'Captain', p.is_keeper && 'Keeper'].filter(Boolean).join(' and ')
-            const description = [mark, details[p.id], reason].filter(Boolean).join(' · ')
+            const description = [isSuggested && SUGGESTED[purpose], mark, details[p.id], reason].filter(Boolean).join(' · ')
             const nameId = `${uid}-n-${p.id}`
             const descId = `${uid}-d-${p.id}`
             return (
               <li key={p.id}>
                 <button
                   type="button"
+                  className={s.row}
                   data-id={p.id}
-                  onClick={() => { if (!reason) setChosen(p.id) }}
+                  data-suggested={isSuggested || undefined}
                   disabled={!!reason}
-                  aria-pressed={isChosen}
                   aria-labelledby={nameId}
                   aria-describedby={description ? descId : undefined}
-                  className="btn btn-ghost"
-                  style={{
-                    width: '100%', justifyContent: 'space-between', fontSize: 15, padding: '10px 14px', minHeight: 50,
-                    opacity: reason ? 0.45 : 1, alignItems: 'center', gap: 10, textAlign: 'left',
-                    borderColor: isChosen ? 'var(--sky)' : undefined,
-                    background: isChosen ? 'rgb(var(--c-sky) / 0.10)' : undefined,
-                  }}
+                  onClick={() => { if (!reason) { onSelect(p.id); onClose() } }}
                 >
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                    <span style={{ fontWeight: 700 }}>
-                      {(p.is_captain || p.is_keeper) && (
-                        <span aria-hidden style={{ color: 'var(--gold)', marginRight: 6 }}>{p.is_captain ? '(C)' : ''}{p.is_keeper ? '†' : ''}</span>
-                      )}
+                  <span className={s.rowMain}>
+                    <span className={s.rowName}>
                       <span id={nameId}>{playerName(p.id)}</span>
+                      {(p.is_captain || p.is_keeper) && <span aria-hidden className={s.mark}>{p.is_captain ? '(c)' : ''}{p.is_keeper ? ' (wk)' : ''}</span>}
                     </span>
-                    {(details[p.id] || reason) && (
-                      <span style={{ fontSize: 12, color: 'var(--dim)', fontWeight: 400, fontStyle: reason ? 'italic' : 'normal' }}>
-                        {[details[p.id], reason].filter(Boolean).join(' · ')}
-                      </span>
-                    )}
+                    {reason && <span className={s.rowNote}>{reason}</span>}
                     <span id={descId} hidden>{description}</span>
                   </span>
-                  {isChosen && <span aria-hidden style={{ color: 'var(--sky)', fontWeight: 900 }}>✓</span>}
+                  <span className={s.rowSide} aria-hidden>
+                    {details[p.id]}
+                    {isSuggested && <span className={s.tag}>{SUGGESTED[purpose]}</span>}
+                  </span>
                 </button>
               </li>
             )
           })}
         </ul>
 
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!pick}
-          onClick={() => { if (pick) { onSelect(pick); onClose() } }}
-          style={{ width: '100%', justifyContent: 'center', minHeight: 52, marginTop: 8, fontSize: 16 }}
-        >
-          {pick ? confirmLabel(playerName(pick)) : 'Choose a player'}
-        </button>
-
-        {footer && <div style={{ marginTop: 8 }}>{footer}</div>}
-
-        <button className="btn btn-ghost" onClick={onClose} style={{ width: '100%', justifyContent: 'center', marginTop: 8, marginBottom: 12, minHeight: 50 }}>
-          Cancel
-        </button>
+        {(footer || cancellable) && (
+          <div className={s.footer}>
+            {footer}
+            {cancellable && <button type="button" className={s.quietBtn} onClick={onClose}>Cancel</button>}
+          </div>
+        )}
       </div>
     </div>
   )

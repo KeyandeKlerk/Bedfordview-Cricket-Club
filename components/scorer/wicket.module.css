@@ -1,0 +1,32 @@
+/* The wicket sheet (redesign §6.4). Theme tokens only. */
+.title { color: var(--red); }
+.body { flex: 1; min-height: 0; overflow-y: auto; }
+.section { margin-bottom: 14px; }
+.label { margin: 0 0 6px; font: 700 13px var(--font-body), sans-serif; color: var(--muted); text-transform: none; letter-spacing: 0; display: block; }
+.readback { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: rgb(var(--c-red) / 0.08); color: var(--text); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: rgb(var(--c-amber) / 0.15); color: var(--text); font-size: 14px; font-weight: 600; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.runs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.chip { min-height: 44px; min-width: 0; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: 600 14px var(--font-body), sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; }
+.three .chip { align-items: center; text-align: center; }
+.on { border: 2px solid var(--accent); background: var(--accent-dim); }
+.chipName { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chipNote { font-size: 12px; color: var(--muted); font-weight: 400; }
+.how { min-height: 52px; min-width: 0; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: 700 15px var(--font-body), sans-serif; cursor: pointer; touch-action: manipulation; }
+.how:hover:not(:disabled) { border-color: rgb(var(--c-red) / 0.6); }
+.how:disabled { opacity: 0.35; cursor: not-allowed; }
+.how[aria-expanded='true'] { border-color: var(--accent); }
+.subToggle { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; margin-bottom: 8px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); cursor: pointer; font-size: 15px; text-transform: none; letter-spacing: 0; font-family: var(--font-body), sans-serif; }
+.subToggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+.subRow { display: flex; gap: 8px; }
+.input { width: 100%; min-height: 48px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  font: 15px var(--font-body), sans-serif; box-sizing: border-box; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.primary { min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: var(--accent); color: #fff; font: 700 15px var(--font-body), sans-serif; cursor: pointer; flex-shrink: 0; width: auto; }
+.text { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
+@media (max-width: 360px) { .grid { gap: 6px; } .how { font-size: 14px; } }

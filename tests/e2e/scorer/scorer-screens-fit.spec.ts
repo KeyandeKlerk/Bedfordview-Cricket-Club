@@ -131,12 +131,12 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
     'Rain: shorten the overs', 'End innings now', 'Declare innings', 'Abandon match…',
   ])
 
-  // The wicket pop-up, with More… open; Bowled ends a 2-a-side innings (one wicket is all out).
+  // The wicket sheet, with Other… open; Bowled ends a 2-a-side innings (one wicket is all out).
   await tapWicket(page)
-  const wicket = page.getByRole('dialog', { name: 'Record a wicket' })
+  const wicket = page.getByRole('dialog', { name: 'Wicket' })
   await expectFits(page, 'wicket')
-  await wicket.getByRole('button', { name: 'More…' }).click()
-  await expectFits(page, 'wicket more')
+  await wicket.getByRole('button', { name: 'Other…' }).click()
+  await expectFits(page, 'wicket other')
   await wicket.getByRole('button', { name: 'Bowled' }).click()
   await expect(page.getByRole('heading', { name: 'Innings Over?' })).toBeVisible()
   await expectFits(page, 'innings over')
@@ -151,10 +151,10 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
   await page.getByRole('button', { name: /^On strike/ }).click()
   await expectFits(page, 'innings 2 pick on strike')
-  await choosePlayer(page, 'Choose Opener') // keeps the preselected opener
+  await choosePlayer(page, 'Choose opener') // keeps the preselected opener
   await page.getByRole('button', { name: /^Opening bowler/ }).click()
   await expectFits(page, 'innings 2 pick bowler')
-  await choosePlayer(page, 'Select Bowler', 'Alex Adams')
+  await choosePlayer(page, 'Opening bowler', 'Alex Adams')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
   await checkMatchOptions(page, ['Rain: revise the target (DLS)'])
@@ -170,7 +170,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expectFits(page, 'match complete')
 })
 
-test('upright phone: the wicket More… path records a dismissal outside the top four', async ({ page }) => {
+test('upright phone: the wicket Other… path records a dismissal outside the grid', async ({ page }) => {
   const match = await createMatch({ xiSize: 2, overs: 2 })
   await openScorer(page, match.id)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -178,10 +178,10 @@ test('upright phone: the wicket More… path records a dismissal outside the top
   await ball(page, '1', '1/0', '0.1')
 
   await tapWicket(page)
-  const wicket = page.getByRole('dialog', { name: 'Record a wicket' })
-  await expect(wicket.getByRole('button', { name: 'Hit Wicket' })).toHaveCount(0)
-  await wicket.getByRole('button', { name: 'More…' }).click()
-  await wicket.getByRole('button', { name: 'Hit Wicket' }).click()
+  const wicket = page.getByRole('dialog', { name: 'Wicket' })
+  await expect(wicket.getByRole('button', { name: 'Hit wicket' })).toHaveCount(0)
+  await wicket.getByRole('button', { name: 'Other…' }).click()
+  await wicket.getByRole('button', { name: 'Hit wicket' }).click()
   await expect(wicket).toHaveCount(0)
   await expect(page.getByTestId('score-header')).toContainText('1/1')
 })

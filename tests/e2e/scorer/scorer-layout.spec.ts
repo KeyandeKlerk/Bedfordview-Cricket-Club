@@ -93,7 +93,7 @@ test('the pad fits with no page scroll at every supported size', async ({ page }
   await ball(page, '4', '4/0', '0.1')
   for (const overs of ['0.2', '0.3', '0.4', '0.5', '1.0']) await ball(page, '0', '4/0', overs)
   // Club mode: the bowler picker opens on its own after the over's last legal ball.
-  await choosePlayer(page, 'Select Bowler', 'Opp Two')
+  await choosePlayer(page, /who bowls next\?$/, 'Opp Two')
   await ball(page, '1', '5/0', '1.1')
   await expect(page.getByTestId('batter-name').first()).toBeVisible()
 

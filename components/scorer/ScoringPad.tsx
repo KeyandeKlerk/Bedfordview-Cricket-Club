@@ -10,8 +10,8 @@ interface Props {
   onRun: (runs: number, isBoundaryFour: boolean, isBoundarySix: boolean) => void
   /** An armed extra plus the runs tapped after it. */
   onExtra: (ball: ExtraBall) => void
-  /** Wicket; an armed extra is dropped (the wicket sheet asks about the delivery). */
-  onWicket: () => void
+  /** Wicket, with the armed extra if any (the wicket sheet applies it, e.g. stumped off a wide). */
+  onWicket: (armed: ArmedExtra | null) => void
   onOptions: () => void
   onScorecard: () => void
   /** Swap who is on strike for the next ball (pressed while the swap is pending). */
@@ -66,7 +66,7 @@ export default function ScoringPad({
               disabled={disabled}
               armed={armed}
               wicket={
-                <button type="button" onClick={() => { arm(null); onWicket() }} disabled={wicketDisabled} className={s.wicket}>{wicketLabel}</button>
+                <button type="button" onClick={() => { const a = armed; arm(null); onWicket(a) }} disabled={wicketDisabled} className={s.wicket}>{wicketLabel}</button>
               }
             />
             <ExtrasRow armed={armed} onArm={arm} disabled={disabled} />

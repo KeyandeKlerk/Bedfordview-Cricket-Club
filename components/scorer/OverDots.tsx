@@ -28,6 +28,11 @@ export function describeBall(ball: BallEvent): string {
   return RUN_WORDS[runs] ?? `${runs} runs`
 }
 
+/** The over as short symbols for a line of text ("4 · 1 Wd W"). */
+export function overText(balls: BallEvent[]): string {
+  return balls.map(b => ballSymbol(b).symbol).join(' ')
+}
+
 function ballSymbol(ball: BallEvent): { symbol: string; color?: string } {
   if (ball.dismissal_type)                return { symbol: 'W', color: 'var(--red)' }
   if (ball.extras_type === 'wide')        return { symbol: 'Wd', color: 'var(--muted)' }
