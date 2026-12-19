@@ -16,7 +16,7 @@ export function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, e
     <div
       style={{
         position: 'fixed', inset: 0, zIndex: 999,
-        background: 'rgba(5,12,26,0.88)',
+        background: 'rgb(var(--c-scrim) / calc(0.88 * var(--scrim-k)))',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
         backdropFilter: 'blur(4px)',
       }}
@@ -24,7 +24,7 @@ export function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, e
     >
       <DialogFrame label="Delete product" onClose={onClose} style={{
         background: 'var(--panel)',
-        border: '1px solid rgba(239,68,68,0.3)',
+        border: '1px solid rgb(var(--c-red) / 0.3)',
         borderRadius: '20px 20px 0 0',
         padding: '20px 24px 36px',
         maxWidth: 480, width: '100%',
@@ -32,12 +32,12 @@ export function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, e
       }}>
         <div style={{
           width: 36, height: 4, borderRadius: 2,
-          background: 'rgba(239,68,68,0.25)',
+          background: 'rgb(var(--c-red) / 0.25)',
           margin: '0 auto 20px',
         }} />
         <div style={{
           position: 'absolute', top: 0, left: 0, right: 0, height: 3,
-          background: 'linear-gradient(90deg, #ef4444, transparent)',
+          background: 'linear-gradient(90deg, rgb(var(--c-red)), transparent)',
           borderRadius: '20px 20px 0 0',
         }} />
         <div style={{ fontSize: 28, marginBottom: 14 }}>🗑</div>
@@ -49,16 +49,16 @@ export function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, e
           This cannot be undone.
         </div>
         <div style={{
-          background: 'rgba(239,68,68,0.07)',
-          border: '1px solid rgba(239,68,68,0.18)',
+          background: 'rgb(var(--c-red) / 0.07)',
+          border: '1px solid rgb(var(--c-red) / 0.18)',
           borderRadius: 7, padding: '9px 12px',
-          fontSize: 12, color: 'rgba(252,165,165,0.7)',
+          fontSize: 12, color: 'rgb(var(--c-red-soft) / 0.7)',
           marginBottom: 22, lineHeight: 1.5,
         }}>
           Consider deactivating the product instead to preserve order history.
         </div>
         {error && (
-          <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.28)', color: '#fca5a5', padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
+          <div style={{ background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.28)', color: 'rgb(var(--c-red-soft))', padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
             {error}
           </div>
         )}
@@ -68,7 +68,7 @@ export function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, e
             style={{
               flex: 1, padding: 12, borderRadius: 9,
               border: '1px solid var(--border)',
-              background: 'rgba(255,255,255,0.03)',
+              background: 'rgb(var(--c-veil) / 0.03)',
               color: 'var(--muted)', cursor: 'pointer',
               fontFamily: 'var(--font-display)',
               fontSize: 13, fontWeight: 700, minHeight: 44,
@@ -82,9 +82,9 @@ export function DeleteModal({ product, onClose, onConfirm, deleting, readOnly, e
             title={readOnly ? READ_ONLY_HINT : undefined}
             style={{
               flex: 1, padding: 12, borderRadius: 9,
-              background: 'rgba(239,68,68,0.15)',
-              border: '1px solid rgba(239,68,68,0.35)',
-              color: '#fca5a5', cursor: 'pointer',
+              background: 'rgb(var(--c-red) / 0.15)',
+              border: '1px solid rgb(var(--c-red) / 0.35)',
+              color: 'rgb(var(--c-red-soft))', cursor: 'pointer',
               fontFamily: 'var(--font-display)',
               fontSize: 13, fontWeight: 700, minHeight: 44,
               opacity: deleting ? 0.5 : 1,

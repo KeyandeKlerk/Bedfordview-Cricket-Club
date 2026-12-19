@@ -10,10 +10,10 @@ export function OrderCards({ o }: { o: OrdersState }) {
       <div className="ord-cards">
         {loading ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} style={{ height: 120, background: 'rgba(59,130,246,0.04)', borderRadius: 12 }} />
+            <div key={i} style={{ height: 120, background: 'rgb(var(--c-blue-mid) / 0.04)', borderRadius: 12 }} />
           ))
         ) : pageOrders.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '48px 24px', color: 'rgba(147,197,253,0.35)', fontSize: 14 }}>
+          <div style={{ textAlign: 'center', padding: '48px 24px', color: 'rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)))', fontSize: 14 }}>
             No orders found.
           </div>
         ) : pageOrders.map(order => {
@@ -33,7 +33,7 @@ export function OrderCards({ o }: { o: OrdersState }) {
                     {STATUS_LABEL[order.status] || order.status}
                   </span>
                   {order.status === 'pending_payment' && <ProofBadge order={order} />}
-                  <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 800, color: '#60a5fa' }}>
+                  <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 800, color: 'rgb(var(--c-blue-bright))' }}>
                     {formatPrice(order.amount_total_cents)}
                   </span>
                 </div>

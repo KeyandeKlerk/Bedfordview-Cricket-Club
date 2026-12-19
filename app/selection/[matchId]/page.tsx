@@ -157,7 +157,7 @@ export default function SelectionConfirmPage() {
   if (actablePlayers.length === 0) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, padding: 24 }}>
       <div style={{ fontSize: 40 }}>⚠️</div>
-      <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: '#f0f8ff', textAlign: 'center' }}>
+      <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'rgb(var(--c-ink-strong))', textAlign: 'center' }}>
         No Player Profile
       </div>
       <div style={{ fontSize: 14, color: 'var(--muted)', textAlign: 'center', maxWidth: 300 }}>
@@ -180,7 +180,7 @@ export default function SelectionConfirmPage() {
       <style>{`
         .sel-wrap { min-height: 100vh; padding-bottom: 60px; }
         .sel-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
           border-bottom: 1px solid var(--border);
           padding: calc(var(--nav-h) + 32px) 0 32px; margin-bottom: 32px;
         }
@@ -190,7 +190,7 @@ export default function SelectionConfirmPage() {
           margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
         }
         .sel-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
-        .sel-title { font-family: var(--font-display); font-size: clamp(22px,4vw,36px); font-weight: 800; color: #f0f8ff; margin: 0 0 6px; }
+        .sel-title { font-family: var(--font-display); font-size: clamp(22px,4vw,36px); font-weight: 800; color: rgb(var(--c-ink-strong)); margin: 0 0 6px; }
         .sel-sub { font-size: 14px; color: var(--muted); }
         .sel-body { max-width: 480px; margin: 0 auto; padding: 0 20px; }
         .player-switcher {
@@ -198,41 +198,41 @@ export default function SelectionConfirmPage() {
         }
         .player-tab {
           padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
-          border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+          border: 1px solid var(--border); background: rgb(var(--c-veil) / 0.02);
           color: var(--muted); cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s;
         }
         .player-tab.active {
-          border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.12); color: #93c5fd;
+          border-color: rgb(var(--c-blue-mid) / 0.5); background: rgb(var(--c-blue-mid) / 0.12); color: rgb(var(--c-ink-soft));
         }
         .sel-card {
           padding: 24px; border-radius: 14px;
-          border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+          border: 1px solid var(--border); background: rgb(var(--c-veil) / 0.02);
           margin-bottom: 20px;
         }
         .sel-position {
           font-family: var(--font-display); font-size: 64px; font-weight: 900;
-          color: #3b82f6; line-height: 1; margin-bottom: 4px;
+          color: rgb(var(--c-blue-mid)); line-height: 1; margin-bottom: 4px;
         }
         .sel-role-label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
         .team-list { list-style: none; padding: 0; margin: 0; }
         .team-item {
           display: flex; align-items: center; gap: 12px;
-          padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+          padding: 10px 0; border-bottom: 1px solid rgb(var(--c-veil) / 0.04);
           font-size: 14px;
         }
         .team-item:last-child { border-bottom: none; }
         .team-pos {
           width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
-          background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3);
+          background: rgb(var(--c-blue-mid) / 0.15); border: 1px solid rgb(var(--c-blue-mid) / 0.3);
           display: flex; align-items: center; justify-content: center;
-          font-family: var(--font-display); font-size: 12px; font-weight: 700; color: #93c5fd;
+          font-family: var(--font-display); font-size: 12px; font-weight: 700; color: rgb(var(--c-ink-soft));
         }
         .team-name { color: var(--text); font-weight: 500; }
-        .team-name.highlight { color: #93c5fd; font-weight: 700; }
+        .team-name.highlight { color: rgb(var(--c-ink-soft)); font-weight: 700; }
         .confirm-btn {
           width: 100%; padding: 18px; border-radius: 14px;
           background: linear-gradient(135deg, #166534, #15803d);
-          border: 1px solid rgba(34,197,94,0.4);
+          border: 1px solid rgb(var(--c-green) / 0.4);
           color: #fff; font-family: var(--font-display); font-size: 18px; font-weight: 800;
           cursor: pointer; transition: opacity 0.15s; margin-bottom: 12px;
           letter-spacing: -0.01em;
@@ -241,18 +241,18 @@ export default function SelectionConfirmPage() {
         .confirm-btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .confirmed-banner {
           padding: 20px; border-radius: 12px; text-align: center; margin-bottom: 20px;
-          background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.3);
+          background: rgb(var(--c-green) / 0.08); border: 1px solid rgb(var(--c-green) / 0.3);
         }
         .withdrawn-banner {
           padding: 20px; border-radius: 12px; text-align: center; margin-bottom: 20px;
-          background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3);
+          background: rgb(var(--c-red) / 0.08); border: 1px solid rgb(var(--c-red) / 0.3);
         }
         .withdraw-modal {
           position: fixed; inset: 0; background: rgba(0,0,0,0.7);
           display: flex; align-items: center; justify-content: center; z-index: 500; padding: 24px;
         }
         .withdraw-dialog {
-          background: #0d1b33; border: 1px solid var(--border); border-radius: 16px;
+          background: rgb(var(--c-panel-2)); border: 1px solid var(--border); border-radius: 16px;
           padding: 28px; max-width: 360px; width: 100%;
         }
       `}</style>
@@ -260,7 +260,7 @@ export default function SelectionConfirmPage() {
       {withdrawConfirm && (
         <div className="withdraw-modal" onClick={() => setWithdrawConfirm(false)}>
           <div className="withdraw-dialog" onClick={e => e.stopPropagation()}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, color: '#fca5a5', marginBottom: 12 }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, color: 'rgb(var(--c-red-soft))', marginBottom: 12 }}>
               Withdraw from Match?
             </div>
             <div style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 24, lineHeight: 1.6 }}>
@@ -268,7 +268,7 @@ export default function SelectionConfirmPage() {
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button
-                style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#fca5a5', cursor: 'pointer', fontWeight: 700 }}
+                style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: 'rgb(var(--c-red) / 0.15)', border: '1px solid rgb(var(--c-red) / 0.4)', color: 'rgb(var(--c-red-soft))', cursor: 'pointer', fontWeight: 700 }}
                 disabled={withdrawing || readOnly}
                 title={readOnly ? READ_ONLY_HINT : undefined}
                 onClick={handleWithdraw}
@@ -294,7 +294,7 @@ export default function SelectionConfirmPage() {
               {match && `${formatDate(match.match_date)} · ${formatTime(match.match_date)}`}
               {match?.ground?.name && ` · ${match.ground.name}`}
               {category && (
-                <span style={{ marginLeft: 8, padding: '2px 8px', borderRadius: 6, background: 'rgba(59,130,246,0.15)', color: '#93c5fd', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                <span style={{ marginLeft: 8, padding: '2px 8px', borderRadius: 6, background: 'rgb(var(--c-blue-mid) / 0.15)', color: 'rgb(var(--c-ink-soft))', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   {category}
                 </span>
               )}
@@ -319,7 +319,7 @@ export default function SelectionConfirmPage() {
           )}
 
           {error && (
-            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 16 }}>
+            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.3)', color: 'rgb(var(--c-red-soft))', fontSize: 13, marginBottom: 16 }}>
               {error}
             </div>
           )}
@@ -327,7 +327,7 @@ export default function SelectionConfirmPage() {
           {!selection ? (
             <div className="sel-card" style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 40, marginBottom: 8 }}>📋</div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: '#f0f8ff', marginBottom: 4 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'rgb(var(--c-ink-strong))', marginBottom: 4 }}>
                 Not Selected
               </div>
               <div style={{ fontSize: 14, color: 'var(--muted)' }}>
@@ -349,7 +349,7 @@ export default function SelectionConfirmPage() {
                   <div style={{ fontSize: 36, marginBottom: 8 }}>
                     {selection.role === 'reserve' ? '🔄' : '🎯'}
                   </div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, color: '#93c5fd' }}>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, color: 'rgb(var(--c-ink-soft))' }}>
                     {ROLE_LABELS[selection.role] ?? selection.role}
                   </div>
                 </div>
@@ -359,7 +359,7 @@ export default function SelectionConfirmPage() {
               {isWithdrawn ? (
                 <div className="withdrawn-banner">
                   <div style={{ fontSize: 28, marginBottom: 8 }}>🚫</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: '#fca5a5', marginBottom: 4 }}>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'rgb(var(--c-red-soft))', marginBottom: 4 }}>
                     Withdrawn
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--muted)' }}>
@@ -369,7 +369,7 @@ export default function SelectionConfirmPage() {
               ) : isConfirmed ? (
                 <div className="confirmed-banner">
                   <div style={{ fontSize: 28, marginBottom: 8 }}>✅</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: '#86efac', marginBottom: 4 }}>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'rgb(var(--c-green-soft))', marginBottom: 4 }}>
                     Confirmed!
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--muted)' }}>
@@ -424,7 +424,7 @@ export default function SelectionConfirmPage() {
                   const name = t.name
                   return (
                     <li key={t.player_id} className="team-item">
-                      <div className="team-pos" style={isSelectedPlayer ? { background: 'rgba(59,130,246,0.3)', borderColor: '#3b82f6' } : {}}>
+                      <div className="team-pos" style={isSelectedPlayer ? { background: 'rgb(var(--c-blue-mid) / 0.3)', borderColor: 'rgb(var(--c-blue-mid))' } : {}}>
                         {t.position ?? '—'}
                       </div>
                       <span className={`team-name${isSelectedPlayer ? ' highlight' : ''}`}>

@@ -25,7 +25,7 @@ export default function ExtrasRow({ onExtra, disabled, onMore }: Props) {
     opacity: disabled ? 0.4 : 1,
     fontFamily: 'var(--font-display)',
     fontWeight: 700,
-    border: '1px solid rgba(148,163,184,0.22)',
+    border: '1px solid rgb(var(--c-slate) / 0.22)',
     background: 'transparent',
     color: 'var(--text)',
     display: 'flex',

@@ -105,13 +105,13 @@ function LoginForm() {
         .auth-logo-text {
           font-family: 'Syne', sans-serif;
           font-size: 15px; font-weight: 800;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           letter-spacing: -0.01em;
         }
 
         .auth-card {
-          background: rgba(5,18,42,0.85);
-          border: 1px solid rgba(59,130,246,0.18);
+          background: rgb(var(--c-card) / 0.85);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
           border-radius: 16px;
           padding: 36px;
           backdrop-filter: blur(20px);
@@ -123,35 +123,35 @@ function LoginForm() {
           position: absolute;
           top: 0; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.5), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.5), transparent);
         }
 
         .auth-title {
           font-family: 'Syne', sans-serif;
           font-size: 26px;
           font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.02em;
           margin-bottom: 6px;
         }
         .auth-sub {
           font-family: 'Outfit', sans-serif;
-          color: rgba(147,197,253,0.55);
+          color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
           font-size: 13px;
           margin-bottom: 28px;
         }
         .auth-sub a {
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           text-decoration: none;
           font-weight: 600;
           transition: color 0.15s;
         }
-        .auth-sub a:hover { color: #93c5fd; }
+        .auth-sub a:hover { color: rgb(var(--c-ink-soft)); }
 
         .error-box {
-          background: rgba(239,68,68,0.1);
-          border: 1px solid rgba(239,68,68,0.25);
-          color: #fca5a5;
+          background: rgb(var(--c-red) / 0.1);
+          border: 1px solid rgb(var(--c-red) / 0.25);
+          color: rgb(var(--c-red-soft));
           padding: 12px 16px;
           border-radius: 8px;
           font-family: 'Outfit', sans-serif;
@@ -167,15 +167,15 @@ function LoginForm() {
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           margin-bottom: 8px;
         }
         .auth-input {
           width: 100%;
-          background: rgba(10,22,40,0.8);
-          border: 1px solid rgba(59,130,246,0.18);
+          background: rgb(var(--c-surface) / 0.8);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
           border-radius: 8px;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           font-family: 'Outfit', sans-serif;
           font-size: 14px;
           padding: 12px 16px;
@@ -183,10 +183,10 @@ function LoginForm() {
           transition: border-color 0.15s, box-shadow 0.15s;
         }
         .auth-input:focus {
-          border-color: rgba(96,165,250,0.5);
+          border-color: rgb(var(--c-blue-bright) / 0.5);
           box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
         }
-        .auth-input::placeholder { color: rgba(147,197,253,0.25); }
+        .auth-input::placeholder { color: rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k))); }
 
         .btn-submit {
           width: 100%;

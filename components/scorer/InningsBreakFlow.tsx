@@ -109,7 +109,7 @@ export default function InningsBreakFlow({
             <div style={row}><span>Extras</span><b>{extrasText(completedState.extras)}</b></div>
           </section>
 
-          <section aria-label="Target" style={{ ...card, borderColor: 'rgba(245,179,1,0.4)' }}>
+          <section aria-label="Target" style={{ ...card, borderColor: 'rgb(var(--c-gold-2) / 0.4)' }}>
             <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--gold)' }}>
               {chasingName} need {effectiveTarget} to win{useDls ? ' (DLS)' : ''}
             </div>

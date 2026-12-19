@@ -120,11 +120,11 @@ export default function PrivacyPage() {
   return (
     <div className="container" style={{ maxWidth: 760, paddingTop: 32, paddingBottom: 60 }}>
       <style>{`
-        .pv-card { background: rgba(5,18,42,0.7); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+        .pv-card { background: rgb(var(--c-card) / 0.7); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
         .pv-title { font-family: var(--font-display); font-weight: 800; font-size: 18px; margin-bottom: 6px; }
         .pv-sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; line-height: 1.6; }
-        .pv-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.05); }
-        .pv-row input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; accent-color: #3b82f6; flex-shrink: 0; }
+        .pv-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid rgb(var(--c-veil) / 0.05); }
+        .pv-row input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; accent-color: rgb(var(--c-blue-mid)); flex-shrink: 0; }
         .pv-row-label { font-weight: 600; font-size: 14px; }
         .pv-row-help { color: var(--muted); font-size: 12px; }
         .pv-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
@@ -137,8 +137,8 @@ export default function PrivacyPage() {
         Here you can manage consents, correct your details, download your data or delete your account.
       </p>
 
-      {error && <p role="alert" style={{ color: '#fca5a5', fontSize: 14, marginBottom: 12 }}>{error}</p>}
-      {notice && <p role="status" style={{ color: '#86efac', fontSize: 14, marginBottom: 12 }}>{notice}</p>}
+      {error && <p role="alert" style={{ color: 'rgb(var(--c-red-soft))', fontSize: 14, marginBottom: 12 }}>{error}</p>}
+      {notice && <p role="status" style={{ color: 'rgb(var(--c-green-soft))', fontSize: 14, marginBottom: 12 }}>{notice}</p>}
 
       <section className="pv-card" data-testid="consents">
         <div className="pv-title">Consents</div>
@@ -212,7 +212,7 @@ export default function PrivacyPage() {
         </button>
       </section>
 
-      <section className="pv-card" style={{ borderColor: 'rgba(239,68,68,0.35)' }}>
+      <section className="pv-card" style={{ borderColor: 'rgb(var(--c-red) / 0.35)' }}>
         <div className="pv-title">Delete my account</div>
         <p className="pv-sub">
           This signs you out for good. Your private details and consents are removed and your {w.person} profile is archived.

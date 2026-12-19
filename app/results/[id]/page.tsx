@@ -96,8 +96,8 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
 
         /* Hero */
         .result-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
-          border-bottom: 1px solid rgba(59,130,246,0.15);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.15);
           padding: 36px 0;
           margin-bottom: 36px;
           position: relative;
@@ -115,19 +115,19 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 600;
           letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           margin-bottom: 14px;
           display: flex; align-items: center; gap: 8px;
         }
-        .result-breadcrumb a { color: #60a5fa; text-decoration: none; transition: color 0.15s; }
-        .result-breadcrumb a:hover { color: #93c5fd; }
+        .result-breadcrumb a { color: rgb(var(--c-blue-bright)); text-decoration: none; transition: color 0.15s; }
+        .result-breadcrumb a:hover { color: rgb(var(--c-ink-soft)); }
         .result-breadcrumb-sep { opacity: 0.4; }
 
         .result-title {
           font-family: 'Syne', sans-serif;
           font-size: clamp(24px, 4vw, 42px);
           font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.02em;
           margin-bottom: 12px;
           display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -135,26 +135,26 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         .result-title-vs {
           font-family: 'Outfit', sans-serif;
           font-size: 14px; font-weight: 600;
-          color: #38bdf8;
+          color: rgb(var(--c-sky));
           padding: 3px 10px; border-radius: 5px;
-          background: rgba(56,189,248,0.1);
-          border: 1px solid rgba(56,189,248,0.2);
+          background: rgb(var(--c-sky) / 0.1);
+          border: 1px solid rgb(var(--c-sky) / 0.2);
         }
 
         .result-meta {
           font-family: 'Outfit', sans-serif;
           font-size: 13px;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           display: flex; gap: 20px; flex-wrap: wrap; align-items: center;
           margin-bottom: 12px;
         }
         .result-outcome {
           font-family: 'Syne', sans-serif;
           font-size: 16px; font-weight: 700;
-          color: #38bdf8;
+          color: rgb(var(--c-sky));
           padding: 5px 14px; border-radius: 7px;
-          background: rgba(56,189,248,0.08);
-          border: 1px solid rgba(56,189,248,0.2);
+          background: rgb(var(--c-sky) / 0.08);
+          border: 1px solid rgb(var(--c-sky) / 0.2);
           display: inline-flex;
         }
 
@@ -162,8 +162,8 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         .innings-blocks { display: flex; flex-direction: column; gap: 24px; }
 
         .innings-block {
-          background: rgba(5,18,42,0.7);
-          border: 1px solid rgba(59,130,246,0.14);
+          background: rgb(var(--c-card) / 0.7);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.14);
           border-radius: 14px;
           overflow: hidden;
           position: relative;
@@ -173,7 +173,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           position: absolute;
           top: 0; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.35), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.35), transparent);
         }
 
         /* Collapsible innings */
@@ -182,15 +182,15 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         .innings-details summary::-webkit-details-marker { display: none; }
 
         .innings-header {
-          background: rgba(10,22,40,0.6);
+          background: rgb(var(--c-surface) / 0.6);
           padding: 18px 22px;
-          border-bottom: 1px solid rgba(59,130,246,0.1);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.1);
           display: flex; align-items: center; justify-content: space-between;
           gap: 16px; flex-wrap: wrap;
         }
         .innings-details:not([open]) .innings-header { border-bottom: none; }
         .innings-collapse-icon {
-          font-size: 11px; color: rgba(147,197,253,0.3);
+          font-size: 11px; color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           margin-left: 8px; transition: transform 0.2s;
           display: inline-block;
         }
@@ -199,28 +199,28 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           margin-bottom: 4px;
         }
         .innings-team {
           font-family: 'Syne', sans-serif;
           font-size: 20px; font-weight: 800;
-          color: #e2eeff; letter-spacing: -0.02em;
+          color: rgb(var(--c-ink)); letter-spacing: -0.02em;
         }
         .innings-total {
           font-family: 'Syne', sans-serif;
           font-size: 40px; font-weight: 800;
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           letter-spacing: -0.02em;
           text-align: right; line-height: 1;
         }
         .innings-total-wkts {
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           font-size: 28px;
         }
         .innings-rr {
           font-family: 'Outfit', sans-serif;
-          font-size: 11px; color: rgba(147,197,253,0.45);
+          font-size: 11px; color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)));
           text-align: right; margin-top: 6px;
         }
 
@@ -231,9 +231,9 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.18em; text-transform: uppercase;
-          color: rgba(147,197,253,0.4);
-          background: rgba(10,22,40,0.4);
-          border-bottom: 1px solid rgba(59,130,246,0.08);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
+          background: rgb(var(--c-surface) / 0.4);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.08);
         }
 
         .sc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -241,51 +241,51 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           font-family: 'Outfit', sans-serif;
           font-size: 9px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           text-align: right; padding: 8px 16px;
-          border-bottom: 1px solid rgba(59,130,246,0.08);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.08);
           white-space: nowrap;
         }
         .sc-table th:first-child { text-align: left; }
         .sc-table td {
           padding: 10px 16px;
-          border-bottom: 1px solid rgba(59,130,246,0.05);
-          color: rgba(147,197,253,0.5);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.05);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           text-align: right; vertical-align: top;
           font-family: 'Outfit', sans-serif;
         }
-        .sc-table td:first-child { text-align: left; color: #e2eeff; }
+        .sc-table td:first-child { text-align: left; color: rgb(var(--c-ink)); }
         .sc-table tbody tr:last-child td { border-bottom: none; }
         .sc-table tbody tr:hover { background: rgba(37,99,235,0.04); }
 
-        .player-name { font-family: 'Syne', sans-serif; font-weight: 700; color: #e2eeff; font-size: 13px; letter-spacing: -0.01em; }
-        .how-out { font-family: 'Outfit', sans-serif; font-size: 10px; color: rgba(147,197,253,0.35); margin-top: 2px; }
-        .big-num { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: #60a5fa; }
-        .wickets-num { color: #fca5a5; }
+        .player-name { font-family: 'Syne', sans-serif; font-weight: 700; color: rgb(var(--c-ink)); font-size: 13px; letter-spacing: -0.01em; }
+        .how-out { font-family: 'Outfit', sans-serif; font-size: 10px; color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k))); margin-top: 2px; }
+        .big-num { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: rgb(var(--c-blue-bright)); }
+        .wickets-num { color: rgb(var(--c-red-soft)); }
 
         .extras-row {
           padding: 10px 16px;
-          border-top: 1px solid rgba(59,130,246,0.08);
+          border-top: 1px solid rgb(var(--c-blue-mid) / 0.08);
           display: flex; justify-content: space-between;
           font-family: 'Outfit', sans-serif; font-size: 12px;
-          background: rgba(10,22,40,0.3);
+          background: rgb(var(--c-surface) / 0.3);
         }
-        .extras-label { color: rgba(147,197,253,0.4); }
-        .extras-value { color: #93c5fd; font-weight: 600; }
+        .extras-label { color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k))); }
+        .extras-value { color: rgb(var(--c-ink-soft)); font-weight: 600; }
 
         .fow-row {
           padding: 12px 16px;
-          border-top: 1px solid rgba(59,130,246,0.08);
+          border-top: 1px solid rgb(var(--c-blue-mid) / 0.08);
           font-family: 'Outfit', sans-serif; font-size: 12px;
-          color: rgba(147,197,253,0.45);
+          color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)));
           line-height: 1.9;
-          background: rgba(10,22,40,0.2);
+          background: rgb(var(--c-surface) / 0.2);
         }
         .fow-label {
           font-family: 'Outfit', sans-serif;
           font-size: 9px; font-weight: 700;
           letter-spacing: 0.18em; text-transform: uppercase;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           margin-bottom: 6px;
         }
 
@@ -322,22 +322,22 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           padding: 1px 5px; border-radius: 4px; margin-left: 5px;
           vertical-align: middle; line-height: 1.6;
         }
-        .milestone-100 { background: rgba(251,191,36,0.2); color: #fbbf24; border: 1px solid rgba(251,191,36,0.35); }
-        .milestone-50  { background: rgba(148,163,184,0.15); color: #94a3b8; border: 1px solid rgba(148,163,184,0.25); }
-        .milestone-5w  { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.25); }
-        .milestone-ht  { background: rgba(168,85,247,0.15); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.25); }
+        .milestone-100 { background: rgb(var(--c-amber) / 0.2); color: rgb(var(--c-amber)); border: 1px solid rgb(var(--c-amber) / 0.35); }
+        .milestone-50  { background: rgb(var(--c-slate) / 0.15); color: rgb(var(--c-slate)); border: 1px solid rgb(var(--c-slate) / 0.25); }
+        .milestone-5w  { background: rgb(var(--c-red) / 0.15); color: rgb(var(--c-red-soft)); border: 1px solid rgb(var(--c-red) / 0.25); }
+        .milestone-ht  { background: rgb(var(--c-purple) / 0.15); color: rgb(var(--c-purple-soft)); border: 1px solid rgb(var(--c-purple) / 0.25); }
 
         /* Partnerships */
         .ps-row {
           padding: 10px 16px;
-          border-top: 1px solid rgba(59,130,246,0.08);
+          border-top: 1px solid rgb(var(--c-blue-mid) / 0.08);
           font-family: 'Outfit', sans-serif; font-size: 12px;
-          background: rgba(10,22,40,0.2);
+          background: rgb(var(--c-surface) / 0.2);
         }
         .ps-label {
           font-size: 9px; font-weight: 700;
           letter-spacing: 0.18em; text-transform: uppercase;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           margin-bottom: 8px;
         }
         .ps-grid {
@@ -346,20 +346,20 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         .ps-chip {
           display: inline-flex; flex-direction: column;
           padding: 5px 10px; border-radius: 7px; min-width: 60px;
-          background: rgba(37,99,235,0.06); border: 1px solid rgba(59,130,246,0.12);
+          background: rgba(37,99,235,0.06); border: 1px solid rgb(var(--c-blue-mid) / 0.12);
           text-align: center;
         }
-        .ps-chip-runs { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: #60a5fa; line-height: 1.2; }
-        .ps-chip-balls { font-size: 10px; color: rgba(147,197,253,0.35); }
-        .ps-chip-names { font-size: 10px; color: rgba(147,197,253,0.45); margin-top: 1px; }
-        .ps-chip-unbroken { border-color: rgba(34,197,94,0.2); background: rgba(34,197,94,0.05); }
-        .ps-chip-unbroken .ps-chip-runs { color: #86efac; }
+        .ps-chip-runs { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: rgb(var(--c-blue-bright)); line-height: 1.2; }
+        .ps-chip-balls { font-size: 10px; color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k))); }
+        .ps-chip-names { font-size: 10px; color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k))); margin-top: 1px; }
+        .ps-chip-unbroken { border-color: rgb(var(--c-green) / 0.2); background: rgb(var(--c-green) / 0.05); }
+        .ps-chip-unbroken .ps-chip-runs { color: rgb(var(--c-green-soft)); }
 
         /* Match report article */
         .match-report {
           margin-top: 36px;
-          background: rgba(5,18,42,0.7);
-          border: 1px solid rgba(59,130,246,0.14);
+          background: rgb(var(--c-card) / 0.7);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.14);
           border-radius: 14px;
           overflow: hidden;
           position: relative;
@@ -369,12 +369,12 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           position: absolute;
           top: 0; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(56,189,248,0.35), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-sky) / 0.35), transparent);
         }
         .match-report-header {
-          background: rgba(10,22,40,0.6);
+          background: rgb(var(--c-surface) / 0.6);
           padding: 18px 24px;
-          border-bottom: 1px solid rgba(59,130,246,0.1);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.1);
           display: flex; align-items: center; justify-content: space-between;
           gap: 12px; flex-wrap: wrap;
         }
@@ -382,33 +382,33 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase;
-          color: rgba(56,189,248,0.5);
+          color: rgb(var(--c-sky) / 0.5);
           margin-bottom: 4px;
         }
         .match-report-title {
           font-family: 'Syne', sans-serif;
           font-size: 18px; font-weight: 800;
-          color: #e2eeff; letter-spacing: -0.02em;
+          color: rgb(var(--c-ink)); letter-spacing: -0.02em;
         }
         .match-report-body {
           padding: 24px;
           font-family: 'Outfit', sans-serif;
           font-size: 15px; line-height: 1.8;
-          color: rgba(147,197,253,0.75);
+          color: rgb(var(--c-ink-soft) / calc(0.75 * var(--ink-k)));
         }
         .match-report-body p { margin: 0 0 1.2em 0; }
         .match-report-body p:last-child { margin-bottom: 0; }
-        .match-report-body strong { color: #e2eeff; font-weight: 700; }
+        .match-report-body strong { color: rgb(var(--c-ink)); font-weight: 700; }
         .match-report-edit-link {
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 600;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
           text-decoration: none; padding: 4px 10px;
-          border-radius: 5px; border: 1px solid rgba(59,130,246,0.15);
-          background: rgba(10,22,40,0.4);
+          border-radius: 5px; border: 1px solid rgb(var(--c-blue-mid) / 0.15);
+          background: rgb(var(--c-surface) / 0.4);
           transition: all 0.15s; white-space: nowrap;
         }
-        .match-report-edit-link:hover { color: #60a5fa; border-color: rgba(59,130,246,0.35); }
+        .match-report-edit-link:hover { color: rgb(var(--c-blue-bright)); border-color: rgb(var(--c-blue-mid) / 0.35); }
         @media (max-width: 768px) {
           .match-report-header { padding: 14px 16px; }
           .match-report-body { padding: 16px; font-size: 14px; }

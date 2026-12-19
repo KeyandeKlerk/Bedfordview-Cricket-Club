@@ -7,7 +7,7 @@ export function AnalyticsHero({ a }: { a: AnalyticsState }) {
         <div className="container">
           <div className="section-label">Team Analytics</div>
           <h1>Analytics</h1>
-          <p style={{ marginTop: 14, fontSize: 16, color: 'rgba(147,197,253,0.55)', fontFamily: 'Outfit,sans-serif' }}>
+          <p style={{ marginTop: 14, fontSize: 16, color: 'rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)))', fontFamily: 'Outfit,sans-serif' }}>
             Performance insights, trends, and team statistics.
           </p>
         </div>

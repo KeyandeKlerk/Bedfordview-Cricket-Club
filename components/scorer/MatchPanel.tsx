@@ -64,7 +64,7 @@ export default function MatchPanel({
         .match-panel .mp-table th, .match-panel .mp-table td { padding: var(--sf-row-pad) 3px; text-align: center; font-weight: 400; }
         .match-panel .mp-table th:first-child, .match-panel .mp-table td:first-child { text-align: left; padding-left: 12px; }
         .match-panel .mp-table th:last-child, .match-panel .mp-table td:last-child { padding-right: 12px; }
-        .match-panel .mp-table thead tr { background: rgba(255,255,255,0.02); }
+        .match-panel .mp-table thead tr { background: rgb(var(--c-veil) / 0.02); }
         .match-panel .mp-table tbody tr { border-top: 1px solid var(--border); }
         .match-panel .mp-num { width: 34px; }
         /* Runs and overs: the bold figure. The body font, because three digits of the display font need twice the width. */
@@ -74,7 +74,7 @@ export default function MatchPanel({
         .match-panel .mp-table thead th { padding-top: 0; padding-bottom: 0; }
         .match-panel .mp-swap {
           margin-left: 6px; min-height: 44px; min-width: max-content; padding: 0 10px; border-radius: 10px; flex: none;
-          background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.35); color: var(--sky);
+          background: rgb(var(--c-sky) / 0.08); border: 1px solid rgb(var(--c-sky) / 0.35); color: var(--sky);
           font-size: var(--sf-small); font-weight: 700; cursor: pointer; touch-action: manipulation; white-space: nowrap;
         }
         .match-panel .mp-swap:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -130,7 +130,7 @@ export default function MatchPanel({
               const b = state.batterStats[id]
               const isStriker = id === strikerId
               return (
-                <tr key={id} aria-current={isStriker ? 'true' : undefined} style={{ background: isStriker ? 'rgba(59,130,246,0.06)' : 'transparent' }}>
+                <tr key={id} aria-current={isStriker ? 'true' : undefined} style={{ background: isStriker ? 'rgb(var(--c-blue-mid) / 0.06)' : 'transparent' }}>
                   <td>
                     <span style={{ fontWeight: 700, fontSize: 'var(--sf-body)', color: isStriker ? 'var(--lime)' : 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', minWidth: 0 }}>
                       {isStriker && <span style={{ color: 'var(--lime)', fontFamily: 'var(--font-display)', fontWeight: 900, flexShrink: 0 }}>*</span>}
@@ -198,7 +198,7 @@ export default function MatchPanel({
       </table>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '0 12px var(--sf-row-pad)', minWidth: 0 }}>
         <div style={{ ...label, display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-          This over{state.currentOverBalls.length > 0 && <span style={{ color: 'rgba(147,197,253,0.25)', textTransform: 'none', letterSpacing: 0 }}>·tap</span>}
+          This over{state.currentOverBalls.length > 0 && <span style={{ color: 'rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k)))', textTransform: 'none', letterSpacing: 0 }}>·tap</span>}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minWidth: 0 }}>
           <OverDots balls={state.currentOverBalls} onBallTap={onBallTap} compact overNumber={completedOvers.length + 1} />

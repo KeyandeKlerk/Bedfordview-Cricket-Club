@@ -31,20 +31,20 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <style>{`
         .news-page { padding-top: var(--nav-h); min-height: 100vh; padding-bottom: 80px; max-width: 100vw; overflow-x: hidden; }
         .news-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
-          border-bottom: 1px solid rgba(59,130,246,0.15);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.15);
           padding: 44px 0 36px;
           margin-bottom: 40px;
         }
         .news-hero-title {
           font-family: 'Syne', sans-serif;
           font-size: clamp(28px, 5vw, 48px);
-          font-weight: 800; color: #f0f8ff;
+          font-weight: 800; color: rgb(var(--c-ink-strong));
           letter-spacing: -0.02em; margin: 0 0 10px; line-height: 1.1;
         }
         .news-hero-sub {
           font-family: 'Outfit', sans-serif;
-          font-size: 15px; color: rgba(147,197,253,0.5);
+          font-size: 15px; color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
         }
         .articles-grid {
           display: grid;
@@ -58,8 +58,8 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           }
         }
         .article-card {
-          background: rgba(5,18,42,0.7);
-          border: 1px solid rgba(59,130,246,0.14);
+          background: rgb(var(--c-card) / 0.7);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.14);
           border-radius: 14px;
           overflow: hidden;
           transition: border-color 0.2s, transform 0.2s;
@@ -67,35 +67,35 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           display: block;
         }
         .article-card:hover {
-          border-color: rgba(59,130,246,0.35);
+          border-color: rgb(var(--c-blue-mid) / 0.35);
           transform: translateY(-2px);
         }
         .article-card-image { overflow: hidden; }
         .category-filter {
           margin-top: 16px;
-          background: rgba(10,22,40,0.6);
-          border: 1px solid rgba(59,130,246,0.2);
+          background: rgb(var(--c-surface) / 0.6);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
           border-radius: 8px; padding: 8px 14px;
-          color: #e2eeff; font-family: 'Outfit', sans-serif; font-size: 13px;
+          color: rgb(var(--c-ink)); font-family: 'Outfit', sans-serif; font-size: 13px;
         }
-        .category-filter option { background: #050c1a; }
+        .category-filter option { background: rgb(var(--c-bg)); }
         .article-card-body { padding: 22px; }
         .article-card-date {
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
           margin-bottom: 10px;
         }
         .article-card-title {
           font-family: 'Syne', sans-serif;
           font-size: 18px; font-weight: 800;
-          color: #e2eeff; letter-spacing: -0.01em;
+          color: rgb(var(--c-ink)); letter-spacing: -0.01em;
           margin-bottom: 10px; line-height: 1.3;
         }
         .article-card-excerpt {
           font-family: 'Outfit', sans-serif;
-          font-size: 13px; color: rgba(147,197,253,0.55);
+          font-size: 13px; color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
           line-height: 1.65;
           display: -webkit-box;
           -webkit-line-clamp: 3;
@@ -104,14 +104,14 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
         }
         .article-card-footer {
           padding: 14px 22px;
-          border-top: 1px solid rgba(59,130,246,0.08);
+          border-top: 1px solid rgb(var(--c-blue-mid) / 0.08);
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 700;
-          color: #38bdf8; letter-spacing: 0.05em;
+          color: rgb(var(--c-sky)); letter-spacing: 0.05em;
         }
         .empty-state {
           text-align: center; padding: 80px 0;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           font-family: 'Outfit', sans-serif; font-size: 15px;
         }
       `}</style>

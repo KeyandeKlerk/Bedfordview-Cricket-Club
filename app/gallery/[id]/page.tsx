@@ -34,9 +34,9 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
       <style>{`
         .al-hero { padding: calc(var(--nav-h) + 40px) 0 24px; }
         .al-crumb { font-size: 13px; margin-bottom: 10px; }
-        .al-crumb a { color: #7dd3fc; }
-        .al-hero h1 { font-family: 'Syne', sans-serif; font-size: clamp(28px, 5vw, 48px); font-weight: 800; color: #f0f8ff; margin: 0 0 8px; }
-        .al-sub { color: rgba(147,197,253,0.7); margin: 0 0 6px; }
+        .al-crumb a { color: rgb(var(--c-sky-soft)); }
+        .al-hero h1 { font-family: 'Syne', sans-serif; font-size: clamp(28px, 5vw, 48px); font-weight: 800; color: rgb(var(--c-ink-strong)); margin: 0 0 8px; }
+        .al-sub { color: rgb(var(--c-ink-soft) / calc(0.7 * var(--ink-k))); margin: 0 0 6px; }
         .al-desc { color: var(--text); max-width: 640px; line-height: 1.6; margin: 8px 0 0; }
       `}</style>
       <div className="al-hero">
@@ -45,7 +45,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
           <h1>{album.title}</h1>
           <p className="al-sub">
             {formatDate(album.event_date)} · {photos.length} photo{photos.length === 1 ? '' : 's'}
-            {album.match_id && moduleOn(await getEnabledModules(), 'matches') && <> · <Link href={`/matches/${album.match_id}`} style={{ color: '#7dd3fc' }}>See the match</Link></>}
+            {album.match_id && moduleOn(await getEnabledModules(), 'matches') && <> · <Link href={`/matches/${album.match_id}`} style={{ color: 'rgb(var(--c-sky-soft))' }}>See the match</Link></>}
           </p>
           {album.description && <p className="al-desc">{album.description}</p>}
         </div>

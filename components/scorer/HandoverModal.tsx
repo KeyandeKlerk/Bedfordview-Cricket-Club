@@ -75,8 +75,8 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
     >
       <div
         style={{
-          background: '#0a1628',
-          border: '1px solid rgba(59,130,246,0.25)',
+          background: 'rgb(var(--c-surface))',
+          border: '1px solid rgb(var(--c-blue-mid) / 0.25)',
           borderRadius: 14,
           padding: '28px 24px',
           width: '100%',
@@ -99,7 +99,7 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
         {loading ? (
           <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--muted)', fontSize: 13 }}>Loading scorers…</div>
         ) : scorers.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '20px 0', color: 'rgba(147,197,253,0.35)', fontSize: 13 }}>
+          <div style={{ textAlign: 'center', padding: '20px 0', color: 'rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)))', fontSize: 13 }}>
             No other scorers available.
           </div>
         ) : (
@@ -111,9 +111,9 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
                 style={{
                   padding: '12px 16px', minHeight: 44,
                   borderRadius: 8,
-                  border: `1px solid ${selected === s.user_id ? 'rgba(59,130,246,0.5)' : 'rgba(59,130,246,0.15)'}`,
+                  border: `1px solid ${selected === s.user_id ? 'rgb(var(--c-blue-mid) / 0.5)' : 'rgb(var(--c-blue-mid) / 0.15)'}`,
                   background: selected === s.user_id ? 'rgba(37,99,235,0.15)' : 'transparent',
-                  color: selected === s.user_id ? '#93c5fd' : 'var(--muted)',
+                  color: selected === s.user_id ? 'rgb(var(--c-ink-soft))' : 'var(--muted)',
                   cursor: 'pointer',
                   textAlign: 'left',
                   fontSize: 14,
@@ -127,7 +127,7 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
         )}
 
         {error && (
-          <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 12 }}>{error}</div>
+          <div style={{ fontSize: 12, color: 'rgb(var(--c-red-soft))', marginBottom: 12 }}>{error}</div>
         )}
 
         <div style={{ display: 'flex', gap: 10 }}>
@@ -140,7 +140,7 @@ export default function HandoverModal({ matchId, currentUserId, onInitiated, onL
           <button
             onClick={handleConfirm}
             disabled={!selected || submitting}
-            style={{ flex: 2, padding: '11px', minHeight: 44, borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgba(59,130,246,0.4)', color: '#93c5fd', cursor: !selected || submitting ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: !selected || submitting ? 0.5 : 1 }}
+            style={{ flex: 2, padding: '11px', minHeight: 44, borderRadius: 8, background: 'rgba(37,99,235,0.2)', border: '1px solid rgb(var(--c-blue-mid) / 0.4)', color: 'rgb(var(--c-ink-soft))', cursor: !selected || submitting ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, opacity: !selected || submitting ? 0.5 : 1 }}
           >
             {submitting ? 'Sending…' : 'Hand Over'}
           </button>

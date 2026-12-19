@@ -51,7 +51,7 @@ export default function ImageUploadField({ label, value, onChange, accept, hint,
       <div id={`${id}-hint`} style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
         {uploading ? 'Uploading…' : hint}
       </div>
-      {error && <div role="alert" style={{ fontSize: 12, color: '#fca5a5', marginTop: 4 }}>{error}</div>}
+      {error && <div role="alert" style={{ fontSize: 12, color: 'rgb(var(--c-red-soft))', marginTop: 4 }}>{error}</div>}
       {value && !uploading && (
         <button type="button" className="btn btn-ghost" style={{ marginTop: 6, padding: "4px 10px", fontSize: 12 }} disabled={disabled} title={disabled ? disabledTitle : undefined}
           onClick={() => onChange('')}>

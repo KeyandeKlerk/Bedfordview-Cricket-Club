@@ -17,9 +17,9 @@ export default function CopyButton({ text }: { text: string }) {
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
         padding: '11px 18px', borderRadius: 8,
-        border: copied ? '1px solid rgba(34,197,94,0.45)' : '1px solid rgba(59,130,246,0.35)',
-        background: copied ? 'rgba(34,197,94,0.1)' : 'rgba(37,99,235,0.1)',
-        color: copied ? '#86efac' : '#93c5fd',
+        border: copied ? '1px solid rgb(var(--c-green) / 0.45)' : '1px solid rgb(var(--c-blue-mid) / 0.35)',
+        background: copied ? 'rgb(var(--c-green) / 0.1)' : 'rgba(37,99,235,0.1)',
+        color: copied ? 'rgb(var(--c-green-soft))' : 'rgb(var(--c-ink-soft))',
         fontFamily: 'var(--font-display)',
         fontSize: 12, fontWeight: 700,
         cursor: 'pointer', transition: 'all 0.2s',

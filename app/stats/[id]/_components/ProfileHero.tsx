@@ -9,9 +9,9 @@ export function ProfileHero({ p }: { p: ProfileState }) {
       <Link href="/stats" className="back-link">← Back to Stats</Link>
       <div className="section-label">Player Profile</div>
       {loading ? (
-        <h1 style={{ color: 'rgba(147,197,253,0.3)' }}>Loading…</h1>
+        <h1 style={{ color: 'rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))' }}>Loading…</h1>
       ) : notFound ? (
-        <h1 style={{ color: 'rgba(147,197,253,0.3)' }}>Player Not Found</h1>
+        <h1 style={{ color: 'rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))' }}>Player Not Found</h1>
       ) : player ? (
         <>
           <h1>{player.display_name}</h1>

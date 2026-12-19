@@ -79,7 +79,7 @@ export default function WagonWheelPicker({ wagX, wagY, handedness = 'right', onC
 
       <svg
         viewBox="0 0 300 300"
-        style={{ height: 160, width: 160, display: 'block', touchAction: 'none', cursor: 'crosshair', flexShrink: 0 }}
+        style={{ height: 160, width: 160, display: 'block', touchAction: 'none', cursor: 'crosshair', flexShrink: 0, background: '#0a1628', borderRadius: 8 }}
         onClick={handleTap}
       >
         {/* Outfield */}

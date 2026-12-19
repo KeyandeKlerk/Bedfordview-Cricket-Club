@@ -17,23 +17,23 @@ export default async function GalleryPage() {
     <>
       <style>{`
         .page-hero { padding: calc(var(--nav-h) + 60px) 0 40px; text-align: center; }
-        .page-hero h1 { font-family: 'Syne', sans-serif; font-size: clamp(40px, 7vw, 72px); font-weight: 800; color: #f0f8ff;
+        .page-hero h1 { font-family: 'Syne', sans-serif; font-size: clamp(40px, 7vw, 72px); font-weight: 800; color: rgb(var(--c-ink-strong));
           letter-spacing: -0.03em; margin: 12px 0 16px; }
-        .page-hero-sub { font-family: 'Outfit', sans-serif; font-size: 17px; color: rgba(147,197,253,0.6); max-width: 480px;
+        .page-hero-sub { font-family: 'Outfit', sans-serif; font-size: 17px; color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k))); max-width: 480px;
           margin: 0 auto; line-height: 1.65; }
         @media (max-width: 768px) { .page-hero { padding-top: calc(var(--nav-h) + 36px); } .page-hero-sub { font-size: 15px; } }
         .ga-grid { display: grid; grid-template-columns: 1fr; gap: 16px; padding: 8px 0 80px; list-style: none; margin: 0; }
         @media (min-width: 560px) { .ga-grid { grid-template-columns: repeat(2, 1fr); } }
         @media (min-width: 900px) { .ga-grid { grid-template-columns: repeat(3, 1fr); } }
-        .ga-card { display: block; border: 1px solid rgba(59,130,246,0.15); border-radius: 14px; overflow: hidden;
+        .ga-card { display: block; border: 1px solid rgb(var(--c-blue-mid) / 0.15); border-radius: 14px; overflow: hidden;
           background: var(--surface); color: inherit; text-decoration: none; transition: border-color 0.2s, transform 0.2s; }
-        .ga-card:hover, .ga-card:focus-visible { border-color: rgba(96,165,250,0.5); transform: translateY(-2px); }
-        .ga-cover { aspect-ratio: 4 / 3; background: #0a1730; }
+        .ga-card:hover, .ga-card:focus-visible { border-color: rgb(var(--c-blue-bright) / 0.5); transform: translateY(-2px); }
+        .ga-cover { aspect-ratio: 4 / 3; background: rgb(var(--c-hero-1)); }
         .ga-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .ga-body { padding: 14px 16px 16px; }
-        .ga-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 800; color: #e2eeff; margin: 0 0 4px; }
-        .ga-meta { font-family: 'Outfit', sans-serif; font-size: 13px; color: rgba(147,197,253,0.65); margin: 0; }
-        .ga-empty { text-align: center; color: rgba(147,197,253,0.6); padding: 40px 0 100px; }
+        .ga-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 800; color: rgb(var(--c-ink)); margin: 0 0 4px; }
+        .ga-meta { font-family: 'Outfit', sans-serif; font-size: 13px; color: rgb(var(--c-ink-soft) / calc(0.65 * var(--ink-k))); margin: 0; }
+        .ga-empty { text-align: center; color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k))); padding: 40px 0 100px; }
       `}</style>
 
       <div className="page-hero">

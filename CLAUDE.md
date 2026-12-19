@@ -178,7 +178,9 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 
 ## Styling
 
-**Design system:** Deep navy background (`#050c1a`), blue accent (`#2563eb`, `#3b82f6`), sky highlight (`#38bdf8`). Fonts: `Syne` (display/headings) + `Outfit` (body) via Google Fonts. Full-page blue mesh grid via `body::before`. CSS variables in `app/globals.css` `:root`. Utility classes (`.btn`, `.badge`, `.card`, `.table`, `.container`, `.grid-*`) defined globally. Page-specific styles use scoped `<style>` tags. Mobile-first, breakpoints at 768px/900px.
+**Design system:** Dark (deep navy `#050c1a`, the original look) and light. Fonts: `Syne` (display/headings) + `Outfit` (body) via Google Fonts. Full-page blue mesh grid via `body::before`. Utility classes (`.btn`, `.badge`, `.card`, `.table`, `.container`, `.grid-*`) defined globally in `app/globals.css`. Page-specific styles use scoped `<style>` tags. Mobile-first, breakpoints at 768px/900px.
+
+**Themes:** every colour is a channel triple in the THEMES blocks of `app/globals.css`, used as `rgb(var(--c-red))` or `rgb(var(--c-red) / 0.2)` (or the aliases `--text`, `--muted`, `--surface`, `--border`, …). **Never write a hex or rgba colour into a component**: it will not follow the theme. Exceptions: white text on a solid accent (`#fff`), Open Graph images, the field graphics (wagon wheel, pitch map; always a dark tile). `--c-ink-soft` takes `calc(a * var(--ink-k))`: faint text is stronger on light. `.always-dark` keeps part of a page dark (photo viewer). The choice is the `theme` cookie (`lib/theme.ts`), rendered by the root layout as `data-theme`; without one the device's setting decides. `components/layout/ThemeToggle` sits in the menu and in the scorer's Match options; `ThemeSync` (root layout) catches up pages opened offline. The client's own colour is `--brand`, darkened for light by `readableOnLight`. `lib/__tests__/theme.test.ts` checks both light blocks, contrast and unknown names.
 
 **Legacy alias:** `--lime` is mapped to `--blue-mid` in globals.css to avoid breaking scorer components that still reference it.
 

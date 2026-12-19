@@ -208,18 +208,18 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
         .cat-filter { display: flex; gap: 8px; margin-bottom: 28px; flex-wrap: wrap; }
         .cat-btn {
           padding: 8px 18px; border-radius: 20px;
-          border: 1px solid rgba(59,130,246,0.2);
-          background: transparent; color: rgba(147,197,253,0.55);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
+          background: transparent; color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
           font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 600;
           cursor: pointer; transition: all 0.15s; min-height: 38px;
           touch-action: manipulation; display: flex; align-items: center; gap: 6px;
         }
-        .cat-btn:hover { border-color: rgba(59,130,246,0.4); color: rgba(147,197,253,0.85); }
-        .cat-btn.active-senior { background: rgba(37,99,235,0.18); border-color: rgba(59,130,246,0.5); color: #93c5fd; }
-        .cat-btn.active-junior { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+        .cat-btn:hover { border-color: rgb(var(--c-blue-mid) / 0.4); color: rgb(var(--c-ink-soft) / calc(0.85 * var(--ink-k))); }
+        .cat-btn.active-senior { background: rgba(37,99,235,0.18); border-color: rgb(var(--c-blue-mid) / 0.5); color: rgb(var(--c-ink-soft)); }
+        .cat-btn.active-junior { background: rgb(var(--c-emerald) / 0.15); border-color: rgb(var(--c-emerald) / 0.4); color: rgb(var(--c-emerald-soft)); }
         .cat-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-        .cat-dot-senior { background: #3b82f6; }
-        .cat-dot-junior { background: #10b981; }
+        .cat-dot-senior { background: rgb(var(--c-blue-mid)); }
+        .cat-dot-junior { background: rgb(var(--c-emerald)); }
 
         /* ── TABS ── */
         .stats-tabs-scroll {
@@ -230,14 +230,14 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
         .stats-tabs {
           display: flex;
           gap: 0;
-          border-bottom: 1px solid rgba(59,130,246,0.12);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.12);
           min-width: max-content;
         }
         .stats-tab {
           padding: 14px 28px;
           font-family: 'Syne', sans-serif;
           font-size: 15px; font-weight: 800;
-          color: rgba(147,197,253,0.4);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
           border: none; background: none; cursor: pointer;
           border-bottom: 2px solid transparent;
           margin-bottom: -1px;
@@ -246,18 +246,18 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
           letter-spacing: -0.01em;
           touch-action: manipulation;
         }
-        .stats-tab:hover { color: rgba(147,197,253,0.75); }
-        .stats-tab.active { color: #60a5fa; border-bottom-color: #3b82f6; }
+        .stats-tab:hover { color: rgb(var(--c-ink-soft) / calc(0.75 * var(--ink-k))); }
+        .stats-tab.active { color: rgb(var(--c-blue-bright)); border-bottom-color: rgb(var(--c-blue-mid)); }
         .stats-tab-icon {
           width: 26px; height: 26px; border-radius: 7px;
           background: rgba(37,99,235,0.12);
-          border: 1px solid rgba(59,130,246,0.2);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
           display: flex; align-items: center; justify-content: center;
           font-size: 13px;
         }
         .stats-tab.active .stats-tab-icon {
           background: rgba(37,99,235,0.25);
-          border-color: rgba(59,130,246,0.4);
+          border-color: rgb(var(--c-blue-mid) / 0.4);
         }
 
         /* ── FILTERS ── */
@@ -267,25 +267,25 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
           flex-shrink: 0; width: 80px;
         }
         .season-tab, .comp-tab {
           padding: 6px 14px; border-radius: 20px;
-          border: 1px solid rgba(59,130,246,0.18);
-          background: transparent; color: rgba(147,197,253,0.5);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
+          background: transparent; color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 600;
           cursor: pointer; transition: all 0.15s; min-height: 32px;
           touch-action: manipulation; white-space: nowrap;
         }
         .season-tab:hover, .comp-tab:hover {
-          border-color: rgba(59,130,246,0.4); color: rgba(147,197,253,0.8);
+          border-color: rgb(var(--c-blue-mid) / 0.4); color: rgb(var(--c-ink-soft) / calc(0.8 * var(--ink-k)));
         }
         .season-tab.active {
-          background: rgba(37,99,235,0.18); border-color: rgba(59,130,246,0.5); color: #93c5fd;
+          background: rgba(37,99,235,0.18); border-color: rgb(var(--c-blue-mid) / 0.5); color: rgb(var(--c-ink-soft));
         }
         .comp-tab.active {
-          background: rgba(14,165,233,0.12); border-color: rgba(14,165,233,0.4); color: #38bdf8;
+          background: rgba(14,165,233,0.12); border-color: rgba(14,165,233,0.4); color: rgb(var(--c-sky));
         }
 
         /* ── SEARCH ── */
@@ -293,17 +293,17 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
         .stats-search-icon {
           position: absolute; left: 12px; top: 50%;
           transform: translateY(-50%);
-          color: rgba(147,197,253,0.35); font-size: 14px; pointer-events: none;
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k))); font-size: 14px; pointer-events: none;
         }
         .stats-search {
           width: 100%; padding: 9px 14px 9px 36px;
-          background: rgba(5,18,42,0.7); border: 1px solid rgba(59,130,246,0.18);
-          border-radius: 8px; color: #e2eeff;
+          background: rgb(var(--c-card) / 0.7); border: 1px solid rgb(var(--c-blue-mid) / 0.18);
+          border-radius: 8px; color: rgb(var(--c-ink));
           font-family: 'Outfit', sans-serif; font-size: 13px;
           outline: none; transition: border-color 0.15s; box-sizing: border-box;
         }
-        .stats-search::placeholder { color: rgba(147,197,253,0.3); }
-        .stats-search:focus { border-color: rgba(59,130,246,0.45); }
+        .stats-search::placeholder { color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k))); }
+        .stats-search:focus { border-color: rgb(var(--c-blue-mid) / 0.45); }
 
         /* ── SUMMARY CARDS ── */
         .stats-summary {
@@ -311,39 +311,39 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
           gap: 12px; margin-bottom: 24px;
         }
         .summary-card {
-          background: rgba(5,18,42,0.6); border: 1px solid rgba(59,130,246,0.1);
+          background: rgb(var(--c-card) / 0.6); border: 1px solid rgb(var(--c-blue-mid) / 0.1);
           border-radius: 10px; padding: 16px; text-align: center;
         }
         .summary-val {
           font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800;
-          color: #93c5fd; line-height: 1; margin-bottom: 5px;
+          color: rgb(var(--c-ink-soft)); line-height: 1; margin-bottom: 5px;
         }
         .summary-lbl {
           font-family: 'Outfit', sans-serif; font-size: 9px; font-weight: 700;
           letter-spacing: 0.18em; text-transform: uppercase;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
         }
 
         /* ── TABLE ── */
         .stats-panel {
-          background: rgba(5,18,42,0.7); border: 1px solid rgba(59,130,246,0.12);
+          background: rgb(var(--c-card) / 0.7); border: 1px solid rgb(var(--c-blue-mid) / 0.12);
           border-radius: 14px; overflow: hidden; position: relative; margin-bottom: 60px;
         }
         .stats-panel::before {
           content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.4), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.4), transparent);
         }
         .stats-panel-header {
-          padding: 16px 22px; border-bottom: 1px solid rgba(59,130,246,0.1);
+          padding: 16px 22px; border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.1);
           display: flex; align-items: center; justify-content: space-between;
         }
         .stats-panel-title {
           font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 800;
-          color: #e2eeff; letter-spacing: -0.01em;
+          color: rgb(var(--c-ink)); letter-spacing: -0.01em;
           display: flex; align-items: center; gap: 8px;
         }
         .stats-panel-count {
-          font-family: 'Outfit', sans-serif; font-size: 11px; color: rgba(147,197,253,0.4);
+          font-family: 'Outfit', sans-serif; font-size: 11px; color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
         }
 
         .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -351,19 +351,19 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
         .stats-table th {
           font-family: 'Outfit', sans-serif;
           font-size: 9px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
-          color: rgba(147,197,253,0.4); text-align: right;
-          padding: 10px 14px; border-bottom: 1px solid rgba(59,130,246,0.1);
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k))); text-align: right;
+          padding: 10px 14px; border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.1);
           white-space: nowrap; cursor: pointer; user-select: none; transition: color 0.15s;
         }
-        .stats-table th:hover { color: rgba(147,197,253,0.7); }
-        .stats-table th.sorted { color: #60a5fa; }
+        .stats-table th:hover { color: rgb(var(--c-ink-soft) / calc(0.7 * var(--ink-k))); }
+        .stats-table th.sorted { color: rgb(var(--c-blue-bright)); }
         .stats-table th:first-child { text-align: center; cursor: default; }
         .stats-table th.player-col { text-align: left; cursor: default; }
         .sort-arrow { margin-left: 3px; opacity: 0.7; }
 
         .stats-table td {
-          padding: 11px 14px; border-bottom: 1px solid rgba(59,130,246,0.06);
-          font-family: 'Outfit', sans-serif; color: rgba(147,197,253,0.65);
+          padding: 11px 14px; border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.06);
+          font-family: 'Outfit', sans-serif; color: rgb(var(--c-ink-soft) / calc(0.65 * var(--ink-k)));
           text-align: right; vertical-align: middle; white-space: nowrap;
         }
         .stats-table td:first-child { text-align: center; }
@@ -374,42 +374,42 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
         .rank-cell {
           font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 800; width: 32px;
         }
-        .rank-1 { color: #fbbf24; }
-        .rank-2 { color: rgba(200,215,240,0.7); }
-        .rank-3 { color: #cd7f32; }
-        .rank-n { color: rgba(147,197,253,0.2); }
+        .rank-1 { color: rgb(var(--c-amber)); }
+        .rank-2 { color: rgb(var(--c-ink-slate-2) / 0.7); }
+        .rank-3 { color: rgb(var(--c-bronze)); }
+        .rank-n { color: rgb(var(--c-ink-soft) / calc(0.2 * var(--ink-k))); }
 
         .player-name-cell {
           font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
-          color: #e2eeff; letter-spacing: -0.01em; min-width: 130px;
+          color: rgb(var(--c-ink)); letter-spacing: -0.01em; min-width: 130px;
         }
         .key-stat {
-          font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 800; color: #60a5fa;
+          font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 800; color: rgb(var(--c-blue-bright));
         }
         .best-figures {
-          font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: #93c5fd;
+          font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: rgb(var(--c-ink-soft));
         }
 
         .player-link {
-          color: #e2eeff; text-decoration: none; transition: color 0.15s;
+          color: rgb(var(--c-ink)); text-decoration: none; transition: color 0.15s;
         }
         .player-link:hover {
-          color: #60a5fa; text-decoration: underline;
-          text-decoration-color: rgba(96,165,250,0.4); text-underline-offset: 3px;
+          color: rgb(var(--c-blue-bright)); text-decoration: underline;
+          text-decoration-color: rgb(var(--c-blue-bright) / 0.4); text-underline-offset: 3px;
         }
 
         .empty-stats {
           padding: 56px 20px; text-align: center;
           font-family: 'Outfit', sans-serif; font-size: 14px; line-height: 1.7;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
         }
 
         /* ── FIELDING NOTE ── */
         .fielding-note {
           font-family: 'Outfit', sans-serif; font-size: 12px;
-          color: rgba(147,197,253,0.4); line-height: 1.6;
+          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k))); line-height: 1.6;
           padding: 12px 16px; border-radius: 8px;
-          background: rgba(37,99,235,0.05); border: 1px solid rgba(59,130,246,0.1);
+          background: rgba(37,99,235,0.05); border: 1px solid rgb(var(--c-blue-mid) / 0.1);
           margin-bottom: 20px;
         }
 
@@ -440,7 +440,7 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
           <div className="container">
             <div className="section-label">Statistics</div>
             <h1>Stats</h1>
-            <p style={{ marginTop: 14, fontSize: 16, color: 'rgba(147,197,253,0.55)', fontFamily: 'Outfit, sans-serif' }}>
+            <p style={{ marginTop: 14, fontSize: 16, color: 'rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)))', fontFamily: 'Outfit, sans-serif' }}>
               Batting, bowling, and fielding figures for all players.
             </p>
           </div>
@@ -530,7 +530,7 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
           </div>
 
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '56px 0', color: 'rgba(147,197,253,0.35)', fontFamily: 'Outfit, sans-serif', fontSize: 14 }}>
+            <div style={{ textAlign: 'center', padding: '56px 0', color: 'rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)))', fontFamily: 'Outfit, sans-serif', fontSize: 14 }}>
               Loading stats…
             </div>
           ) : (
@@ -610,7 +610,7 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
                   <div className="stats-panel-title">
                     {tab === 'batting' ? '🏏 Batting' : tab === 'bowling' ? '⚾ Bowling' : '🧤 Fielding'}
                     {selectedCompId && visibleComps.find(c => c.id === selectedCompId) && (
-                      <span style={{ fontFamily: 'Outfit', fontSize: 12, fontWeight: 600, color: '#38bdf8', marginLeft: 8 }}>
+                      <span style={{ fontFamily: 'Outfit', fontSize: 12, fontWeight: 600, color: 'rgb(var(--c-sky))', marginLeft: 8 }}>
                         · {visibleComps.find(c => c.id === selectedCompId)!.name}
                       </span>
                     )}
@@ -621,9 +621,9 @@ export default function StatsContent({ initialCategory = 'senior', initialTeam =
                         onClick={() => setShowAllCols(v => !v)}
                         style={{
                           fontFamily: 'Outfit, sans-serif', fontSize: 11, fontWeight: 600,
-                          color: showAllCols ? '#60a5fa' : 'rgba(147,197,253,0.45)',
+                          color: showAllCols ? 'rgb(var(--c-blue-bright))' : 'rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)))',
                           background: showAllCols ? 'rgba(37,99,235,0.15)' : 'transparent',
-                          border: `1px solid ${showAllCols ? 'rgba(59,130,246,0.4)' : 'rgba(59,130,246,0.15)'}`,
+                          border: `1px solid ${showAllCols ? 'rgb(var(--c-blue-mid) / 0.4)' : 'rgb(var(--c-blue-mid) / 0.15)'}`,
                           borderRadius: 6, padding: '4px 10px', cursor: 'pointer',
                           letterSpacing: '0.04em', transition: 'all 0.15s', whiteSpace: 'nowrap',
                         }}

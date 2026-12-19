@@ -21,7 +21,7 @@ export default function CollapsiblePanel({
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           width: '100%', padding: '16px 22px', boxSizing: 'border-box',
           background: 'transparent', border: 'none',
-          borderBottom: open ? '1px solid rgba(59,130,246,0.1)' : 'none',
+          borderBottom: open ? '1px solid rgb(var(--c-blue-mid) / 0.1)' : 'none',
           cursor: 'pointer', textAlign: 'left', outline: 'none', color: 'inherit',
           minHeight: 52,
         }}
@@ -30,7 +30,7 @@ export default function CollapsiblePanel({
         <svg
           width="16" height="16" viewBox="0 0 16 16" fill="none"
           style={{
-            color: 'rgba(147,197,253,0.35)',
+            color: 'rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)))',
             transition: 'transform 0.2s',
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
             flexShrink: 0, marginLeft: 12,

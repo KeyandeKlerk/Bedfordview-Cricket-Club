@@ -159,7 +159,7 @@ export default function AdminUsersPage() {
       <div className="container" style={{ paddingTop: 32, maxWidth: 900 }}>
         {error && (
           <div role="alert" style={{
-            color: 'var(--red)', background: 'rgba(239,68,68,0.08)',
+            color: 'var(--red)', background: 'rgb(var(--c-red) / 0.08)',
             border: '1px solid var(--red)', borderRadius: 4,
             padding: '10px 14px', marginBottom: 16, fontSize: 13,
           }}>
@@ -168,7 +168,7 @@ export default function AdminUsersPage() {
         )}
         {notice && (
           <div role="status" style={{
-            color: '#4ade80', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.4)',
+            color: 'rgb(var(--c-green-bright))', background: 'rgb(var(--c-green) / 0.12)', border: '1px solid rgb(var(--c-green) / 0.4)',
             borderRadius: 4, padding: '10px 14px', marginBottom: 16, fontSize: 13,
           }}>
             {notice}

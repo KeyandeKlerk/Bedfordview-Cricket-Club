@@ -77,7 +77,7 @@ export default function ExtraRunsModal({ extrasType, onConfirm, onClose }: Props
       <div className="extras-overlay" onClick={onClose}>
         <div className="extras-sheet" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Extra runs" tabIndex={-1} onClick={e => e.stopPropagation()}>
           {/* Drag handle */}
-          <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgba(147,197,253,0.2)', margin: '0 auto 16px' }} />
+          <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgb(var(--c-ink-soft) / calc(0.2 * var(--ink-k)))', margin: '0 auto 16px' }} />
 
           <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, textTransform: 'uppercase', marginBottom: autoConfirm ? 6 : 20 }}>
             {title[extrasType]}

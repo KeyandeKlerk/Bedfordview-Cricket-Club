@@ -50,13 +50,13 @@ export default function CreateProfileCard({ state }: { state: Exclude<ProfileCar
   }
 
   const box: React.CSSProperties = {
-    background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.28)', borderRadius: 14, padding: '18px 20px',
+    background: 'rgb(var(--c-blue-mid) / 0.06)', border: '1px solid rgb(var(--c-blue-mid) / 0.28)', borderRadius: 14, padding: '18px 20px',
   }
 
   if (state === 'awaiting_approval' || submitted) {
     return (
       <div className="db-card" style={box} data-profile-card="awaiting">
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color: '#fbbf24', marginBottom: 4 }}>⏳ Awaiting approval</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color: 'rgb(var(--c-amber))', marginBottom: 4 }}>⏳ Awaiting approval</div>
         <div style={{ fontSize: 13, color: 'var(--muted)' }}>
           Your {w.person} profile has been created. An admin or coach will activate it shortly.
         </div>
@@ -66,7 +66,7 @@ export default function CreateProfileCard({ state }: { state: Exclude<ProfileCar
 
   const input = (k: keyof typeof form, label: string, type = 'text') => (
     <div style={{ marginBottom: 10 }}>
-      <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(147,197,253,0.5)', marginBottom: 4 }}>{label}</label>
+      <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)))', marginBottom: 4 }}>{label}</label>
       <input className="input" style={{ width: '100%' }} type={type} value={form[k]} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))} />
     </div>
   )
@@ -78,7 +78,7 @@ export default function CreateProfileCard({ state }: { state: Exclude<ProfileCar
         Playing for the {w.org}? Create your profile to submit availability. An admin or coach approves new profiles before they go live.
       </div>
       {error && (
-        <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 12 }}>
+        <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.3)', color: 'rgb(var(--c-red-soft))', fontSize: 13, marginBottom: 12 }}>
           {error}{underAge && <> {UNDER_18_HINT}</>}
         </div>
       )}

@@ -67,7 +67,7 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
     if (confirming && !disabledReason) {
       return (
         <div role="group" aria-label="Confirm undo" style={isKey
-          ? { position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, padding: '0 6px', borderRadius: 10, background: 'var(--panel)', border: '1px solid rgba(224,60,46,0.4)' }
+          ? { position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, padding: '0 6px', borderRadius: 10, background: 'var(--panel)', border: '1px solid rgb(var(--c-red-brick) / 0.4)' }
           : { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 }}>
           <span style={{ fontSize: 'var(--sf-small)', color: 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Undo {ballPhrase(lastBall)}?</span>
           <button
@@ -135,7 +135,7 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
           }}
           style={{
             minHeight: 44, minWidth: 44, padding: '0 10px', flexShrink: 0, justifyContent: 'center',
-            fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'rgba(224,60,46,0.4)',
+            fontSize: 'var(--sf-small)', color: 'var(--red)', borderColor: 'rgb(var(--c-red-brick) / 0.4)',
             opacity: disabledReason ? 0.5 : 1,
             WebkitTapHighlightColor: 'transparent',
           }}
@@ -174,7 +174,7 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
         style={{
           fontSize: 'clamp(11px, 1.7dvh, 14px)' as any,
           color: 'var(--red)',
-          borderColor: 'rgba(224,60,46,0.4)',
+          borderColor: 'rgb(var(--c-red-brick) / 0.4)',
           minHeight: 44,
           width: '100%',
           justifyContent: 'center',
@@ -193,7 +193,7 @@ export default function UndoButton({ lastBall, playerName, onUndo, disabled, dis
 
   return (
     <div style={{
-      background: 'rgba(224,60,46,0.08)', border: '1px solid rgba(224,60,46,0.35)',
+      background: 'rgb(var(--c-red-brick) / 0.08)', border: '1px solid rgb(var(--c-red-brick) / 0.35)',
       borderRadius: 10, padding: '14px 16px',
     }}>
       <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.4 }}>

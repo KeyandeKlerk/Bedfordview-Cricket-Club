@@ -131,27 +131,27 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
       <style>{`
         .tiptap-toolbar {
           display: flex; flex-wrap: wrap; gap: 4px;
-          padding: 8px; border: 1px solid rgba(59,130,246,0.2);
+          padding: 8px; border: 1px solid rgb(var(--c-blue-mid) / 0.2);
           border-bottom: none; border-radius: 8px 8px 0 0;
-          background: rgba(10,22,40,0.6);
+          background: rgb(var(--c-surface) / 0.6);
         }
         .tiptap-btn {
           font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 600;
           padding: 6px 10px; border-radius: 6px; border: 1px solid transparent;
-          background: transparent; color: rgba(147,197,253,0.7); cursor: pointer;
+          background: transparent; color: rgb(var(--c-ink-soft) / calc(0.7 * var(--ink-k))); cursor: pointer;
           transition: all 0.15s;
         }
-        .tiptap-btn:hover { background: rgba(59,130,246,0.12); color: #93c5fd; }
-        .tiptap-btn.is-active { background: rgba(59,130,246,0.2); color: #60a5fa; border-color: rgba(59,130,246,0.3); }
+        .tiptap-btn:hover { background: rgb(var(--c-blue-mid) / 0.12); color: rgb(var(--c-ink-soft)); }
+        .tiptap-btn.is-active { background: rgb(var(--c-blue-mid) / 0.2); color: rgb(var(--c-blue-bright)); border-color: rgb(var(--c-blue-mid) / 0.3); }
         .tiptap-content {
-          border: 1px solid rgba(59,130,246,0.2); border-radius: 0 0 8px 8px;
-          background: rgba(10,22,40,0.6); padding: 14px; min-height: 360px;
-          color: #e2eeff; font-family: 'Outfit', sans-serif; font-size: 14px; line-height: 1.7;
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2); border-radius: 0 0 8px 8px;
+          background: rgb(var(--c-surface) / 0.6); padding: 14px; min-height: 360px;
+          color: rgb(var(--c-ink)); font-family: 'Outfit', sans-serif; font-size: 14px; line-height: 1.7;
         }
         .tiptap-content .ProseMirror { outline: none; min-height: 340px; }
         .tiptap-content p { margin: 0 0 1em 0; }
-        .tiptap-content h2, .tiptap-content h3 { font-family: 'Syne', sans-serif; color: #f0f8ff; margin: 1em 0 0.5em; }
-        .tiptap-content a { color: #38bdf8; }
+        .tiptap-content h2, .tiptap-content h3 { font-family: 'Syne', sans-serif; color: rgb(var(--c-ink-strong)); margin: 1em 0 0.5em; }
+        .tiptap-content a { color: rgb(var(--c-sky)); }
         .tiptap-content img.article-img { max-width: 100%; border-radius: 8px; display: block; }
         .tiptap-content img.align-left { float: left; margin: 0 16px 12px 0; max-width: 45%; }
         .tiptap-content img.align-right { float: right; margin: 0 0 12px 16px; max-width: 45%; }
@@ -180,7 +180,7 @@ export default function ArticleEditor({ value, onChange, readOnly = false }: Art
         <button type="button" className="tiptap-btn" onClick={() => editor.chain().focus().undo().run()}>Undo</button>
         <button type="button" className="tiptap-btn" onClick={() => editor.chain().focus().redo().run()}>Redo</button>
       </div>
-      {imageError && <p role="alert" style={{ color: '#fca5a5', fontSize: 13, margin: '6px 0' }}>{imageError}</p>}
+      {imageError && <p role="alert" style={{ color: 'rgb(var(--c-red-soft))', fontSize: 13, margin: '6px 0' }}>{imageError}</p>}
       <EditorContent editor={editor} className="tiptap-content" />
     </>
   )

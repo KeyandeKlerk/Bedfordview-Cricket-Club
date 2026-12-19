@@ -89,7 +89,7 @@ export function PlayerList({ s }: { s: SelectState }) {
                 </span>
               </div>
               {player.over_age && player.selected && (
-                <div role="alert" data-testid="over-age" style={{ padding: '0 16px 10px 60px', fontSize: 12, color: '#fbbf24' }}>
+                <div role="alert" data-testid="over-age" style={{ padding: '0 16px 10px 60px', fontSize: 12, color: 'rgb(var(--c-amber))' }}>
                   ⚠ {player.age_group} is older than {match && ageLimit(match)}, the limit for this match. You can still select them.
                 </div>
               )}

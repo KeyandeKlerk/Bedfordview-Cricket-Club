@@ -29,8 +29,8 @@ interface Props {
 }
 
 const bottomBtn: React.CSSProperties = {
-  minHeight: 44, borderRadius: 9, background: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.15)', color: 'var(--muted)', fontSize: 13, fontWeight: 600,
+  minHeight: 44, borderRadius: 9, background: 'rgb(var(--c-veil) / 0.04)',
+  border: '1px solid rgb(var(--c-veil) / 0.15)', color: 'var(--muted)', fontSize: 13, fontWeight: 600,
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, touchAction: 'manipulation',
 }
 
