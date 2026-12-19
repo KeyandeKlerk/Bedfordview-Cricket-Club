@@ -198,7 +198,7 @@ describe('scoring lock', () => {
     scoring.acquireLock.mockRejectedValueOnce(new DbError('LOCK_HELD', 'Scoring is in progress by Jane S..'))
     await renderShell([...BALLS, makeBall(4, 3, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })])
     expect(await screen.findByText(/is scoring this match/)).toBeInTheDocument()
-    expect(screen.queryByText('Select Next Batter')).not.toBeInTheDocument()
+    expect(screen.queryByText('Next batter')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Choose next batter/ })).toBeDisabled()
   })
 
@@ -495,10 +495,10 @@ describe('professional annotations', () => {
     // The scorer moves on (Skip, if the panel is still up) and picks the next over's bowler.
     const skip = screen.queryAllByRole('button', { name: /^skip$/i })[0]
     if (skip) await act(async () => { fireEvent.click(skip) })
-    const picker = await screen.findByRole('dialog', { name: 'Select Bowler' })
+    const picker = await screen.findByRole('dialog', { name: /bowl/i })
     pickPlayer(picker, 'Opp 2') // outside act: the confirm reads the tapped row's state
     await act(async () => {})
-    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /bowl/i })).not.toBeInTheDocument()
 
     // First ball of the next over: its annotation panel opens.
     await act(async () => { fireEvent.click(runButton(1)) })
@@ -507,7 +507,7 @@ describe('professional annotations', () => {
 
     // The old save finally returns.
     await act(async () => { resolvePersist({}) })
-    expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /bowl/i })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Annotate ball' })).toBeInTheDocument()
   })
 
@@ -633,7 +633,7 @@ describe('setup', () => {
     if (opts.stopAtOpeners) return
     // Openers: batting positions 1 and 2 are preselected; choose the bowler.
     fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
-    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 1')
+    pickPlayer(screen.getByRole('dialog', { name: /bowl/i }), 'Opp 1')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
   }
 
@@ -670,9 +670,9 @@ describe('setup', () => {
   it('editing the XI drops a chosen opener and bowler instead of passing their slot to someone else', async () => {
     await walkSetup({ stopAtOpeners: true })
     fireEvent.click(screen.getByRole('button', { name: /^On strike/ }))
-    pickPlayer(screen.getByRole('dialog', { name: 'Choose Opener' }), 'Club P3')
+    pickPlayer(screen.getByRole('dialog', { name: 'Choose opener' }), 'Club P3')
     fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
-    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 3')
+    pickPlayer(screen.getByRole('dialog', { name: /bowl/i }), 'Opp 3')
     expect(screen.getByRole('button', { name: 'On strike Club P3' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '← Back' })) // to the toss
     fireEvent.click(screen.getByRole('button', { name: '← Back' })) // to the teams
@@ -691,7 +691,7 @@ describe('setup', () => {
   it('a toss change leaves no opening bowler from the side now batting', async () => {
     await walkSetup({ stopAtOpeners: true })
     fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
-    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 3')
+    pickPlayer(screen.getByRole('dialog', { name: /bowl/i }), 'Opp 3')
     fireEvent.click(screen.getByRole('button', { name: '← Back' }))
     fireEvent.click(screen.getByRole('button', { name: 'field' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
@@ -707,7 +707,7 @@ describe('setup', () => {
         availablePlayers={roster} oppositionList={[]} />)
     })
     fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
-    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Opp 1')
+    pickPlayer(screen.getByRole('dialog', { name: /bowl/i }), 'Opp 1')
     fireEvent.click(screen.getByRole('button', { name: '← Amend XI' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue to toss →' }))
     expect(screen.getByRole('button', { name: 'Opening bowler Choose…' })).toBeInTheDocument()
@@ -733,7 +733,7 @@ describe('setup', () => {
         availablePlayers={roster} oppositionList={[]} />)
     })
     fireEvent.click(screen.getByRole('button', { name: /^On strike/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Choose Opener' })
+    const sheet = screen.getByRole('dialog', { name: 'Choose opener' })
     expect(within(sheet).queryByText('Club P12')).toBeNull()
     expect(within(sheet).getByText('Club P1')).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
@@ -834,7 +834,7 @@ describe('review fixes', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /^Start .*'s innings →$/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
-    pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }))
+    pickPlayer(screen.getByRole('dialog', { name: /bowl/i }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/ })) })
     await act(async () => { fireEvent.click(runButton(1)) })
     const last = scoring.recordBall.mock.calls.at(-1)!
@@ -907,8 +907,8 @@ describe('new batter picker (P2-9)', () => {
       render(<ScorerShell match={{ ...MATCH, xi_size: 4 }} innings={INNINGS} initialBalls={balls} allPlayers={SHORT} availablePlayers={[]} />)
     })
     // 1 wicket of a side of 3 (substitute excluded): not all out; the picker opens with mp1 only.
-    const title = await screen.findByText('Select Next Batter')
-    const sheet = title.parentElement!
+    const title = await screen.findByText('Next batter')
+    const sheet = title.closest('[role="dialog"]') as HTMLElement
     expect(sheet.textContent).toContain('Player 1')
     expect(sheet.textContent).not.toContain('Player 4')
   })
@@ -946,8 +946,8 @@ describe('bowler picker (P2-21)', () => {
     await act(async () => {
       render(<ScorerShell match={{ ...MATCH, max_overs_per_bowler: 1 }} innings={INNINGS} initialBalls={balls} allPlayers={players} availablePlayers={[]} />)
     })
-    const title = await screen.findByText('Select Bowler')
-    const sheet = title.parentElement!
+    const title = await screen.findByText(/who bowls next/i)
+    const sheet = title.closest('[role="dialog"]') as HTMLElement
     const btn = (name: string) => [...sheet.querySelectorAll('button')].find(b => b.textContent?.includes(name))
     expect(btn('Opp 1')).toBeDisabled()               // mp12: bowled 1 over (the maximum)
     expect(btn('Opp 1')?.textContent).toContain('the maximum')
@@ -961,8 +961,8 @@ describe('undo stays reachable (P2-19)', () => {
   it('the new-batter picker offers "Undo wicket" after a wicket', async () => {
     const balls = [makeBall(1, 0), makeBall(2, 1, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })]
     await renderShell(balls)
-    const title = await screen.findByText('Select Next Batter')
-    const sheet = title.parentElement!
+    const title = await screen.findByText('Next batter')
+    const sheet = title.closest('[role="dialog"]') as HTMLElement
     const undo = [...sheet.querySelectorAll('button')].find(b => /undo/i.test(b.textContent ?? ''))
     expect(undo).toBeDefined()
     expect(undo).toBeEnabled()
@@ -1001,7 +1001,7 @@ describe('full ball correction (P2-19)', () => {
     await waitFor(() => expect(scoring.correctBall).toHaveBeenCalledWith(fakeDb, 'ball-3', expect.objectContaining({
       dismissal_type: 'lbw', dismissed_player_id: 'mp1',
     }), 'session-1'))
-    expect(await screen.findByText('Select Next Batter')).toBeInTheDocument()
+    expect(await screen.findByText('Next batter')).toBeInTheDocument()
   })
 })
 

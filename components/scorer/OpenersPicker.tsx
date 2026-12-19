@@ -58,7 +58,6 @@ export default function OpenersPicker({ batters, bowlers, playerName, striker, n
           excludeIds={[open === 'striker' ? nonStriker : striker].filter((x): x is string => !!x)}
           preselectedId={value[open]}
           subtitle={LABEL[open]}
-          confirmLabel={name => open === 'striker' ? `${name} on strike` : `${name} at the other end`}
           onSelect={id => set(open, id)}
           onClose={() => setOpen(null)}
         />
@@ -69,7 +68,7 @@ export default function OpenersPicker({ batters, bowlers, playerName, striker, n
           players={bowlers}
           playerName={playerName}
           preselectedId={bowler}
-          confirmLabel={name => `${name} to bowl`}
+          title="Opening bowler"
           onSelect={id => set('bowler', id)}
           onClose={() => setOpen(null)}
         />

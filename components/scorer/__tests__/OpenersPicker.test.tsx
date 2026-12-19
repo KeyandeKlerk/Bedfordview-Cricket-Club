@@ -47,7 +47,7 @@ describe('OpenersPicker', () => {
   it('the sheet lists the current pick first, the rest alphabetical, and confirms a change', () => {
     const onChange = renderPicker()
     fireEvent.click(screen.getByRole('button', { name: /^On strike/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Choose Opener' })
+    const sheet = screen.getByRole('dialog', { name: 'Choose opener' })
     const rows = within(sheet).getAllByRole('button').filter(b => b.hasAttribute('data-id'))
     expect(rows.map(r => r.getAttribute('data-id'))).toEqual(['zed', 'bob']) // Amy is the non-striker
     pickPlayer(sheet, 'Bob Botha')
@@ -57,9 +57,9 @@ describe('OpenersPicker', () => {
   it('the bowler sheet is alphabetical with nothing chosen', () => {
     const onChange = renderPicker()
     fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Select Bowler' })
+    const sheet = screen.getByRole('dialog', { name: /bowl/i })
     expect(within(sheet).getAllByRole('button').filter(b => b.hasAttribute('data-id')).map(r => r.getAttribute('data-id'))).toEqual(['cal', 'xan'])
-    expect(within(sheet).getByRole('button', { name: 'Choose a player' })).toBeDisabled()
+    expect(sheet.querySelector('[data-suggested="true"]')).toBeNull()
     pickPlayer(sheet, 'Xan Xu')
     expect(onChange).toHaveBeenCalledWith({ striker: 'zed', nonStriker: 'amy', bowler: 'xan' })
   })

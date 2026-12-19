@@ -132,7 +132,7 @@ describe('Reload mid-innings — last ball was a striker wicket', () => {
 
   it('shows "Select Next Batter" modal automatically (mount-only effect)', () => {
     // Improvement 2: mount-only effect sets showNewBatter=true so modal auto-pops
-    expect(screen.getByText('Select Next Batter')).toBeInTheDocument()
+    expect(screen.getByText('Next batter')).toBeInTheDocument()
   })
 
   it('does not render any setup phase UI', () => {
@@ -154,7 +154,7 @@ describe('Reload mid-innings — last ball completed an over (needsNewBowler)', 
 
   it('shows "Select Bowler" modal automatically (mount-only effect)', () => {
     // Improvement 2: mount-only effect sets showChangeBowler=true so modal auto-pops
-    expect(screen.getByText('Select Bowler')).toBeInTheDocument()
+    expect(screen.getByText(/who bowls next/i)).toBeInTheDocument()
   })
 
   it('shows "Choose bowler" button in zone D because needsNewBowler=true', () => {
@@ -176,11 +176,11 @@ describe('Reload mid-innings — normal ball as last delivery (mid-over, no wick
   })
 
   it('does not auto-pop new-batter modal (no wicket)', () => {
-    expect(screen.queryByText('Select Next Batter')).not.toBeInTheDocument()
+    expect(screen.queryByText('Next batter')).not.toBeInTheDocument()
   })
 
   it('does not auto-pop new-bowler modal (mid-over)', () => {
-    expect(screen.queryByText('Select Bowler')).not.toBeInTheDocument()
+    expect(screen.queryByText(/who bowls next/i)).not.toBeInTheDocument()
   })
 
   it('shows the scoring Wicket button (normal scoring mode)', () => {

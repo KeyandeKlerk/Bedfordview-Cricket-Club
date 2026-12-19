@@ -72,7 +72,7 @@ export async function setUpTwoASide(
   await expect(page.getByRole('button', { name: `On strike ${home[0]}` })).toBeVisible()
   await expect(page.getByRole('button', { name: `Non-striker ${home[1]}` })).toBeVisible()
   await page.getByRole('button', { name: /^Opening bowler/ }).click()
-  await choosePlayer(page, 'Select Bowler', bowler)
+  await choosePlayer(page, 'Opening bowler', bowler)
   await atStep('openers')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
@@ -88,14 +88,14 @@ export async function tap(page: Page, name: string): Promise<void> {
 }
 
 /**
- * In a player picker (next batter, bowler, innings openers): tap the row by name, or keep the preselected pick
- * when `name` is omitted, then the confirm button ("Send in …", "… to bowl", "… to open").
+ * In a player picker (next batter, bowler, innings openers): one tap on the row by name, or on the suggested row
+ * (marked "Next in" / "Suggested") when `name` is omitted. There is no confirm step (redesign §6.5).
  */
-export async function choosePlayer(page: Page, dialogName: string, name?: string): Promise<void> {
+export async function choosePlayer(page: Page, dialogName: string | RegExp, name?: string): Promise<void> {
   const dialog = page.getByRole('dialog', { name: dialogName })
   await expect(dialog).toBeVisible()
   if (name) await dialog.getByRole('button', { name, exact: true }).click()
-  await dialog.locator('button.btn-primary').click()
+  else await dialog.locator('button[data-suggested="true"]').click()
   await expect(dialog).toHaveCount(0)
 }
 

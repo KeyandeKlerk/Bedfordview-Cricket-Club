@@ -41,7 +41,7 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Non-striker Opp Two' })).toBeVisible()
   await page.getByRole('button', { name: /^Opening bowler/ }).click()
-  await choosePlayer(page, 'Select Bowler', 'Alex Adams')
+  await choosePlayer(page, 'Opening bowler', 'Alex Adams')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   const header = page.getByTestId('score-header')
   await expect(header).toContainText('0/0')

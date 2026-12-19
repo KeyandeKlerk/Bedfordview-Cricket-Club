@@ -74,7 +74,7 @@ async function pickOpenersAndBowler() {
   // Batting positions 1 and 2 open; the bowler is chosen.
   fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
   await waitFor(() => screen.getByText('Bowler One'))
-  pickPlayer(screen.getByRole('dialog', { name: 'Select Bowler' }), 'Bowler One')
+  pickPlayer(screen.getByRole('dialog', { name: /bowl/i }), 'Bowler One')
 }
 
 // ── Target display ────────────────────────────────────────────────────────────
@@ -154,7 +154,7 @@ describe('Pre-match phase', () => {
     const { onStartInnings2 } = renderFlow()
     await pickOpenersAndBowler()
     fireEvent.click(screen.getByRole('button', { name: /^On strike/ }))
-    pickPlayer(screen.getByRole('dialog', { name: 'Choose Opener' }), 'Batter Three')
+    pickPlayer(screen.getByRole('dialog', { name: 'Choose opener' }), 'Batter Three')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i })) })
     expect(onStartInnings2).toHaveBeenCalledWith('b3', 'b2', 'bwl1', null)
   })
