@@ -4,9 +4,9 @@ import { test, expect } from '@playwright/test'
 for (const width of [1280, 1440]) {
   test(`signed in at ${width}px: public links stay, My club holds the member links`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto('/fixtures')
+    await page.goto('/matches')
     const links = page.locator('.nav-links')
-    await expect(links.getByRole('link', { name: 'Fixtures' })).toBeVisible()
+    await expect(links.getByRole('link', { name: 'Matches' })).toBeVisible()
     await expect(links.getByRole('link', { name: 'Stats' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden()
 

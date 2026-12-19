@@ -3,21 +3,17 @@ import { moduleOn, SELLING, type EnabledModules, type ModuleKey } from '@/lib/mo
 type PublicLink = { href: string; label: string; module?: ModuleKey | readonly ModuleKey[] }
 
 const PUBLIC_LINKS: PublicLink[] = [
-  { href: '/fixtures', label: 'Fixtures', module: 'matches' },
-  { href: '/results',  label: 'Results', module: 'matches' },
+  { href: '/matches',  label: 'Matches', module: 'matches' },
   { href: '/teams',    label: 'Teams', module: 'matches' },
-  { href: '/squad',    label: 'Squad', module: 'matches' },
+  { href: '/players',  label: 'Players', module: 'matches' },
   { href: '/stats',    label: 'Stats', module: 'scoring' },
-  { href: '/records',  label: 'Records', module: 'scoring' },
-  { href: '/analytics', label: 'Analytics', module: 'analytics' },
   { href: '/news',     label: 'News', module: 'media' },
   { href: '/shop',     label: 'Shop', module: SELLING },
   { href: '/contact',  label: 'Contact' },
 ]
 
 const FOOTER_LINKS: PublicLink[] = [
-  { href: '/fixtures', label: 'Fixtures', module: 'matches' },
-  { href: '/results',  label: 'Results', module: 'matches' },
+  { href: '/matches',  label: 'Matches', module: 'matches' },
   { href: '/stats',    label: 'Stats', module: 'scoring' },
   { href: '/gallery',  label: 'Gallery', module: 'media' },
   { href: '/contact',  label: 'Contact' },

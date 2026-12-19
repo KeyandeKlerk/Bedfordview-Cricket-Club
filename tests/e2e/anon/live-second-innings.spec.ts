@@ -25,8 +25,8 @@ test.afterAll(async () => {
   await scorer?.release()
 })
 
-test('live page and scorecard move from innings 1 to the chase', async ({ page, browser }) => {
-  await page.goto('/live')
+test('live matches and scorecard move from innings 1 to the chase', async ({ page, browser }) => {
+  await page.goto('/matches')
   const card = page.locator('a, div', { hasText: 'Riverside' }).filter({ hasText: '11/0' }).first()
   await expect(card).toBeVisible()
 
@@ -44,8 +44,7 @@ test('live page and scorecard move from innings 1 to the chase', async ({ page, 
   await expect(viewer.locator('body')).toContainText('6/0', { timeout: 45_000 })
   await expect(viewer.locator('body')).toContainText('River One')
 
-  // /live (30s poll) shows the chase: target 12, 6 needed.
-  await expect(page.locator('body')).toContainText(/Need\s*6\s*runs/, { timeout: 45_000 })
-  await expect(page.locator('body')).toContainText('target 12')
+  // The live list (30s poll) shows the chase: target 12, 6 needed.
+  await expect(page.getByTestId('live-matches')).toContainText(/need 6 from \d+ balls/, { timeout: 45_000 })
   await viewerCtx.close()
 })

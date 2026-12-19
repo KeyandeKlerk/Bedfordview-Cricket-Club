@@ -6,7 +6,8 @@ import s from './ui.module.css'
 
 export type MenuAction =
   | { label: string; onSelect: () => void; tone?: 'danger'; disabled?: boolean }
-  | { label: string; href: string; tone?: 'danger' }
+  /** `download`: a file (e.g. .ics); `external`: another site, in a new tab. Both are plain links, not app navigation. */
+  | { label: string; href: string; tone?: 'danger'; download?: boolean; external?: boolean }
 
 /**
  * A "⋯" actions menu (redesign §3.5). A disclosure, not an ARIA menu: Tab moves through the actions; Escape or a
@@ -45,6 +46,10 @@ export default function Menu({ label, actions }: { label: string; actions: MenuA
         <div id={id} ref={panel} className={s.menuPanel}>
           {actions.map((a) => {
             const cls = [s.menuItem, a.tone === 'danger' ? s.menuDanger : ''].filter(Boolean).join(' ')
+            if ('href' in a && (a.download || a.external)) {
+              return <a key={a.label} href={a.href} className={cls} onClick={close} download={a.download || undefined}
+                {...(a.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{a.label}</a>
+            }
             return 'href' in a
               ? <Link key={a.label} href={a.href} className={cls} onClick={close}>{a.label}</Link>
               : <button key={a.label} type="button" className={cls} disabled={a.disabled} onClick={() => { close(); button.current?.focus(); a.onSelect() }}>{a.label}</button>

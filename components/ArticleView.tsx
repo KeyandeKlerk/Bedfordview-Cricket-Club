@@ -138,7 +138,7 @@ export default function ArticleView({
             dangerouslySetInnerHTML={{ __html: bodyHtml }}
           />
           {matchId && (
-            <Link href={`/results/${matchId}`} className="article-match-link">
+            <Link href={`/matches/${matchId}`} className="article-match-link">
               View full scorecard →
             </Link>
           )}

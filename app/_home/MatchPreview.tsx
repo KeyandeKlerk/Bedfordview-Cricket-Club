@@ -18,7 +18,7 @@ export default function MatchPreview({ upcoming, recent }: { upcoming: Row[]; re
             <div>
               <div className="preview-col-header">
                 <div className="preview-col-title">Upcoming</div>
-                <Link href="/fixtures" className="preview-col-link">All Fixtures →</Link>
+                <Link href="/matches?view=upcoming" className="preview-col-link">All fixtures →</Link>
               </div>
               <div className="preview-card-list">
                 {upcoming.length === 0 ? (
@@ -42,13 +42,13 @@ export default function MatchPreview({ upcoming, recent }: { upcoming: Row[]; re
             <div>
               <div className="preview-col-header">
                 <div className="preview-col-title">Results</div>
-                <Link href="/results" className="preview-col-link">All Results →</Link>
+                <Link href="/matches?view=results" className="preview-col-link">All results →</Link>
               </div>
               <div className="preview-card-list">
                 {recent.length === 0 ? (
                   <div className="empty-state">No results recorded yet.</div>
                 ) : recent.map(m => (
-                  <Link href={`/results/${m.id}`} key={m.id} className="match-row">
+                  <Link href={`/matches/${m.id}`} key={m.id} className="match-row">
                     <div className="match-row-accent" style={{ background: 'var(--accent)' }} />
                     <div className="match-row-body">
                       <div>

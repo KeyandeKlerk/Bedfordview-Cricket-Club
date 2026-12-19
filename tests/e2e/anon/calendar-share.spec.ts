@@ -60,14 +60,16 @@ test('single event download: attachment with one VEVENT; unknown match is 404', 
   expect((await request.get('/api/calendar.ics?match=00000000-0000-4000-8000-000000000000')).status()).toBe(404)
 })
 
-test('/fixtures: subscribe control follows the category; per-fixture calendar and WhatsApp links are correct', async ({ page }) => {
-  await page.goto('/fixtures?category=junior')
+test('/matches: subscribe control follows the category; a fixture row offers its .ics; the match page has calendar and WhatsApp links', async ({ page }) => {
+  await page.goto('/matches?view=upcoming&category=junior')
   const sub = page.getByTestId('calendar-subscribe')
   await expect(sub.getByRole('link', { name: /Subscribe/ })).toHaveAttribute('href', /^webcal:\/\/.+\/api\/calendar\.ics\?category=junior$/)
-  const ics = page.locator(`a[href="/api/calendar.ics?match=${matchId}"]`)
-  await expect(ics).toHaveCount(1)
+  await page.getByRole('listitem').filter({ has: page.locator(`a[href="/matches/${matchId}"]`) }).getByRole('button', { name: /^Actions for/ }).click()
+  const ics = page.getByRole('link', { name: 'Add to calendar' })
+  await expect(ics).toHaveAttribute('href', `/api/calendar.ics?match=${matchId}`)
   await expect(ics).toHaveAttribute('download', '')
-  const card = page.locator('[data-testid="fixture-actions"]').filter({ has: ics })
+  await page.goto(`/matches/${matchId}`)
+  const card = page.getByTestId('fixture-actions')
   await card.locator('summary').click()
   await expect(card.getByRole('link', { name: 'Download .ics' })).toBeVisible()
   await expect(card.getByRole('link', { name: 'Google Calendar' })).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&text=LDCC\+vs\+Hillcrest\+CC&dates=\d{8}T\d{6}Z%2F\d{8}T\d{6}Z/)

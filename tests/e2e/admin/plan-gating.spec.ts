@@ -38,8 +38,9 @@ test.afterAll(async () => {
 })
 
 test('admin: analytics and shop pages explain the plan; settings lists every feature off', async ({ page }) => {
-  await page.goto('/analytics')
-  await expect(page.getByTestId('feature-off-analytics')).toContainText('Analytics isn’t on your plan')
+  await page.goto('/stats?view=analysis') // the view is not offered; Leaders shows
+  await expect(page.getByRole('radio', { name: 'Leaders' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('radio', { name: 'Analysis' })).toHaveCount(0)
   await page.goto('/shop')
   await expect(page.getByTestId('feature-off-shop')).toContainText('isn’t on your plan')
   await page.goto('/admin/products')
@@ -88,7 +89,7 @@ test('visitor: no Shop in the menu, the page is not found, an existing order sti
   const page = await ctx.newPage()
   await page.goto('/')
   const menu = page.locator('.nav-links')
-  await expect(menu.getByRole('link', { name: 'Fixtures' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Matches' })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Shop' })).toHaveCount(0)
   for (const href of ['/news', '/gallery']) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0)
   expect((await page.goto('/shop'))!.status()).toBe(404)
