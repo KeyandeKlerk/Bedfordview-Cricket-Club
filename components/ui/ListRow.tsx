@@ -12,7 +12,7 @@ export function Avatar({ name }: { name: string }) {
 /** A list in one card, optionally under a section heading (redesign §3.5). */
 export function ListGroup({ heading, children, label }: { heading?: string; label?: string; children: React.ReactNode }) {
   return (
-    <section aria-label={heading ? undefined : label}>
+    <section aria-label={label ?? heading}>
       {heading && <h2 className={s.groupHeading}>{heading}</h2>}
       <ul className={s.group}>{children}</ul>
     </section>

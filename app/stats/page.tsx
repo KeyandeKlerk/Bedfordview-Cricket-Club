@@ -16,7 +16,8 @@ type Search = { view?: string; category?: string; team?: string }
 export default async function StatsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const { view, category, team } = await searchParams
   const db = await createServerDb()
-  const analysis = moduleOn(await getEnabledModules(), 'analytics')
+  const enabled = await getEnabledModules()
+  const analysis = moduleOn(enabled, 'analytics')
   const viewSwitch = <StatsViewSwitch analysis={analysis} />
 
   if (view === 'records') return <RecordsContent category={category} viewSwitch={viewSwitch} />
@@ -32,6 +33,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const [settings, session] = await Promise.all([getClubSettings(db).catch(() => null), getSession(db).catch(() => null)])
   return (
     <StatsContent key={`${category}:${team}`} initialCategory={category === 'junior' ? 'junior' : 'senior'} initialTeam={typeof team === 'string' ? team : undefined}
-      juniorLists={juniorListsShown(settings?.junior_display, session?.capabilities ?? [])} viewSwitch={viewSwitch} />
+      juniorLists={juniorListsShown(settings?.junior_display, session?.capabilities ?? [])} viewSwitch={viewSwitch}
+      showCategory={moduleOn(enabled, 'juniors') || category === 'junior'} />
   )
 }

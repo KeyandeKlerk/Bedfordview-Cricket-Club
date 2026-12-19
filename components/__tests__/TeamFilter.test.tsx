@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -33,17 +33,31 @@ beforeEach(() => {
   m.stats.career.mockResolvedValue([])
 })
 
-it('stats: a team from the link shows its numbers for the season, without the leagues; all teams goes back', async () => {
+it('stats: a team from the link shows its numbers for the season, without the competitions; all teams goes back', async () => {
   render(<StatsContent initialTeam="first" />)
   expect(await screen.findByText('Team Player')).toBeInTheDocument()
   expect(m.stats.team).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ teamId: 'first', seasonId: 's1' }))
-  expect(screen.queryByRole('button', { name: 'League' })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'All Time' }))
+  expect(screen.queryByLabelText('Competition')).toBeNull()
+  await userEvent.selectOptions(screen.getByLabelText('Season'), 'career')
   await waitFor(() => expect(m.stats.team).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ teamId: 'first', seasonId: null })))
-  await userEvent.click(screen.getByRole('button', { name: /2026\/27/ }))
+  await userEvent.selectOptions(screen.getByLabelText('Season'), 's1')
   await userEvent.selectOptions(screen.getByLabelText('Team'), '')
   expect(await screen.findByText('Season Player')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'League' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Competition')).toBeInTheDocument()
+})
+
+it('leaders: the top five, and See all opens the sortable table', async () => {
+  m.stats.season.mockResolvedValue(['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => bat(`Player ${n}`, 60 - i * 10)))
+  render(<StatsContent />)
+  const most = await screen.findByRole('region', { name: 'Most runs' })
+  expect(within(most).getAllByRole('link')).toHaveLength(5)
+  expect(within(most).queryByText('Player F')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'See all batting' }))
+  expect(screen.getByRole('table')).toHaveTextContent('Player F')
+  await userEvent.type(screen.getByLabelText('Find a player'), 'player b')
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+  await userEvent.click(screen.getByRole('button', { name: 'Back to leaders' }))
+  expect(screen.getByRole('region', { name: 'Most runs' })).toBeInTheDocument()
 })
 
 it('stats, children protected: junior teams are not offered, so no list of one junior team\'s children; a link to one opens junior cricket', async () => {
@@ -54,13 +68,13 @@ it('stats, children protected: junior teams are not offered, so no list of one j
   expect(m.stats.team).not.toHaveBeenCalled()
 })
 
-it('stats, children protected: no league filter for juniors, whose leagues are age groups', async () => {
+it('stats, children protected: no competition filter for juniors, whose leagues are age groups', async () => {
   m.stats.season.mockResolvedValue([bat('Senior Player', 9), { ...bat('Kid S.', 5), team_category: 'junior' }])
   render(<StatsContent juniorLists={false} />)
-  expect(await screen.findByRole('button', { name: 'League' })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Junior' }))
+  expect(await screen.findByLabelText('Competition')).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Age'), 'junior')
   expect(await screen.findByText('Kid S.')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'U13 League' })).toBeNull()
+  expect(screen.queryByLabelText('Competition')).toBeNull()
 })
 
 it('stats, protection off: junior teams and leagues filter like senior ones', async () => {
@@ -69,5 +83,11 @@ it('stats, protection off: junior teams and leagues filter like senior ones', as
   expect(await screen.findByText('Kid Star')).toBeInTheDocument()
   expect(screen.getByLabelText('Team')).toHaveValue('kids')
   await userEvent.selectOptions(screen.getByLabelText('Team'), '')
-  expect(await screen.findByRole('button', { name: 'U13 League' })).toBeInTheDocument()
+  expect(await screen.findByRole('option', { name: 'U13 League' })).toBeInTheDocument()
+})
+
+it('no Age filter without the juniors module', async () => {
+  render(<StatsContent showCategory={false} />)
+  expect(await screen.findByText('Season Player')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Age')).toBeNull()
 })
