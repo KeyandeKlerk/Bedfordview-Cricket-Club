@@ -374,7 +374,7 @@ export default function LivePage() {
           gap: 8px;
           padding: 10px 24px;
           border-radius: 8px;
-          background: linear-gradient(135deg, #2563eb, #0ea5e9);
+          background: var(--accent);
           color: #fff;
           font-family: 'Outfit', sans-serif;
           font-size: 13px; font-weight: 700;

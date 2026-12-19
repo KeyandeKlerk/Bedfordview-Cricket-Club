@@ -186,7 +186,7 @@ export function ShopStyles() {
         padding: 11px;
         border-radius: 9px;
         border: none;
-        background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+        background: var(--accent);
         color: #fff;
         font-family: var(--font-display);
         font-size: 13px; font-weight: 700;

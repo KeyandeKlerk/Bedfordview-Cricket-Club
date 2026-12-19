@@ -131,7 +131,7 @@ export default async function PlayerProfilePage({
           width: 100px;
           height: 100px;
           border-radius: 50%;
-          background: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 100%);
+          background: var(--accent);
           display: flex;
           align-items: center;
           justify-content: center;

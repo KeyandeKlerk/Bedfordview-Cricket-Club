@@ -34,7 +34,7 @@ export default async function SquadPage() {
         .squad-card:hover { border-color: rgb(var(--c-blue-mid) / 0.35); transform: translateY(-2px); }
         .squad-avatar {
           flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%;
-          background: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 100%);
+          background: var(--accent);
           display: flex; align-items: center; justify-content: center;
           font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; color: #fff;
         }

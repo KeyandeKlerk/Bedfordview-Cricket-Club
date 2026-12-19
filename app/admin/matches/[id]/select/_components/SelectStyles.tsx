@@ -77,7 +77,7 @@ export function SelectStyles() {
         transition: all 0.15s;
       }
       .sx-pos-badge.filled {
-        background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+        background: var(--accent);
         border-color: transparent;
         color: #fff;
         box-shadow: 0 2px 8px rgba(37,99,235,0.4);
@@ -198,7 +198,7 @@ export function SelectStyles() {
       .sx-save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .sx-announce-btn {
         padding: 10px 18px; border-radius: 8px;
-        background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+        background: var(--accent);
         border: none; color: #fff; cursor: pointer;
         font-family: var(--font-display); font-size: 12px; font-weight: 700;
         box-shadow: 0 4px 14px rgba(37,99,235,0.3);

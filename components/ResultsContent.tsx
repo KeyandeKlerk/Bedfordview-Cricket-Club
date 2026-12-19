@@ -89,7 +89,7 @@ export default function ResultsContent({ initialCategory = 'all', initialTeam = 
           background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.2), transparent);
         }
         .result-card:hover { border-color: rgb(var(--c-blue-bright) / 0.3); background: rgba(37,99,235,0.07); transform: translateX(3px); }
-        .result-accent { width: 4px; background: linear-gradient(180deg, #0ea5e9, rgb(var(--c-indigo))); flex-shrink: 0; }
+        .result-accent { width: 4px; background: var(--accent); flex-shrink: 0; }
         .result-accent-junior { background: linear-gradient(180deg, rgb(var(--c-emerald)), rgb(var(--c-indigo))); }
 
         .result-body {
