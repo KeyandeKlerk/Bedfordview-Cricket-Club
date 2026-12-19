@@ -40,7 +40,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           font-family: 'Syne', sans-serif;
           font-size: clamp(28px, 5vw, 48px);
           font-weight: 800; color: #f0f8ff;
-          letter-spacing: -0.02em; margin-bottom: 10px;
+          letter-spacing: -0.02em; margin: 0 0 10px; line-height: 1.1;
         }
         .news-hero-sub {
           font-family: 'Outfit', sans-serif;
@@ -119,7 +119,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <div className="news-page">
         <div className="news-hero">
           <div className="container">
-            <div className="news-hero-title">News &amp; Reports</div>
+            <h1 className="news-hero-title">News &amp; Reports</h1>
             <div className="news-hero-sub">{w.Org} updates, match reports and announcements</div>
             <CategoryFilter />
           </div>
