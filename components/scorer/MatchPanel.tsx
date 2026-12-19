@@ -46,7 +46,7 @@ export default function MatchPanel({
     const mp = matchPlayers.find(p => p.id === id)
     return (
       <>
-        {mp?.is_captain && <span style={{ fontSize: 'var(--sf-label)', color: 'var(--gold)', fontWeight: 700, flexShrink: 0 }}>(C)</span>}
+        {mp?.is_captain && <span style={{ fontSize: 'var(--sf-label)', color: 'var(--warn)', fontWeight: 700, flexShrink: 0 }}>(C)</span>}
         {mp?.is_keeper && <span style={{ fontSize: 'var(--sf-small)', color: 'var(--muted)', flexShrink: 0 }}>†</span>}
       </>
     )
@@ -76,7 +76,7 @@ export default function MatchPanel({
         .match-panel .mp-table thead th { padding-top: 0; padding-bottom: 0; }
         .match-panel .mp-swap {
           margin-left: 6px; min-height: 44px; min-width: max-content; padding: 0 10px; border-radius: 10px; flex: none;
-          background: rgb(var(--c-sky) / 0.08); border: 1px solid rgb(var(--c-sky) / 0.35); color: var(--sky);
+          background: rgb(var(--c-sky) / 0.08); border: 1px solid rgb(var(--c-sky) / 0.35); color: var(--accent-text);
           font-size: var(--sf-small); font-weight: 700; cursor: pointer; touch-action: manipulation; white-space: nowrap;
         }
         .match-panel .mp-swap:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -104,7 +104,7 @@ export default function MatchPanel({
       `}</style>
 
       {event && (
-        <div data-testid="event-line" className="mp-event" role="status" style={{ padding: 'calc(var(--sf-row-pad) / 2) 12px', fontSize: 'var(--sf-small)', color: 'var(--sky)', fontWeight: 600, ...ellipsis }}>
+        <div data-testid="event-line" className="mp-event" role="status" style={{ padding: 'calc(var(--sf-row-pad) / 2) 12px', fontSize: 'var(--sf-small)', color: 'var(--accent-text)', fontWeight: 600, ...ellipsis }}>
           {event}
         </div>
       )}
@@ -138,13 +138,13 @@ export default function MatchPanel({
               return (
                 <tr key={id} aria-current={isStriker ? 'true' : undefined} style={{ background: isStriker ? 'rgb(var(--c-blue-mid) / 0.06)' : 'transparent' }}>
                   <td>
-                    <span style={{ fontWeight: 700, fontSize: 'var(--sf-body)', color: isStriker ? 'var(--lime)' : 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', minWidth: 0 }}>
-                      {isStriker && <span style={{ color: 'var(--lime)', fontFamily: 'var(--font-display)', fontWeight: 900, flexShrink: 0 }}>*</span>}
+                    <span style={{ fontWeight: 700, fontSize: 'var(--sf-body)', color: isStriker ? 'var(--accent)' : 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', minWidth: 0 }}>
+                      {isStriker && <span style={{ color: 'var(--accent)', fontFamily: 'var(--font-display)', fontWeight: 900, flexShrink: 0 }}>*</span>}
                       <span data-testid="batter-name" style={ellipsis}>{playerName(id)}</span>
                       {markers(id)}
                     </span>
                   </td>
-                  <td className="mp-figure" style={{ fontSize: 'var(--sf-stat)', color: isStriker ? 'var(--lime)' : 'var(--text)' }}>{b?.runs ?? 0}</td>
+                  <td className="mp-figure" style={{ fontSize: 'var(--sf-stat)', color: isStriker ? 'var(--accent)' : 'var(--text)' }}>{b?.runs ?? 0}</td>
                   <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.balls ?? 0}</td>
                   <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.fours ?? 0}</td>
                   <td style={{ color: 'var(--muted)', fontSize: 'var(--sf-body)' }}>{b?.sixes ?? 0}</td>

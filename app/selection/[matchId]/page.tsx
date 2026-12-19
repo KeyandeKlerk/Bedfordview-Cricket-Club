@@ -186,10 +186,10 @@ export default function SelectionConfirmPage() {
         }
         .sel-eyebrow {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
-          letter-spacing: 0.25em; text-transform: uppercase; color: var(--sky);
+          letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent-text);
           margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
         }
-        .sel-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
+        .sel-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--accent-text); }
         .sel-title { font-family: var(--font-display); font-size: clamp(22px,4vw,36px); font-weight: 800; color: rgb(var(--c-ink-strong)); margin: 0 0 6px; }
         .sel-sub { font-size: 14px; color: var(--muted); }
         .sel-body { max-width: 480px; margin: 0 auto; padding: 0 20px; }

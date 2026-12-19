@@ -17,11 +17,11 @@ export function LinkPanel({ av }: { av: DetailState }) {
         }}>
           <div style={{
             position: 'absolute', top: 0, left: 0, right: 0, height: 2,
-            background: 'linear-gradient(90deg, var(--blue), var(--sky), transparent)',
+            background: 'linear-gradient(90deg, var(--blue), var(--accent-text), transparent)',
           }} />
           <div style={{
             fontFamily: 'var(--font-display)', fontSize: 12, fontWeight: 800,
-            letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--sky)',
+            letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--accent-text)',
             marginBottom: 14,
           }}>
             Link a Match

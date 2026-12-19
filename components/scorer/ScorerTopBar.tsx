@@ -76,7 +76,7 @@ export default function ScorerTopBar({
             style={{ color: 'var(--muted)', textDecoration: 'none', fontSize: 'var(--sf-stat)', minHeight: 44, minWidth: 44, margin: '-6px 0 -6px -10px', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>←</Link>
           <span style={{ fontWeight: 700, color: 'var(--text)', fontSize: 'var(--sf-body)', flex: 1, ...ellipsis }}>{battingName}</span>
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--sf-score)', fontWeight: 900, lineHeight: 1, flexShrink: 0 }}>
-            <span style={{ color: 'var(--lime)' }}>{runs}</span>
+            <span style={{ color: 'var(--accent)' }}>{runs}</span>
             <span style={{ color: 'var(--muted)', fontSize: 'var(--sf-score-wkt)' }}>/{wickets}</span>
           </span>
           <span style={{ color: 'var(--muted)', fontSize: 'var(--sf-small)', flexShrink: 0 }}>({oversDisplay} ov)</span>
@@ -88,8 +88,8 @@ export default function ScorerTopBar({
         {(line.length > 0 || undo) && (
           <div className="tb-line-row" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           {line.length > 0 ? (
-            <div data-testid="chase-line" style={{ flex: 1, minWidth: 0, color: 'var(--gold)', fontWeight: 700, fontSize: 'var(--sf-small)', display: 'flex', flexWrap: 'wrap', columnGap: 10 }}>
-              {isDls && <span title="DLS Standard Edition (approximate)" style={{ color: 'var(--sky)', letterSpacing: '0.12em' }}>DLS</span>}
+            <div data-testid="chase-line" style={{ flex: 1, minWidth: 0, color: 'var(--warn)', fontWeight: 700, fontSize: 'var(--sf-small)', display: 'flex', flexWrap: 'wrap', columnGap: 10 }}>
+              {isDls && <span title="DLS Standard Edition (approximate)" style={{ color: 'var(--accent-text)', letterSpacing: '0.12em' }}>DLS</span>}
               {line}
             </div>
           ) : <span style={{ flex: 1 }} />}

@@ -464,7 +464,7 @@ export default function ClubSettingsPage() {
                   <div className="settings-section-title">Plan</div>
                   <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 10 }}>
                     Plan <strong style={{ color: 'var(--text)' }}>{ent.plan}</strong> · status <strong style={{ color: 'var(--text)' }}>{ent.billing_status}</strong>. Managed by your provider
-                    {operatorEmail ? <>: <a href={`mailto:${operatorEmail}`} style={{ color: 'var(--sky)' }}>{operatorEmail}</a></> : null}.
+                    {operatorEmail ? <>: <a href={`mailto:${operatorEmail}`} style={{ color: 'var(--accent-text)' }}>{operatorEmail}</a></> : null}.
                   </p>
                   <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
                     {MODULES.map(({ key: f, label }) => {
@@ -474,7 +474,7 @@ export default function ClubSettingsPage() {
                         <li key={f} data-feature={f} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
                           <span className={`badge ${on ? 'badge-lime' : 'badge-muted'}`}>{on ? 'On' : 'Off'}</span>
                           <span style={{ color: 'var(--text)' }}>{label}</span>
-                          {mailto && <a href={mailto} style={{ color: 'var(--sky)', marginLeft: 'auto' }}>Ask to add</a>}
+                          {mailto && <a href={mailto} style={{ color: 'var(--accent-text)', marginLeft: 'auto' }}>Ask to add</a>}
                         </li>
                       )
                     })}

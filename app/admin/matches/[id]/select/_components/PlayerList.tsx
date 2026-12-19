@@ -12,7 +12,7 @@ export function PlayerList({ s }: { s: SelectState }) {
         <div className="sx-section-label">
           Players
           <div className="sx-section-line" />
-          <span style={{ color: selectedCount === xiSize ? 'var(--green)' : 'var(--sky)', fontWeight: 800 }}>
+          <span style={{ color: selectedCount === xiSize ? 'var(--green)' : 'var(--accent-text)', fontWeight: 800 }}>
             {selectedCount}/{xiSize}
           </span>
         </div>

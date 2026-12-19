@@ -56,7 +56,7 @@ export default class ScorerErrorBoundary extends React.Component<Props, State> {
             {this.state.error?.message ?? 'An unexpected error occurred.'}
           </p>
           {saved > 0 && (
-            <p style={{ color: 'var(--lime)', fontWeight: 600, marginBottom: 20 }}>
+            <p style={{ color: 'var(--accent)', fontWeight: 600, marginBottom: 20 }}>
               {saved} ball{saved !== 1 ? 's' : ''} saved locally and will sync when you reload.
             </p>
           )}

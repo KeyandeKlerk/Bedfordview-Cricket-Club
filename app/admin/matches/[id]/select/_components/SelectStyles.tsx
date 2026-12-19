@@ -26,12 +26,12 @@ export function SelectStyles() {
       .sx-eyebrow {
         font-family: var(--font-display); font-size: 10px; font-weight: 700;
         letter-spacing: 0.25em; text-transform: uppercase;
-        color: var(--sky); margin-bottom: 6px;
+        color: var(--accent-text); margin-bottom: 6px;
         display: flex; align-items: center; gap: 8px;
       }
       .sx-eyebrow::before {
         content: '';
-        display: inline-block; width: 18px; height: 1px; background: var(--sky);
+        display: inline-block; width: 18px; height: 1px; background: var(--accent-text);
       }
       .sx-title {
         font-family: var(--font-display);
@@ -134,7 +134,7 @@ export function SelectStyles() {
         padding: 12px 16px 10px;
         border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.1);
         font-family: var(--font-display); font-size: 10px; font-weight: 700;
-        letter-spacing: 0.2em; text-transform: uppercase; color: var(--sky);
+        letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent-text);
       }
       .sx-reorder-row {
         display: flex; align-items: center; gap: 10px;
@@ -145,7 +145,7 @@ export function SelectStyles() {
       .sx-reorder-pos {
         flex-shrink: 0; width: 24px;
         font-family: var(--font-display); font-size: 12px; font-weight: 800;
-        color: var(--sky); text-align: center;
+        color: var(--accent-text); text-align: center;
       }
       .sx-reorder-name {
         flex: 1; font-family: var(--font-display); font-size: 13px; font-weight: 700;
@@ -181,7 +181,7 @@ export function SelectStyles() {
         font-family: var(--font-display); font-size: 13px; font-weight: 700;
         color: var(--muted); white-space: nowrap; flex-shrink: 0;
       }
-      .sx-footer-count strong { color: var(--sky); }
+      .sx-footer-count strong { color: var(--accent-text); }
       .sx-footer-actions { display: flex; gap: 8px; flex: 1; justify-content: flex-end; }
       .sx-save-btn {
         padding: 10px 18px; border-radius: 8px;

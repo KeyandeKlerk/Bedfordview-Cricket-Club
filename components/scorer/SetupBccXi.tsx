@@ -95,7 +95,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--muted)', marginBottom: 12, cursor: 'pointer' }}>
         <input type="checkbox" data-testid="short-side" checked={shortSide} onChange={e => setShortSide(e.target.checked)}
-          style={{ accentColor: 'var(--lime)', width: 18, height: 18 }} />
+          style={{ accentColor: 'var(--accent)', width: 18, height: 18 }} />
         Short side (fewer than {xiSize} players, at least 2)
       </label>
 
@@ -115,18 +115,18 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
             const isSelected = selected.has(p.id)
             return (
               <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 16px', minHeight: 52, cursor: 'pointer', borderBottom: '1px solid var(--border)', background: isSelected ? 'rgb(var(--c-blue-mid) / 0.08)' : 'transparent', touchAction: 'manipulation' }}>
-                <input type="checkbox" checked={isSelected} onChange={() => toggle(p.id)} style={{ accentColor: 'var(--lime)', width: 20, height: 20, flexShrink: 0 }}
+                <input type="checkbox" checked={isSelected} onChange={() => toggle(p.id)} style={{ accentColor: 'var(--accent)', width: 20, height: 20, flexShrink: 0 }}
                   aria-describedby={isSelected && marks[p.id] ? `${idBase}-mark-${p.id}` : undefined} />
                 <span style={{ fontWeight: isSelected ? 700 : 400, color: isSelected ? 'var(--text)' : 'var(--muted)', fontSize: 15 }}>
                   {p.first_name} {p.last_name}
                 </span>
                 {isSelected && marks[p.id] && (
                   <>
-                    <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{MARK_TEXT[marks[p.id]]}</span>
+                    <span aria-hidden style={{ color: 'var(--warn)', fontSize: 12, fontWeight: 700 }}>{MARK_TEXT[marks[p.id]]}</span>
                     <span id={`${idBase}-mark-${p.id}`} hidden>{MARK_SPOKEN[marks[p.id]]}</span>
                   </>
                 )}
-                {isSelected && <span aria-hidden style={{ marginLeft: 'auto', color: 'var(--lime)', fontSize: 16, flexShrink: 0 }}>✓</span>}
+                {isSelected && <span aria-hidden style={{ marginLeft: 'auto', color: 'var(--accent)', fontSize: 16, flexShrink: 0 }}>✓</span>}
               </label>
             )
           })

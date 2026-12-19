@@ -186,7 +186,7 @@ export default async function BasicProfile({ playerId }: { playerId: string }) {
           font-weight: 700;
           letter-spacing: 0.12em;
           text-transform: uppercase;
-          color: var(--sky);
+          color: var(--accent-text);
           padding: 3px 10px;
           border-radius: 5px;
           background: rgb(var(--c-sky) / 0.10);
@@ -209,7 +209,7 @@ export default async function BasicProfile({ playerId }: { playerId: string }) {
           margin-top: 4px;
         }
         .pp-stats-link:hover {
-          color: var(--sky);
+          color: var(--accent-text);
           border-color: rgb(var(--c-sky) / 0.4);
           background: rgba(37,99,235,0.12);
         }
@@ -224,7 +224,7 @@ export default async function BasicProfile({ playerId }: { playerId: string }) {
           font-weight: 700;
           letter-spacing: 0.25em;
           text-transform: uppercase;
-          color: var(--sky);
+          color: var(--accent-text);
           display: flex;
           align-items: center;
           gap: 10px;
@@ -235,7 +235,7 @@ export default async function BasicProfile({ playerId }: { playerId: string }) {
           display: inline-block;
           width: 20px;
           height: 1px;
-          background: var(--sky);
+          background: var(--accent-text);
         }
         .pp-cards-grid {
           display: grid;
@@ -346,7 +346,7 @@ export default async function BasicProfile({ playerId }: { playerId: string }) {
         .pp-chip-bowling {
           min-width: 52px;
           background: rgb(var(--c-sky) / 0.10);
-          color: var(--sky);
+          color: var(--accent-text);
           border: 1px solid rgb(var(--c-sky) / 0.22);
         }
 

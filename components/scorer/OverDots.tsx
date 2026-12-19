@@ -36,13 +36,13 @@ export function overText(balls: BallEvent[]): string {
 function ballSymbol(ball: BallEvent): { symbol: string; color?: string } {
   if (ball.dismissal_type)                return { symbol: 'W', color: 'var(--red)' }
   if (ball.extras_type === 'wide')        return { symbol: 'Wd', color: 'var(--muted)' }
-  if (ball.extras_type === 'no_ball')     return { symbol: 'NB', color: 'var(--gold)' }
+  if (ball.extras_type === 'no_ball')     return { symbol: 'NB', color: 'var(--warn)' }
   if (ball.extras_type === 'bye')         return { symbol: 'B', color: 'var(--muted)' }
   if (ball.extras_type === 'leg_bye')     return { symbol: 'LB', color: 'var(--muted)' }
   const runs = totalBallRuns(ball)
   if (runs === 0)                         return { symbol: '·' }
-  if (ball.is_boundary_four)             return { symbol: '4', color: 'var(--lime)' }
-  if (ball.is_boundary_six)              return { symbol: '6', color: 'var(--gold)' }
+  if (ball.is_boundary_four)             return { symbol: '4', color: 'var(--accent)' }
+  if (ball.is_boundary_six)              return { symbol: '6', color: 'var(--warn)' }
   return { symbol: String(runs) }
 }
 

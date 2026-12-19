@@ -20,7 +20,7 @@ export default function FeatureUnavailable({ feature, variant = 'inline' }: { fe
       {!isAdmin
         ? <>Ask an admin to add it.</>
         : mailto
-          ? <>To add it, contact <a href={mailto} style={{ color: 'var(--sky)' }}>{email}</a>.</>
+          ? <>To add it, contact <a href={mailto} style={{ color: 'var(--accent-text)' }}>{email}</a>.</>
           : <>Contact your provider to add it.</>}
     </>
   ) : moduleNeutral(feature)

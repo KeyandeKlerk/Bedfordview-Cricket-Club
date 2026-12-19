@@ -134,7 +134,7 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
           display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 6px;
           font-family: var(--font-display); font-size: var(--sf-stat, 16px); font-weight: 800; color: rgb(var(--c-ink-strong));
         }
-        .scp-total { color: var(--sky); white-space: nowrap; }
+        .scp-total { color: var(--accent-text); white-space: nowrap; }
         .scp-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: fixed; }
         .scp-table th { font-size: var(--sf-label, 11px); color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em;
           font-weight: 600; text-align: right; padding: 4px 4px; width: 36px; }

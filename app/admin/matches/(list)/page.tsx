@@ -145,13 +145,13 @@ export default function AdminMatchesPage() {
           font-family: var(--font-display);
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.25em; text-transform: uppercase;
-          color: var(--sky); margin-bottom: 8px;
+          color: var(--accent-text); margin-bottom: 8px;
           display: flex; align-items: center; gap: 8px;
         }
         .am-eyebrow::before {
           content: '';
           display: inline-block;
-          width: 18px; height: 1px; background: var(--sky);
+          width: 18px; height: 1px; background: var(--accent-text);
         }
         .am-title {
           font-family: var(--font-display);
@@ -590,7 +590,7 @@ function MatchCard({ m, onDelete, onResult, isCoach, isAdmin, readOnly }: { m: M
             {m.result_text && (
               <>
                 <span className="am-card-meta-sep" />
-                <span style={{ color: 'var(--sky)', fontWeight: 600 }}>{m.result_text}</span>
+                <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{m.result_text}</span>
               </>
             )}
           </div>

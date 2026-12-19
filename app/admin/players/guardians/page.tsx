@@ -56,7 +56,7 @@ export default function GuardiansPage() {
         {error && <div role="alert" style={{ color: 'var(--red)', marginBottom: 16 }}>{error}</div>}
         {message && <div role="status" style={{ color: 'rgb(var(--c-green-bright))', marginBottom: 16 }}>{message}</div>}
         {rows === null ? (!error && <p style={{ color: 'var(--muted)' }}>Loading…</p>) : rows.length === 0 ? (
-          <p style={{ color: 'var(--muted)' }}>Nobody is waiting. <Link href="/admin/players/import" style={{ color: 'var(--sky)' }}>Import {w.people}</Link> to invite their guardians.</p>
+          <p style={{ color: 'var(--muted)' }}>Nobody is waiting. <Link href="/admin/players/import" style={{ color: 'var(--accent-text)' }}>Import {w.people}</Link> to invite their guardians.</p>
         ) : (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>

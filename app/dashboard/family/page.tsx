@@ -137,10 +137,10 @@ export default function FamilyPage() {
         }
         .fam-eyebrow {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
-          letter-spacing: 0.25em; text-transform: uppercase; color: var(--sky);
+          letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent-text);
           margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
         }
-        .fam-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
+        .fam-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--accent-text); }
         .fam-title {
           font-family: var(--font-display); font-size: clamp(26px,4vw,40px);
           font-weight: 800; color: rgb(var(--c-ink-strong)); letter-spacing: -0.02em; margin: 0 0 10px;
@@ -314,7 +314,7 @@ export default function FamilyPage() {
                 <input type="checkbox" checked={guardianConsent} onChange={e => setGuardianConsent(e.target.checked)}
                   style={{ width: 18, height: 18, marginTop: 2, accentColor: 'rgb(var(--c-blue-mid))' }} />
                 <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                  {consentCopy(w.org).guardian_consent.help} I have read the <a href="/club/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
+                  {consentCopy(w.org).guardian_consent.help} I have read the <a href="/club/privacy" target="_blank" style={{ color: 'var(--accent-text)' }}>privacy notice</a>.
                 </span>
               </label>
               <div style={{ display: 'flex', gap: 10 }}>

@@ -180,45 +180,39 @@ The last admin cannot be removed (`LAST_ADMIN`). `public.my_capabilities()` retu
 
 ## Styling
 
-**Design system:** Dark (deep navy `#050c1a`, the original look) and light. Fonts: `Syne` (display/headings) + `Outfit` (body) via Google Fonts. Full-page blue mesh grid via `body::before`. Utility classes (`.btn`, `.badge`, `.card`, `.table`, `.container`, `.grid-*`) defined globally in `app/globals.css`. Page-specific styles use scoped `<style>` tags. Mobile-first, breakpoints at 768px/900px.
+**Design system:** Dark (deep navy `#050c1a`, the original look) and light. Fonts: `Syne` (display/headings) + `Outfit` (body) via Google Fonts. Full-page blue mesh grid via `body::before`. Utility classes (`.btn`, `.badge`, `.card`, `.table`, `.container`, `.grid-*`) defined globally in `app/globals.css`. New and redesigned screens use CSS modules next to the component (`*.module.css`) and the `components/ui` set; older pages still have scoped `<style>` tags. Sentence case and plain words in labels, no "→" in buttons (redesign v2 §8). Mobile-first, breakpoints at 768px/900px; every page works at 320px wide.
 
 **Themes:** every colour is a channel triple in the THEMES blocks of `app/globals.css`, used as `rgb(var(--c-red))` or `rgb(var(--c-red) / 0.2)` (or the aliases `--text`, `--muted`, `--surface`, `--border`, …). **Never write a hex or rgba colour into a component**: it will not follow the theme. Exceptions: white text on a solid accent (`#fff`), Open Graph images, the field graphics (wagon wheel, pitch map; always a dark tile). `--c-ink-soft` takes `calc(a * var(--ink-k))`: faint text is stronger on light. `.always-dark` keeps part of a page dark (photo viewer). The choice is the `theme` cookie (`lib/theme.ts`), rendered by the root layout as `data-theme`; without one the device's setting decides. `components/layout/ThemeToggle` sits in the menu and in the scorer's Match options; `ThemeSync` (root layout) catches up pages opened offline. The client's own colour is `--brand`, darkened for light by `readableOnLight`. `lib/__tests__/theme.test.ts` checks both light blocks, contrast and unknown names.
 
-**Legacy alias:** `--lime` is mapped to `--blue-mid` in globals.css to avoid breaking scorer components that still reference it.
+**Tokens (redesign v2 §2.1):** `--accent` (the client's colour), `--accent-dim`, `--accent-text`, `--num`, `--good` / `--bad` / `--warn` / `--neutral` with `-bg`, `--danger-solid`, `--border-strong`, plus the base `--bg`, `--surface`, `--panel`, `--text`, `--muted`, `--dim`, `--border`. The old `--sky`, `--gold` and `--lime` are deleted (`lib/__tests__/deprecated-tokens.test.ts` fails if one comes back): use `--accent-text`, `--warn` and `--accent`. Shared components live in `components/ui` (PageHeader, ListGroup/ListRow, StatTile, Badge, Button, Card, Field, FilterBar, Icon, EmptyState).
 
 ## Routes
 
 ### Public
-- `/` — Homepage (fixtures/results preview, season wins from structured `result_type`)
-- `/fixtures` (`?category=junior`), `/results`, `/results/[id]` — scorecard, FoW, match report article
-- `/matches/[id]` — real-time public scorecard (Realtime `subscribeMatch` + poll + `visibilitychange` refetch; follows the active innings)
-- `/live` — live matches by match status (`in_progress`/`innings_break`), 30s poll, chase target from the server
-- `/teams`, `/teams/[id]` — active teams; one team's next fixtures, results, season record, top batters and bowlers, calendar. `/fixtures`, `/results`, `/stats` take `?team=<id>` (`components/TeamFilter`; unknown = no filter)
-- `/stats`, `/stats/[id]`, `/players/[id]`, `/records`, `/squad` (`public_players`)
-- `/analytics`, `/analytics/match/[id]` — gated by the `analytics` entitlement; in the public menu while the module is on
-- `/fixtures` also has Subscribe (webcal + copy URL, follows the category) and a per-fixture Add to calendar / Share menu (`components/share/FixtureActions`); `/matches/[id]` has the same for upcoming matches plus the announced team (`AnnouncedXi`) and Share result / score once played; `/selection/[matchId]` and the coach's select page share the fixture / announced team. Open Graph tags on `/matches/[id]` and `/results/[id]` (`lib/share/metadata.ts`)
-- `/news`, `/news/[slug]` — articles (cover alt + meta description)
-- `/privacy` — the club's POPIA privacy notice (templated from club settings; `PRIVACY_NOTICE_VERSION` in `lib/privacy.ts`)
-- `/shop` (products + memberships; `/membership` redirects here), `/shop/order/[id]`, `/membership/order/[id]` (member orders), `/order?token=` (guest order via `get_order_by_token`, shows EFT bank details); every order page takes a proof-of-payment upload while awaiting payment
-- `/contact` (`submit_enquiry`; honeypot), `/gallery` (published albums with something visible), `/gallery/[id]` (album grid + keyboard lightbox, tagged names; links to the match), `/gallery/img/[albumId]/[file]` (image proxy, see P4-8; a match page shows a Photos link via `MatchPhotosLink`)
-- `/junior/*` → redirect to the category-filtered public pages
+Old routes were deleted, not redirected (redesign v2 §4.2; each has a 404 test): `/fixtures`, `/results`, `/results/[id]`, `/live`, `/squad`, `/stats/[id]`, `/records`, `/analytics`, `/analytics/match/[id]`, `/gallery`, `/gallery/[id]`, `/teams`, `/shop`, `/membership`, `/contact`, `/privacy`, `/junior/*`.
+- `/` — Home (next match / live score, latest result, news; with `matches` off: products and news)
+- `/matches` — fixtures, results and live matches in one list (`?view=upcoming|results`, `?team=`, `?season=`, `?category=senior|junior` when juniors are on; every filter in the URL); Subscribe to the calendar
+- `/matches/[id]` — the one page per match: upcoming = Preview (Add to calendar, Share, announced team `AnnouncedXi`); live = the real-time view (Realtime `subscribeMatch` + poll + `visibilitychange` refetch; follows the active innings); finished = Summary · Scorecard · Analysis tabs (`?tab=`; Analysis with the `analytics` module), match report, Photos link (`MatchPhotosLink`), Share result. Open Graph tags (`lib/share/metadata.ts`)
+- `/players`, `/players/[id]` — everyone who plays (`public_players`), and one player's profile with their statistics (scoring on) or who they are (off); a hidden junior or archived player is not found
+- `/stats` — Leaders (`?category=`, `?team=`), Records (`?view=records`) and Analysis (`?view=analysis`, with the `analytics` module)
+- `/teams/[id]` — one team: next fixtures, results, season record, top batters and bowlers, calendar (never its squad; junior protection applies)
+- `/news`, `/news/[slug]` — Stories (`?category=`) · Photos (`?view=photos`: published albums with something visible); `/news/photos/[id]` = one album (grid + keyboard lightbox, tagged names; links to the match); `/gallery/img/[albumId]/[file]` = the image proxy (P4-8)
+- `/club` — everything about the organisation: membership, shop, teams, contact, privacy. `/club/teams` (active teams), `/club/shop` (products), `/club/membership` (`?for=` a dependant), `/club/shop/order/[id]` and `/club/membership/order/[id]` (member orders, never gated by a module), `/club/contact` (`submit_enquiry`; honeypot), `/club/privacy` (the POPIA notice, templated from club settings; `PRIVACY_NOTICE_VERSION` in `lib/privacy.ts`)
+- `/order?token=` — guest order via `get_order_by_token` (EFT bank details); every order page takes a proof-of-payment upload while awaiting payment
 - `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/confirm`
 
-### Admin (`app/admin/layout.tsx` + per-section `guardSection`; nav filtered by capability)
+### Admin (`app/admin/layout.tsx` + per-section `guardSection`; nav filtered by capability and module)
 - admin: `/admin/users` (accounts, roles, claim approvals), `/admin/settings`, `/admin/setup`, `/admin/seasons`, `/admin/teams` (add, edit, retire, merge, coaches), `/admin/competitions`, `/admin/grounds`, `/admin/opponents`, `/admin/news` (`/admin/news/[id]` edits one), `/admin/audit`, `/admin/enquiries`, `/admin/safeguarding`
 - admin: `/admin/safeguarding` (register of checks per coach/volunteer, record/edit/remove, history)
 - coach: `/admin/matches/day` (Fixture day 3.2: one date, a row per team; shared opponent/ground/time/side with per-row overrides, pure state in `lib/fixture-day.ts`; saved as ONE multi-row insert so all or none; playing conditions for both fixture forms come from `lib/cricket/fixture-input.ts`)
 - coach: `/admin/squads` (`?team=`; tick a team's players for a season, copy last season's), `/admin/gallery`, `/admin/gallery/[id]` (albums; multi-file upload resized in the browser to 2000px + 480px thumb JPEG, EXIF dropped; alt text, caption, tags, publish, order, delete), `/admin/players`, `/admin/availability`, `/admin/availability/[id]`, `/admin/matches/new`, `/admin/matches/[id]/select`
 - scorer: `/admin/matches` (list), `/admin/matches/[id]/score` (ScorerShell)
 - shop: `/admin/orders` (lifecycle + CSV export), `/admin/products`, `/admin/memberships` (outstanding fees + CSV)
-- any signed-in user with a capability: `/admin` hub, `/admin/mfa`
+- any signed-in user with a capability: `/admin` = Today (redesign v2 §5.8: the next match with numbered steps for coach/scorer, then Needs attention, from `app/admin/_lib/loadToday.ts`), `/admin/mfa`. The menu (`components/admin/AdminNav`) groups sections by `ADMIN_GROUPS` in `lib/auth/sections.ts` (Match day · People · Club · Setup): a 240px sidebar from 900px, a Sections button on phones; hidden on the scorer and MFA pages
 
 ### Member
-- `/dashboard` — hub (create profile card, live match, fixtures, membership), `/dashboard/family`, `/dashboard/players` (coach/admin squad + approvals), `/dashboard/privacy` (consents, own details, data export, delete account), `/dashboard/safeguarding` (your own checks, read-only; coaches get a tile)
+- `/dashboard` — My club (redesign v2 §5.9): To do first (availability to answer, selections to confirm, consents, fees, a profile to create), then your season, then everything else; each row checks its module; `/dashboard/family`, `/dashboard/players` (coach/admin squad + approvals), `/dashboard/privacy` (consents, own details, data export, delete account), `/dashboard/safeguarding` (your own checks, read-only; coaches get a tile)
 - `/availability/[windowId]`, `/selection/[matchId]`, `/notifications`, `/claim-profile`
-
-### Redirects
-- `/match/[id]/live` → `/matches/[id]`; `/match/[id]/score` → `/admin/matches/[id]/score`; `/admin/profile/claim` → `/claim-profile`
 
 ### Notification Bell
 `components/layout/NotificationBell.tsx` — keyed on the auth user id; `subscribeNotifications` Realtime + unread count. Rendered by `Nav` for any signed-in user, in one row with the menu button (`tests/e2e/admin/nav-phone.spec.ts`); the scorer page has no nav, so no bell.
@@ -292,7 +286,7 @@ Phase state machine driven by `lib/cricket/phases.ts`:
 
 ## Live Page Notes
 
-Live state comes from `live_match_state` / `match_scoring_status` via `lib/db/cricket.ts` (`listLiveMatches`, `getInningsStates`). If a match is missing from `/live`, check `matches.status` (`in_progress` / `innings_break`), that the scorer holds the `scorer` capability (`select public.my_capabilities()`), and the lock.
+Live state comes from `live_match_state` / `match_scoring_status` via `lib/db/cricket.ts` (`listLiveMatches`, `getInningsStates`). If a live match is missing from `/matches`, check `matches.status` (`in_progress` / `innings_break`), that the scorer holds the `scorer` capability (`select public.my_capabilities()`), and the lock.
 
 ## Key Cricket Logic
 

@@ -131,11 +131,11 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
               <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', fontSize: 15 }}>
                 <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)}
                   aria-describedby={picked.includes(p.id) && marks[p.id] ? `${idBase}-mark-${p.id}` : undefined}
-                  style={{ accentColor: 'var(--lime)', width: 18, height: 18, flexShrink: 0 }} />
+                  style={{ accentColor: 'var(--accent)', width: 18, height: 18, flexShrink: 0 }} />
                 <span style={{ overflowWrap: 'anywhere' }}>{p.name}</span>
                 {picked.includes(p.id) && marks[p.id] && (
                   <>
-                    <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>{MARK_TEXT[marks[p.id]]}</span>
+                    <span aria-hidden style={{ color: 'var(--warn)', fontSize: 12, fontWeight: 700 }}>{MARK_TEXT[marks[p.id]]}</span>
                     <span id={`${idBase}-mark-${p.id}`} hidden>{MARK_SPOKEN[marks[p.id]]}</span>
                   </>
                 )}
@@ -171,7 +171,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
             />
             {rowMark(i) && (
               <>
-                <span aria-hidden style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{MARK_TEXT[rowMark(i)!]}</span>
+                <span aria-hidden style={{ color: 'var(--warn)', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{MARK_TEXT[rowMark(i)!]}</span>
                 <span id={`${idBase}-row-${i}`} hidden>{MARK_SPOKEN[rowMark(i)!]}</span>
               </>
             )}
@@ -194,7 +194,7 @@ export default function SetupOppXi({ matchId, oppSide, xiSize = 11, list, initia
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--muted)', marginBottom: 12, cursor: 'pointer' }}>
         <input type="checkbox" data-testid="short-side" checked={shortSide} onChange={e => setShortSide(e.target.checked)}
-          style={{ accentColor: 'var(--lime)', width: 18, height: 18 }} />
+          style={{ accentColor: 'var(--accent)', width: 18, height: 18 }} />
         Short side (fewer than {xiSize} players, at least 2)
       </label>
 

@@ -44,7 +44,7 @@ export default function MySafeguardingPage() {
             </table>
           </div>
         )}
-        <p style={{ marginTop: 20 }}><Link href="/dashboard" style={{ color: 'var(--sky)' }}>← Dashboard</Link></p>
+        <p style={{ marginTop: 20 }}><Link href="/dashboard" style={{ color: 'var(--accent-text)' }}>← Dashboard</Link></p>
       </div>
     </div>
   )

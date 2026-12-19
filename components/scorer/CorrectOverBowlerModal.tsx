@@ -78,10 +78,10 @@ export default function CorrectOverBowlerModal({
           <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgb(var(--c-sky) / 0.2)', margin: '0 auto 16px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgb(var(--c-sky) / 0.12)', border: '1px solid var(--sky)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: 'var(--sky)' }}>
+            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgb(var(--c-sky) / 0.12)', border: '1px solid var(--accent-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: 'var(--accent-text)' }}>
               ⟳
             </div>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', color: 'var(--sky)', margin: 0 }}>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', color: 'var(--accent-text)', margin: 0 }}>
               Correct bowler
             </h3>
           </div>
@@ -114,12 +114,12 @@ export default function CorrectOverBowlerModal({
                         style={{
                           padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', textAlign: 'left',
                           background: selected ? 'rgb(var(--c-sky) / 0.1)' : 'var(--surface)',
-                          border: selected ? '2px solid var(--sky)' : '1px solid var(--border)',
+                          border: selected ? '2px solid var(--accent-text)' : '1px solid var(--border)',
                           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         }}
                       >
                         <div>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: selected ? 'var(--sky)' : 'var(--text)' }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: selected ? 'var(--accent-text)' : 'var(--text)' }}>
                             Over {overNum + 1}
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
@@ -150,7 +150,7 @@ export default function CorrectOverBowlerModal({
                     flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, cursor: selectedOverIndex !== null ? 'pointer' : 'not-allowed',
                     fontSize: 14, fontWeight: 700,
                     background: selectedOverIndex !== null ? 'rgb(var(--c-sky) / 0.15)' : 'transparent',
-                    border: '1px solid var(--sky)', color: 'var(--sky)',
+                    border: '1px solid var(--accent-text)', color: 'var(--accent-text)',
                     opacity: selectedOverIndex !== null ? 1 : 0.4,
                   }}
                 >
@@ -197,13 +197,13 @@ export default function CorrectOverBowlerModal({
                         fontSize: 15, fontWeight: 600,
                         textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8, minHeight: 50,
                         background: isSelected ? 'rgb(var(--c-sky) / 0.1)' : 'var(--surface)',
-                        border: isSelected ? '2px solid var(--sky)' : '1px solid var(--border)',
-                        color: isSelected ? 'var(--sky)' : disabled ? 'var(--dim)' : 'var(--text)',
+                        border: isSelected ? '2px solid var(--accent-text)' : '1px solid var(--border)',
+                        color: isSelected ? 'var(--accent-text)' : disabled ? 'var(--dim)' : 'var(--text)',
                         opacity: disabled ? 0.45 : 1,
                       }}
                     >
                       {p.is_keeper && <span style={{ fontSize: 13, opacity: 0.7 }}>†</span>}
-                      {p.is_captain && <span style={{ fontSize: 11, color: 'var(--gold)', fontWeight: 700 }}>(C)</span>}
+                      {p.is_captain && <span style={{ fontSize: 11, color: 'var(--warn)', fontWeight: 700 }}>(C)</span>}
                       {playerName(p.id)}
                       {isCurrent && !ineligible && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--dim)' }}>current</span>}
                       {adjacentLabel && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--dim)' }}>{adjacentLabel}</span>}
@@ -227,7 +227,7 @@ export default function CorrectOverBowlerModal({
                     flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700,
                     cursor: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 'pointer' : 'not-allowed',
                     background: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 'rgb(var(--c-sky) / 0.15)' : 'transparent',
-                    border: '1px solid var(--sky)', color: 'var(--sky)',
+                    border: '1px solid var(--accent-text)', color: 'var(--accent-text)',
                     opacity: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 1 : 0.4,
                   }}
                 >
