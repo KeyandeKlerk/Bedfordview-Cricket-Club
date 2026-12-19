@@ -32,12 +32,21 @@ describe('RunButtons', () => {
     expect(onRun).toHaveBeenLastCalledWith(6, false, true)
   })
 
-  it('undo and wicket fill the right column', () => {
-    render(<RunButtons onRun={vi.fn()} undo={<button>Undo</button>} wicket={<button>WICKET</button>} />)
+  it('0 1 2 3, then 4 6 and the wicket', () => {
+    render(<RunButtons onRun={vi.fn()} wicket={<button>Wicket</button>} />)
     const [top, bottom] = screen.getAllByRole('group')
     expect(within(top).getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent))
-      .toEqual(['0 Dot', '1 Single', '2 Two', 'Undo'])
+      .toEqual(['0 Dot', '1 Single', '2 Two', '3 Three'])
     expect(within(bottom).getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent))
-      .toEqual(['3 Three', '4 Four', '6 Six', 'WICKET'])
+      .toEqual(['4 Four', '6 Six', 'Wicket'])
+  })
+
+  it('an armed extra relabels the keys; a bye cannot be 0', () => {
+    const { rerender } = render(<RunButtons onRun={vi.fn()} armed="wide" />)
+    expect(screen.getByRole('button', { name: '+0' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '+4' })).toBeTruthy()
+    rerender(<RunButtons onRun={vi.fn()} armed="bye" />)
+    expect(screen.getByRole('button', { name: 'ran 0' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'ran 2' })).toBeEnabled()
   })
 })

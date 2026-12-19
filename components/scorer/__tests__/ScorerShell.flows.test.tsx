@@ -77,7 +77,7 @@ describe('wicket on the last ball of an over: one dialog at a time', () => {
 
   it('live: scoring the wicket opens only the batter picker, the bowler picker follows', async () => {
     await renderShell(FIVE_DOTS)
-    fireEvent.click(screen.getByText('WICKET'))
+    fireEvent.click(screen.getByText('Wicket'))
     fireEvent.click(screen.getByRole('button', { name: 'Bowled' }))
     await screen.findByRole('dialog', { name: 'Select Next Batter' })
     expect(screen.queryByRole('dialog', { name: 'Select Bowler' })).not.toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('reload with the target already reached (innings 2)', () => {
     await renderShell(chase, INNINGS_2)
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Match over' }), { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Match over' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /End Innings →/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'End the innings' })).toBeInTheDocument()
   })
 
   it('an innings that is not over shows no end dialog on reload', async () => {
@@ -161,8 +161,7 @@ describe('strike swap', () => {
     await act(async () => { fireEvent.click(dot()) })
     const ball = await scoring.recordBall.mock.results[0].value as Record<string, unknown>
     scoring.undoLastBall.mockResolvedValueOnce(ball.id as string)
-    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yes, undo' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Undo / })) })
     expect(scoring.undoLastBall).toHaveBeenCalledTimes(1)
     expect(striker()).toBe(before)
   })

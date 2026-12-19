@@ -38,6 +38,7 @@ import WicketModal from './WicketModal'
 import PlayerSelectModal from './PlayerSelectModal'
 import { groupByOver } from './BallPickerSheet'
 import UndoButton from './UndoButton'
+import { undoPhrase } from './armedExtra'
 import MatchPanel from './MatchPanel'
 import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
 import ScorecardPanel from './ScorecardPanel'
@@ -337,6 +338,14 @@ function ScorerShellInner({
   const [showScorecard, setShowScorecard] = useState(false)
   const [leftTab, setLeftTab] = useState<LeftTab>('match')
   const [matchOptionsSheet, setMatchOptionsSheet]   = useState<null | 'menu' | 'end_innings'>(null)
+  const [moreRuns, setMoreRuns] = useState(false)
+  /** "Undid 4 runs": shown for 5 seconds after an undo (redesign §6.6; there is no Redo, see undoLastBall). */
+  const [undoToast, setUndoToast] = useState<string | null>(null)
+  useEffect(() => {
+    if (!undoToast) return
+    const t = setTimeout(() => setUndoToast(null), 5000)
+    return () => clearTimeout(t)
+  }, [undoToast])
   const [endEarlyReason, setEndEarlyReason]               = useState('')
   const [endEarlyOtherText, setEndEarlyOtherText]         = useState('')
   const [showDeclareConfirm, setShowDeclareConfirm] = useState(false)
@@ -1646,6 +1655,9 @@ function ScorerShellInner({
 
       const r = await runWrite(() => undoLastBallRpc(db, innings!.id, lock.sessionId()), 'Failed to undo: ')
       if (r.ok) {
+        // No Redo: re-recording would need a new ball id and sequence while the queue may hold balls after it, and a wicket's
+        // next-batter / bowler choices are discarded with it. Tapping the same keys again is as quick and always safe.
+        if (ballToUndo) setUndoToast(`Undid ${undoPhrase(ballToUndo)}`)
         setStrikeSwap(null) // never bring a swap back: strike is as the log has it
         serverMaxRef.current = maxSeq(balls.filter(b => b.id !== ballId))
         if (r.value !== ballId) await reloadBalls() // the server's last ball was another one
@@ -1952,28 +1964,26 @@ function ScorerShellInner({
         --sf-row-pad:   clamp(5px,  0.85dvh,  9px);
         --sf-strip-val: clamp(12px, 1.9dvh,  17px);
       }
-      .scorer-wicket-btn {
-        width: 100%; padding: 0; border-radius: 10px;
-        background: rgb(var(--c-red-brick) / 0.18); border: 1px solid var(--red);
-        color: var(--red); font-family: var(--font-body); font-weight: 800;
-        font-size: clamp(11px, min(2.2dvh, 1.6vw), 17px); cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase;
-        display: flex; align-items: center; justify-content: center; gap: 8px;
-        min-height: 44px; touch-action: manipulation; overflow: hidden; line-height: 1.1; text-align: center;
-        box-shadow: 0 0 0 1px rgb(var(--c-red-brick) / 0.3), 0 4px 16px rgb(var(--c-red-brick) / 0.12);
+      .scorer-undo-bar {
+        display: inline-flex; align-items: center; gap: 4px; min-height: 44px; max-width: 180px; padding: 0 12px; border-radius: 10px;
+        background: transparent; border: 1px solid var(--border-strong); color: var(--text); font: 600 14px var(--font-body), sans-serif;
+        cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; white-space: nowrap;
       }
-      /* Upright the button is a quarter of the screen width: size the label to fit it (it wraps on a free hit). */
-      @media not all and (min-width: 640px) and (min-aspect-ratio: 6/5) {
-        .scorer-wicket-btn { font-size: clamp(11px, min(2.2dvh, 3.6vw), 17px); letter-spacing: 0.02em; gap: 4px; padding: 0 3px; }
+      .scorer-undo-bar:disabled { opacity: 0.4; cursor: not-allowed; }
+      .scorer-more-group { margin-top: 12px; }
+      .scorer-more-group h3 { margin: 0 0 6px; font: 700 13px var(--font-body), sans-serif; color: var(--muted); text-transform: none; letter-spacing: 0; }
+      .scorer-more-group > div { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
+      .scorer-more-row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 16px;
+        background: none; border: none; border-top: 1px solid var(--border); color: var(--text); font: 600 15px var(--font-body), sans-serif; text-align: left; cursor: pointer; }
+      .scorer-more-group > div > .scorer-more-row:first-child { border-top: none; }
+      .scorer-more-row > span:last-child { color: var(--muted); font-size: 20px; }
+      .scorer-more-row:disabled { opacity: 0.4; cursor: not-allowed; }
+      .scorer-more-row.danger { color: var(--red); }
+      .scorer-undo-toast {
+        position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 950;
+        padding: 10px 16px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 14px; font-weight: 600;
+        box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); pointer-events: none;
       }
-      .scorer-undo-key {
-        width: 100%; min-height: 44px; border-radius: 10px; background: transparent;
-        border: 1px solid rgb(var(--c-red-brick) / 0.4); color: var(--red); font-family: var(--font-body); font-weight: 600;
-        font-size: clamp(11px, 1.8dvh, 14px); display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 2px; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-      }
-      .scorer-undo-key > span:first-child { font-size: clamp(16px, 2.6dvh, 22px); }
-      .scorer-undo-key:disabled { opacity: 0.35; cursor: not-allowed; }
-      .scorer-wicket-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
       .scorer-block-btn {
         width: 100%; justify-content: center; min-height: 64px;
         font-size: 17px; margin-bottom: 8px;
@@ -2024,6 +2034,7 @@ function ScorerShellInner({
             freeHit={freeHit}
             isDls={!!innings.is_dls}
             lastOver={(() => { const r = oversPerInnings * 6 - state.legalBalls; return r > 0 && r <= 6 })()}
+            undo={<UndoButton variant="bar" lastBall={lastBall} onUndo={undoLastBall} disabled={submitting || !canWrite} disabledReason={onlineOnlyReason} />}
           />
         }
         match={
@@ -2037,8 +2048,6 @@ function ScorerShellInner({
             nonStrikerId={effectiveNonStrikerId}
             bowlerId={effectiveBowlerId}
             matchPlayers={matchPlayers}
-            onSwap={() => setStrikeSwap(strikeSwap === swapKey ? null : swapKey)}
-            swapDisabled={!canSwap || !canWrite || submitting || needsNewBatter || needsNewBowler || showEndInnings}
             event={eventLine}
           />
         }
@@ -2047,43 +2056,42 @@ function ScorerShellInner({
           <ScoringPad
             onRun={(runs, isFour, isSix) => submitBall({ runs_off_bat: runs, is_boundary_four: isFour, is_boundary_six: isSix })}
             onWicket={() => setShowWicketModal(true)}
-            onExtra={(type, extrasRuns, batRuns, noballRunsType) => submitBall({
+            onExtra={({ type, extrasRuns, batRuns, noballRunsType }) => submitBall({
               extras_type: type, extras_runs: extrasRuns, runs_off_bat: batRuns,
               ...(type === 'no_ball' ? { noball_runs_type: noballRunsType ?? 'bat' } : {}),
             })}
             onOptions={() => setMatchOptionsSheet('menu')}
             optionsDisabled={!canWrite}
             onScorecard={openScorecard}
-            onEditBall={() => setShowBallPicker(true)}
-            editDisabled={balls.length === 0 || !canWrite || submitting}
-            undo={<UndoButton variant="key" lastBall={lastBall} playerName={playerName} onUndo={undoLastBall} disabled={submitting || !canWrite} disabledReason={onlineOnlyReason} />}
+            onSwap={() => setStrikeSwap(strikeSwap === swapKey ? null : swapKey)}
+            swapped={swapped}
+            swapDisabled={!canSwap || !canWrite || submitting || needsNewBatter || needsNewBowler || showEndInnings}
+            moreRuns={moreRuns}
+            onMoreRunsClose={() => setMoreRuns(false)}
             disabled={submitting || !canWrite}
             wicketDisabled={submitting || !canWrite}
-            wicketLabel={freeHit ? 'WICKET (RO only)' : 'WICKET'}
+            wicketLabel={freeHit ? 'Wicket (run out only)' : 'Wicket'}
             saving={submitting}
             prompt={needsNewBatter ? (
               <>
                 <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowNewBatter(true)}>
-                  Wicket — Choose next batter →
+                  Choose next batter
                 </button>
-                {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
               </>
             ) : needsNewBowler ? (
               <>
                 <button className="btn btn-primary scorer-block-btn" disabled={!canWrite} onClick={() => setShowChangeBowler(true)}>
-                  Over complete — Choose bowler →
+                  Over done: choose bowler
                 </button>
-                {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
               </>
             ) : showEndInnings ? (
               <>
                 <button className="btn btn-primary" onClick={() => void handleEndInnings(inningsOver ? undefined : 'No batter available')} disabled={!!onlineOnlyReason || submitting}
                   title={onlineOnlyReason ?? undefined}
                   style={{ fontSize: 17, width: '100%', justifyContent: 'center', minHeight: 64 }}>
-                  End Innings →
+                  End the innings
                 </button>
                 {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 6 }}>{onlineOnlyReason}</div>}
-                {canWrite && <div style={{ marginTop: 10 }}>{undoControl}</div>}
               </>
             ) : undefined}
           />
@@ -2095,6 +2103,7 @@ function ScorerShellInner({
       />
 
       {showScorecard && scorecardPanel('dialog')}
+      {undoToast && <div className="scorer-undo-toast" role="status">{undoToast}</div>}
 
       {/* Match options bottom sheet */}
       {matchOptionsSheet !== null && (
@@ -2110,82 +2119,56 @@ function ScorerShellInner({
               <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgb(var(--c-veil) / 0.18)' }} />
             </div>
 
-            {matchOptionsSheet === 'menu' && (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Match Options</div>
-                  <button aria-label="Close match options" onClick={() => setMatchOptionsSheet(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', minWidth: 44, minHeight: 44, flexShrink: 0, lineHeight: 1 }}>×</button>
-                </div>
-
-                {/* The scorer page has no site menu; light mode is easier to read in bright sun. */}
-                <ThemeToggle label style={{ display: 'flex', alignItems: 'center', width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'transparent', border: '1px solid var(--border-bright)', color: 'var(--text)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }} />
-
-                {/* Rare, so it lives here rather than on the pad. Off whenever the pad couldn't record a ball. */}
-                <button
-                  onClick={() => { setShowPenaltyModal(true); setMatchOptionsSheet(null) }}
-                  disabled={penaltyOff}
-                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgb(var(--c-yellow-2) / 0.08)', border: '1px solid rgb(var(--c-yellow-2) / 0.4)', color: 'var(--gold)', fontSize: 14, fontWeight: 700, cursor: penaltyOff ? 'not-allowed' : 'pointer', textAlign: 'left', opacity: penaltyOff ? 0.4 : 1 }}
-                >
-                  Penalty runs (5) →
+            {matchOptionsSheet === 'menu' && (() => {
+              const close = () => setMatchOptionsSheet(null)
+              const row = (label: string, onClick: () => void, opts: { disabled?: boolean; danger?: boolean; hint?: string } = {}) => (
+                <button key={label} type="button" className={`scorer-more-row${opts.danger ? ' danger' : ''}`} disabled={opts.disabled}
+                  title={opts.disabled && opts.hint ? opts.hint : undefined} onClick={() => { onClick(); }}>
+                  <span>{label}</span><span aria-hidden>›</span>
                 </button>
-                <button
-                  onClick={() => { setEndEarlyReason(''); setEndEarlyOtherText(''); setMatchOptionsSheet('end_innings') }}
-                  style={{ width: '100%', padding: '11px 12px', minHeight: 44, marginBottom: 10, borderRadius: 9, background: 'rgb(var(--c-orange-soft) / 0.1)', border: '1px solid rgb(var(--c-orange-soft) / 0.45)', color: 'rgb(var(--c-orange-soft))', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
-                >
-                  End innings early →
-                </button>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
-                  <button onClick={() => { setShowDeclareConfirm(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-blue-mid) / 0.3)', color: 'var(--blue-mid)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                    Declare
-                  </button>
-                  <button onClick={() => { setShowAbandonFlow(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-red-brick) / 0.25)', color: 'var(--red)', cursor: 'pointer', fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
-                    Abandon
-                  </button>
-                  <button onClick={() => { setNewOversInput(String(oversPerInnings)); setShowEditFormat(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                    Edit overs
-                  </button>
-                  <button onClick={() => { setShowCorrectBowler(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                    Correct bowler
-                  </button>
-                  <button onClick={() => { setShowInjuryBowler(true); setMatchOptionsSheet(null) }}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                    Bowler injured
-                  </button>
-                  {lastBall && (
-                    <button onClick={() => { setCorrectingBall(lastBall); setMatchOptionsSheet(null) }}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                      Edit last ball
-                    </button>
+              )
+              const group = (heading: string, rows: React.ReactNode[]) => (
+                <section className="scorer-more-group" aria-label={heading}>
+                  <h3>{heading}</h3>
+                  <div>{rows}</div>
+                </section>
+              )
+              const off = onlineOnlyReason ?? undefined
+              return (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, margin: 0 }}>More</h2>
+                    <button aria-label="Close more options" onClick={close} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', minWidth: 44, minHeight: 44, flexShrink: 0, lineHeight: 1 }}>×</button>
+                  </div>
+                  {group('Fix a mistake', [
+                    row('Edit a ball', () => { setShowBallPicker(true); close() }, { disabled: balls.length === 0 || submitting }),
+                    row('Change bowler for an over', () => { setShowCorrectBowler(true); close() }, { disabled: balls.length === 0 }),
+                  ])}
+                  {group('During play', [
+                    row('More runs (5, 7…)', () => { setMoreRuns(true); close() }, { disabled: penaltyOff }),
+                    row('Penalty runs', () => { setShowPenaltyModal(true); close() }, { disabled: penaltyOff }),
+                    row('Bowler injured mid-over', () => { setShowInjuryBowler(true); close() }),
+                    // Unsynced balls would be stranded on this device once someone else holds the lock.
+                    row('Hand scoring to someone else', () => { setShowHandover(true); close() }, { disabled: !!onlineOnlyReason, hint: off }),
+                  ])}
+                  {group('Change the match', [
+                    innings?.innings_number === 2
+                      ? row('Rain: revise the target (DLS)', () => { void openDlsDialog(); close() })
+                      : row('Rain: shorten the overs', () => { setNewOversInput(String(oversPerInnings)); setShowEditFormat(true); close() }),
+                    row('End innings now', () => { setEndEarlyReason(''); setEndEarlyOtherText(''); setMatchOptionsSheet('end_innings') }),
+                    row('Declare innings', () => { setShowDeclareConfirm(true); close() }),
+                    row('Abandon match…', () => { setShowAbandonFlow(true); close() }, { danger: true }),
+                  ])}
+                  {/* The scorer page has no site menu; light mode is easier to read in bright sun. */}
+                  <ThemeToggle label style={{ display: 'flex', alignItems: 'center', width: '100%', padding: '11px 12px', minHeight: 44, margin: '12px 0', borderRadius: 10, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text)', fontSize: 15, fontWeight: 600, cursor: 'pointer' }} />
+                  {onlineOnlyReason && (
+                    <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 16px' }}>
+                      Undo, corrections, rain changes, handover, ending or declaring an innings and abandoning: {onlineOnlyReason}
+                    </p>
                   )}
-                  {balls.length > 0 && (
-                    <button onClick={() => { setShowBallPicker(true); setMatchOptionsSheet(null) }}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                      Correct a ball
-                    </button>
-                  )}
-                  {innings?.innings_number === 2 && (
-                    <button onClick={() => { void openDlsDialog(); setMatchOptionsSheet(null) }}
-                      style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                      Revise target (DLS)
-                    </button>
-                  )}
-                  {/* Unsynced balls would be stranded on this device once someone else holds the lock. */}
-                  <button onClick={() => { setShowHandover(true); setMatchOptionsSheet(null) }} disabled={!!onlineOnlyReason}
-                    title={onlineOnlyReason ?? undefined}
-                    style={{ padding: '10px 8px', minHeight: 44, borderRadius: 8, background: 'transparent', border: '1px solid rgb(var(--c-sky) / 0.3)', color: 'var(--sky)', cursor: onlineOnlyReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600, opacity: onlineOnlyReason ? 0.4 : 1 }}>
-                    Hand over scoring
-                  </button>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--dim)', marginBottom: 16 }}>
-                  {onlineOnlyReason && <>Undo, corrections, overs/DLS revision, handover, ending or declaring an innings and abandoning: {onlineOnlyReason}</>}
-                </div>
-              </>
-            )}
+                </>
+              )
+            })()}
 
             {matchOptionsSheet === 'end_innings' && (
               <>
@@ -2578,7 +2561,7 @@ function ScorerShellInner({
                   await handleEndInnings()
                 }}
               >
-                {innings.innings_number >= 2 ? 'Review result' : 'End Innings'}
+                {innings.innings_number >= 2 ? 'Review result' : 'End innings'}
               </button>
               {onlineOnlyReason && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{onlineOnlyReason}</div>}
               <button

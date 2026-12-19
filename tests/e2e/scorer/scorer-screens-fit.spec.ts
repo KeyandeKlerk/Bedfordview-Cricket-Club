@@ -83,31 +83,30 @@ async function expectFits(page: Page, where: string) {
 /** Wicket after 500ms of simulated time (the tap debounce); its accessible name also holds the W icon. */
 async function tapWicket(page: Page) {
   await page.clock.fastForward(500)
-  await page.getByRole('button', { name: /WICKET/ }).click()
+  await page.getByRole('button', { name: /^Wicket/ }).click()
 }
 
-/** Each pad pop-up (extras, 5+): open it, check it, close it with Escape. */
+/** Each extra, armed (its strip stands in for the bottom row): check it, then disarm with Cancel. */
 async function checkPadPopups(page: Page) {
-  for (const name of ['Wide', 'No ball', 'Bye', 'Leg bye', '5+']) {
+  for (const name of ['Wide', 'No ball', 'Bye', 'Leg bye']) {
     await tap(page, name)
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await expectFits(page, `pad ${name}`)
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expectFits(page, `pad ${name} armed`)
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   }
 }
 
-/** Each entry under ⚙ Match options: open it, check it, close it (Escape, or its own way back). */
+/** Each entry under More…: open it, check it, close it (Escape, or its own way back). */
 async function checkMatchOptions(page: Page, entries: string[]) {
   for (const entry of entries) {
-    await tap(page, '⚙ Match options')
-    await expectFits(page, 'match options menu')
+    await tap(page, 'More…')
+    await expectFits(page, 'more menu')
     await page.getByRole('button', { name: entry, exact: true }).click()
-    if (entry === 'End innings early →') {
+    if (entry === 'End innings now') {
       await page.getByRole('button', { name: 'Other' }).click()
       await expectFits(page, entry)
       await page.getByRole('button', { name: '← Back' }).click()
-      await page.getByRole('button', { name: 'Close match options' }).click()
+      await page.getByRole('button', { name: 'Close more options' }).click()
     } else {
       const dialog = page.getByRole('dialog').last()
       await expect(dialog).toBeVisible()
@@ -128,8 +127,8 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await ball(page, '1', '1/0', '0.1')
   await checkPadPopups(page)
   await checkMatchOptions(page, [
-    'Penalty runs (5) →', 'End innings early →', 'Declare', 'Abandon', 'Edit overs', 'Correct bowler', 'Bowler injured', 'Edit last ball',
-    'Correct a ball', 'Hand over scoring',
+    'Edit a ball', 'Change bowler for an over', 'More runs (5, 7…)', 'Penalty runs', 'Bowler injured mid-over', 'Hand scoring to someone else',
+    'Rain: shorten the overs', 'End innings now', 'Declare innings', 'Abandon match…',
   ])
 
   // The wicket pop-up, with More… open; Bowled ends a 2-a-side innings (one wicket is all out).
@@ -141,7 +140,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await wicket.getByRole('button', { name: 'Bowled' }).click()
   await expect(page.getByRole('heading', { name: 'Innings Over?' })).toBeVisible()
   await expectFits(page, 'innings over')
-  await page.getByRole('button', { name: 'End Innings', exact: true }).click()
+  await page.getByRole('button', { name: 'End innings', exact: true }).click()
 
   await expect(page.getByText(/need \d+ to win/)).toBeVisible()
   await expectFits(page, 'innings break')
@@ -158,7 +157,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await choosePlayer(page, 'Select Bowler', 'Alex Adams')
   await page.getByRole('button', { name: 'Start Scoring →' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
-  await checkMatchOptions(page, ['Revise target (DLS)'])
+  await checkMatchOptions(page, ['Rain: revise the target (DLS)'])
 
   await ball(page, '4', '4/0', '0.1')
   await expect(page.getByRole('heading', { name: 'Match Over?' })).toBeVisible()
@@ -217,8 +216,8 @@ test('the lock banner and its Accept handover button fit 320×568', async ({ pag
   await expectFits(b, 'lock banner')
   await expect(banner.getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 })
 
-  await tap(page, '⚙ Match options')
-  await page.getByRole('button', { name: 'Hand over scoring' }).click()
+  await tap(page, 'More…')
+  await page.getByRole('button', { name: 'Hand scoring to someone else' }).click()
   await page.getByRole('button', { name: 'Scorer (admin)', exact: true }).click()
   await page.getByRole('button', { name: 'Hand Over', exact: true }).click()
 

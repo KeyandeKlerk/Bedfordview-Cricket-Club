@@ -22,6 +22,8 @@ interface Props {
   freeHit: boolean
   isDls?: boolean
   lastOver?: boolean
+  /** Undo (redesign §6.6): right of the bar; on short screens, where the bar row is hidden, at the end of the score row. */
+  undo?: React.ReactNode
 }
 
 const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
@@ -33,7 +35,7 @@ const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellip
  */
 export default function ScorerTopBar({
   backHref, syncText, competition, oversLimit, battingName, bowlingName, runs, wickets, oversDisplay, inningsNumber,
-  target, chase, runRate, freeHit, isDls, lastOver,
+  target, chase, runRate, freeHit, isDls, lastOver, undo,
 }: Props) {
   const line: React.ReactNode[] = []
   if (chase) line.push(<span key="chase">{chase}</span>)
@@ -44,11 +46,11 @@ export default function ScorerTopBar({
   return (
     <div className="scorer-topbar" style={{ padding: '0 12px' }}>
       <style>{`
-        .scorer-topbar .tb-back-inline { display: none; }
+        .scorer-topbar .tb-back-inline, .scorer-topbar .tb-undo-inline { display: none; }
         /* Short screens: no bar row (the back arrow moves into the card) and no competition / other-team rows. */
         @media (max-height: 760px) {
           .scorer-topbar .tb-meta, .scorer-topbar .tb-other, .scorer-topbar .tb-bar { display: none !important; }
-          .scorer-topbar .tb-back-inline { display: inline-flex; }
+          .scorer-topbar .tb-back-inline, .scorer-topbar .tb-undo-inline { display: inline-flex; }
           .scorer-topbar .tb-card { margin-top: 4px; }
         }
       `}</style>
@@ -61,6 +63,8 @@ export default function ScorerTopBar({
             <span style={{ color: 'rgb(var(--c-green))' }}>●</span> Online · {syncText}
           </span>
         )}
+        <span style={{ flex: 1 }} />
+        {undo}
       </div>
       <div data-testid="score-header" className="tb-card" style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
         <div className="tb-meta" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -81,10 +85,15 @@ export default function ScorerTopBar({
           <span style={{ flex: 1, ...ellipsis }}>{bowlingName}</span>
           <span style={{ flexShrink: 0 }}>{inningsNumber >= 2 && target != null ? `Target ${target}` : 'Yet to bat'}</span>
         </div>
-        {line.length > 0 && (
-          <div data-testid="chase-line" style={{ color: 'var(--gold)', fontWeight: 700, fontSize: 'var(--sf-small)', display: 'flex', flexWrap: 'wrap', columnGap: 10 }}>
-            {isDls && <span title="DLS Standard Edition (approximate)" style={{ color: 'var(--sky)', letterSpacing: '0.12em' }}>DLS</span>}
-            {line}
+        {(line.length > 0 || undo) && (
+          <div className="tb-line-row" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          {line.length > 0 ? (
+            <div data-testid="chase-line" style={{ flex: 1, minWidth: 0, color: 'var(--gold)', fontWeight: 700, fontSize: 'var(--sf-small)', display: 'flex', flexWrap: 'wrap', columnGap: 10 }}>
+              {isDls && <span title="DLS Standard Edition (approximate)" style={{ color: 'var(--sky)', letterSpacing: '0.12em' }}>DLS</span>}
+              {line}
+            </div>
+          ) : <span style={{ flex: 1 }} />}
+            {undo && <span className="tb-undo-inline" style={{ flexShrink: 0, marginLeft: 'auto' }}>{undo}</span>}
           </div>
         )}
       </div>
