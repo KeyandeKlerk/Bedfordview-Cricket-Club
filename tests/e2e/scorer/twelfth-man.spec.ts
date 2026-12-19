@@ -13,9 +13,9 @@ test('a 12th man is named on the team screen and saved as a substitute', async (
   await setUpTwoASide(page, ['Pat Player', 'Alex Adams'], ['Opp One', 'Opp Two'], 'Opp Two', async (step) => {
     if (step !== 'teams (ours)') return
     await pickOurs(page, ['Sam Baker'])
-    await expect(page.getByText(/pick the 12th man or untick 1/)).toBeVisible()
+    await expect(page.getByRole('dialog', { name: / XI$/ }).getByText(/^Still to do: pick the 12th man or untick 1/)).toBeVisible()
     await page.getByRole('combobox', { name: / 12th man$/ }).selectOption({ label: 'Sam Baker' })
-    await expect(page.getByRole('tab').first()).toContainText('2/2 ✓')
+    await expect(page.getByRole('button', { name: 'Done · 2 players' })).toBeVisible()
   })
 
   const { data } = await serviceDb().from('match_players')

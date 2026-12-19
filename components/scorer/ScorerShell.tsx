@@ -39,6 +39,7 @@ import PlayerSelectModal from './PlayerSelectModal'
 import { groupByOver } from './BallPickerSheet'
 import { overText } from './OverDots'
 import UndoButton from './UndoButton'
+import st from './setup.module.css'
 import { undoPhrase, type ArmedExtra } from './armedExtra'
 import MatchPanel from './MatchPanel'
 import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
@@ -237,10 +238,9 @@ function SetupPhaseHeader({ step, title }: { step: number; title: string }) {
         ← Matches
       </Link>
       <div style={{
-        fontSize: 10, color: 'var(--dim)', letterSpacing: '0.14em', textAlign: 'right', minWidth: 0,
-        fontFamily: 'var(--font-display)', fontWeight: 700,
-      }}>
-        STEP {step} / 3 — {title.toUpperCase()}
+        fontSize: 13, color: 'var(--muted)', textAlign: 'right', minWidth: 0, whiteSpace: 'nowrap',
+      }} aria-label={`Step ${step} of 2: ${title}`}>
+        Step {step} of 2
       </div>
     </div>
   )
@@ -295,6 +295,7 @@ function ScorerShellInner({
   const db = useMemo(() => createBrowserDb(), [])
   const club = useClubStatus()
   const ourName = useClub().shortName
+  const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
   const [matchStatus, setMatchStatus] = useState(match.status ?? 'upcoming')
   const finished = matchStatus === 'completed' || matchStatus === 'abandoned'
   // Lock lifecycle (§7.6): acquire on mount, renew every 30 s, release on pagehide/unmount.
@@ -383,6 +384,7 @@ function ScorerShellInner({
   useEffect(() => { writeSwap(match.id, strikeSwap) }, [match.id, strikeSwap])
   const [tossWonBy, setTossWonBy]     = useState<'home' | 'away' | null>(match.initialTossWonBy ?? null)
   const [tossDecision, setTossDecision] = useState<'bat' | 'field' | null>(match.initialTossDecision ?? null)
+  const [rulesOpen, setRulesOpen] = useState(false)
   // Playing condition from the fixture (competition default); the scorer may change it until the first ball.
   const [freeHitRule, setFreeHitRule] = useState(match.free_hit_on_no_ball)
   const savedFreeHitRef = useRef(match.free_hit_on_no_ball)
@@ -966,16 +968,62 @@ function ScorerShellInner({
     )
   }
 
-  // ── PHASE: setup_teams ────────────────────────────────────────
-  if (phase === 'setup_teams') {
+  // ── PHASE: setup_teams / toss: "Ready to score?" (redesign §6.1) ──
+  if (phase === 'setup_teams' || phase === 'toss') {
     // Stays mounted while write access comes and goes (lock lost and regained), so nothing entered is lost.
     const inOrder = (ps: MatchPlayer[]) => [...ps].sort((a, b) => (a.batting_position ?? 99) - (b.batting_position ?? 99))
     const flag = (ps: MatchPlayer[], f: 'is_captain' | 'is_keeper' | 'is_substitute') => { const p = ps.find(x => x[f]); return p ? pickKey(p) : undefined }
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={1} title="Teams" />
+        <SetupPhaseHeader step={1} title="Ready to score?" />
         <TeamSetup
+          title={`${ourName} v ${match.opponentName ?? 'Opposition'}`}
+          meta={match.competitionName ?? undefined}
+          extraChecks={
+            <li className={st.check}>
+              <span className={`${st.tick} ${st.done}`} aria-hidden>✓</span>
+              <div className={st.checkBody}>
+                <span className={st.checkTitle}>{oversPerInnings} overs · free hit {freeHitRule ? 'on' : 'off'}</span>
+                <span className={st.checkDetail}>{match.max_overs_per_bowler ? `Max ${match.max_overs_per_bowler} overs a bowler · ` : ''}from the fixture</span>
+                {rulesOpen && (
+                  <label className={st.freeHit}>
+                    <input type="checkbox" checked={freeHitRule} disabled={!canWrite} onChange={e => setFreeHitRule(e.target.checked)} />
+                    Free hit after a no-ball
+                  </label>
+                )}
+              </div>
+              <button type="button" className={st.change} aria-expanded={rulesOpen} aria-label="Change the rules" onClick={() => setRulesOpen(o => !o)}>
+                {rulesOpen ? 'Done' : 'Change'}
+              </button>
+            </li>
+          }
+          toss={
+            <section className={st.section} aria-label="Toss">
+              <h2 className={st.h2}>Who won the toss?</h2>
+              <div className={st.pair} role="group" aria-label="Who won the toss?">
+                {sidesOursFirst(match.our_team_side).map(side => (
+                  <button key={side} type="button" className={st.choice} aria-pressed={tossWonBy === side} disabled={matchStarted || !canWrite}
+                    onClick={() => setTossWonBy(side)}>
+                    {side === match.our_team_side ? ourName : (match.opponentName ?? 'Opposition')}
+                  </button>
+                ))}
+              </div>
+              {tossWonBy && (
+                <>
+                  <h2 className={st.h2} style={{ marginTop: 14 }}>{tossWonBy === match.our_team_side ? ourName : (match.opponentName ?? 'Opposition')} chose to</h2>
+                  <div className={st.pair} role="group" aria-label="Chose to">
+                    {([['bat', 'Bat'], ['field', 'Bowl']] as const).map(([dec, text]) => (
+                      <button key={dec} type="button" className={st.choice} aria-pressed={tossDecision === dec} disabled={matchStarted || !canWrite}
+                        onClick={() => setTossDecision(dec)}>{text}</button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {matchStarted && <p className={st.note}>The toss was recorded when the match started and cannot be changed.</p>}
+            </section>
+          }
+          notReady={!tossWonBy || !tossDecision ? 'the toss' : null}
           matchId={match.id}
           ourSide={match.our_team_side}
           ourName={ourName}
@@ -1005,77 +1053,9 @@ function ScorerShellInner({
             // someone else. Start again from the batting order (the bowler is chosen again).
             setOpener1(null); setOpener2(null); setOpeningBowler(null)
             setSetupDirty(true)
-            setPhase(matchStarted ? 'select_openers' : 'toss')
+            setPhase('select_openers')
           }}
         />
-      </div>
-    )
-  }
-
-  // ── PHASE: toss ───────────────────────────────────────────────
-  if (phase === 'toss') {
-    if (!canWrite) return readOnlySetup(2, 'Toss')
-    return (
-      <div style={{ minHeight: '100vh' }}>
-        {statusBanners()}
-        <SetupPhaseHeader step={2} title="Toss" />
-      <div style={{ maxWidth: 500, margin: '0 auto', padding: '32px 20px 40px' }}>
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', marginBottom: 24 }}>Toss</h2>
-
-        {matchStarted && (
-          <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>The toss was recorded when the match started and cannot be changed.</p>
-        )}
-
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>Toss won by</div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            {sidesOursFirst(match.our_team_side).map(side => (
-              <button key={side} className={tossWonBy === side ? 'btn btn-primary' : 'btn btn-ghost'} disabled={matchStarted}
-                onClick={() => setTossWonBy(side)} style={{ flex: 1, justifyContent: 'center', minHeight: 52, fontSize: 15 }}>
-                {side === match.our_team_side ? `${ourName} (us)` : 'Opposition'}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ marginBottom: 32 }}>
-          <div style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>Elected to</div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            {(['bat', 'field'] as const).map(dec => (
-              <button key={dec} className={tossDecision === dec ? 'btn btn-primary' : 'btn btn-ghost'} disabled={matchStarted}
-                onClick={() => setTossDecision(dec)} style={{ flex: 1, justifyContent: 'center', minHeight: 52, fontSize: 15, textTransform: 'capitalize' }}>
-                {dec}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, marginBottom: 20, minHeight: 44, cursor: 'pointer' }}>
-          <input type="checkbox" checked={freeHitRule} onChange={e => setFreeHitRule(e.target.checked)} />
-          Free hit after no-ball
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>(from the fixture; can change until the first ball)</span>
-        </label>
-
-        {/* Summary pill — confirms the selection before proceeding */}
-        {tossWonBy && tossDecision && (
-          <div style={{ background: 'rgb(var(--c-blue-mid) / 0.08)', border: '1px solid rgb(var(--c-blue-mid) / 0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 20, fontSize: 14, color: 'var(--text)' }}>
-            {tossWonBy === match.our_team_side ? ourName : 'Opposition'} won the toss and elected to <strong>{tossDecision}</strong>.
-          </div>
-        )}
-
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-ghost"
-            style={{ padding: '14px 20px', fontSize: 15, minHeight: 50 }}
-            onClick={() => setPhase('setup_teams')}>
-            ← Back
-          </button>
-          <button className="btn btn-primary" disabled={!tossWonBy || !tossDecision}
-            style={{ flex: 1, justifyContent: 'center', padding: 14, fontSize: 16, minHeight: 50 }}
-            onClick={() => setPhase('select_openers')}>
-            Continue →
-          </button>
-        </div>
-      </div>
       </div>
     )
   }
@@ -1138,7 +1118,7 @@ function ScorerShellInner({
 
   // ── PHASE: select_openers ─────────────────────────────────────
   if (phase === 'select_openers') {
-    if (!canWrite) return readOnlySetup(3, 'Select Openers')
+    if (!canWrite) return readOnlySetup(2, "Who's opening?")
     // Use innings.batting_side from DB when available (handles page reload correctly).
     // Fall back to toss calculation only when creating innings 1 fresh.
     const battingSide: 'home' | 'away' = innings?.batting_side
@@ -1157,47 +1137,37 @@ function ScorerShellInner({
     return (
       <div style={{ minHeight: '100vh' }}>
         {statusBanners()}
-        <SetupPhaseHeader step={3} title="Select Openers" />
-      <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 20px 40px' }}>
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, textTransform: 'uppercase', lineHeight: 1 }}>
-            Select Openers
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>
-            Batting: <strong style={{ color: 'var(--text)' }}>{battingSide === match.our_team_side ? ourName : 'Opposition'}</strong>
+        <SetupPhaseHeader step={2} title="Who's opening?" />
+        <div className={st.screen}>
+          <h1 className={st.h1}>Who&apos;s opening?</h1>
+          <p className={st.meta}>{sideName(battingSide)} bat · {sideName(battingSide === 'home' ? 'away' : 'home')} bowl</p>
+          <div style={{ height: 16 }} />
+          <OpenersPicker
+            batters={batters}
+            bowlers={bowlers}
+            playerName={playerName}
+            striker={striker}
+            nonStriker={nonStriker}
+            bowler={bowler}
+            onChange={o => { setOpener1(o.striker); setOpener2(o.nonStriker); setOpeningBowler(o.bowler) }}
+          />
+          <div className={st.footer}>
+            {error && <p className={st.missing} style={{ color: 'var(--red)' }}>{error}</p>}
+            {!online && <p className={st.missing}>{OFFLINE_HINT}</p>}
+            {online && !bowler && <p className={st.missing}>Tap the opening bowler.</p>}
+            <div style={{ display: 'flex', gap: 10 }}>
+              {canGoBack && (
+                <button type="button" className={st.change} style={{ minHeight: 52 }} onClick={() => setPhase('setup_teams')}>
+                  {matchStarted ? 'Amend XI' : 'Back'}
+                </button>
+              )}
+              <button type="button" className={st.primary} disabled={!striker || !nonStriker || !bowler || setupBusy || !online}
+                onClick={() => void confirmOpeners(battingSide, striker, nonStriker, bowler)}>
+                {setupBusy ? 'Starting…' : 'Start scoring'}
+              </button>
+            </div>
           </div>
         </div>
-
-        <OpenersPicker
-          batters={batters}
-          bowlers={bowlers}
-          playerName={playerName}
-          striker={striker}
-          nonStriker={nonStriker}
-          bowler={bowler}
-          onChange={o => { setOpener1(o.striker); setOpener2(o.nonStriker); setOpeningBowler(o.bowler) }}
-        />
-        <div style={{ height: 18 }} />
-
-        {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
-        {!online && <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>{OFFLINE_HINT}</p>}
-
-        <div style={{ display: 'flex', gap: 10 }}>
-          {canGoBack && (
-            <button className="btn btn-ghost"
-              style={{ padding: 14, fontSize: 16 }}
-              onClick={() => setPhase(matchStarted ? 'setup_teams' : 'toss')}>
-              {matchStarted ? '← Amend XI' : '← Back'}
-            </button>
-          )}
-          <button className="btn btn-primary"
-          disabled={!striker || !nonStriker || !bowler || setupBusy || !online}
-          style={{ flex: 1, justifyContent: 'center', padding: 14, fontSize: 16 }}
-          onClick={() => void confirmOpeners(battingSide, striker, nonStriker, bowler)}>
-          {setupBusy ? 'Starting…' : 'Start Scoring →'}
-          </button>
-        </div>
-      </div>
       </div>
     )
   }
@@ -1226,7 +1196,6 @@ function ScorerShellInner({
     } catch { /* target falls back to runs + 1 */ }
   }
 
-  const sideName = (side: 'home' | 'away') => side === match.our_team_side ? ourName : (match.opponentName ?? 'Opponents')
   // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
   const openScorecard = () => {
     if (typeof window !== 'undefined' && window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches) setLeftTab('scorecard')

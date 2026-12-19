@@ -136,7 +136,7 @@ describe('Reload mid-innings — last ball was a striker wicket', () => {
   })
 
   it('does not render any setup phase UI', () => {
-    expect(screen.queryByText(/STEP \d+ \/ 5/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Step \d+ of 2$/)).not.toBeInTheDocument()
   })
 })
 

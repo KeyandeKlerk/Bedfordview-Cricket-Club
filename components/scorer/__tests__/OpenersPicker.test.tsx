@@ -41,7 +41,7 @@ describe('OpenersPicker', () => {
     renderPicker()
     expect(screen.getByRole('button', { name: 'On strike Zed Zulu' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Non-striker Amy Adams' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Opening bowler Choose…' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Opening bowler · tap one' })).queryByRole('button', { pressed: true })).toBeNull()
   })
 
   it('the sheet lists the current pick first, the rest alphabetical, and confirms a change', () => {
@@ -54,13 +54,29 @@ describe('OpenersPicker', () => {
     expect(onChange).toHaveBeenCalledWith({ striker: 'bob', nonStriker: 'amy', bowler: null })
   })
 
-  it('the bowler sheet is alphabetical with nothing chosen', () => {
+  it('the opening bowler is one tap in an alphabetical grid, nothing chosen', () => {
     const onChange = renderPicker()
-    fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
-    const sheet = screen.getByRole('dialog', { name: /bowl/i })
-    expect(within(sheet).getAllByRole('button').filter(b => b.hasAttribute('data-id')).map(r => r.getAttribute('data-id'))).toEqual(['cal', 'xan'])
-    expect(sheet.querySelector('[data-suggested="true"]')).toBeNull()
-    pickPlayer(sheet, 'Xan Xu')
+    const grid = within(screen.getByRole('group', { name: 'Opening bowler · tap one' }))
+    expect(grid.getAllByRole('button').map(b => b.textContent)).toEqual(['Cal Cele', 'Xan Xu'])
+    expect(grid.queryByRole('button', { pressed: true })).toBeNull()
+    fireEvent.click(grid.getByRole('button', { name: 'Xan Xu' }))
     expect(onChange).toHaveBeenCalledWith({ striker: 'zed', nonStriker: 'amy', bowler: 'xan' })
+  })
+
+  it('swap who is on strike exchanges the openers', () => {
+    const onChange = renderPicker('cal')
+    fireEvent.click(screen.getByRole('button', { name: /Swap who/ }))
+    expect(onChange).toHaveBeenCalledWith({ striker: 'amy', nonStriker: 'zed', bowler: 'cal' })
+  })
+
+  it('past six bowlers, Show all reveals the rest; a chosen one always shows', () => {
+    const many = Array.from({ length: 8 }, (_, i) => mp(`b${i}`, null, 'away'))
+    render(<OpenersPicker batters={BATTERS} bowlers={many} playerName={id => `Bowler ${id}`}
+      striker="zed" nonStriker="amy" bowler="b7" onChange={vi.fn()} />)
+    const grid = within(screen.getByRole('group', { name: 'Opening bowler · tap one' }))
+    expect(grid.getAllByRole('button')).toHaveLength(7)
+    expect(grid.getByRole('button', { name: 'Bowler b7' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }))
+    expect(grid.getAllByRole('button')).toHaveLength(8)
   })
 })

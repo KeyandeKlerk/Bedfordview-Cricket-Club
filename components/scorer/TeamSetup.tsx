@@ -1,10 +1,11 @@
 'use client'
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import type { MatchPlayer } from '@/lib/cricket/types'
 import type { OppositionPlayerOption } from '@/lib/db/cricket'
 import SetupBccXi from './SetupBccXi'
 import SetupOppXi, { oppDraftsValid, type OppositionPick } from './SetupOppXi'
 import { byFirstName, pickKey, type Mark } from './pickKey'
+import st from './setup.module.css'
 
 type Side = 'home' | 'away'
 type SideState = { drafts: MatchPlayer[]; shortSide: boolean }
@@ -30,33 +31,37 @@ interface Props {
   /** No write access right now (lock elsewhere, club suspended): everything stays as it is, but nothing can change. */
   readOnly?: boolean
   readOnlyReason?: string
+  /** "LDCC v Reiger Park" and "Main Oval · League" under "Ready to score?". */
+  title?: string
+  meta?: string
+  /** More check rows after the two XIs (the rules row). */
+  extraChecks?: ReactNode
+  /** The toss, under the checks. */
+  toss?: ReactNode
+  /** What is still missing outside the XIs (e.g. "the toss"); the primary waits for it. */
+  notReady?: string | null
   /** Both XIs with captain/keeper flags (sent later by start_match / amend_match_setup). */
   onComplete: (players: MatchPlayer[], shortSides: Record<Side, boolean>) => void
 }
 
-const label: React.CSSProperties = { fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }
+const label: React.CSSProperties = { fontSize: 14, color: 'var(--muted)', marginBottom: 4 }
 const selectStyle = (on: boolean): React.CSSProperties => ({
   width: '100%', minHeight: 44, padding: '10px 10px', background: 'var(--surface)', borderRadius: 8, fontSize: 15,
   border: `1px solid ${on ? 'var(--lime)' : 'var(--border)'}`, color: on ? 'var(--text)' : 'var(--dim)',
 })
 
-function countOk(n: number, xi: number, short: boolean): boolean {
-  return short ? n >= 2 && n <= xi : n === xi
-}
-
 /**
- * Team setup: one tab per side, captain and keeper at the top of each tab, then that side's list. Both lists stay
- * mounted while switching tabs (the inactive one is hidden), so nothing is lost. Continue needs both sides complete.
+ * "Ready to score?" (redesign §6.1): a check row per side (✓ when complete, Change opens that side's XI picker as a
+ * full-screen sheet), then the rules row and the toss from the scorer. Both lists stay mounted while their sheet is
+ * closed, so nothing is lost. "Next: openers" needs both sides complete and nothing else missing.
  */
 export default function TeamSetup({
   matchId, ourSide, ourName, oppName, xiSize, availablePlayers, initialOurIds, oppositionList, initialOppPicks,
-  initialShortSides, initialFlags, readOnly = false, readOnlyReason, onComplete,
+  initialShortSides, initialFlags, readOnly = false, readOnlyReason, title, meta, extraChecks, toss, notReady = null, onComplete,
 }: Props) {
   const oppSide: Side = ourSide === 'home' ? 'away' : 'home'
-  const [tab, setTab] = useState<Side>(() => {
-    const ours = (initialOurIds.length || availablePlayers.filter(p => p._preselected).length) - (initialFlags.twelfth?.[ourSide] ? 1 : 0)
-    return countOk(ours, xiSize, initialShortSides[ourSide]) ? oppSide : ourSide
-  })
+  const [open, setOpen] = useState<Side | null>(null)
+  const fromSelection = initialOurIds.length === 0 && availablePlayers.some(p => p._preselected)
   const [sides, setSides] = useState<Record<Side, SideState>>({
     home: { drafts: [], shortSide: initialShortSides.home }, away: { drafts: [], shortSide: initialShortSides.away },
   })
@@ -102,7 +107,23 @@ export default function TeamSetup({
   }
   const order: Side[] = [ourSide, oppSide]
   const complete = (side: Side) => missing(side).length === 0
-  const missingLine = order.filter(s => !complete(s)).map(s => `${sideName(s)}: ${missing(s).join(', ')}`).join(' · ')
+  const missingLine = [
+    ...order.filter(s => !complete(s)).map(s => `${sideName(s)}: ${missing(s).join(', ')}`),
+    ...(notReady ? [notReady] : []),
+  ].join(' · ')
+  const nameByKey = (side: Side, key: string | undefined) => { const d = key ? sides[side].drafts.find(x => pickKey(x) === key) : undefined; return d ? nameOf(d) : null }
+  function detail(side: Side): string {
+    const n = xiOf(side).length
+    if (n === 0) return 'Pick the XI'
+    if (!complete(side)) return missing(side).join(', ')
+    const parts = [
+      side === ourSide && fromSelection ? 'From Select XI' : null,
+      nameByKey(side, captain[side]) && `${nameByKey(side, captain[side])} (c)`,
+      nameByKey(side, keeper[side]) && `${nameByKey(side, keeper[side])} (wk)`,
+      twelfth[side] && nameByKey(side, twelfth[side]) ? `12th man ${nameByKey(side, twelfth[side])}` : null,
+    ]
+    return parts.filter(Boolean).join(' · ')
+  }
 
   function marksFor(side: Side): Record<string, Mark> {
     const out: Record<string, Mark> = {}
@@ -165,62 +186,81 @@ export default function TeamSetup({
     )
   }
 
+  const sheet = (side: Side, body: ReactNode) => (
+    <div className={st.sheet} role="dialog" aria-modal="true" aria-label={`${sideName(side)} XI`} hidden={open !== side}
+      onKeyDown={e => { if (e.key === 'Escape') setOpen(null) }}>
+      <div className={st.sheetHead}>
+        <h2 className={st.sheetTitle}>{sideName(side)} XI</h2>
+      </div>
+      <div className={st.sheetBody}>
+        {/* Read-only keeps the lists mounted (nothing typed or ticked is lost if the lock comes back), just disabled. */}
+        <fieldset disabled={readOnly} style={{ padding: 0, margin: 0, border: 'none', minWidth: 0 }}>
+          {pickers(side)}
+          {body}
+        </fieldset>
+      </div>
+      <div className={st.sheetFoot}>
+        {!readOnly && missing(side).length > 0 && <p className={st.missing}>Still to do: {missing(side).join(', ')}</p>}
+        <button type="button" className={st.primary} onClick={() => setOpen(null)}>
+          Done · {xiOf(side).length} player{xiOf(side).length === 1 ? '' : 's'}
+        </button>
+      </div>
+    </div>
+  )
+
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', display: 'flex', flexDirection: 'column', minHeight: 'calc(100dvh - 45px)' }}>
-      <div role="tablist" aria-label="Teams" style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+    <div className={st.screen}>
+      <h1 className={st.h1}>Ready to score?</h1>
+      {title && <p className={st.matchTitle}>{title}</p>}
+      {meta && <p className={st.meta}>{meta}</p>}
+
+      <ul className={st.checks} aria-label="Before the first ball">
         {order.map(side => {
-          const on = tab === side
+          const n = xiOf(side).length
+          const ok = complete(side)
           return (
-            <button key={side} role="tab" id={`team-tab-${side}`} aria-selected={on} aria-controls={`team-panel-${side}`}
-              onClick={() => setTab(side)}
-              style={{
-                flex: 1, minWidth: 0, minHeight: 48, padding: '10px 6px', background: 'none', border: 'none',
-                borderBottom: on ? '3px solid var(--blue-mid)' : '3px solid transparent',
-                color: on ? 'var(--text)' : 'var(--muted)', fontWeight: 700, fontSize: 14, cursor: 'pointer',
-                display: 'flex', justifyContent: 'center', alignItems: 'center', whiteSpace: 'nowrap',
-              }}>
-              {/* Only the name shortens; the count and ✓ always show. */}
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{sideName(side)}</span>
-              {' '}
-              <span style={{ flexShrink: 0, marginLeft: 4 }}>{`${xiOf(side).length}/${xiSize}`}</span>
-              {complete(side) && <span style={{ color: 'var(--green, rgb(var(--c-green)))', flexShrink: 0 }}>{' ✓'}</span>}
-            </button>
+            <li key={side} className={st.check} data-testid={`xi-row-${side === ourSide ? 'ours' : 'opp'}`}>
+              <span className={`${st.tick} ${ok ? st.done : ''}`} aria-hidden>✓</span>
+              <div className={st.checkBody}>
+                {/* Only the name shortens; the count is its own element. */}
+                <span className={st.checkTitle}>
+                  <span>{sideName(side)} XI</span> · <span>{n} player{n === 1 ? '' : 's'}</span>
+                </span>
+                <span className={st.checkDetail}>{detail(side)}</span>
+              </div>
+              <button type="button" className={st.change} aria-label={`${n === 0 ? 'Pick' : side === ourSide ? 'Change' : 'Review'} ${sideName(side)} XI`}
+                onClick={() => setOpen(side)}>
+                {n === 0 ? 'Pick' : side === ourSide ? 'Change' : 'Review'}
+              </button>
+            </li>
           )
         })}
-      </div>
+        {extraChecks}
+      </ul>
 
-      {/* Read-only keeps the lists mounted (nothing typed or ticked is lost if the lock comes back), just disabled. */}
-      <fieldset disabled={readOnly} style={{ flex: 1, padding: '16px 16px 8px', margin: 0, border: 'none', minWidth: 0 }}>
-        <div role="tabpanel" id={`team-panel-${ourSide}`} aria-labelledby={`team-tab-${ourSide}`} hidden={tab !== ourSide}>
-          {pickers(ourSide)}
-          <SetupBccXi matchId={matchId} ourSide={ourSide} xiSize={xiSize} availablePlayers={availablePlayers}
-            initialPlayerIds={initialOurIds} initialShortSide={initialShortSides[ourSide]}
-            marks={marksFor(ourSide)} onChange={reportOurs} />
-        </div>
-        <div role="tabpanel" id={`team-panel-${oppSide}`} aria-labelledby={`team-tab-${oppSide}`} hidden={tab !== oppSide}>
-          {pickers(oppSide)}
-          <SetupOppXi matchId={matchId} oppSide={oppSide} xiSize={xiSize} list={oppositionList}
-            initialPicks={initialOppPicks} initialShortSide={initialShortSides[oppSide]}
-            marks={marksFor(oppSide)} onChange={reportOpp} />
-        </div>
-      </fieldset>
+      {toss}
 
-      <div style={{
-        position: 'sticky', bottom: 0, flexShrink: 0, padding: '10px 16px max(14px, env(safe-area-inset-bottom))',
-        borderTop: '1px solid var(--border)', background: 'rgb(var(--c-bg) / 0.96)',
-      }}>
+      <div className={st.footer}>
         {readOnly ? (
-          <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0, textAlign: 'center' }}>{readOnlyReason ?? 'Read-only.'}</p>
+          <p className={st.missing} style={{ textAlign: 'center', margin: 0 }}>{readOnlyReason ?? 'Read-only.'}</p>
         ) : (
           <>
-            {missingLine && <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 8px', lineHeight: 1.4 }}>{missingLine}</p>}
-            <button className="btn btn-primary" disabled={!!missingLine} onClick={handleContinue}
-              style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: 16, minHeight: 50 }}>
-              Continue to toss →
-            </button>
+            {missingLine && <p className={st.missing}>{missingLine}</p>}
+            <button type="button" className={st.primary} disabled={!!missingLine} onClick={handleContinue}>Next: openers</button>
           </>
         )}
       </div>
+
+      {sheet(ourSide, (
+        <SetupBccXi matchId={matchId} ourSide={ourSide} xiSize={xiSize} availablePlayers={availablePlayers}
+          initialPlayerIds={initialOurIds} initialShortSide={initialShortSides[ourSide]}
+          marks={marksFor(ourSide)} onChange={reportOurs} />
+      ))}
+      {sheet(oppSide, (
+        <SetupOppXi matchId={matchId} oppSide={oppSide} xiSize={xiSize} list={oppositionList}
+          initialPicks={initialOppPicks} initialShortSide={initialShortSides[oppSide]}
+          marks={marksFor(oppSide)} onChange={reportOpp} />
+      ))}
     </div>
   )
 }

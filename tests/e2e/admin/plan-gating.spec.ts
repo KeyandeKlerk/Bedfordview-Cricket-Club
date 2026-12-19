@@ -80,7 +80,7 @@ test('coach: a fixture can still be made and scored, without team selection', as
   const scorerCtx = await browser.newContext({ storageState: authFile('scorer') })
   const scorer = await scorerCtx.newPage()
   await scorer.goto(`/admin/matches/${match.id}/score`)
-  await expect(scorer.getByText(/Continue to toss/)).toBeVisible()
+  await expect(scorer.getByRole('button', { name: 'Next: openers' })).toBeVisible()
   await scorerCtx.close()
 })
 

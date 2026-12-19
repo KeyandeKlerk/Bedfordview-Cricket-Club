@@ -32,11 +32,13 @@ test('competition without free hits → fixture → scorer turns it back on at t
   const match = await createMatch({ competitionId: comp.id })
   expect(match.free_hit_on_no_ball).toBe(false)
 
-  // The scorer sees it at the toss and turns it on for this match.
+  // The scorer sees it on "Ready to score?" and turns it on for this match.
   await openScorer(page, match.id)
   await setUpTwoASide(page, ['Pat Player', 'Alex Adams'], ['Opp One', 'Opp Two'], 'Opp Two', async (step) => {
     if (step !== 'toss') return
-    const box = page.getByRole('checkbox', { name: /Free hit after no-ball/ })
+    await expect(page.getByText('2 overs · free hit off')).toBeVisible()
+    await page.getByRole('button', { name: 'Change the rules' }).click()
+    const box = page.getByRole('checkbox', { name: 'Free hit after a no-ball' })
     await expect(box).not.toBeChecked()
     await box.check()
   })

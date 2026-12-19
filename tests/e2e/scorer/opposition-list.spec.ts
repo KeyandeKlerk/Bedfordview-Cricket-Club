@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { serviceDb, signInAs, tag } from '../helpers/db'
 import { createMatch } from '../helpers/cricket'
-import { openScorer, setUpTwoASide } from '../helpers/scorer-ui'
+import { openScorer, openXI, setUpTwoASide } from '../helpers/scorer-ui'
 import { createOpponent } from '@/lib/db/club'
 
 /**
@@ -29,8 +29,7 @@ test('second match against a club picks its players from the list', async ({ pag
 
   const second = await createMatch({ xiSize: 2, opponent, inDays: 7 })
   await openScorer(page, second.id)
-  await page.getByRole('button', { name: 'Continue to toss →' }).waitFor()
-  await page.getByRole('tab').nth(1).click()
+  await openXI(page, 'opp')
   await expect(page.getByRole('checkbox', { name: 'Ann Lee', exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Bob Ray', exact: true })).toBeVisible()
   await page.goto('about:blank')
@@ -59,7 +58,7 @@ test('offline, the cached scorer page still offers the list', async ({ page, con
   }), { timeout: 30_000 }).toBe(true)
   await context.setOffline(true)
   await page.reload()
-  await page.getByRole('tab').nth(1).click()
+  await openXI(page, 'opp')
   await expect(page.getByRole('checkbox', { name: 'Ann Lee', exact: true })).toBeVisible()
   await context.setOffline(false)
 })
