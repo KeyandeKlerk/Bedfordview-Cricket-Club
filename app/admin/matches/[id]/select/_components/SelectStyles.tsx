@@ -55,7 +55,7 @@ export function SelectStyles() {
 
       .sx-player-row {
         display: flex; align-items: center; gap: 12px;
-        padding: 0 16px; min-height: 56px;
+        padding: 10px 16px; min-height: 56px;
         border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.07);
         cursor: pointer; transition: background 0.12s;
         -webkit-tap-highlight-color: transparent;
@@ -84,20 +84,23 @@ export function SelectStyles() {
       }
 
       .sx-player-name {
-        font-family: var(--font-display); font-size: 14px; font-weight: 700;
+        font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 600;
         color: var(--text); letter-spacing: -0.01em; line-height: 1.2;
       }
-      .sx-player-style {
-        font-size: 11px; color: var(--muted); margin-top: 2px;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      .sx-player-meta {
+        display: flex; flex-wrap: wrap; column-gap: 0; row-gap: 2px; margin-top: 3px;
+        font-size: 13px; color: var(--muted); line-height: 1.35;
       }
+      .sx-player-meta > span + span::before { content: '·'; margin: 0 6px; color: var(--muted); }
+      .sx-meta-warn { color: rgb(var(--c-amber)); }
+      .sx-meta-bad { color: rgb(var(--c-red-soft)); }
+      .sx-meta-good { color: rgb(var(--c-green-soft)); }
 
       .sx-avail-pill {
         flex-shrink: 0;
         display: inline-flex; align-items: center; gap: 4px;
-        padding: 3px 9px; border-radius: 20px;
-        font-family: var(--font-display); font-size: 10px; font-weight: 700;
-        letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+        padding: 3px 8px; border-radius: 6px;
+        font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 700; white-space: nowrap;
       }
       .sx-avail-available {
         background: rgb(var(--c-green) / 0.1); color: rgb(var(--c-green-bright));
@@ -291,7 +294,7 @@ export function SelectStyles() {
       }
 
       @media (min-width: 768px) {
-        .sx-player-row { padding: 0 20px; }
+        .sx-player-row { padding: 10px 20px; }
         .sx-footer { padding: 14px 24px; }
         .sx-footer-count { font-size: 14px; }
       }
