@@ -24,6 +24,8 @@ interface Props {
   swapDisabled?: boolean
   /** One line above the tables: the last wicket, or a new bowler coming into the attack. */
   event?: string | null
+  /** Projected total at the current run rate (first innings only; null hides it). */
+  projected?: number | null
 }
 
 const label: React.CSSProperties = { fontSize: 'var(--sf-label)', color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }
@@ -38,7 +40,7 @@ function figures(b: { overs: string; maidens: number; runs: number; wickets: num
 export default function MatchPanel({
   state, playerName, completedOvers, onBallTap, detail,
   strikerId = state.currentStrikerId, nonStrikerId = state.currentNonStrikerId, bowlerId = state.currentBowlerId,
-  matchPlayers = [], onSwap, swapDisabled = false, event = null,
+  matchPlayers = [], onSwap, swapDisabled = false, event = null, projected = null,
 }: Props) {
   const markers = (id: string) => {
     const mp = matchPlayers.find(p => p.id === id)
@@ -91,6 +93,10 @@ export default function MatchPanel({
         @media (max-width: 359px), (max-height: 600px) {
           .match-panel .mp-econ { display: none; }
           .match-panel .mp-event { display: none !important; }
+        }
+        /* The partnership / projection line (§6.2) needs a phone with room to spare. */
+        @media (max-height: 800px) {
+          .match-panel .mp-partner { display: none !important; }
         }
         @media (max-height: 500px), (max-width: 899px) {
           .match-panel .mp-full { display: none !important; }
@@ -148,13 +154,17 @@ export default function MatchPanel({
             })}
           </tbody>
         </table>
-        {full && (state.currentPartnership || lastWicket) && (
-          <div className="mp-full" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: 'var(--sf-row-pad) 12px', borderTop: '1px solid var(--border)', fontSize: 'var(--sf-small)', color: 'var(--muted)' }}>
-            {state.currentPartnership && (
-              <span>Partnership <strong style={{ color: 'var(--text)' }}>{state.currentPartnership.runs}</strong> ({state.currentPartnership.balls})</span>
-            )}
-            {lastWicket && (
-              <span style={ellipsis}>
+        {(state.currentPartnership || projected != null || (full && lastWicket)) && (
+          <div className="mp-partner" data-testid="partnership-line" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: 'var(--sf-row-pad) 12px', borderTop: '1px solid var(--border)', fontSize: 'var(--sf-small)', color: 'var(--muted)' }}>
+            <span style={ellipsis}>
+              {state.currentPartnership && (
+                <>Partnership <strong style={{ color: 'var(--text)' }}>{state.currentPartnership.runs}</strong> ({state.currentPartnership.balls})</>
+              )}
+              {state.currentPartnership && projected != null && ' · '}
+              {projected != null && <>Projected <strong style={{ color: 'var(--text)' }}>{projected}</strong></>}
+            </span>
+            {full && lastWicket && (
+              <span className="mp-full" style={ellipsis}>
                 Last wkt: {playerName(lastWicket.matchPlayerId)} {state.batterStats[lastWicket.matchPlayerId]?.runs ?? 0}
                 {' '}({state.batterStats[lastWicket.matchPlayerId]?.balls ?? 0})
               </span>

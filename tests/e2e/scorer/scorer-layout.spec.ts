@@ -45,8 +45,11 @@ const AWAY: [string, string] = [LONG_NAME, 'Opp Two']
 const PAD_BUTTONS = ['0 Dot', '1 Single', '2 Two', '3 Three', '4 Four', '6 Six', 'Wide', 'No ball', 'Bye', 'Leg bye',
   'Swap strike', 'Scorecard', 'More…']
 
-async function expectPadInside(page: Page, skip: readonly string[] = []) {
+async function expectPadInside(page: Page, skipped: readonly string[] = []) {
   const vp = page.viewportSize()!
+  // A tablet sideways has no Scorecard key: the card is always open there (§6.10).
+  const tablet = vp.width >= 900 && vp.height >= 600 && vp.width >= 1.2 * vp.height
+  const skip = tablet ? [...skipped, 'Scorecard'] : skipped
   const where = `${vp.width}×${vp.height}`
   const buttons = [
     ...PAD_BUTTONS.filter(n => !skip.includes(n)).map(name => ({ name, loc: page.getByRole('button', { name, exact: true }) })),
@@ -284,33 +287,27 @@ test('a phone sideways opens the Scorecard as a dialog too (no tabs) and the pad
   await ball(page, '1', '5/0', '0.2')
 })
 
-test('a tablet sideways: the Scorecard tab shows the card beside a live pad', async ({ page }) => {
+test('a tablet sideways: the scorecard is always open beside a phone-size pad (§6.10)', async ({ page }) => {
   const match = await createMatch({ xiSize: 2, overs: 2 })
   await openScorer(page, match.id)
   await page.setViewportSize({ width: 1024, height: 768 })
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
   await ballSaved(page, '4', '4/0', '0.1')
 
-  const tabs = page.getByRole('tablist')
-  const panel = page.getByRole('tabpanel', { name: 'Scorecard' })
-  const rpcs = await rpcsDuring(page, async () => {
-    await tabs.getByRole('tab', { name: 'Scorecard' }).click()
-    await expect(panel.getByRole('columnheader', { name: 'Batter' }).first()).toBeVisible()
-    await expect(page.getByTestId('match-panel')).toBeHidden()
-    await shot(page, 'scorecard-1024x768')
-  })
-  expect(rpcs, 'no lock or write calls while the scorecard is open').toEqual([])
+  const card = page.getByRole('region', { name: 'Scorecard' })
+  await expect(card.getByRole('columnheader', { name: 'Batter' }).first()).toBeVisible()
+  await expect(page.getByTestId('match-panel')).toBeVisible()
+  await expect(page.getByRole('tablist')).toHaveCount(0)
+  // No second Scorecard button: the card is already open.
+  await expect(page.getByRole('button', { name: 'Scorecard', exact: true })).toHaveCount(0)
+  // The pad keeps phone size (≤ 420px wide), not stretched tiles.
+  const box = await page.getByTestId('scoring-pad').locator('.sl-pad-box').boundingBox()
+  expect(box!.width).toBeLessThanOrEqual(420)
+  await shot(page, 'scorecard-1024x768')
   await expectPadInside(page)
   await expectNoPageScroll(page)
 
   // The pad still scores, and the open card follows the ball.
   await ball(page, '1', '5/0', '0.2')
-  await expect(panel.getByRole('region', { name: /^Innings 1/ })).toContainText('5/0 (0.2 ov)')
-
-  // Back to Match; the top bar's Scorecard button selects the tab here rather than opening a dialog.
-  await tabs.getByRole('tab', { name: 'Match' }).click()
-  await expect(page.getByTestId('match-panel')).toBeVisible()
-  await page.getByRole('button', { name: 'Scorecard', exact: true }).click()
-  await expect(tabs.getByRole('tab', { name: 'Scorecard' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('dialog', { name: 'Scorecard' })).toHaveCount(0)
+  await expect(card.getByRole('region', { name: /^Innings 1/ })).toContainText('5/0 (0.2 ov)')
 })

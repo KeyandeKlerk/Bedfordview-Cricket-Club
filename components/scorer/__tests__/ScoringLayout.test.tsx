@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import ScoringLayout, { TABLET_SIDEWAYS_QUERY, TWO_COLUMN_QUERY } from '../ScoringLayout'
 
 /** A controllable matchMedia: `matches` is true for TABLET_SIDEWAYS_QUERY while `sideways` is set. */
@@ -29,48 +29,41 @@ describe('ScoringLayout', () => {
     expect(css).toContain(`@media ${TABLET_SIDEWAYS_QUERY} {`)
   })
 
-  it('no tabs unless asked for', () => {
-    render(<ScoringLayout {...base} />)
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
-  })
-
-  it('tabs switch the left panel; the scorecard content shows only on its tab', () => {
+  it('no tabs anywhere: the scorecard is never a tab', () => {
     mockMatchMedia(true)
-    const onTab = vi.fn()
-    const { rerender } = render(<ScoringLayout {...base} scorecardTabs tab="match" onTab={onTab} scorecardTab={<div>card</div>} />)
-    expect(screen.getByRole('tab', { name: 'Match' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByText('card')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Scorecard' }))
-    expect(onTab).toHaveBeenCalledWith('scorecard')
-    rerender(<ScoringLayout {...base} scorecardTabs tab="scorecard" onTab={onTab} scorecardTab={<div>card</div>} />)
-    expect(screen.getByRole('tab', { name: 'Scorecard' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tabpanel', { name: 'Scorecard' })).toHaveTextContent('card')
-    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowLeft' })
-    expect(onTab).toHaveBeenLastCalledWith('match')
-  })
-
-  it('not a tablet sideways: no tab or tabpanel roles even when tabs are offered', () => {
-    mockMatchMedia(false)
-    render(<ScoringLayout {...base} scorecardTabs tab="match" scorecardTab={<div>card</div>} />)
+    render(<ScoringLayout {...base} scorecard={<div>card</div>} />)
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
-    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
+  })
+
+  it('a tablet sideways: the scorecard is always open under the match panel, beside the pad', () => {
+    mockMatchMedia(true)
+    render(<ScoringLayout {...base} scorecard={<div>card</div>} />)
+    expect(screen.getByText('match panel')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Scorecard' })).toHaveTextContent('card')
+    expect(screen.getByTestId('scoring-pad')).toHaveTextContent('pad')
+  })
+
+  it('not a tablet sideways: no scorecard region (it opens as a dialog there)', () => {
+    mockMatchMedia(false)
+    render(<ScoringLayout {...base} scorecard={<div>card</div>} />)
+    expect(screen.queryByRole('region', { name: 'Scorecard' })).not.toBeInTheDocument()
     expect(screen.getByText('match panel')).toBeInTheDocument()
   })
 
-  it('without matchMedia (SSR-safe default) there are no tabs', () => {
+  it('without matchMedia (SSR-safe default) there is no scorecard region', () => {
     vi.stubGlobal('matchMedia', undefined)
-    render(<ScoringLayout {...base} scorecardTabs tab="match" />)
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    render(<ScoringLayout {...base} scorecard={<div>card</div>} />)
+    expect(screen.queryByRole('region', { name: 'Scorecard' })).not.toBeInTheDocument()
   })
 
-  it('the tabs follow the screen as it rotates', () => {
+  it('the scorecard follows the screen as it rotates', () => {
     const mm = mockMatchMedia(false)
-    render(<ScoringLayout {...base} scorecardTabs tab="match" />)
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    render(<ScoringLayout {...base} scorecard={<div>card</div>} />)
+    expect(screen.queryByRole('region', { name: 'Scorecard' })).not.toBeInTheDocument()
     act(() => mm.set(true))
-    expect(screen.getByRole('tabpanel', { name: 'Match' })).toHaveTextContent('match panel')
+    expect(screen.getByRole('region', { name: 'Scorecard' })).toHaveTextContent('card')
     act(() => mm.set(false))
-    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Scorecard' })).not.toBeInTheDocument()
   })
 })

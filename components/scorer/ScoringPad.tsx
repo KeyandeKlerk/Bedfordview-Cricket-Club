@@ -13,7 +13,8 @@ interface Props {
   /** Wicket, with the armed extra if any (the wicket sheet applies it, e.g. stumped off a wide). */
   onWicket: (armed: ArmedExtra | null) => void
   onOptions: () => void
-  onScorecard: () => void
+  /** Opens the scorecard; left out on a tablet sideways, where it is always open (no Scorecard key). */
+  onScorecard?: () => void
   /** Swap who is on strike for the next ball (pressed while the swap is pending). */
   onSwap?: () => void
   swapped?: boolean
@@ -74,9 +75,10 @@ export default function ScoringPad({
         )}
       </div>
       <div style={{ position: 'relative', paddingTop: 8, flexShrink: 0 }}>
-        <div role="group" aria-label="More" className={s.bottom} style={armed ? { visibility: 'hidden' } : undefined}>
+        <div role="group" aria-label="More" className={s.bottom}
+          style={{ ...(onScorecard ? {} : { gridTemplateColumns: 'repeat(2, 1fr)' }), ...(armed ? { visibility: 'hidden' } : {}) }}>
           <button type="button" className={s.quiet} onClick={onSwap} disabled={swapDisabled || !onSwap} aria-pressed={swapped}>Swap strike</button>
-          <button type="button" className={s.quiet} onClick={onScorecard}>Scorecard</button>
+          {onScorecard && <button type="button" className={s.quiet} onClick={onScorecard}>Scorecard</button>}
           <button type="button" className={s.quiet} onClick={onOptions} disabled={optionsDisabled}>More…</button>
         </div>
         {/* Armed: the strip stands in for the bottom row, so no key ever moves (the pad's boxes depend only on the viewport). */}
