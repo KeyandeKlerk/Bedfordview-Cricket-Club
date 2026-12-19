@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession } from '@/components/layout/SessionProvider'
+import { useSession, useWords } from '@/components/layout/SessionProvider'
 import { allPages } from '@/lib/db/paging'
 import { listSquad, listClaims, submitClaim, type SquadPlayer } from '@/lib/db/people'
 import { toDbError, userMessage } from '@/lib/db/errors'
@@ -28,6 +28,7 @@ const initialsOf = (name: string) =>
   name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()
 
 export default function ClaimProfilePage() {
+  const w = useWords()
   const router = useRouter()
   const session = useSession()
   const [players, setPlayers]       = useState<Player[]>([])
@@ -80,7 +81,7 @@ export default function ClaimProfilePage() {
     } catch (err) {
       const e = toDbError(err)
       setError(e.code === 'CLAIM_EXISTS'
-        ? 'This player already has a pending claim, is already linked, or you already have a claim in progress.'
+        ? `This ${w.person} already has a pending claim, is already linked, or you already have a claim in progress.`
         : userMessage(e.code))
     } finally {
       setSaving(false)
@@ -98,7 +99,7 @@ export default function ClaimProfilePage() {
       <style>{`
         .cl-wrap { min-height: 100vh; padding: var(--nav-h, 64px) 0 60px; }
         .cl-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
           border-bottom: 1px solid var(--border);
           padding: 40px 0 36px; margin-bottom: 32px;
         }
@@ -110,18 +111,18 @@ export default function ClaimProfilePage() {
         .cl-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
         .cl-title {
           font-family: var(--font-display); font-size: clamp(26px,4vw,40px);
-          font-weight: 800; color: #f0f8ff; letter-spacing: -0.02em; margin: 0 0 10px;
+          font-weight: 800; color: rgb(var(--c-ink-strong)); letter-spacing: -0.02em; margin: 0 0 10px;
         }
         .cl-sub { font-size: 14px; color: var(--muted); line-height: 1.6; max-width: 520px; }
         .cl-body { max-width: 560px; margin: 0 auto; padding: 0 20px; }
         .cl-card {
           display: flex; align-items: center; gap: 14px;
           padding: 14px 16px; border-radius: 10px;
-          border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+          border: 1px solid var(--border); background: rgb(var(--c-veil) / 0.02);
           cursor: pointer; transition: border-color 0.15s, background 0.15s; margin-bottom: 8px;
         }
-        .cl-card:hover { border-color: rgba(59,130,246,0.4); background: rgba(59,130,246,0.05); }
-        .cl-card.selected { border-color: #3b82f6; background: rgba(59,130,246,0.1); }
+        .cl-card:hover { border-color: rgb(var(--c-blue-mid) / 0.4); background: rgb(var(--c-blue-mid) / 0.05); }
+        .cl-card.selected { border-color: rgb(var(--c-blue-mid)); background: rgb(var(--c-blue-mid) / 0.1); }
         .cl-avatar {
           width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
           background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
@@ -130,14 +131,14 @@ export default function ClaimProfilePage() {
         }
         .cl-confirm-panel {
           margin-top: 24px; padding: 20px; border-radius: 12px;
-          background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.3);
+          background: rgb(var(--c-blue-mid) / 0.08); border: 1px solid rgb(var(--c-blue-mid) / 0.3);
         }
         .cl-state-card {
           padding: 32px; text-align: center; border-radius: 14px; margin-top: 8px;
         }
-        .cl-state-card.success { background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.3); }
-        .cl-state-card.pending { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.3); }
-        .cl-state-card.linked  { background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.3); }
+        .cl-state-card.success { background: rgb(var(--c-green) / 0.08); border: 1px solid rgb(var(--c-green) / 0.3); }
+        .cl-state-card.pending { background: rgb(var(--c-gold) / 0.08); border: 1px solid rgb(var(--c-gold) / 0.3); }
+        .cl-state-card.linked  { background: rgb(var(--c-blue-mid) / 0.08); border: 1px solid rgb(var(--c-blue-mid) / 0.3); }
         .cl-state-title { font-family: var(--font-display); font-size: 22px; font-weight: 800; margin-bottom: 8px; }
         .cl-state-sub { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
         .cl-empty { padding: 40px 0; text-align: center; color: var(--muted); font-size: 14px; }
@@ -147,9 +148,9 @@ export default function ClaimProfilePage() {
         <div className="cl-hero">
           <div className="container">
             <div className="cl-eyebrow">Profile</div>
-            <h1 className="cl-title">Claim Your Player Profile</h1>
+            <h1 className="cl-title">Claim Your {w.Person} Profile</h1>
             <p className="cl-sub">
-              Link your account to your player record to unlock your personal stats and history.
+              Link your account to your {w.person} record to unlock your personal stats and history.
             </p>
           </div>
         </div>
@@ -157,19 +158,19 @@ export default function ClaimProfilePage() {
         <div className="cl-body">
           {alreadyLinked ? (
             <div className="cl-state-card linked">
-              <div style={{ fontSize: 36, marginBottom: 12, color: '#93c5fd' }}>✓</div>
-              <div className="cl-state-title" style={{ color: '#93c5fd' }}>Profile Already Linked</div>
-              <div className="cl-state-sub">Your account is already connected to a player record.</div>
+              <div style={{ fontSize: 36, marginBottom: 12, color: 'rgb(var(--c-ink-soft))' }}>✓</div>
+              <div className="cl-state-title" style={{ color: 'rgb(var(--c-ink-soft))' }}>Profile Already Linked</div>
+              <div className="cl-state-sub">Your account is already connected to a {w.person} record.</div>
               <button className="btn btn-primary" onClick={() => router.push('/dashboard')}>Go to Dashboard</button>
             </div>
 
           ) : pendingClaim ? (
             <div className="cl-state-card pending">
               <div style={{ fontSize: 36, marginBottom: 12 }}>⏳</div>
-              <div className="cl-state-title" style={{ color: '#fbbf24' }}>Claim Pending Approval</div>
+              <div className="cl-state-title" style={{ color: 'rgb(var(--c-amber))' }}>Claim Pending Approval</div>
               <div className="cl-state-sub">
                 Your claim for <strong style={{ color: 'var(--text)' }}>
-                  {pendingClaim.player?.name ?? 'the selected player'}
+                  {pendingClaim.player?.name ?? `the selected ${w.person}`}
                 </strong> is waiting for admin review. You&apos;ll be notified once it&apos;s approved.
               </div>
               <button className="btn btn-ghost" onClick={() => router.push('/dashboard')}>Back to Dashboard</button>
@@ -178,7 +179,7 @@ export default function ClaimProfilePage() {
           ) : submitted ? (
             <div className="cl-state-card success">
               <div style={{ fontSize: 36, marginBottom: 12 }}>📨</div>
-              <div className="cl-state-title" style={{ color: '#86efac' }}>Claim Submitted</div>
+              <div className="cl-state-title" style={{ color: 'rgb(var(--c-green-soft))' }}>Claim Submitted</div>
               <div className="cl-state-sub">
                 Your claim for <strong style={{ color: 'var(--text)' }}>
                   {selected?.name}
@@ -190,7 +191,7 @@ export default function ClaimProfilePage() {
           ) : (
             <>
               <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 20, lineHeight: 1.6 }}>
-                Search for your name below. If you don&apos;t appear, ask an admin to add you to the player list first.
+                Search for your name below. If you don&apos;t appear, ask an admin to add you to the {w.person} list first.
               </p>
 
               <input
@@ -204,7 +205,7 @@ export default function ClaimProfilePage() {
 
               {filtered.length === 0 ? (
                 <div className="cl-empty">
-                  {search ? `No available players matching "${search}"` : 'No unclaimed players found.'}
+                  {search ? `No available ${w.people} matching "${search}"` : `No unclaimed ${w.people} found.`}
                 </div>
               ) : (
                 filtered.map(p => {
@@ -223,7 +224,7 @@ export default function ClaimProfilePage() {
                         {meta && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{meta}</div>}
                       </div>
                       {isSelected && (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--c-blue-mid))" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="20 6 9 17 4 12"/>
                         </svg>
                       )}
@@ -235,7 +236,7 @@ export default function ClaimProfilePage() {
               {selected && (
                 <div className="cl-confirm-panel">
                   <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}>Claiming:</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, color: '#93c5fd', marginBottom: 4 }}>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, color: 'rgb(var(--c-ink-soft))', marginBottom: 4 }}>
                     {selected.name}
                   </div>
                   {(selected.batting_style || selected.bowling_style) && (
@@ -246,7 +247,7 @@ export default function ClaimProfilePage() {
                   <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.6 }}>
                     An admin will review your request. Only claim a profile that belongs to you.
                   </p>
-                  {error && <p style={{ color: 'var(--red, #ef4444)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+                  {error && <p style={{ color: 'var(--red, rgb(var(--c-red)))', fontSize: 13, marginBottom: 12 }}>{error}</p>}
                   <div style={{ display: 'flex', gap: 10 }}>
                     <button
                       className="btn btn-primary"

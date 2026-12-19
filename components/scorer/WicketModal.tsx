@@ -52,7 +52,7 @@ export const TOP_DISMISSALS: DismissalType[] = ['bowled', 'caught', 'lbw', 'run_
 function chipStyle(active: boolean): CSSProperties {
   return {
     flex: 1, padding: '10px 8px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600,
-    background: active ? 'rgba(224,60,46,0.12)' : 'var(--surface)',
+    background: active ? 'rgb(var(--c-red-brick) / 0.12)' : 'var(--surface)',
     border: active ? '2px solid var(--red)' : '1px solid var(--border)',
     color: active ? 'var(--red)' : 'var(--muted)',
   }
@@ -182,12 +182,12 @@ export default function WicketModal({
         }
         .wicket-panel {
           background: var(--panel);
-          border: 1px solid rgba(224,60,46,0.4);
+          border: 1px solid rgb(var(--c-red-brick) / 0.4);
           border-radius: 12px;
           padding: 24px 24px 20px;
           width: 100%;
           max-width: 440px;
-          box-shadow: 0 8px 40px rgba(224,60,46,0.15);
+          box-shadow: 0 8px 40px rgb(var(--c-red-brick) / 0.15);
           max-height: 90vh;
           overflow-y: auto;
         }
@@ -204,9 +204,9 @@ export default function WicketModal({
       <div className="wicket-overlay" onClick={onClose}>
       <div className="wicket-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Record a wicket" tabIndex={-1} onClick={e => e.stopPropagation()}>
         {/* Drag handle — mobile bottom sheet affordance */}
-        <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(224,60,46,0.3)', margin: '0 auto 16px' }} />
+        <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgb(var(--c-red-brick) / 0.3)', margin: '0 auto 16px' }} />
         {isFreeHit && (
-          <div style={{ background: 'rgba(184,240,0,0.1)', border: '1px solid var(--lime)', borderRadius: 6, padding: '8px 12px', marginBottom: 16, fontSize: 13, color: 'var(--lime)', fontWeight: 600 }}>
+          <div style={{ background: 'rgb(var(--c-lime) / 0.1)', border: '1px solid var(--lime)', borderRadius: 6, padding: '8px 12px', marginBottom: 16, fontSize: 13, color: 'var(--lime)', fontWeight: 600 }}>
             FREE HIT — only run-out is allowed
           </div>
         )}
@@ -214,7 +214,7 @@ export default function WicketModal({
         {step === 'type' && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(224,60,46,0.15)', border: '1px solid var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 18, color: 'var(--red)' }}>W</div>
+              <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgb(var(--c-red-brick) / 0.15)', border: '1px solid var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 18, color: 'var(--red)' }}>W</div>
               <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, textTransform: 'uppercase', color: 'var(--red)', margin: 0 }}>
                 Wicket
               </h3>
@@ -228,7 +228,7 @@ export default function WicketModal({
                   onClick={() => setIsNonStrikerOut(false)}
                   style={{
                     flex: 1, padding: '12px 14px', minHeight: 56, borderRadius: 8, cursor: 'pointer', fontSize: 14, fontWeight: 600, textAlign: 'left',
-                    background: !isNonStrikerOut ? 'rgba(224,60,46,0.12)' : 'var(--surface)',
+                    background: !isNonStrikerOut ? 'rgb(var(--c-red-brick) / 0.12)' : 'var(--surface)',
                     border: !isNonStrikerOut ? '2px solid var(--red)' : '1px solid var(--border)',
                     color: !isNonStrikerOut ? 'var(--red)' : 'var(--muted)',
                   }}
@@ -240,7 +240,7 @@ export default function WicketModal({
                   onClick={() => setIsNonStrikerOut(true)}
                   style={{
                     flex: 1, padding: '12px 14px', minHeight: 56, borderRadius: 8, cursor: 'pointer', fontSize: 14, fontWeight: 600, textAlign: 'left',
-                    background: isNonStrikerOut ? 'rgba(224,60,46,0.12)' : 'var(--surface)',
+                    background: isNonStrikerOut ? 'rgb(var(--c-red-brick) / 0.12)' : 'var(--surface)',
                     border: isNonStrikerOut ? '2px solid var(--red)' : '1px solid var(--border)',
                     color: isNonStrikerOut ? 'var(--red)' : 'var(--muted)',
                   }}
@@ -365,7 +365,7 @@ export default function WicketModal({
                 Back
               </button>
               <button onClick={confirmNoFielder}
-                style={{ flex: 2, minHeight: 48, borderRadius: 8, background: 'rgba(224,60,46,0.15)', border: '1px solid var(--red)', color: 'var(--red)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}>
+                style={{ flex: 2, minHeight: 48, borderRadius: 8, background: 'rgb(var(--c-red-brick) / 0.15)', border: '1px solid var(--red)', color: 'var(--red)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}>
                 Confirm
               </button>
             </div>
@@ -417,7 +417,7 @@ export default function WicketModal({
                       padding: '13px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 15, fontWeight: 600,
                       textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8,
                       minHeight: 50,
-                      background: fielderId === p.id ? 'rgba(184,240,0,0.1)' : 'var(--surface)',
+                      background: fielderId === p.id ? 'rgb(var(--c-lime) / 0.1)' : 'var(--surface)',
                       border: fielderId === p.id ? '1px solid var(--lime)' : '1px solid var(--border)',
                       color: fielderId === p.id ? 'var(--lime)' : 'var(--text)',
                     }}
@@ -449,7 +449,7 @@ export default function WicketModal({
                 style={{
                   flex: 2, padding: '14px', borderRadius: 8, cursor: 'pointer', fontSize: 15, fontWeight: 700,
                   minHeight: 52,
-                  background: (!substituteMode && !fielderId) ? 'rgba(184,240,0,0.05)' : 'rgba(184,240,0,0.15)',
+                  background: (!substituteMode && !fielderId) ? 'rgb(var(--c-lime) / 0.05)' : 'rgb(var(--c-lime) / 0.15)',
                   border: '1px solid var(--lime)', color: 'var(--lime)',
                   opacity: (!substituteMode && !fielderId) ? 0.4 : 1,
                 }}
@@ -502,7 +502,7 @@ export default function WicketModal({
                       padding: '13px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 15, fontWeight: 600,
                       textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8,
                       minHeight: 50,
-                      background: fielder2Id === p.id ? 'rgba(184,240,0,0.1)' : 'var(--surface)',
+                      background: fielder2Id === p.id ? 'rgb(var(--c-lime) / 0.1)' : 'var(--surface)',
                       border: fielder2Id === p.id ? '1px solid var(--lime)' : '1px solid var(--border)',
                       color: fielder2Id === p.id ? 'var(--lime)' : 'var(--text)',
                     }}
@@ -525,7 +525,7 @@ export default function WicketModal({
               </button>
               <button
                 onClick={handleConfirmFielder2}
-                style={{ flex: 2, padding: '14px', borderRadius: 8, cursor: 'pointer', fontSize: 15, fontWeight: 700, minHeight: 52, background: 'rgba(184,240,0,0.15)', border: '1px solid var(--lime)', color: 'var(--lime)' }}
+                style={{ flex: 2, padding: '14px', borderRadius: 8, cursor: 'pointer', fontSize: 15, fontWeight: 700, minHeight: 52, background: 'rgb(var(--c-lime) / 0.15)', border: '1px solid var(--lime)', color: 'var(--lime)' }}
               >
                 {fielder2Id || (substitute2Mode && substitute2Name.trim()) ? readBack(true) : 'Skip — no second fielder'}
               </button>

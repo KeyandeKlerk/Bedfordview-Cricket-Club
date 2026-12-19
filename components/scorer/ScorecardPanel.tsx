@@ -132,7 +132,7 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
         .scp-innings { margin-bottom: 18px; }
         .scp-head {
           display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 6px;
-          font-family: var(--font-display); font-size: var(--sf-stat, 16px); font-weight: 800; color: #f0f8ff;
+          font-family: var(--font-display); font-size: var(--sf-stat, 16px); font-weight: 800; color: rgb(var(--c-ink-strong));
         }
         .scp-total { color: var(--sky); white-space: nowrap; }
         .scp-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: fixed; }
@@ -144,7 +144,7 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
         .scp-table td:first-child { text-align: left; }
         .scp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .scp-how { font-size: var(--sf-small, 12px); color: var(--muted); }
-        .scp-num { font-weight: 700; color: #f0f8ff; }
+        .scp-num { font-weight: 700; color: rgb(var(--c-ink-strong)); }
         .scp-line { font-size: var(--sf-small, 12px); color: var(--text); margin: 6px 0; line-height: 1.6; }
         .scp-label { color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; font-size: var(--sf-label, 11px); margin-right: 4px; }
         .scp-item { margin-right: 12px; white-space: nowrap; }
@@ -189,7 +189,7 @@ export default function ScorecardPanel({ matchId, currentInningsId, current, cur
             onPointerCancel={() => { dragFrom.current = null }}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px 4px 16px', borderBottom: '1px solid var(--border)', flex: 'none', touchAction: 'none' }}
           >
-            <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: '#f0f8ff' }}>Scorecard</h2>
+            <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'rgb(var(--c-ink-strong))' }}>Scorecard</h2>
             <button
               type="button" onClick={onClose} aria-label="Close scorecard"
               style={{ minWidth: 44, minHeight: 44, background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer' }}

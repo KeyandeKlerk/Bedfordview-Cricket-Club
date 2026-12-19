@@ -3,12 +3,14 @@ import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
 import { getSetupCheckData } from '@/lib/db/setup'
 import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
+import { getWords } from '@/lib/wording-server'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SetupPage() {
+  const w = await getWords()
   const db = await createServerDb()
-  const steps = getSetupSteps(await getSetupCheckData(db, { admin: true }), { admin: true, coach: true })
+  const steps = getSetupSteps({ ...await getSetupCheckData(db, { admin: true }), people: w.people }, { admin: true, coach: true })
   const done = steps.filter(s => s.done).length
   const allDone = isOnboarded(steps)
 
@@ -29,7 +31,7 @@ export default async function SetupPage() {
           display: flex; align-items: center; justify-content: center;
           font-size: 15px; flex-shrink: 0; margin-top: 2px;
         }
-        .setup-icon.complete { background: rgba(34,197,94,0.15); color: #4ade80; }
+        .setup-icon.complete { background: rgb(var(--c-green) / 0.15); color: rgb(var(--c-green-bright)); }
         .setup-icon.pending  { background: var(--surface); color: var(--muted); }
         .setup-label { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
         .setup-desc  { font-size: 13px; color: var(--muted); }
@@ -40,11 +42,11 @@ export default async function SetupPage() {
         <div className="page-hero">
           <div className="container">
             <div className="section-label">Admin</div>
-            <h1>Club Setup</h1>
+            <h1>{w.Org} Setup</h1>
             <p style={{ color: 'var(--muted)', marginTop: 8 }}>
               {allDone
-                ? 'Setup complete — your club is ready to go.'
-                : `Complete these ${steps.length} steps to get your club set up.`}
+                ? `Setup complete — your ${w.org} is ready to go.`
+                : `Complete these ${steps.length} steps to get your ${w.org} set up.`}
             </p>
           </div>
         </div>
@@ -88,10 +90,10 @@ export default async function SetupPage() {
           {allDone && (
             <div style={{
               marginTop: 24, padding: '16px 20px',
-              background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.3)',
-              borderRadius: 6, color: '#4ade80', fontSize: 14, fontWeight: 600,
+              background: 'rgb(var(--c-green) / 0.08)', border: '1px solid rgb(var(--c-green) / 0.3)',
+              borderRadius: 6, color: 'rgb(var(--c-green-bright))', fontSize: 14, fontWeight: 600,
             }}>
-              All steps complete. Your club is ready to use.
+              All steps complete. Your {w.org} is ready to use.
             </div>
           )}
         </div>

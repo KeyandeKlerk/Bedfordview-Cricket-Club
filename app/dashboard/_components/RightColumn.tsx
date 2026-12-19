@@ -30,12 +30,12 @@ export function RightColumn({ d }: { d: DashboardData }) {
                     {membership?.is_member ? (
                       <div style={{
                         padding: '12px 14px', borderRadius: 10,
-                        background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.24)',
+                        background: 'rgb(var(--c-green) / 0.08)', border: '1px solid rgb(var(--c-green) / 0.24)',
                         display: 'flex', alignItems: 'center', gap: 10,
                       }}>
                         <span style={{ fontSize: 16, flexShrink: 0 }}>✓</span>
                         <div>
-                          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 12, color: '#86efac', marginBottom: 1 }}>
+                          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 12, color: 'rgb(var(--c-green-soft))', marginBottom: 1 }}>
                             Active Member
                           </div>
                           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
@@ -63,13 +63,13 @@ export function RightColumn({ d }: { d: DashboardData }) {
                 {moduleOn(enabled, 'scoring') && <Link href="/stats" style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   marginTop: 14, padding: '9px 12px',
-                  background: 'rgba(37,99,235,0.07)', border: '1px solid rgba(59,130,246,0.18)',
+                  background: 'rgba(37,99,235,0.07)', border: '1px solid rgb(var(--c-blue-mid) / 0.18)',
                   borderRadius: 8, fontFamily: 'var(--font-display)',
                   fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase',
-                  color: '#60a5fa', textDecoration: 'none',
+                  color: 'rgb(var(--c-blue-bright))', textDecoration: 'none',
                   transition: 'border-color 0.15s, background 0.15s', minHeight: 40,
                 }}>
-                  Club Statistics <span>→</span>
+                  Statistics <span>→</span>
                 </Link>}
               </div>
             </div>
@@ -85,7 +85,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                   <div className="empty-state">No results yet.</div>
                 ) : recent.map(m => (
                   <Link href={`/results/${m.id}`} key={m.id} className="match-card">
-                    <div className="match-card-accent" style={{ background: 'linear-gradient(180deg, #0ea5e9, #6366f1)' }} />
+                    <div className="match-card-accent" style={{ background: 'linear-gradient(180deg, #0ea5e9, rgb(var(--c-indigo)))' }} />
                     <div className="match-card-body">
                       <div className="match-card-info">
                         <div className="match-vs">{settings.short_name} vs {m.opponent?.canonical_name ?? 'Unknown'}</div>

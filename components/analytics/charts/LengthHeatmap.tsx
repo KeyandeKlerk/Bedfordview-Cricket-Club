@@ -88,8 +88,8 @@ export default function LengthHeatmap({ balls, metric = 'count' }: LengthHeatmap
                 style={{
                   flex: 1,
                   aspectRatio: '1',
-                  background: val > 0 ? bg : 'rgba(15,23,42,0.3)',
-                  border: '1px solid rgba(51,65,85,0.3)',
+                  background: val > 0 ? bg : 'rgb(var(--c-slate-5) / 0.3)',
+                  border: '1px solid rgb(var(--c-slate-4) / 0.3)',
                   borderRadius: 3,
                   display: 'flex',
                   alignItems: 'center',

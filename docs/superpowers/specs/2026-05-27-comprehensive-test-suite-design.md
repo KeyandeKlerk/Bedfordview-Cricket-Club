@@ -1,6 +1,7 @@
 # Comprehensive Test Suite Design
 
 **Date:** 2026-05-27  
+**Status:** Built, then rebuilt on the P1 schema: test tiers in `CLAUDE.md` (unit, integration, e2e, pgTAP)  
 **Goal:** Achieve regression-detection certainty across all core functionality — scorer, stats, store, admin, player flows — including reload and dropped-connection edge cases. All tests run in CI with zero external credentials.
 
 ---

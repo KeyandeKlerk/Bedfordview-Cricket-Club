@@ -28,9 +28,9 @@ export default function GalleryViewer({ photos }: { photos: ViewerPhoto[] }) {
         .gv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 8px 0 80px; list-style: none; margin: 0; }
         @media (min-width: 640px) { .gv-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
         @media (min-width: 900px) { .gv-grid { grid-template-columns: repeat(4, 1fr); } }
-        .gv-thumb { display: block; width: 100%; padding: 0; border: 1px solid rgba(59,130,246,0.18); border-radius: 12px;
+        .gv-thumb { display: block; width: 100%; padding: 0; border: 1px solid rgb(var(--c-blue-mid) / 0.18); border-radius: 12px;
           overflow: hidden; background: var(--surface); cursor: pointer; position: relative; aspect-ratio: 4 / 3; }
-        .gv-thumb:hover, .gv-thumb:focus-visible { border-color: rgba(96,165,250,0.6); }
+        .gv-thumb:hover, .gv-thumb:focus-visible { border-color: rgb(var(--c-blue-bright) / 0.6); }
         .gv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .gv-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(2,6,16,0.94); display: flex; flex-direction: column;
           align-items: center; justify-content: center; padding: 12px; outline: none; }
@@ -56,7 +56,7 @@ export default function GalleryViewer({ photos }: { photos: ViewerPhoto[] }) {
         ))}
       </ul>
       {current && (
-        <DialogFrame label={`Photo ${open! + 1} of ${photos.length}`} onClose={() => setOpen(null)} className="gv-overlay"
+        <DialogFrame label={`Photo ${open! + 1} of ${photos.length}`} onClose={() => setOpen(null)} className="gv-overlay always-dark"
         >
           <>
             <button type="button" className="btn btn-ghost gv-close" onClick={() => setOpen(null)}>Close</button>

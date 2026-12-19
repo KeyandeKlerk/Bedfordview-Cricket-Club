@@ -1,10 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const s = vi.hoisted(() => ({ caps: ['admin'], teams: null as string[] | null }))
 const m = vi.hoisted(() => ({ listEditablePlayerIds: vi.fn(), getPlayerPrivate: vi.fn(), setPlayerDateOfBirth: vi.fn(), updatePlayer: vi.fn() }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'),
   useClubStatus: () => ({ readOnly: false }),
   useSession: () => ({ capabilities: s.caps, coachedTeamIds: s.teams }),
 }))

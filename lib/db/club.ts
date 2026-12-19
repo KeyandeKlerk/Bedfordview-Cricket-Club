@@ -20,7 +20,7 @@ export type Feature = ModuleKey
 const PUBLIC_SETTINGS_COLUMNS =
   'id, name, short_name, primary_colour, secondary_colour, logo_url, favicon_url, contact_email, timezone, currency, ' +
   'order_ref_prefix, default_scoring_mode, junior_display, default_xi_size, require_admin_mfa, ' +
-  'require_membership_for_selection, updated_at, address, social_links'
+  'require_membership_for_selection, updated_at, address, social_links, client_type'
 
 export async function getClubSettings(db: Db, opts: { withBank: true }): Promise<ClubSettings>
 export async function getClubSettings(db: Db, opts?: { withBank?: false }): Promise<ClubSettingsPublic>

@@ -2,14 +2,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import {
   exportMyData, getMyPlayer, getPlayerPrivate, giveConsent, listConsents, listMyDependants, updatePlayerPrivate,
   withdrawConsent, type Consent, type Player, type PlayerPrivate,
 } from '@/lib/db/people'
-import { CONSENT_COPY, currentConsent, PRIVACY_NOTICE_VERSION, privacyNoticeDue, type ConsentKind } from '@/lib/privacy'
+import { consentCopy, currentConsent, PRIVACY_NOTICE_VERSION, privacyNoticeDue, type ConsentKind } from '@/lib/privacy'
 import { deleteMyAccountAction } from './actions'
 
 type Subject = { player: Player; self: boolean }
@@ -22,6 +22,7 @@ const DETAIL_FIELDS: [keyof Omit<PlayerPrivate, 'player_id'>, string, string][] 
 
 /** POPIA self-service (P4-2): consents, own details (correction), data export (access), account deletion. */
 export default function PrivacyPage() {
+  const w = useWords()
   const { userId, email } = useSession()
   const { readOnly } = useClubStatus()
   const [subjects, setSubjects] = useState<Subject[]>([])
@@ -87,7 +88,7 @@ export default function PrivacyPage() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `my-club-data-${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `my-data-${new Date().toISOString().slice(0, 10)}.json`
       a.click()
       URL.revokeObjectURL(url)
     })
@@ -119,11 +120,11 @@ export default function PrivacyPage() {
   return (
     <div className="container" style={{ maxWidth: 760, paddingTop: 32, paddingBottom: 60 }}>
       <style>{`
-        .pv-card { background: rgba(5,18,42,0.7); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+        .pv-card { background: rgb(var(--c-card) / 0.7); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
         .pv-title { font-family: var(--font-display); font-weight: 800; font-size: 18px; margin-bottom: 6px; }
         .pv-sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; line-height: 1.6; }
-        .pv-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.05); }
-        .pv-row input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; accent-color: #3b82f6; flex-shrink: 0; }
+        .pv-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid rgb(var(--c-veil) / 0.05); }
+        .pv-row input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; accent-color: rgb(var(--c-blue-mid)); flex-shrink: 0; }
         .pv-row-label { font-weight: 600; font-size: 14px; }
         .pv-row-help { color: var(--muted); font-size: 12px; }
         .pv-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
@@ -136,14 +137,14 @@ export default function PrivacyPage() {
         Here you can manage consents, correct your details, download your data or delete your account.
       </p>
 
-      {error && <p role="alert" style={{ color: '#fca5a5', fontSize: 14, marginBottom: 12 }}>{error}</p>}
-      {notice && <p role="status" style={{ color: '#86efac', fontSize: 14, marginBottom: 12 }}>{notice}</p>}
+      {error && <p role="alert" style={{ color: 'rgb(var(--c-red-soft))', fontSize: 14, marginBottom: 12 }}>{error}</p>}
+      {notice && <p role="status" style={{ color: 'rgb(var(--c-green-soft))', fontSize: 14, marginBottom: 12 }}>{notice}</p>}
 
       <section className="pv-card" data-testid="consents">
         <div className="pv-title">Consents</div>
         {subjects.length === 0 ? (
           <p className="pv-sub">
-            Consents are recorded per player. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your player profile</Link> or
+            Consents are recorded per {w.person}. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your {w.person} profile</Link> or
             add a child on <Link href="/dashboard/family" style={{ color: 'var(--sky)' }}>Family</Link> first.
           </p>
         ) : subjects.map((s) => {
@@ -164,12 +165,12 @@ export default function PrivacyPage() {
                       disabled={busy === key || (readOnly && !on) || (kind === 'privacy_notice' && on)}
                       title={readOnly && !on ? READ_ONLY_HINT : undefined}
                       onChange={(e) => toggle(s.player.id, kind, e.target.checked)}
-                      aria-label={`${CONSENT_COPY[kind].label}${s.self ? '' : ` for ${s.player.first_name}`}`}
+                      aria-label={`${consentCopy(w.org)[kind].label}${s.self ? '' : ` for ${s.player.first_name}`}`}
                     />
                     <span>
-                      <span className="pv-row-label">{CONSENT_COPY[kind].label}</span>
+                      <span className="pv-row-label">{consentCopy(w.org)[kind].label}</span>
                       <span className="pv-row-help" style={{ display: 'block' }}>
-                        {CONSENT_COPY[kind].help}
+                        {consentCopy(w.org)[kind].help}
                         {kind === 'privacy_notice' && on ? ' Accepted.' : ''}
                       </span>
                     </span>
@@ -205,18 +206,18 @@ export default function PrivacyPage() {
 
       <section className="pv-card">
         <div className="pv-title">Download your data</div>
-        <p className="pv-sub">A JSON file with everything the club holds about you and your children: profile, private details, consents, availability, selections, memberships, orders and notifications.</p>
+        <p className="pv-sub">A JSON file with everything we hold about you and your children: profile, private details, consents, availability, selections, memberships, orders and notifications.</p>
         <button type="button" className="btn btn-ghost" onClick={download} disabled={busy === 'export'}>
           {busy === 'export' ? 'Preparing…' : 'Download my data'}
         </button>
       </section>
 
-      <section className="pv-card" style={{ borderColor: 'rgba(239,68,68,0.35)' }}>
+      <section className="pv-card" style={{ borderColor: 'rgb(var(--c-red) / 0.35)' }}>
         <div className="pv-title">Delete my account</div>
         <p className="pv-sub">
-          This signs you out for good. Your private details and consents are removed and your player profile is archived.
+          This signs you out for good. Your private details and consents are removed and your {w.person} profile is archived.
           Your name stays on past scorecards and statistics, and orders are kept for 7 years as financial records.
-          Children you added stay with the club; ask a coach if they should be removed too.
+          Children you added stay on record; ask a coach if they should be removed too.
         </p>
         <form onSubmit={deleteAccount}>
           <label htmlFor="pv-password">Password for {email}</label>

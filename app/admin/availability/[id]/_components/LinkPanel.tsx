@@ -7,8 +7,8 @@ export function LinkPanel({ av }: { av: DetailState }) {
   const { readOnly, unlinkableMatches, linkPanelLoading, linkPanelError, linkingId, showAllUnlinked, setShowAllUnlinked, handleLink } = av
   return (
         <div style={{
-          background: 'rgba(6,15,34,0.95)',
-          border: '1px solid rgba(59,130,246,0.22)',
+          background: 'rgb(var(--c-bg-deep) / 0.95)',
+          border: '1px solid rgb(var(--c-blue-mid) / 0.22)',
           borderRadius: 12,
           padding: '18px 18px 14px',
           marginBottom: 16,
@@ -28,8 +28,8 @@ export function LinkPanel({ av }: { av: DetailState }) {
           </div>
           {linkPanelError && (
             <div style={{
-              background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.28)',
-              color: '#fca5a5', padding: '10px 14px', borderRadius: 8,
+              background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.28)',
+              color: 'rgb(var(--c-red-soft))', padding: '10px 14px', borderRadius: 8,
               fontSize: 13, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8,
             }}>
               <span>&#9888;</span> {linkPanelError}
@@ -48,7 +48,7 @@ export function LinkPanel({ av }: { av: DetailState }) {
                 return (
                   <div key={match.id} style={{
                     display: 'flex', alignItems: 'center', gap: 12,
-                    padding: '10px 0', borderBottom: '1px solid rgba(59,130,246,0.07)',
+                    padding: '10px 0', borderBottom: '1px solid rgb(var(--c-blue-mid) / 0.07)',
                     flexWrap: 'wrap',
                   }}>
                     <div style={{ flex: 1, minWidth: 0 }}>

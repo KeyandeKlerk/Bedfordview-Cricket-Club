@@ -6,10 +6,11 @@ import { usePathname } from 'next/navigation'
 import { clearOfflineScorerData } from '@/components/scorer/useOfflineShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches } from '@/lib/db/cricket'
-import { useModules, useSession } from '@/components/layout/SessionProvider'
+import { useModules, useSession, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { publicLinks } from '@/lib/nav-links'
 import NotificationBell from '@/components/layout/NotificationBell'
+import ThemeToggle from './ThemeToggle'
 
 export interface NavClub {
   name: string
@@ -22,6 +23,7 @@ interface NavProps {
 }
 
 export default function Nav({ club }: NavProps) {
+  const w = useWords()
   const pathname = usePathname()
   const session = useSession()
   const modules = useModules()
@@ -83,7 +85,7 @@ export default function Nav({ club }: NavProps) {
           border-bottom: 1px solid transparent;
         }
         .nav.scrolled {
-          background: rgba(5,12,26,0.92);
+          background: rgb(var(--c-bg) / 0.92);
           border-color: var(--border);
           backdrop-filter: blur(16px);
           -webkit-backdrop-filter: blur(16px);
@@ -111,7 +113,7 @@ export default function Nav({ club }: NavProps) {
           width: 36px; height: 36px;
           border-radius: 9px;
           object-fit: cover;
-          box-shadow: 0 0 0 1px rgba(96,165,250,0.3), 0 4px 12px rgba(29,78,216,0.4);
+          box-shadow: 0 0 0 1px rgb(var(--c-blue-bright) / 0.3), 0 4px 12px rgba(29,78,216,0.4);
           flex-shrink: 0;
         }
         .nav-logo-text {
@@ -119,7 +121,7 @@ export default function Nav({ club }: NavProps) {
           font-weight: 700;
           font-size: 15px;
           letter-spacing: -0.01em;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           line-height: 1.15;
         }
         .nav-logo-text span {
@@ -128,7 +130,7 @@ export default function Nav({ club }: NavProps) {
           font-weight: 600;
           letter-spacing: 0.2em;
           text-transform: uppercase;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
         }
 
         /* Nav links */
@@ -143,7 +145,7 @@ export default function Nav({ club }: NavProps) {
           font-weight: 600;
           font-size: 13px;
           letter-spacing: 0.02em;
-          color: rgba(147,197,253,0.6);
+          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)));
           padding: 7px 10px;
           border-radius: 7px;
           transition: color 0.15s, background 0.15s;
@@ -151,11 +153,11 @@ export default function Nav({ club }: NavProps) {
           position: relative;
         }
         .nav-links a:hover {
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           background: var(--blue-dim);
         }
         .nav-links a.active {
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           background: var(--blue-dim);
         }
         .nav-links a.live-link {
@@ -165,8 +167,8 @@ export default function Nav({ club }: NavProps) {
         }
         .nav-live-dot {
           width: 5px; height: 5px; border-radius: 50%;
-          background: #ef4444;
-          box-shadow: 0 0 6px rgba(239,68,68,0.8);
+          background: rgb(var(--c-red));
+          box-shadow: 0 0 6px rgb(var(--c-red) / 0.8);
           animation: navpulse 1.4s ease-in-out infinite;
           flex-shrink: 0;
         }
@@ -181,7 +183,7 @@ export default function Nav({ club }: NavProps) {
           font-weight: 600;
           font-size: 13px;
           letter-spacing: 0.02em;
-          color: rgba(147,197,253,0.6);
+          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)));
           padding: 7px 14px;
           border-radius: 7px;
           background: none;
@@ -193,11 +195,11 @@ export default function Nav({ club }: NavProps) {
           transition: color 0.15s, background 0.15s;
         }
         .nav-dropdown-trigger:hover, .nav-dropdown-wrap:hover .nav-dropdown-trigger {
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           background: var(--blue-dim);
         }
         .nav-dropdown-trigger.active {
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           background: var(--blue-dim);
         }
         .nav-dropdown-arrow {
@@ -212,7 +214,7 @@ export default function Nav({ club }: NavProps) {
           position: absolute;
           top: calc(100% + 6px);
           left: 0;
-          background: rgba(6,15,34,0.97);
+          background: rgb(var(--c-bg-deep) / 0.97);
           border: 1px solid var(--border);
           border-radius: 10px;
           padding: 6px;
@@ -240,17 +242,17 @@ export default function Nav({ club }: NavProps) {
           font-family: 'Outfit', sans-serif;
           font-weight: 600;
           font-size: 13px;
-          color: rgba(147,197,253,0.6);
+          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)));
           text-decoration: none;
           transition: color 0.15s, background 0.15s;
           white-space: nowrap;
         }
         .nav-dropdown-menu a:hover {
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           background: var(--blue-dim);
         }
         .nav-dropdown-menu a.active {
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           background: var(--blue-dim);
         }
         .dropdown-item-dot {
@@ -258,7 +260,7 @@ export default function Nav({ club }: NavProps) {
           flex-shrink: 0;
         }
         .dropdown-item-dot.senior { background: var(--blue-mid); }
-        .dropdown-item-dot.junior { background: #10b981; }
+        .dropdown-item-dot.junior { background: rgb(var(--c-emerald)); }
 
         /* Right side */
         .nav-right {
@@ -271,7 +273,7 @@ export default function Nav({ club }: NavProps) {
           font-family: 'Outfit', sans-serif;
           font-size: 12px;
           font-weight: 600;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           letter-spacing: 0.02em;
           padding: 0 4px;
         }
@@ -293,12 +295,12 @@ export default function Nav({ club }: NavProps) {
         }
         .nav-btn-ghost {
           background: rgba(37,99,235,0.08);
-          color: #93c5fd;
-          border: 1px solid rgba(59,130,246,0.18);
+          color: rgb(var(--c-ink-soft));
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
         }
         .nav-btn-ghost:hover {
           background: var(--blue-dim);
-          border-color: rgba(96,165,250,0.35);
+          border-color: rgb(var(--c-blue-bright) / 0.35);
         }
         .nav-btn-primary {
           background: linear-gradient(135deg, var(--blue), #0ea5e9);
@@ -332,7 +334,7 @@ export default function Nav({ club }: NavProps) {
         .nav-hamburger span {
           display: block;
           width: 22px; height: 2px;
-          background: #93c5fd;
+          background: rgb(var(--c-ink-soft));
           border-radius: 1px;
           transition: all 0.2s;
         }
@@ -344,7 +346,7 @@ export default function Nav({ club }: NavProps) {
           top: var(--nav-h);
           left: 0; right: 0;
           bottom: 0;
-          background: rgba(6,15,34,0.98);
+          background: rgb(var(--c-bg-deep) / 0.98);
           border-bottom: 1px solid var(--border);
           backdrop-filter: blur(20px);
           -webkit-backdrop-filter: blur(20px);
@@ -361,7 +363,7 @@ export default function Nav({ club }: NavProps) {
           font-weight: 700;
           font-size: 18px;
           letter-spacing: -0.01em;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           padding: 16px 8px;
           border-bottom: 1px solid var(--border);
           text-decoration: none;
@@ -379,7 +381,7 @@ export default function Nav({ club }: NavProps) {
           touch-action: manipulation;
         }
         .mobile-menu a:last-child, .mobile-menu button:last-child { border-bottom: none; }
-        .mobile-menu a:hover, .mobile-menu button:hover { color: #60a5fa; }
+        .mobile-menu a:hover, .mobile-menu button:hover { color: rgb(var(--c-blue-bright)); }
         .mobile-menu-group { display: contents; }
         .mobile-menu-sub {
           padding: 10px 8px 10px 24px;
@@ -393,7 +395,7 @@ export default function Nav({ club }: NavProps) {
           padding: 10px 8px;
           border-bottom: none;
           min-height: unset;
-          color: rgba(147,197,253,0.7);
+          color: rgb(var(--c-ink-soft) / calc(0.7 * var(--ink-k)));
           display: flex;
           align-items: center;
           gap: 8px;
@@ -404,7 +406,7 @@ export default function Nav({ club }: NavProps) {
           font-weight: 700;
           letter-spacing: 0.2em;
           text-transform: uppercase;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           padding: 12px 8px 4px;
         }
 
@@ -426,16 +428,23 @@ export default function Nav({ club }: NavProps) {
         .nav-live-pill {
           display: inline-flex; align-items: center; gap: 6px;
           padding: 5px 12px; border-radius: 20px;
-          background: rgba(239,68,68,0.12);
-          border: 1px solid rgba(239,68,68,0.3);
+          background: rgb(var(--c-red) / 0.12);
+          border: 1px solid rgb(var(--c-red) / 0.3);
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 700;
           letter-spacing: 0.06em;
-          color: #fca5a5;
+          color: rgb(var(--c-red-soft));
           text-decoration: none;
           transition: background 0.15s, border-color 0.15s;
         }
-        .nav-live-pill:hover { background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.5); }
+        .nav-live-pill:hover { background: rgb(var(--c-red) / 0.2); border-color: rgb(var(--c-red) / 0.5); }
+
+        .nav-theme {
+          width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0;
+          display: inline-flex; align-items: center; justify-content: center;
+          background: transparent; color: var(--muted); cursor: pointer;
+        }
+        .nav-theme:hover { color: var(--text); border-color: var(--border-bright); }
 
         /* User avatar circle */
         .nav-avatar {
@@ -451,7 +460,7 @@ export default function Nav({ club }: NavProps) {
           display: flex; align-items: center; gap: 10px;
           padding: 14px 8px;
           border-bottom: 1px solid var(--border);
-          color: #fca5a5 !important;
+          color: rgb(var(--c-red-soft)) !important;
           font-size: 16px !important;
           text-decoration: none;
         }
@@ -470,7 +479,7 @@ export default function Nav({ club }: NavProps) {
         }
         .mobile-user-name {
           font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
         }
 
         /* Backdrop overlay — only rendered in DOM when menuOpen=true */
@@ -478,7 +487,7 @@ export default function Nav({ club }: NavProps) {
           position: fixed;
           inset: 0;
           z-index: 98;
-          background: rgba(5,12,26,0.5);
+          background: rgb(var(--c-scrim) / calc(0.5 * var(--scrim-k)));
         }
 
         /* Animated hamburger → X */
@@ -518,6 +527,7 @@ export default function Nav({ club }: NavProps) {
           </ul>
 
           <div className="nav-right">
+            <ThemeToggle className="nav-theme" />
             {isLive && (
               <Link href="/live" className="nav-live-pill">
                 <span className="nav-live-dot" /> Live
@@ -534,7 +544,7 @@ export default function Nav({ club }: NavProps) {
             ) : (
               <>
                 <Link href="/login" className="nav-btn nav-btn-ghost">Sign In</Link>
-                <Link href="/register" className="nav-btn nav-btn-primary">Join Club</Link>
+                <Link href="/register" className="nav-btn nav-btn-primary">{w.type === 'club' ? 'Join Club' : w.join}</Link>
               </>
             )}
           </div>
@@ -566,6 +576,7 @@ export default function Nav({ club }: NavProps) {
         {navLinks.map(l => (
           <Link key={l.href} href={l.href} onClick={() => setMenuOpen(false)}>{l.label}</Link>
         ))}
+        <ThemeToggle label />
         {user ? (
           <>
             <Link href="/dashboard" onClick={() => setMenuOpen(false)}>Dashboard</Link>
@@ -575,7 +586,7 @@ export default function Nav({ club }: NavProps) {
         ) : (
           <>
             <Link href="/login" onClick={() => setMenuOpen(false)}>Sign In</Link>
-            <Link href="/register" onClick={() => setMenuOpen(false)}>Join Club</Link>
+            <Link href="/register" onClick={() => setMenuOpen(false)}>{w.type === 'club' ? 'Join Club' : w.join}</Link>
           </>
         )}
       </div>

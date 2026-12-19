@@ -1,6 +1,6 @@
 # Opposition player lists — design
 
-Date: 2026-12-04 · Status: approved 2026-12-04
+Date: 2026-12-04 · Status: approved 2026-12-04; built (migrations `20261204001300`, `001400`)
 
 ## Intent
 

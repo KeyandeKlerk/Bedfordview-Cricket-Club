@@ -5,6 +5,7 @@ import { createBrowserDb } from '@/lib/supabase/browser'
 import type { Session } from '@/lib/db/session'
 import { CLUB_OK, type ClubStatus } from '@/lib/club-status'
 import type { EnabledModules } from '@/lib/modules'
+import { wordsFor, type Words } from '@/lib/wording'
 
 export interface ClubIdentity {
   name: string
@@ -12,6 +13,8 @@ export interface ClubIdentity {
   logoUrl: string | null
   /** IANA zone the club plays in (share text and calendar links write times in it). */
   timezone?: string
+  /** club or school: see useWords. */
+  clientType?: string
 }
 
 const SessionContext = createContext<Session | null>(null)
@@ -53,6 +56,11 @@ export function useSession(): Session {
 
 export function useClub(): ClubIdentity {
   return useContext(ClubContext)
+}
+
+/** "club" or "school", "player" or "learner" for this client. */
+export function useWords(): Words {
+  return wordsFor(useContext(ClubContext).clientType)
 }
 
 export function useClubStatus(): ClubStatus {

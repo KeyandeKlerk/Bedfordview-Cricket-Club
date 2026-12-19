@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { submitEnquiry } from '@/lib/db/content'
 import { toDbError } from '@/lib/db/errors'
@@ -19,6 +19,7 @@ const SOCIAL: Record<string, { icon: string; label: string }> = {
 }
 
 export default function ContactView({ email, address, socialLinks }: { email: string | null; address: string | null; socialLinks: [string, string][] }) {
+  const w = useWords()
   const { readOnly } = useClubStatus()
   const [form, setForm] = useState<FormState>({ name: '', email: '', phone: '', subject: '', message: '', hp_ref: '' })
   const [submitState, setSubmitState] = useState<SubmitState>('idle')
@@ -64,14 +65,14 @@ export default function ContactView({ email, address, socialLinks }: { email: st
           font-family: 'Syne', sans-serif;
           font-size: clamp(40px, 7vw, 72px);
           font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.03em;
           margin: 12px 0 16px;
         }
         .page-hero-sub {
           font-family: 'Outfit', sans-serif;
           font-size: 17px;
-          color: rgba(147,197,253,0.6);
+          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)));
           max-width: 480px;
           margin: 0 auto;
           line-height: 1.65;
@@ -97,25 +98,25 @@ export default function ContactView({ email, address, socialLinks }: { email: st
           font-family: 'Syne', sans-serif;
           font-size: 16px;
           font-weight: 800;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           letter-spacing: -0.01em;
           margin-bottom: 24px;
           padding-bottom: 16px;
-          border-bottom: 1px solid rgba(59,130,246,0.12);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.12);
         }
         .contact-item {
           display: flex;
           gap: 14px;
           align-items: flex-start;
           padding: 14px 0;
-          border-bottom: 1px solid rgba(59,130,246,0.07);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.07);
         }
         .contact-item:last-child { border-bottom: none; }
         .contact-item-icon {
           width: 38px; height: 38px;
           border-radius: 9px;
           background: rgba(37,99,235,0.12);
-          border: 1px solid rgba(59,130,246,0.2);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
           display: flex; align-items: center; justify-content: center;
           font-size: 16px; flex-shrink: 0;
         }
@@ -125,19 +126,19 @@ export default function ContactView({ email, address, socialLinks }: { email: st
           font-weight: 700;
           letter-spacing: 0.15em;
           text-transform: uppercase;
-          color: rgba(147,197,253,0.45);
+          color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)));
           margin-bottom: 4px;
         }
         .contact-item-value {
           font-family: 'Outfit', sans-serif;
           font-size: 14px;
-          color: #93c5fd;
+          color: rgb(var(--c-ink-soft));
           text-decoration: none;
           line-height: 1.5;
           transition: color 0.15s;
         }
-        a.contact-item-value:hover { color: #60a5fa; }
-        .contact-item-value.plain { color: rgba(147,197,253,0.7); }
+        a.contact-item-value:hover { color: rgb(var(--c-blue-bright)); }
+        .contact-item-value.plain { color: rgb(var(--c-ink-soft) / calc(0.7 * var(--ink-k))); }
         .contact-form-panel .field {
           margin-bottom: 18px;
         }
@@ -148,7 +149,7 @@ export default function ContactView({ email, address, socialLinks }: { email: st
           font-weight: 700;
           letter-spacing: 0.12em;
           text-transform: uppercase;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           margin-bottom: 8px;
         }
         .contact-textarea {
@@ -161,11 +162,11 @@ export default function ContactView({ email, address, socialLinks }: { email: st
           gap: 8px;
           padding: 10px 14px;
           border-radius: 8px;
-          background: rgba(239,68,68,0.08);
-          border: 1px solid rgba(239,68,68,0.25);
+          background: rgb(var(--c-red) / 0.08);
+          border: 1px solid rgb(var(--c-red) / 0.25);
           font-family: 'Outfit', sans-serif;
           font-size: 13px;
-          color: #fca5a5;
+          color: rgb(var(--c-red-soft));
           margin-bottom: 16px;
         }
         .contact-success {
@@ -175,23 +176,23 @@ export default function ContactView({ email, address, socialLinks }: { email: st
         .success-icon {
           width: 56px; height: 56px;
           border-radius: 50%;
-          background: rgba(34,197,94,0.12);
-          border: 1px solid rgba(34,197,94,0.3);
+          background: rgb(var(--c-green) / 0.12);
+          border: 1px solid rgb(var(--c-green) / 0.3);
           display: flex; align-items: center; justify-content: center;
-          font-size: 24px; color: #4ade80;
+          font-size: 24px; color: rgb(var(--c-green-bright));
           margin: 0 auto 20px;
         }
         .success-title {
           font-family: 'Syne', sans-serif;
           font-size: 22px;
           font-weight: 800;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           margin-bottom: 10px;
         }
         .contact-success p {
           font-family: 'Outfit', sans-serif;
           font-size: 14px;
-          color: rgba(147,197,253,0.6);
+          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)));
         }
       `}</style>
 
@@ -209,7 +210,7 @@ export default function ContactView({ email, address, socialLinks }: { email: st
         <div className="contact-grid">
           {/* LEFT: Club Info */}
           <div className="card contact-info">
-            <div className="contact-info-header">Club Information</div>
+            <div className="contact-info-header">{w.Org} Information</div>
 
             {email ? (
               <div className="contact-item">

@@ -117,7 +117,7 @@ export default function PlayerSelectModal({
                     width: '100%', justifyContent: 'space-between', fontSize: 15, padding: '10px 14px', minHeight: 50,
                     opacity: reason ? 0.45 : 1, alignItems: 'center', gap: 10, textAlign: 'left',
                     borderColor: isChosen ? 'var(--sky)' : undefined,
-                    background: isChosen ? 'rgba(56,189,248,0.10)' : undefined,
+                    background: isChosen ? 'rgb(var(--c-sky) / 0.10)' : undefined,
                   }}
                 >
                   <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>

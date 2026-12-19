@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { wordsFor } from '@/lib/wording'
 import { render, screen } from '@testing-library/react'
 
 const listLiveMatches = vi.fn()
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
 vi.mock('@/lib/db/cricket', () => ({ listLiveMatches: (...a: unknown[]) => listLiveMatches(...a) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClub: () => ({ name: 'Trial Cricket Club', shortName: 'TCC', logoUrl: null }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClub: () => ({ name: 'Trial Cricket Club', shortName: 'TCC', logoUrl: null }) }))
 
 import LiveNowStrip from '../LiveNowStrip'
 

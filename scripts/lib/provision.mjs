@@ -27,6 +27,7 @@ export { KNOWN_FEATURES }
  * @property {'canary'|'general'} rollout
  * @property {string} [domain]        custom domain (P3-11), or a free <name>.vercel.app; defaults to <project>.vercel.app
  * @property {string} [primaryColour]
+ * @property {'club'|'school'} [clientType]  the words the site uses (default club)
  * @property {{ plan: string, bundle?: string, features?: Record<string, boolean>, trialDays?: number }} entitlements
  *   `bundle` (scripts/lib/modules.mjs) fills in every module; `features` overrides it, or lists them all without one
  * @property {{ organizationId: string, region: string }} supabase
@@ -58,6 +59,7 @@ export function validateManifest(m) {
   req(m.rollout === 'canary' || m.rollout === 'general', "rollout: 'canary' or 'general'")
   if (m.domain !== undefined) req(typeof m.domain === 'string' && DOMAIN.test(m.domain), 'domain must be a lowercase hostname')
   if (m.primaryColour !== undefined) req(/^#[0-9a-fA-F]{6}$/.test(m.primaryColour), 'primaryColour must be #rrggbb')
+  if (m.clientType !== undefined) req(m.clientType === 'club' || m.clientType === 'school', "clientType: 'club' or 'school'")
   if (m.operatorContactEmail !== undefined) req(EMAIL.test(m.operatorContactEmail), 'operatorContactEmail must be an email')
   if (m.demo !== undefined) req(typeof m.demo === 'boolean', 'demo must be true/false')
   if (m.siteUrl !== undefined) req(typeof m.siteUrl === 'string' && /^https?:\/\/[^\s/]+$/.test(m.siteUrl), 'siteUrl: http(s)://host[:port], no path')
@@ -187,6 +189,7 @@ export function bootstrapSettings(m, now = new Date()) {
   return {
     name: m.name, short_name: m.shortName, order_ref_prefix: m.orderRefPrefix,
     ...(m.primaryColour ? { primary_colour: m.primaryColour } : {}),
+    ...(m.clientType ? { client_type: m.clientType } : {}),
     require_admin_mfa: true,
     entitlements: {
       plan: m.entitlements.plan, features: resolveFeatures(m.entitlements), billing_status: 'trial',

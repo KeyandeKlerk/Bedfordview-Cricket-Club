@@ -12,6 +12,7 @@ import { getSetupSteps, isOnboarded } from '@/lib/onboarding'
 import { getSetupAdminFacts } from '@/lib/db/setup'
 import { moduleOn } from '@/lib/modules'
 import { getEnabledModules } from '@/lib/modules-server'
+import { getWords } from '@/lib/wording-server'
 import { shopOrdersToManage } from '@/lib/auth/nav-sections'
 import { profileCardState } from '@/lib/profile-state'
 export async function loadDashboard() {
@@ -56,6 +57,7 @@ export async function loadDashboard() {
     matchesOn: moduleOn(enabled, 'matches'),
     scoringOn: moduleOn(enabled, 'scoring'),
     teamManagementOn: moduleOn(enabled, 'team_management'),
+    people: (await getWords()).people,
     admin: adminFacts,
   }, { admin: isAdminRole, coach: isCoachRole })
   const setupDone = setupSteps.filter(s => s.done).length

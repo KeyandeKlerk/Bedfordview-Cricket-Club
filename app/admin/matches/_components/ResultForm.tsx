@@ -109,7 +109,7 @@ export default function ResultForm({ match, readOnly, onClose, onSaved }: {
             <label htmlFor={`${id}-theirs`}>{opponent} score (optional)</label>
             <input id={`${id}-theirs`} style={FIELD} maxLength={30} placeholder="149 (19.4)" value={theirs} onChange={e => setTheirs(e.target.value)} />
           </div>
-          {error && <p role="alert" style={{ color: '#fca5a5', fontSize: 14, margin: 0 }}>{error}</p>}
+          {error && <p role="alert" style={{ color: 'rgb(var(--c-red-soft))', fontSize: 14, margin: 0 }}>{error}</p>}
           <div className="am-modal-actions">
             <button type="button" className="am-modal-cancel" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>{saving ? 'Saving…' : 'Save result'}</button>

@@ -5,15 +5,16 @@ export const PRIVACY_NOTICE_VERSION = '2026-12'
 
 export type ConsentKind = 'privacy_notice' | 'guardian_consent' | 'photo' | 'marketing'
 
-export const CONSENT_COPY: Record<ConsentKind, { label: string; help: string }> = {
-  privacy_notice: { label: 'Privacy notice', help: 'I have read the club’s privacy notice.' },
+/** The consents, in the words of a club or a school (`org`, from useWords). */
+export const consentCopy = (org: string): Record<ConsentKind, { label: string; help: string }> => ({
+  privacy_notice: { label: 'Privacy notice', help: 'I have read the privacy notice.' },
   guardian_consent: {
     label: 'Parent or guardian consent',
-    help: 'As parent or guardian, I consent to the club processing this child’s information to run their cricket.',
+    help: `As parent or guardian, I consent to the ${org} processing this child’s information to run their cricket.`,
   },
-  photo: { label: 'Photos', help: 'The club may publish photos and videos (match reports, gallery, social media).' },
-  marketing: { label: 'Club news by email', help: 'Send newsletters and event news (not needed for match or order emails).' },
-}
+  photo: { label: 'Photos', help: `The ${org} may publish photos and videos (match reports, gallery, social media).` },
+  marketing: { label: 'News by email', help: 'Send newsletters and event news (not needed for match or order emails).' },
+})
 
 type ConsentRow = { kind: string; version: string; withdrawn_at: string | null; given_at: string }
 

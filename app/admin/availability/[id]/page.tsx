@@ -49,8 +49,8 @@ export default function AvailabilityWindowDetailPage() {
 
         {error && (
           <div style={{
-            background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.28)',
-            color: '#fca5a5', padding: '12px 16px', borderRadius: 8,
+            background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.28)',
+            color: 'rgb(var(--c-red-soft))', padding: '12px 16px', borderRadius: 8,
             fontSize: 13, marginTop: 20, marginBottom: 0,
             display: 'flex', alignItems: 'center', gap: 8,
           }}>

@@ -2,17 +2,18 @@
 import { useEffect, useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useSession, useClubStatus, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   addDependant, listPlayerPrivate, giveConsent, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
   type Dependant, type PlayerPrivate,
 } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
-import { CONSENT_COPY, PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
+import { consentCopy, PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { age, isOldEnoughToClaim, validateDependentForm } from '@/lib/family'
 import { isAwaitingApproval } from '@/lib/profile-state'
 import { getEntitlements, hasFeature } from '@/lib/db/club'
+import GuardianInvites from '@/components/dashboard/GuardianInvites'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 type Row = { dep: Dependant; priv: PlayerPrivate | null }
@@ -20,6 +21,7 @@ type Row = { dep: Dependant; priv: PlayerPrivate | null }
 const EMPTY_EDIT = { phone: '', email: '', emergency_contact_name: '', emergency_contact_phone: '', medical_notes: '', date_of_birth: '' }
 
 export default function FamilyPage() {
+  const w = useWords()
   const uid = useId()
   const router = useRouter()
   const { userId } = useSession()
@@ -129,7 +131,7 @@ export default function FamilyPage() {
       <style>{`
         .fam-wrap { min-height: 100vh; padding: var(--nav-h, 64px) 0 60px; }
         .fam-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
           border-bottom: 1px solid var(--border);
           padding: 40px 0 36px; margin-bottom: 32px;
         }
@@ -141,13 +143,13 @@ export default function FamilyPage() {
         .fam-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
         .fam-title {
           font-family: var(--font-display); font-size: clamp(26px,4vw,40px);
-          font-weight: 800; color: #f0f8ff; letter-spacing: -0.02em; margin: 0 0 10px;
+          font-weight: 800; color: rgb(var(--c-ink-strong)); letter-spacing: -0.02em; margin: 0 0 10px;
         }
         .fam-sub { font-size: 14px; color: var(--muted); line-height: 1.6; max-width: 520px; }
         .fam-body { max-width: 640px; margin: 0 auto; padding: 0 20px; }
         .fam-card {
           padding: 18px 20px; border-radius: 12px;
-          border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+          border: 1px solid var(--border); background: rgb(var(--c-veil) / 0.02);
           margin-bottom: 12px;
         }
         .fam-card-head { display: flex; align-items: center; gap: 14px; }
@@ -163,23 +165,23 @@ export default function FamilyPage() {
           margin-left: auto; padding: 4px 10px; border-radius: 999px;
           font-size: 11px; font-weight: 700; white-space: nowrap;
         }
-        .fam-pill.managed { background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.3); color: #93c5fd; }
-        .fam-pill.claimable { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); color: #fbbf24; }
-        .fam-pill.claimed { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); color: #86efac; }
+        .fam-pill.managed { background: rgb(var(--c-blue-mid) / 0.12); border: 1px solid rgb(var(--c-blue-mid) / 0.3); color: rgb(var(--c-ink-soft)); }
+        .fam-pill.claimable { background: rgb(var(--c-gold) / 0.12); border: 1px solid rgb(var(--c-gold) / 0.3); color: rgb(var(--c-amber)); }
+        .fam-pill.claimed { background: rgb(var(--c-green) / 0.12); border: 1px solid rgb(var(--c-green) / 0.3); color: rgb(var(--c-green-soft)); }
         .fam-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
         .fam-empty { padding: 40px 0; text-align: center; color: var(--muted); font-size: 14px; }
         .fam-add-form {
           margin-top: 16px; padding: 18px; border-radius: 12px;
-          background: rgba(59,130,246,0.06); border: 1px solid rgba(59,130,246,0.24);
+          background: rgb(var(--c-blue-mid) / 0.06); border: 1px solid rgb(var(--c-blue-mid) / 0.24);
         }
         .fam-field { margin-bottom: 12px; }
         .fam-label {
           display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
-          text-transform: uppercase; color: rgba(147,197,253,0.5); margin-bottom: 6px;
+          text-transform: uppercase; color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k))); margin-bottom: 6px;
         }
         .fam-invite-msg {
           margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 12px;
-          background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.24); color: var(--text);
+          background: rgb(var(--c-sky) / 0.08); border: 1px solid rgb(var(--c-sky) / 0.24); color: var(--text);
           line-height: 1.5;
         }
       `}</style>
@@ -197,8 +199,9 @@ export default function FamilyPage() {
         </div>
 
         <div className="fam-body">
+          {juniorsOn && <GuardianInvites onAnswered={load} />}
           {error && (
-            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 16 }}>
+            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.3)', color: 'rgb(var(--c-red-soft))', fontSize: 13, marginBottom: 16 }}>
               {error}
             </div>
           )}
@@ -223,7 +226,7 @@ export default function FamilyPage() {
                       {ageStr && <div className="fam-meta">{ageStr}</div>}
                     </div>
                     <span className={`fam-pill ${awaiting ? 'claimable' : isClaimed ? 'claimed' : canClaim ? 'claimable' : 'managed'}`}>
-                      {awaiting ? 'Awaiting club approval' : isClaimed ? 'Self-managed' : canClaim ? 'Can claim own login' : 'Managed by you'}
+                      {awaiting ? 'Awaiting approval' : isClaimed ? 'Self-managed' : canClaim ? 'Can claim own login' : 'Managed by you'}
                     </span>
                   </div>
 
@@ -309,9 +312,9 @@ export default function FamilyPage() {
               </div>
               <label className="fam-field" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
                 <input type="checkbox" checked={guardianConsent} onChange={e => setGuardianConsent(e.target.checked)}
-                  style={{ width: 18, height: 18, marginTop: 2, accentColor: '#3b82f6' }} />
+                  style={{ width: 18, height: 18, marginTop: 2, accentColor: 'rgb(var(--c-blue-mid))' }} />
                 <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                  {CONSENT_COPY.guardian_consent.help} I have read the <a href="/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
+                  {consentCopy(w.org).guardian_consent.help} I have read the <a href="/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
                 </span>
               </label>
               <div style={{ display: 'flex', gap: 10 }}>

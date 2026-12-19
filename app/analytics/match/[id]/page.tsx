@@ -113,7 +113,7 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
         .ma-phase-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
         .ma-phase-score { font-family: var(--font-display); font-size: 18px; font-weight: 800; color: var(--text); }
         .ma-phase-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-        .ma-ps-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(51,65,85,0.4); }
+        .ma-ps-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgb(var(--c-slate-4) / 0.4); }
         .ma-ps-row:last-child { border-bottom: none; }
         .ma-ps-num { font-size: 10px; color: var(--dim); width: 20px; }
         .ma-ps-names { flex: 1; font-size: 12px; color: var(--text); }

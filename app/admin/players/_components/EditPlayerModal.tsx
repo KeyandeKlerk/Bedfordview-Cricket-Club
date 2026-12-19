@@ -4,16 +4,18 @@ import { READ_ONLY_HINT } from '@/lib/club-status'
 import type { Player } from '@/lib/db/people'
 import { BATTING_STYLES, BOWLING_STYLES } from '../_lib/players'
 import type { PlayersState } from '../_lib/usePlayersAdmin'
+import { useWords } from '@/components/layout/SessionProvider'
 
 export function EditPlayerModal({ pa }: { pa: PlayersState }) {
+  const w = useWords()
   const uid = useId()
   const { readOnly, editPlayer, form, setForm, saving, formError, closeModal, handleSave, isNew } = pa
   return (
       <div className="ap-modal-overlay" onClick={e => { if (e.target === e.currentTarget) closeModal() }}>
-        <DialogFrame className="ap-modal" label={isNew ? 'New player' : 'Edit player'} onClose={closeModal}>
+        <DialogFrame className="ap-modal" label={isNew ? `New ${w.person}` : `Edit ${w.person}`} onClose={closeModal}>
           <div className="ap-modal-handle" />
           <div className="ap-modal-head">
-            <div className="ap-modal-title">{isNew ? 'New Player' : `Edit ${(editPlayer as Player).first_name}`}</div>
+            <div className="ap-modal-title">{isNew ? `New ${w.Person}` : `Edit ${(editPlayer as Player).first_name}`}</div>
             <button className="ap-modal-close" onClick={closeModal} aria-label="Close">✕</button>
           </div>
           <div className="ap-modal-body">
@@ -29,7 +31,7 @@ export function EditPlayerModal({ pa }: { pa: PlayersState }) {
             </div>
             <div className="ap-field">
               <label className="ap-label" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="checkbox" checked={!!form.is_junior} onChange={e => setForm(p => ({ ...p, is_junior: e.target.checked }))} /> Junior player
+                <input type="checkbox" checked={!!form.is_junior} onChange={e => setForm(p => ({ ...p, is_junior: e.target.checked }))} /> Junior {w.person}
               </label>
             </div>
             {pa.canEditDob && !isNew && (
@@ -58,7 +60,7 @@ export function EditPlayerModal({ pa }: { pa: PlayersState }) {
             <div className="ap-form-actions">
               <button className="ap-btn-cancel" onClick={closeModal}>Cancel</button>
               <button className="ap-btn-save" onClick={handleSave} disabled={saving || readOnly} title={readOnly ? READ_ONLY_HINT : undefined}>
-                {saving ? 'Saving…' : isNew ? 'Add Player' : 'Save Changes'}
+                {saving ? 'Saving…' : isNew ? `Add ${w.Person}` : 'Save Changes'}
               </button>
             </div>
           </div>

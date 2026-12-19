@@ -8,7 +8,7 @@ export default function PrintButton() {
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
         padding: '13px 20px', borderRadius: 9,
         border: '1px solid var(--border)',
-        background: 'rgba(255,255,255,0.02)',
+        background: 'rgb(var(--c-veil) / 0.02)',
         color: 'var(--muted)',
         fontFamily: 'var(--font-display)',
         fontSize: 13, fontWeight: 700,

@@ -1,6 +1,6 @@
 # Responsive UI: scoring screen redesign and site-wide fixes
 
-Date: 2026-12-03 · Status: approved by the owner 2026-12-03
+Date: 2026-12-03 · Status: approved by the owner 2026-12-03; built
 
 ## Intent
 

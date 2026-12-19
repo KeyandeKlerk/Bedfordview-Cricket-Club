@@ -75,7 +75,7 @@ export function FieldingTab({ p }: { p: ProfileState }) {
                         <tr key={`${s.season_id}_${(s as any).team_category}`}>
                           <td>{s.seasons?.name ?? s.season_id}</td>
                           {hasMultipleCategories && categoryFilter === 'all' && (
-                            <td style={{ textTransform: 'capitalize', fontSize: 11, color: 'rgba(147,197,253,0.4)' }}>
+                            <td style={{ textTransform: 'capitalize', fontSize: 11, color: 'rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)))' }}>
                               {(s as any).team_category?.slice(0, 3) ?? '—'}
                             </td>
                           )}

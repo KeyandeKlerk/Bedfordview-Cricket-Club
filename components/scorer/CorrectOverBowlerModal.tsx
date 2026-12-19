@@ -53,7 +53,7 @@ export default function CorrectOverBowlerModal({
         }
         .correct-bowler-panel {
           background: var(--panel);
-          border: 1px solid rgba(56,189,248,0.3);
+          border: 1px solid rgb(var(--c-sky) / 0.3);
           border-radius: 12px;
           padding: 24px 24px 20px;
           width: 100%;
@@ -61,7 +61,7 @@ export default function CorrectOverBowlerModal({
           max-height: 88vh;
           display: flex;
           flex-direction: column;
-          box-shadow: 0 8px 40px rgba(56,189,248,0.1);
+          box-shadow: 0 8px 40px rgb(var(--c-sky) / 0.1);
         }
         @media (max-width: 600px) {
           .correct-bowler-overlay { align-items: flex-end; padding: 0; }
@@ -75,10 +75,10 @@ export default function CorrectOverBowlerModal({
       `}</style>
       <div className="correct-bowler-overlay" onClick={onClose}>
         <div className="correct-bowler-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Correct the over bowler" tabIndex={-1} onClick={e => e.stopPropagation()}>
-          <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(56,189,248,0.2)', margin: '0 auto 16px' }} />
+          <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgb(var(--c-sky) / 0.2)', margin: '0 auto 16px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(56,189,248,0.12)', border: '1px solid var(--sky)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: 'var(--sky)' }}>
+            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgb(var(--c-sky) / 0.12)', border: '1px solid var(--sky)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: 'var(--sky)' }}>
               ⟳
             </div>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', color: 'var(--sky)', margin: 0 }}>
@@ -113,7 +113,7 @@ export default function CorrectOverBowlerModal({
                         }}
                         style={{
                           padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', textAlign: 'left',
-                          background: selected ? 'rgba(56,189,248,0.1)' : 'var(--surface)',
+                          background: selected ? 'rgb(var(--c-sky) / 0.1)' : 'var(--surface)',
                           border: selected ? '2px solid var(--sky)' : '1px solid var(--border)',
                           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         }}
@@ -149,7 +149,7 @@ export default function CorrectOverBowlerModal({
                   style={{
                     flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, cursor: selectedOverIndex !== null ? 'pointer' : 'not-allowed',
                     fontSize: 14, fontWeight: 700,
-                    background: selectedOverIndex !== null ? 'rgba(56,189,248,0.15)' : 'transparent',
+                    background: selectedOverIndex !== null ? 'rgb(var(--c-sky) / 0.15)' : 'transparent',
                     border: '1px solid var(--sky)', color: 'var(--sky)',
                     opacity: selectedOverIndex !== null ? 1 : 0.4,
                   }}
@@ -196,7 +196,7 @@ export default function CorrectOverBowlerModal({
                         padding: '13px 14px', borderRadius: 8, cursor: disabled ? 'not-allowed' : 'pointer',
                         fontSize: 15, fontWeight: 600,
                         textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8, minHeight: 50,
-                        background: isSelected ? 'rgba(56,189,248,0.1)' : 'var(--surface)',
+                        background: isSelected ? 'rgb(var(--c-sky) / 0.1)' : 'var(--surface)',
                         border: isSelected ? '2px solid var(--sky)' : '1px solid var(--border)',
                         color: isSelected ? 'var(--sky)' : disabled ? 'var(--dim)' : 'var(--text)',
                         opacity: disabled ? 0.45 : 1,
@@ -226,7 +226,7 @@ export default function CorrectOverBowlerModal({
                   style={{
                     flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700,
                     cursor: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 'pointer' : 'not-allowed',
-                    background: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 'rgba(56,189,248,0.15)' : 'transparent',
+                    background: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 'rgb(var(--c-sky) / 0.15)' : 'transparent',
                     border: '1px solid var(--sky)', color: 'var(--sky)',
                     opacity: (selectedBowlerId && selectedBowlerId !== currentBowlerId && !isIneligible(selectedBowlerId)) ? 1 : 0.4,
                   }}

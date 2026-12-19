@@ -5,10 +5,12 @@ import { AuthLogo } from '@/components/auth/AuthShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { toDbError, userMessage } from '@/lib/db/errors'
 import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
+import { useWords } from '@/components/layout/SessionProvider'
 
 const MIN_PASSWORD = 10
 
 export default function RegisterPage() {
+  const w = useWords()
   const uid = useId()
   const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm_password: '' })
   const [loading, setLoading] = useState(false)
@@ -100,13 +102,13 @@ export default function RegisterPage() {
         .auth-logo-text {
           font-family: 'Syne', sans-serif;
           font-size: 15px; font-weight: 800;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           letter-spacing: -0.01em;
         }
 
         .auth-card {
-          background: rgba(5,18,42,0.85);
-          border: 1px solid rgba(59,130,246,0.18);
+          background: rgb(var(--c-card) / 0.85);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
           border-radius: 16px;
           padding: 36px;
           backdrop-filter: blur(20px);
@@ -118,7 +120,7 @@ export default function RegisterPage() {
           position: absolute;
           top: 0; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.5), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.5), transparent);
         }
         @media (max-width: 500px) { .auth-card { padding: 24px; } }
 
@@ -126,28 +128,28 @@ export default function RegisterPage() {
           font-family: 'Syne', sans-serif;
           font-size: 26px;
           font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.02em;
           margin-bottom: 6px;
         }
         .auth-sub {
           font-family: 'Outfit', sans-serif;
-          color: rgba(147,197,253,0.55);
+          color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
           font-size: 13px;
           margin-bottom: 28px;
         }
         .auth-sub a {
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           text-decoration: none;
           font-weight: 600;
           transition: color 0.15s;
         }
-        .auth-sub a:hover { color: #93c5fd; }
+        .auth-sub a:hover { color: rgb(var(--c-ink-soft)); }
 
         .error-box {
-          background: rgba(239,68,68,0.1);
-          border: 1px solid rgba(239,68,68,0.25);
-          color: #fca5a5;
+          background: rgb(var(--c-red) / 0.1);
+          border: 1px solid rgb(var(--c-red) / 0.25);
+          color: rgb(var(--c-red-soft));
           padding: 12px 16px;
           border-radius: 8px;
           font-family: 'Outfit', sans-serif;
@@ -172,14 +174,14 @@ export default function RegisterPage() {
         .success-title {
           font-family: 'Syne', sans-serif;
           font-size: 22px; font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.01em;
           margin-bottom: 10px;
         }
         .success-sub {
           font-family: 'Outfit', sans-serif;
           font-size: 13px;
-          color: rgba(147,197,253,0.55);
+          color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
           line-height: 1.6;
           margin-bottom: 24px;
         }
@@ -190,15 +192,15 @@ export default function RegisterPage() {
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 700;
           letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           margin-bottom: 8px;
         }
         .auth-input, .auth-select {
           width: 100%;
-          background: rgba(10,22,40,0.8);
-          border: 1px solid rgba(59,130,246,0.18);
+          background: rgb(var(--c-surface) / 0.8);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
           border-radius: 8px;
-          color: #e2eeff;
+          color: rgb(var(--c-ink));
           font-family: 'Outfit', sans-serif;
           font-size: 14px;
           padding: 12px 16px;
@@ -206,11 +208,11 @@ export default function RegisterPage() {
           transition: border-color 0.15s, box-shadow 0.15s;
         }
         .auth-input:focus, .auth-select:focus {
-          border-color: rgba(96,165,250,0.5);
+          border-color: rgb(var(--c-blue-bright) / 0.5);
           box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
         }
-        .auth-input::placeholder { color: rgba(147,197,253,0.25); }
-        .auth-select option { background: #0a1628; }
+        .auth-input::placeholder { color: rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k))); }
+        .auth-select option { background: rgb(var(--c-surface)); }
 
         .field-row {
           display: grid;
@@ -227,13 +229,13 @@ export default function RegisterPage() {
         }
         .section-divider-line {
           flex: 1; height: 1px;
-          background: rgba(59,130,246,0.12);
+          background: rgb(var(--c-blue-mid) / 0.12);
         }
         .section-divider-text {
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
           white-space: nowrap;
         }
 
@@ -255,34 +257,34 @@ export default function RegisterPage() {
           gap: 14px;
           padding: 18px 20px;
           border-radius: 12px;
-          border: 1px solid rgba(59,130,246,0.18);
-          background: rgba(255,255,255,0.02);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.18);
+          background: rgb(var(--c-veil) / 0.02);
           cursor: pointer;
           transition: border-color 0.15s, background 0.15s;
           text-align: left;
         }
         .choose-card:hover {
-          border-color: rgba(96,165,250,0.5);
+          border-color: rgb(var(--c-blue-bright) / 0.5);
           background: rgba(37,99,235,0.07);
         }
         .choose-card-icon { font-size: 26px; flex-shrink: 0; }
         .choose-card-label {
           font-family: 'Syne', sans-serif;
-          font-size: 15px; font-weight: 800; color: #f0f8ff;
+          font-size: 15px; font-weight: 800; color: rgb(var(--c-ink-strong));
           margin-bottom: 2px;
         }
         .choose-card-sub {
           font-family: 'Outfit', sans-serif;
-          font-size: 12px; color: rgba(147,197,253,0.55);
+          font-size: 12px; color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k)));
         }
 
         .back-link {
           background: none; border: none; cursor: pointer;
-          color: rgba(147,197,253,0.55); font-family: 'Outfit', sans-serif;
+          color: rgb(var(--c-ink-soft) / calc(0.55 * var(--ink-k))); font-family: 'Outfit', sans-serif;
           font-size: 12px; padding: 0; margin-bottom: 16px;
           display: inline-flex; align-items: center; gap: 6px;
         }
-        .back-link:hover { color: #93c5fd; }
+        .back-link:hover { color: rgb(var(--c-ink-soft)); }
 
         .checkbox-row {
           display: flex; align-items: center; gap: 10px;
@@ -290,7 +292,7 @@ export default function RegisterPage() {
         }
         .checkbox-row input { width: 16px; height: 16px; accent-color: #2563eb; }
         .checkbox-row span {
-          font-family: 'Outfit', sans-serif; font-size: 13px; color: rgba(226,238,255,0.85);
+          font-family: 'Outfit', sans-serif; font-size: 13px; color: rgb(var(--c-ink) / 0.85);
         }
       `}</style>
 
@@ -305,7 +307,7 @@ export default function RegisterPage() {
                 <div className="success-title">Check your email</div>
                 <p className="success-sub">
                   We sent a confirmation link to <strong>{form.email}</strong>. Click it to activate your account.
-                  Once confirmed, you can create your player profile or register your child from your dashboard.
+                  Once confirmed, you can create your {w.person} profile or register your child from your dashboard.
                 </p>
                 <Link href="/login" className="btn btn-primary" style={{ display: 'inline-flex' }}>
                   Sign In
@@ -313,9 +315,9 @@ export default function RegisterPage() {
               </div>
             ) : (
               <>
-                <div className="auth-title">Join the Club</div>
+                <div className="auth-title">{w.join}</div>
                 <div className="auth-sub">
-                  Already a member? <Link href="/login">Sign in →</Link>
+                  {w.haveAccount} <Link href="/login">Sign in →</Link>
                 </div>
 
                 {error && <div className="error-box">{error}</div>}
@@ -350,7 +352,7 @@ export default function RegisterPage() {
 
                 <label className="checkbox-row">
                   <input type="checkbox" checked={acceptPrivacy} onChange={e => setAcceptPrivacy(e.target.checked)} />
-                  <span>I have read the <Link href="/privacy" target="_blank" style={{ color: '#60a5fa' }}>privacy notice</Link>.</span>
+                  <span>I have read the <Link href="/privacy" target="_blank" style={{ color: 'rgb(var(--c-blue-bright))' }}>privacy notice</Link>.</span>
                 </label>
 
                 <button className="btn btn-primary btn-submit" onClick={handleSubmit} disabled={loading}>

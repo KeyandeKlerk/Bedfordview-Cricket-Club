@@ -3,6 +3,7 @@ import { hasOrders } from '@/lib/db/commerce'
 import type { Capability, Db } from '@/lib/db/types'
 import { moduleOn, SELLING, type EnabledModules } from '@/lib/modules'
 import { getEnabledModules } from '@/lib/modules-server'
+import { getWords } from '@/lib/wording-server'
 import { hasCap, navSectionsFor, type AdminSection } from './sections'
 
 /**
@@ -17,5 +18,7 @@ export async function shopOrdersToManage(db: Db, caps: readonly Capability[], en
 /** The admin nav for this person and this club's modules. */
 export async function loadNavSections(db: Db, caps: readonly Capability[]): Promise<AdminSection[]> {
   const enabled = await getEnabledModules()
+  const w = await getWords()
   return navSectionsFor(caps, enabled, { hasOrders: await shopOrdersToManage(db, caps, enabled) })
+    .map((s) => (s.key === 'players' ? { ...s, label: w.People } : s))
 }

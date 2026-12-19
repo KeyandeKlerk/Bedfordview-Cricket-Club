@@ -51,7 +51,7 @@ export default function MembershipsAdminPage() {
         membership ends; renewing early adds the new year to the end of the current one.
       </p>
 
-      {error && <p role="alert" style={{ color: '#fca5a5', fontSize: 14 }}>{error}</p>}
+      {error && <p role="alert" style={{ color: 'rgb(var(--c-red-soft))', fontSize: 14 }}>{error}</p>}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 16 }}>
         {FILTERS.map(f => (

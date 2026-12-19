@@ -45,7 +45,7 @@ export default function WagonWheel({ balls, size = 300 }: WagonWheelProps) {
   }
 
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', margin: '0 auto' }}>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', margin: '0 auto', background: '#0a1628', borderRadius: 12 }}>
       {/* Outer boundary */}
       <circle cx={cx} cy={cy} r={fieldR} fill="rgba(15,23,42,0.6)" stroke="rgba(51,65,85,0.6)" strokeWidth={1.5} />
       {/* Inner circle (30-yard) */}

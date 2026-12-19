@@ -139,7 +139,7 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
               style={{
                 flex: 1, padding: 14, borderRadius: 10,
                 border: '1px solid var(--border)',
-                background: 'rgba(255,255,255,0.03)',
+                background: 'rgb(var(--c-veil) / 0.03)',
                 color: 'var(--muted)',
                 cursor: 'pointer',
                 fontFamily: 'var(--font-display)',

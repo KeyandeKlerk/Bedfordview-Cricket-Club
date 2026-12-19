@@ -42,7 +42,7 @@ export function AudiencePicker({ everyone = true, teams, squads, value, onChange
           ))}
           {squads && value.length > 0 && (asked > 0
             ? <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0' }}>{asked} {asked === 1 ? 'player' : 'players'} will be asked.{unreachable > 0 && ` ${unreachable} of them ${unreachable === 1 ? 'has' : 'have'} no login or guardian, so will not get it.`}</p>
-            : <p role="alert" style={{ fontSize: 13, color: '#fbbf24', margin: '4px 0 0' }}>These teams have no squad for this season yet, so nobody will be asked. Add players under Squads first.</p>)}
+            : <p role="alert" style={{ fontSize: 13, color: 'rgb(var(--c-amber))', margin: '4px 0 0' }}>These teams have no squad for this season yet, so nobody will be asked. Add players under Squads first.</p>)}
         </>
       )}
     </fieldset>

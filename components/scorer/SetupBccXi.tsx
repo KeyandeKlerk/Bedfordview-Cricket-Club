@@ -114,7 +114,7 @@ export default function SetupBccXi({ matchId, ourSide, availablePlayers, xiSize 
           filtered.map(p => {
             const isSelected = selected.has(p.id)
             return (
-              <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 16px', minHeight: 52, cursor: 'pointer', borderBottom: '1px solid var(--border)', background: isSelected ? 'rgba(59,130,246,0.08)' : 'transparent', touchAction: 'manipulation' }}>
+              <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 16px', minHeight: 52, cursor: 'pointer', borderBottom: '1px solid var(--border)', background: isSelected ? 'rgb(var(--c-blue-mid) / 0.08)' : 'transparent', touchAction: 'manipulation' }}>
                 <input type="checkbox" checked={isSelected} onChange={() => toggle(p.id)} style={{ accentColor: 'var(--lime)', width: 20, height: 20, flexShrink: 0 }}
                   aria-describedby={isSelected && marks[p.id] ? `${idBase}-mark-${p.id}` : undefined} />
                 <span style={{ fontWeight: isSelected ? 700 : 400, color: isSelected ? 'var(--text)' : 'var(--muted)', fontSize: 15 }}>

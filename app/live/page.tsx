@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches, type LiveMatch as LiveMatchData } from '@/lib/db/cricket'
-import { useClub } from '@/components/layout/SessionProvider'
+import { useClub, useWords } from '@/components/layout/SessionProvider'
 
 interface LiveMatch {
   id: string
@@ -63,6 +63,7 @@ function toView({ match: m, innings, inningsRows }: LiveMatchData): LiveMatch {
 }
 
 export default function LivePage() {
+  const w = useWords()
   const club = useClub()
   const [matches, setMatches] = useState<LiveMatch[]>([])
   const [loading, setLoading] = useState(true)
@@ -107,15 +108,15 @@ export default function LivePage() {
           position: relative;
           overflow: hidden;
           padding: 52px 0 48px;
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
-          border-bottom: 1px solid rgba(59,130,246,0.15);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
+          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.15);
         }
         .live-hero::before {
           content: '';
           position: absolute;
           top: -100px; right: -100px;
           width: 500px; height: 500px;
-          background: radial-gradient(circle, rgba(239,68,68,0.08) 0%, transparent 60%);
+          background: radial-gradient(circle, rgb(var(--c-red) / 0.08) 0%, transparent 60%);
           pointer-events: none;
         }
         .live-hero::after {
@@ -123,7 +124,7 @@ export default function LivePage() {
           position: absolute;
           bottom: -1px; left: 0; right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(59,130,246,0.35), transparent);
+          background: linear-gradient(90deg, transparent, rgb(var(--c-blue-mid) / 0.35), transparent);
         }
 
         .live-hero-inner {
@@ -139,21 +140,21 @@ export default function LivePage() {
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.25em; text-transform: uppercase;
-          color: #38bdf8;
+          color: rgb(var(--c-sky));
           margin-bottom: 10px;
           display: flex; align-items: center; gap: 10px;
         }
         .live-eyebrow-line {
           display: inline-block;
           width: 20px; height: 1px;
-          background: linear-gradient(90deg, #38bdf8, transparent);
+          background: linear-gradient(90deg, rgb(var(--c-sky)), transparent);
         }
 
         .live-hero-title {
           font-family: 'Syne', sans-serif;
           font-size: clamp(36px, 6vw, 60px);
           font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.03em;
           line-height: 1;
           display: flex;
@@ -166,19 +167,19 @@ export default function LivePage() {
           align-items: center;
           gap: 8px;
           padding: 6px 16px;
-          background: rgba(239,68,68,0.12);
-          border: 1px solid rgba(239,68,68,0.3);
+          background: rgb(var(--c-red) / 0.12);
+          border: 1px solid rgb(var(--c-red) / 0.3);
           border-radius: 8px;
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 700;
           letter-spacing: 0.18em; text-transform: uppercase;
-          color: #fca5a5;
+          color: rgb(var(--c-red-soft));
           vertical-align: middle;
         }
         .live-badge-dot {
           width: 6px; height: 6px; border-radius: 50%;
-          background: #ef4444;
-          box-shadow: 0 0 8px rgba(239,68,68,0.8);
+          background: rgb(var(--c-red));
+          box-shadow: 0 0 8px rgb(var(--c-red) / 0.8);
           animation: blink 1.2s ease-in-out infinite;
         }
         @keyframes blink { 0%,100%{ opacity:1; } 50%{ opacity:0.25; } }
@@ -186,14 +187,14 @@ export default function LivePage() {
         .live-hero-sub {
           font-family: 'Outfit', sans-serif;
           font-size: 14px;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
           margin-top: 12px;
         }
 
         .live-updated {
           font-family: 'Outfit', sans-serif;
           font-size: 11px;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           text-align: right;
           display: flex;
           flex-direction: column;
@@ -205,7 +206,7 @@ export default function LivePage() {
           text-transform: uppercase;
           font-weight: 600;
           font-size: 9px;
-          color: rgba(147,197,253,0.25);
+          color: rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k)));
         }
 
         /* ── BODY ── */
@@ -213,8 +214,8 @@ export default function LivePage() {
 
         /* ── MATCH CARD ── */
         .live-match-card {
-          background: rgba(5,18,42,0.8);
-          border: 1px solid rgba(59,130,246,0.16);
+          background: rgb(var(--c-card) / 0.8);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.16);
           border-radius: 16px;
           overflow: hidden;
           margin-bottom: 24px;
@@ -226,7 +227,7 @@ export default function LivePage() {
           position: absolute;
           top: 0; left: 0; right: 0;
           height: 3px;
-          background: linear-gradient(90deg, #ef4444, #f97316, #ef4444);
+          background: linear-gradient(90deg, rgb(var(--c-red)), rgb(var(--c-orange)), rgb(var(--c-red)));
           background-size: 200% 100%;
           animation: shimmer 3s linear infinite;
         }
@@ -263,12 +264,12 @@ export default function LivePage() {
           font-family: 'Outfit', sans-serif;
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase;
-          color: #fca5a5;
+          color: rgb(var(--c-red-soft));
         }
         .lmc-status-dot {
           width: 5px; height: 5px; border-radius: 50%;
-          background: #ef4444;
-          box-shadow: 0 0 6px rgba(239,68,68,0.8);
+          background: rgb(var(--c-red));
+          box-shadow: 0 0 6px rgb(var(--c-red) / 0.8);
           animation: blink 1.2s ease-in-out infinite;
         }
 
@@ -276,7 +277,7 @@ export default function LivePage() {
           font-family: 'Syne', sans-serif;
           font-size: clamp(22px, 3.5vw, 32px);
           font-weight: 800;
-          color: #f0f8ff;
+          color: rgb(var(--c-ink-strong));
           letter-spacing: -0.02em;
           display: flex;
           align-items: center;
@@ -287,10 +288,10 @@ export default function LivePage() {
         .lmc-vs {
           font-family: 'Outfit', sans-serif;
           font-size: 12px; font-weight: 600;
-          color: #38bdf8;
+          color: rgb(var(--c-sky));
           padding: 3px 10px; border-radius: 5px;
-          background: rgba(56,189,248,0.1);
-          border: 1px solid rgba(56,189,248,0.2);
+          background: rgb(var(--c-sky) / 0.1);
+          border: 1px solid rgb(var(--c-sky) / 0.2);
         }
 
         .lmc-meta {
@@ -299,7 +300,7 @@ export default function LivePage() {
           flex-wrap: wrap;
           font-family: 'Outfit', sans-serif;
           font-size: 12px;
-          color: rgba(147,197,253,0.5);
+          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
         }
         .lmc-meta-item {
           display: flex;
@@ -316,18 +317,18 @@ export default function LivePage() {
           font-family: 'Syne', sans-serif;
           font-size: clamp(44px, 7vw, 68px);
           font-weight: 800;
-          color: #60a5fa;
+          color: rgb(var(--c-blue-bright));
           line-height: 1;
           letter-spacing: -0.03em;
         }
         .lmc-score-wkts {
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
           font-size: 0.6em;
         }
         .lmc-score-detail {
           font-family: 'Outfit', sans-serif;
           font-size: 12px;
-          color: rgba(147,197,253,0.45);
+          color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)));
           margin-top: 6px;
           display: flex;
           gap: 10px;
@@ -338,21 +339,21 @@ export default function LivePage() {
         .lmc-rr-pill {
           padding: 2px 8px; border-radius: 5px;
           background: rgba(37,99,235,0.12);
-          border: 1px solid rgba(59,130,246,0.2);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
           font-size: 11px; font-weight: 600;
-          color: #93c5fd;
+          color: rgb(var(--c-ink-soft));
         }
 
         /* Chasing banner */
         .lmc-chase {
           margin: 0 20px 20px;
           padding: 12px 18px;
-          background: rgba(245,158,11,0.08);
-          border: 1px solid rgba(245,158,11,0.2);
+          background: rgb(var(--c-gold) / 0.08);
+          border: 1px solid rgb(var(--c-gold) / 0.2);
           border-radius: 8px;
           font-family: 'Outfit', sans-serif;
           font-size: 13px; font-weight: 600;
-          color: #fbbf24;
+          color: rgb(var(--c-amber));
           display: flex;
           align-items: center;
           gap: 10px;
@@ -361,20 +362,20 @@ export default function LivePage() {
 
         /* Card footer actions */
         .lmc-footer {
-          border-top: 1px solid rgba(59,130,246,0.1);
+          border-top: 1px solid rgb(var(--c-blue-mid) / 0.1);
           padding: 16px 28px;
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 16px;
-          background: rgba(10,22,40,0.4);
+          background: rgb(var(--c-surface) / 0.4);
           flex-wrap: wrap;
         }
         .lmc-footer-comp {
           font-family: 'Outfit', sans-serif;
           font-size: 11px; font-weight: 600;
           letter-spacing: 0.1em; text-transform: uppercase;
-          color: rgba(147,197,253,0.3);
+          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
         }
         .lmc-watch-btn {
           display: inline-flex;
@@ -402,7 +403,7 @@ export default function LivePage() {
         .live-empty-ring {
           width: 120px; height: 120px;
           border-radius: 50%;
-          border: 1px solid rgba(59,130,246,0.12);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.12);
           display: flex; align-items: center; justify-content: center;
           margin: 0 auto 28px;
           position: relative;
@@ -412,7 +413,7 @@ export default function LivePage() {
           position: absolute;
           inset: 12px;
           border-radius: 50%;
-          border: 1px solid rgba(59,130,246,0.07);
+          border: 1px solid rgb(var(--c-blue-mid) / 0.07);
         }
         .live-empty-icon {
           font-size: 36px;
@@ -421,14 +422,14 @@ export default function LivePage() {
         .live-empty-title {
           font-family: 'Syne', sans-serif;
           font-size: 22px; font-weight: 800;
-          color: rgba(147,197,253,0.25);
+          color: rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k)));
           letter-spacing: -0.01em;
           margin-bottom: 10px;
         }
         .live-empty-sub {
           font-family: 'Outfit', sans-serif;
           font-size: 14px;
-          color: rgba(147,197,253,0.25);
+          color: rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k)));
           line-height: 1.6;
           margin-bottom: 28px;
         }
@@ -445,15 +446,15 @@ export default function LivePage() {
         .live-spinner {
           width: 36px; height: 36px;
           border-radius: 50%;
-          border: 2px solid rgba(59,130,246,0.15);
-          border-top-color: #3b82f6;
+          border: 2px solid rgb(var(--c-blue-mid) / 0.15);
+          border-top-color: rgb(var(--c-blue-mid));
           animation: spin 0.8s linear infinite;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
         .live-loading-text {
           font-family: 'Outfit', sans-serif;
           font-size: 13px;
-          color: rgba(147,197,253,0.35);
+          color: rgb(var(--c-ink-soft) / calc(0.35 * var(--ink-k)));
           letter-spacing: 0.05em;
         }
       `}</style>
@@ -531,8 +532,8 @@ export default function LivePage() {
                         {m.venue && <span className="lmc-meta-item">📍 {m.venue}</span>}
                         {m.competition && (
                           <span className="lmc-meta-item">
-                            {m.competition.overs_per_innings} overs ·{' '}
-                            {m.competition.match_format?.toUpperCase()}
+                            {m.competition.overs_per_innings} overs
+                            {!(w.type === 'school' && m.competition.match_format === 'club') && ` · ${m.competition.match_format?.toUpperCase()}`}
                           </span>
                         )}
                       </div>
@@ -550,7 +551,7 @@ export default function LivePage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="lmc-score-panel" style={{ color: 'rgba(147,197,253,0.3)', fontFamily: 'Outfit, sans-serif', fontSize: 13 }}>
+                      <div className="lmc-score-panel" style={{ color: 'rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))', fontFamily: 'Outfit, sans-serif', fontSize: 13 }}>
                         Starting soon…
                       </div>
                     )}
@@ -559,9 +560,9 @@ export default function LivePage() {
                   {m.chasing && m.chasing.need > 0 && (
                     <div className="lmc-chase">
                       <span className="lmc-chase-icon">🎯</span>
-                      Need <strong style={{ color: '#fde68a', margin: '0 4px' }}>{m.chasing.need}</strong> runs off{' '}
-                      <strong style={{ color: '#fde68a', margin: '0 4px' }}>{m.chasing.balls}</strong> balls
-                      (target {m.chasing.target}{m.chasing.isDls && <span style={{ marginLeft: 5, fontSize: 10, fontWeight: 700, color: '#7dd3fc', background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 3, padding: '0 4px', verticalAlign: 'middle' }}>DLS</span>})
+                      Need <strong style={{ color: 'rgb(var(--c-amber-pale))', margin: '0 4px' }}>{m.chasing.need}</strong> runs off{' '}
+                      <strong style={{ color: 'rgb(var(--c-amber-pale))', margin: '0 4px' }}>{m.chasing.balls}</strong> balls
+                      (target {m.chasing.target}{m.chasing.isDls && <span style={{ marginLeft: 5, fontSize: 10, fontWeight: 700, color: 'rgb(var(--c-sky-soft))', background: 'rgb(var(--c-sky) / 0.15)', border: '1px solid rgb(var(--c-sky) / 0.35)', borderRadius: 3, padding: '0 4px', verticalAlign: 'middle' }}>DLS</span>})
                     </div>
                   )}
 

@@ -37,7 +37,7 @@ interface Props {
 const label: React.CSSProperties = { fontSize: 11, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }
 const selectStyle = (on: boolean): React.CSSProperties => ({
   width: '100%', minHeight: 44, padding: '10px 10px', background: 'var(--surface)', borderRadius: 8, fontSize: 15,
-  border: `1px solid ${on ? 'var(--lime)' : 'var(--border)'}`, color: on ? 'var(--text)' : 'var(--dim)', colorScheme: 'dark',
+  border: `1px solid ${on ? 'var(--lime)' : 'var(--border)'}`, color: on ? 'var(--text)' : 'var(--dim)',
 })
 
 function countOk(n: number, xi: number, short: boolean): boolean {
@@ -183,7 +183,7 @@ export default function TeamSetup({
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{sideName(side)}</span>
               {' '}
               <span style={{ flexShrink: 0, marginLeft: 4 }}>{`${xiOf(side).length}/${xiSize}`}</span>
-              {complete(side) && <span style={{ color: 'var(--green, #22c55e)', flexShrink: 0 }}>{' ✓'}</span>}
+              {complete(side) && <span style={{ color: 'var(--green, rgb(var(--c-green)))', flexShrink: 0 }}>{' ✓'}</span>}
             </button>
           )
         })}
@@ -207,7 +207,7 @@ export default function TeamSetup({
 
       <div style={{
         position: 'sticky', bottom: 0, flexShrink: 0, padding: '10px 16px max(14px, env(safe-area-inset-bottom))',
-        borderTop: '1px solid var(--border)', background: 'rgba(5,12,26,0.96)',
+        borderTop: '1px solid var(--border)', background: 'rgb(var(--c-bg) / 0.96)',
       }}>
         {readOnly ? (
           <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0, textAlign: 'center' }}>{readOnlyReason ?? 'Read-only.'}</p>

@@ -3,8 +3,10 @@ import CreateProfileCard from '@/components/dashboard/CreateProfileCard'
 import { formatDate } from '../_lib/format'
 import { moduleOn } from '@/lib/modules'
 import type { DashboardData } from '../_lib/loadDashboard'
+import { getWords } from '@/lib/wording-server'
 
-export function LeftColumn({ d }: { d: DashboardData }) {
+export async function LeftColumn({ d }: { d: DashboardData }) {
+  const w = await getWords()
   const { session, isScorerRole, settings, upcomingAll, liveMatch, upcoming, cardState, windows, responseMap, enabled } = d
   const matchesOn = moduleOn(enabled, 'matches')
   const scoringOn = moduleOn(enabled, 'scoring')
@@ -77,12 +79,12 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                   {!session.playerId && (
                     <div style={{
                       padding: '12px 14px', borderRadius: 10, marginBottom: 12,
-                      background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.25)',
-                      fontSize: 13, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: 10,
+                      background: 'rgb(var(--c-gold) / 0.07)', border: '1px solid rgb(var(--c-gold) / 0.25)',
+                      fontSize: 13, color: 'rgb(var(--c-amber))', display: 'flex', alignItems: 'center', gap: 10,
                     }}>
                       <span style={{ flexShrink: 0 }}>⚠️</span>
                       <span>
-                        <Link href="/claim-profile" style={{ color: '#fbbf24', fontWeight: 700 }}>Claim your player profile</Link>
+                        <Link href="/claim-profile" style={{ color: 'rgb(var(--c-amber))', fontWeight: 700 }}>Claim your {w.person} profile</Link>
                         {' '}to submit availability.
                       </span>
                     </div>
@@ -104,13 +106,13 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                       <Link key={w.id} href={`/availability/${w.id}`} style={{ textDecoration: 'none', display: 'block', marginBottom: 10 }}>
                         <div style={{
                           padding: '13px 14px', borderRadius: 10,
-                          background: response ? 'rgba(255,255,255,0.02)' : 'rgba(59,130,246,0.06)',
-                          border: `1px solid ${response ? 'var(--border)' : 'rgba(59,130,246,0.3)'}`,
+                          background: response ? 'rgb(var(--c-veil) / 0.02)' : 'rgb(var(--c-blue-mid) / 0.06)',
+                          border: `1px solid ${response ? 'var(--border)' : 'rgb(var(--c-blue-mid) / 0.3)'}`,
                           display: 'flex', alignItems: 'center', gap: 12, transition: 'border-color 0.15s',
                         }}>
                           <div style={{
                             width: 34, height: 34, borderRadius: 9, flexShrink: 0,
-                            background: response ? 'rgba(255,255,255,0.04)' : 'rgba(59,130,246,0.15)',
+                            background: response ? 'rgb(var(--c-veil) / 0.04)' : 'rgb(var(--c-blue-mid) / 0.15)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15,
                           }}>
                             {response ? ({ available: '✅', unavailable: '❌', mixed: '🔀', partial: '⏳' } as Record<string, string>)[response] ?? '❓' : '📅'}
@@ -125,11 +127,11 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                           </div>
                           <div style={{ textAlign: 'right', flexShrink: 0 }}>
                             {response ? (
-                              <span style={{ fontSize: 11, fontWeight: 700, color: response === 'available' ? '#86efac' : response === 'unavailable' ? '#fca5a5' : '#fde68a' }}>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: response === 'available' ? 'rgb(var(--c-green-soft))' : response === 'unavailable' ? 'rgb(var(--c-red-soft))' : 'rgb(var(--c-amber-pale))' }}>
                                 {STATUS_LABEL[response]}
                               </span>
                             ) : (
-                              <span style={{ fontSize: 11, fontWeight: 700, color: isUrgent ? '#fca5a5' : '#93c5fd' }}>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: isUrgent ? 'rgb(var(--c-red-soft))' : 'rgb(var(--c-ink-soft))' }}>
                                 {isUrgent ? `${hoursLeft}h left` : `${Math.floor(hoursLeft / 24)}d left`}
                               </span>
                             )}

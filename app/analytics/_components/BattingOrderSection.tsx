@@ -28,7 +28,7 @@ export function BattingOrderSection({ a }: { a: AnalyticsState }) {
             {battingOrderContrib.map(t => (
               <div key={t.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div style={{ width: 10, height: 10, borderRadius: 2, background: t.color, flexShrink: 0 }} />
-                <span style={{ fontFamily: 'Outfit,sans-serif', fontSize: 11, color: 'rgba(147,197,253,0.6)' }}>{t.label}</span>
+                <span style={{ fontFamily: 'Outfit,sans-serif', fontSize: 11, color: 'rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)))' }}>{t.label}</span>
               </div>
             ))}
           </div>

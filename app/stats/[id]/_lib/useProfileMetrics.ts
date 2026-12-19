@@ -72,12 +72,12 @@ export function useProfileMetrics(input: ProfileData & ProfileCareer) {
     const total = si.dots + si.singles + si.twos + si.threes + si.fours + si.sixes
     if (!total) return []
     return [
-      { label: 'Dot balls', key: 'dots', color: '#ef4444' },
-      { label: 'Singles',   key: 'singles', color: '#3b82f6' },
-      { label: 'Twos',      key: 'twos', color: '#6366f1' },
-      { label: 'Threes',    key: 'threes', color: '#8b5cf6' },
-      { label: 'Fours',     key: 'fours', color: '#38bdf8' },
-      { label: 'Sixes',     key: 'sixes', color: '#fbbf24' },
+      { label: 'Dot balls', key: 'dots', color: 'rgb(var(--c-red))' },
+      { label: 'Singles',   key: 'singles', color: 'rgb(var(--c-blue-mid))' },
+      { label: 'Twos',      key: 'twos', color: 'rgb(var(--c-indigo))' },
+      { label: 'Threes',    key: 'threes', color: 'rgb(var(--c-violet))' },
+      { label: 'Fours',     key: 'fours', color: 'rgb(var(--c-sky))' },
+      { label: 'Sixes',     key: 'sixes', color: 'rgb(var(--c-amber))' },
     ].map(x => {
       const count = (si as any)[x.key] as number
       return { ...x, count, pct: Math.round((count / total) * 100) }
@@ -120,8 +120,8 @@ export function useProfileMetrics(input: ProfileData & ProfileCareer) {
       }
     }
     return [
-      { label: 'Wins',   color: '#4ade80', ...calc(wins) },
-      { label: 'Losses', color: '#f87171', ...calc(losses) },
+      { label: 'Wins',   color: 'rgb(var(--c-green-bright))', ...calc(wins) },
+      { label: 'Losses', color: 'rgb(var(--c-red-bright))', ...calc(losses) },
     ]
   }, [filteredBattingLog, matchWinMap])
 
@@ -165,9 +165,9 @@ export function useProfileMetrics(input: ProfileData & ProfileCareer) {
     const t = { top: 0, middle: 0, tail: 0 }
     for (const r of wicketsInCategory) t[r.batting_tier as 'top' | 'middle' | 'tail'] += r.wickets
     return [
-      { label: 'Top Order (1-3)', count: t.top, color: '#38bdf8' },
-      { label: 'Middle (4-7)', count: t.middle, color: '#3b82f6' },
-      { label: 'Tail (8-11)', count: t.tail, color: '#6366f1' },
+      { label: 'Top Order (1-3)', count: t.top, color: 'rgb(var(--c-sky))' },
+      { label: 'Middle (4-7)', count: t.middle, color: 'rgb(var(--c-blue-mid))' },
+      { label: 'Tail (8-11)', count: t.tail, color: 'rgb(var(--c-indigo))' },
     ].filter(x => x.count > 0)
   }, [wicketsInCategory])
 
@@ -199,8 +199,8 @@ export function useProfileMetrics(input: ProfileData & ProfileCareer) {
       }
     }
     return [
-      { label: 'Wins',   color: '#4ade80', ...calc(wins) },
-      { label: 'Losses', color: '#f87171', ...calc(losses) },
+      { label: 'Wins',   color: 'rgb(var(--c-green-bright))', ...calc(wins) },
+      { label: 'Losses', color: 'rgb(var(--c-red-bright))', ...calc(losses) },
     ]
   }, [filteredBowlingLog, matchWinMap])
 

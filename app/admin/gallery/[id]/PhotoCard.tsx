@@ -95,7 +95,7 @@ export default function PhotoCard({ photo, index, count, albumPublished, tags, p
         </details>
         {selected.length === 0 && (
           <p style={{ color: 'var(--muted)', fontSize: 12, margin: 0 }}>
-            Nobody is tagged, so the club&rsquo;s photo consent rules cannot be checked for this photo. Tag everyone who is recognisable.
+            Nobody is tagged, so the photo consent rules cannot be checked for this photo. Tag everyone who is recognisable.
           </p>
         )}
         {error && <p role="alert" style={{ color: 'var(--red)', fontSize: 13, margin: 0 }}>{error}</p>}

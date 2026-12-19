@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -6,7 +7,7 @@ const comp = (o: object) => ({ is_active: true, category: 'senior', match_format
 const m = vi.hoisted(() => ({ push: vi.fn(), createFixture: vi.fn(), teams: [] as object[], caps: ['admin'], coached: null as string[] | null }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: false }), useModules: () => null, useSession: () => ({ userId: 'u', capabilities: m.caps, coachedTeamIds: m.coached }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClubStatus: () => ({ readOnly: false }), useModules: () => null, useSession: () => ({ userId: 'u', capabilities: m.caps, coachedTeamIds: m.coached }) }))
 vi.mock('@/lib/db/cricket', () => ({ createFixture: m.createFixture }))
 vi.mock('@/lib/db/club', async (orig) => ({
   ...(await orig<typeof import('@/lib/db/club')>()),
@@ -104,7 +105,7 @@ it('a club without teams is told where to add one', async () => {
   unmount()
   m.caps = ['coach']
   render(<Page />)
-  expect(await screen.findByTestId('no-teams')).toHaveTextContent('Ask a club admin')
+  expect(await screen.findByTestId('no-teams')).toHaveTextContent('Ask an admin')
 })
 
 it('a coach limited to their own teams is offered those only, and told when they have none', async () => {

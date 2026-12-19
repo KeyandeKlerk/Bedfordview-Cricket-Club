@@ -1,7 +1,7 @@
 # Modules, teams and regions (roadmap design)
 
 Status: **approved by the owner, 2026-12-16**. This is the umbrella plan. Each checkpoint gets its own short spec and implementation
-plan when it is picked up; nothing here is built yet.
+plan when it is picked up. Stages 1 to 3 are built and merged (2026-12-19); Stage 4 waits for an interested region.
 
 ## Why
 
@@ -170,11 +170,11 @@ Size is relative: S, M, L.
 
 | # | Checkpoint | Delivers | Needs | Size | Status |
 |---|---|---|---|---|---|
-| 3.1 | School wording | Client type `club` or `school`; "school", "learner", "staff" instead of club terms | 1.1 | S | Open |
-| 3.2 | Fixture day | Enter one Saturday against one school for many teams at once | 2.1 | M | Open |
-| 3.3 | Learner import | Load learners and squads from a spreadsheet, with guardian consent tracked | 2.2 | M | Open |
+| 3.1 | School wording | Client type `club` or `school`; "school", "learner", "staff" instead of club terms | 1.1 | S | Done |
+| 3.2 | Fixture day | Enter one Saturday against one school for many teams at once | 2.1 | M | Done |
+| 3.3 | Learner import | Load learners and squads from a spreadsheet, with guardian consent tracked | 2.2 | M | Done |
 
-Confirm 3.2 and 3.3 with a real school before building them.
+3.2 and 3.3 were built before a real school confirmed them: check them with the first school client.
 
 ### Stage 4: Regions (only with an interested region)
 
@@ -194,7 +194,10 @@ sponsors (P4-12), documents (P4-13). League export (P4-14) is worth skipping for
 
 ### Recommended order
 
-1.1 → 1.2 → 1.3 → 1.5 → 2.1 → 2.2 → 2.3, then whichever the next client needs. Do 1.4 earlier if the first client is
+Done: Stages 1, 2 and 3. Next: whichever P4 feature (above) the next client needs, or Stage 4 with an interested
+region. Built outside the roadmap: light and dark mode (`2026-12-18-light-dark-theme-design.md`).
+
+Original order: 1.1 → 1.2 → 1.3 → 1.5 → 2.1 → 2.2 → 2.3, then whichever the next client needs. Do 1.4 earlier if the first client is
 store-only. Adding teams gets harder with every client's data, so 2.1 should not wait long.
 
 ## How each checkpoint is proven
@@ -211,5 +214,5 @@ store-only. Adding teams gets harder with every client's data, so 2.1 should not
 | 1 | Can juniors be picked for senior teams? | **Decided:** yes, with a note shown to the coach |
 | 2 | Are friendlies (no competition) allowed? | **Decided:** yes |
 | 3 | Can a client's admin switch off a module they pay for? | Not at first; operator only (proposed) |
-| 4 | Bundle names and contents | As in the table above (proposed; settle in 1.5) |
+| 4 | Bundle names and contents | **Decided** in 1.5: as in the table above (`BUNDLES`, `scripts/lib/modules.mjs`) |
 | 5 | What does one more client cost to host? | Work out before pricing regions: each club has its own database and site |

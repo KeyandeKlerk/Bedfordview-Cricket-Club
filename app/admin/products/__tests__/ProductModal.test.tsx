@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import { expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ modules: [] as string[] | null }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => m.modules }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => m.modules }))
 
 import { ProductModal } from '../_components/ProductModal'
 

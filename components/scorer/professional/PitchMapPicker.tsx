@@ -68,7 +68,7 @@ export default function PitchMapPicker({ length, line, handedness = 'right', onS
       </div>
       <svg
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-        style={{ height: 160, width: 160 * (VIEW_W / VIEW_H), display: 'block', touchAction: 'none', flexShrink: 0 }}
+        style={{ height: 160, width: 160 * (VIEW_W / VIEW_H), display: 'block', touchAction: 'none', flexShrink: 0, background: '#0a1628', borderRadius: 8 }}
       >
         {/* Column labels */}
         {orderedLines.map((l, ci) => (

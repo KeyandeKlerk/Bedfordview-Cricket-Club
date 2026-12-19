@@ -48,8 +48,8 @@ export default function RequiredRateChart({ data, target, totalOvers }: Props) {
           if (y < PAD.top || y > PAD.top + innerH) return null
           return (
             <g key={rr}>
-              <line x1={PAD.left} y1={y} x2={PAD.left + innerW} y2={y} stroke="rgba(59,130,246,0.07)" strokeWidth="1" />
-              <text x={PAD.left - 4} y={y + 3} fill="rgba(147,197,253,0.25)" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="end">
+              <line x1={PAD.left} y1={y} x2={PAD.left + innerW} y2={y} stroke="rgb(var(--c-blue-mid) / 0.07)" strokeWidth="1" />
+              <text x={PAD.left - 4} y={y + 3} fill="rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k)))" fontSize="8" fontFamily="Outfit,sans-serif" textAnchor="end">
                 {rr}
               </text>
             </g>
@@ -61,7 +61,7 @@ export default function RequiredRateChart({ data, target, totalOvers }: Props) {
           <polyline
             points={reqPoints}
             fill="none"
-            stroke="#f87171"
+            stroke="rgb(var(--c-red-bright))"
             strokeWidth="2"
             opacity="0.7"
           />
@@ -79,7 +79,7 @@ export default function RequiredRateChart({ data, target, totalOvers }: Props) {
               key={d.over}
               x={x - bW / 2} y={y}
               width={bW} height={Math.max(bH, 1)}
-              fill={isAhead ? '#4ade80' : '#38bdf8'}
+              fill={isAhead ? 'rgb(var(--c-green-bright))' : 'rgb(var(--c-sky))'}
               opacity="0.5"
               rx="1"
             />
@@ -88,10 +88,10 @@ export default function RequiredRateChart({ data, target, totalOvers }: Props) {
 
         {/* Legend */}
         <g>
-          <line x1={PAD.left + innerW - 90} y1={PAD.top + 8} x2={PAD.left + innerW - 74} y2={PAD.top + 8} stroke="#f87171" strokeWidth="2" />
-          <text x={PAD.left + innerW - 70} y={PAD.top + 11} fill="rgba(248,113,113,0.7)" fontSize="8" fontFamily="Outfit,sans-serif">Req. Rate</text>
-          <rect x={PAD.left + innerW - 90} y={PAD.top + 18} width={12} height={6} fill="#38bdf8" opacity="0.5" rx="1" />
-          <text x={PAD.left + innerW - 70} y={PAD.top + 23} fill="rgba(147,197,253,0.6)" fontSize="8" fontFamily="Outfit,sans-serif">Actual</text>
+          <line x1={PAD.left + innerW - 90} y1={PAD.top + 8} x2={PAD.left + innerW - 74} y2={PAD.top + 8} stroke="rgb(var(--c-red-bright))" strokeWidth="2" />
+          <text x={PAD.left + innerW - 70} y={PAD.top + 11} fill="rgb(var(--c-red-bright) / 0.7)" fontSize="8" fontFamily="Outfit,sans-serif">Req. Rate</text>
+          <rect x={PAD.left + innerW - 90} y={PAD.top + 18} width={12} height={6} fill="rgb(var(--c-sky))" opacity="0.5" rx="1" />
+          <text x={PAD.left + innerW - 70} y={PAD.top + 23} fill="rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)))" fontSize="8" fontFamily="Outfit,sans-serif">Actual</text>
         </g>
 
         {/* X-axis over labels */}
@@ -100,7 +100,7 @@ export default function RequiredRateChart({ data, target, totalOvers }: Props) {
             key={d.over}
             x={toX(d.over)} y={H - 8}
             textAnchor="middle" fontSize="7"
-            fill="rgba(147,197,253,0.3)" fontFamily="Outfit,sans-serif"
+            fill="rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)))" fontFamily="Outfit,sans-serif"
           >
             {d.over}
           </text>

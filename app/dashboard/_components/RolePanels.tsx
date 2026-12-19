@@ -2,8 +2,10 @@ import Link from 'next/link'
 import { getAdminLinks, getScorerLinks, getShopLinks } from '../_lib/links'
 import { moduleOn } from '@/lib/modules'
 import type { DashboardData } from '../_lib/loadDashboard'
+import { getWords } from '@/lib/wording-server'
 
-export function RolePanels({ d }: { d: DashboardData }) {
+export async function RolePanels({ d }: { d: DashboardData }) {
+  const w = await getWords()
   const { isAdminRole, isCoachRole, isShopRole, hasToolsPanel, enabled, hasOrders, setupSteps, setupDone, allSetupDone, pendingOrderCount } = d
   const shopLinks = isShopRole ? getShopLinks(enabled, { hasOrders }) : []
   return (
@@ -41,7 +43,7 @@ export function RolePanels({ d }: { d: DashboardData }) {
               borderRadius: 6, padding: '20px 24px', marginBottom: 24,
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>Club Setup</div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{w.Org} Setup</div>
                 <span style={{ fontSize: 13, color: 'var(--muted)' }}>{setupDone} of {setupSteps.length} complete</span>
               </div>
               <div style={{ height: 6, background: 'var(--surface)', borderRadius: 3, marginBottom: 16, overflow: 'hidden' }}>
@@ -64,7 +66,7 @@ export function RolePanels({ d }: { d: DashboardData }) {
                 <span className="db-bottom-panel-title">Admin Panel</span>
               </div>
               <div className="db-tiles">
-                {getAdminLinks(enabled).map(link => (
+                {getAdminLinks(enabled, w).map(link => (
                   <Link key={link.href} href={link.href} className="db-tile">
                     <div className="db-tile-icon">{link.icon}</div>
                     <div className="db-tile-label">{link.label}</div>

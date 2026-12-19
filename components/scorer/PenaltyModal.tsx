@@ -61,7 +61,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
         }
         .penalty-panel {
           background: var(--panel);
-          border: 1px solid rgba(184,240,0,0.3);
+          border: 1px solid rgb(var(--c-lime) / 0.3);
           border-radius: 12px;
           padding: 24px 24px 20px;
           width: 100%;
@@ -69,7 +69,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
           max-height: 88vh;
           display: flex;
           flex-direction: column;
-          box-shadow: 0 8px 40px rgba(184,240,0,0.08);
+          box-shadow: 0 8px 40px rgb(var(--c-lime) / 0.08);
         }
         @media (max-width: 600px) {
           .penalty-overlay { align-items: flex-end; padding: 0; }
@@ -83,10 +83,10 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
       `}</style>
       <div className="penalty-overlay" onClick={onClose}>
         <div className="penalty-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Award penalty runs" tabIndex={-1} onClick={e => e.stopPropagation()}>
-          <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(184,240,0,0.2)', margin: '0 auto 16px' }} />
+          <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgb(var(--c-lime) / 0.2)', margin: '0 auto 16px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(184,240,0,0.12)', border: '1px solid var(--lime)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 900, color: 'var(--lime)', fontFamily: 'var(--font-display)' }}>
+            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgb(var(--c-lime) / 0.12)', border: '1px solid var(--lime)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 900, color: 'var(--lime)', fontFamily: 'var(--font-display)' }}>
               P
             </div>
             <div>
@@ -105,7 +105,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
               onClick={() => handleToggleSide(false)}
               style={{
                 flex: 1, padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700,
-                background: !toFielding ? 'rgba(184,240,0,0.12)' : 'var(--surface)',
+                background: !toFielding ? 'rgb(var(--c-lime) / 0.12)' : 'var(--surface)',
                 border: !toFielding ? '2px solid var(--lime)' : '1px solid var(--border)',
                 color: !toFielding ? 'var(--lime)' : 'var(--muted)',
               }}
@@ -120,7 +120,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
               style={{
                 flex: 1, padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: fieldingDisabledReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700,
                 opacity: fieldingDisabledReason ? 0.45 : 1,
-                background: toFielding ? 'rgba(184,240,0,0.12)' : 'var(--surface)',
+                background: toFielding ? 'rgb(var(--c-lime) / 0.12)' : 'var(--surface)',
                 border: toFielding ? '2px solid var(--lime)' : '1px solid var(--border)',
                 color: toFielding ? 'var(--lime)' : 'var(--muted)',
               }}
@@ -147,7 +147,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
                   onClick={() => setSelectedReason(reason)}
                   style={{
                     padding: '11px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: selected ? 600 : 400,
-                    background: selected ? 'rgba(184,240,0,0.1)' : 'var(--surface)',
+                    background: selected ? 'rgb(var(--c-lime) / 0.1)' : 'var(--surface)',
                     border: selected ? '2px solid var(--lime)' : '1px solid var(--border)',
                     color: selected ? 'var(--lime)' : 'var(--text)',
                     lineHeight: 1.4,
@@ -174,7 +174,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
               style={{
                 flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700,
                 cursor: selectedReason ? 'pointer' : 'not-allowed',
-                background: selectedReason ? 'rgba(184,240,0,0.15)' : 'transparent',
+                background: selectedReason ? 'rgb(var(--c-lime) / 0.15)' : 'transparent',
                 border: '1px solid var(--lime)', color: 'var(--lime)',
                 opacity: selectedReason ? 1 : 0.4,
               }}

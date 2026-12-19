@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import { expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ modules: [] as string[] | null, loading: false, tiers: [{ id: 'm' }] as unknown[], error: null as string | null }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => m.modules }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => m.modules }))
 vi.mock('../_lib/useShop', () => ({ useShop: () => ({ club: { name: 'Riverside CC', shortName: 'RCC' }, loadError: m.error, loading: m.loading, membershipProducts: m.tiers, checkoutOpen: false }) }))
 vi.mock('../_components/MembershipSection', () => ({ MembershipSection: () => <p>Membership offers</p> }))
 vi.mock('../_components/KitSection', () => ({ KitSection: () => <p>Kit for sale</p> }))

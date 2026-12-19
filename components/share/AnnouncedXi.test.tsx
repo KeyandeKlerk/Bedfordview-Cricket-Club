@@ -1,11 +1,12 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ modules: [] as string[] | null, xi: vi.fn() }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
 vi.mock('@/lib/db/availability', () => ({ getAnnouncedXi: m.xi }))
 vi.mock('./ShareLinks', () => ({ default: () => null }))
-vi.mock('@/components/layout/SessionProvider', () => ({
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'),
   useModules: () => m.modules,
   useClub: () => ({ name: 'Riverside CC', shortName: 'RCC', timezone: 'Africa/Johannesburg' }),
 }))

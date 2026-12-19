@@ -31,8 +31,8 @@ export interface PlayerRow {
 export const STATUS_ORDER: AvailStatus[] = ['available', 'tentative', 'no_response', 'unavailable']
 
 export const STATUS_META: Record<AvailStatus, { label: string; badgeClass: string; avatarColor: string }> = {
-  available:    { label: 'Available',    badgeClass: 'badge-green',   avatarColor: 'rgba(34,197,94,0.15)' },
-  tentative:    { label: 'Tentative',    badgeClass: 'badge-gold',    avatarColor: 'rgba(245,158,11,0.15)' },
-  no_response:  { label: 'No response',  badgeClass: 'badge-muted',   avatarColor: 'rgba(59,130,246,0.07)' },
-  unavailable:  { label: 'Unavailable',  badgeClass: 'badge-red',     avatarColor: 'rgba(239,68,68,0.1)' },
+  available:    { label: 'Available',    badgeClass: 'badge-green',   avatarColor: 'rgb(var(--c-green) / 0.15)' },
+  tentative:    { label: 'Tentative',    badgeClass: 'badge-gold',    avatarColor: 'rgb(var(--c-gold) / 0.15)' },
+  no_response:  { label: 'No response',  badgeClass: 'badge-muted',   avatarColor: 'rgb(var(--c-blue-mid) / 0.07)' },
+  unavailable:  { label: 'Unavailable',  badgeClass: 'badge-red',     avatarColor: 'rgb(var(--c-red) / 0.1)' },
 }

@@ -36,7 +36,7 @@ function GuestOrder() {
     return () => { cancelled = true }
   }, [token])
 
-  if (!token || state.kind === 'missing') return <Notice title="We couldn't find that order" body="Check the link you were given, or contact the club if you need help." />
+  if (!token || state.kind === 'missing') return <Notice title="We couldn't find that order" body="Check the link you were given, or contact us if you need help." />
   if (state.kind === 'loading') return <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh' }} aria-busy="true" />
   if (state.kind === 'error') return <Notice title="We couldn't load your order" body={state.message} />
 

@@ -10,12 +10,12 @@ export function PaymentDetails({ order, onError }: { order: Order; onError: (msg
     <div style={{ marginTop: 10 }} data-testid="payment-details">
       <div className="expand-title">Payment</div>
       {paid && (
-        <div style={{ fontSize: 12, color: '#86efac', lineHeight: 1.7 }}>
+        <div style={{ fontSize: 12, color: 'rgb(var(--c-green-soft))', lineHeight: 1.7 }}>
           {formatPrice(order.payment_amount_cents!)} {order.payment_method ? `by ${METHOD_LABEL[order.payment_method] ?? order.payment_method}` : ''}
           {order.payment_date ? ` on ${formatDate(order.payment_date)}` : ''}
           {order.payment_ref ? ` · ref ${order.payment_ref}` : ''}
           {order.payment_amount_cents !== order.amount_total_cents && (
-            <div style={{ color: '#fbbf24' }}>Differs from total: {order.payment_note}</div>
+            <div style={{ color: 'rgb(var(--c-amber))' }}>Differs from total: {order.payment_note}</div>
           )}
         </div>
       )}

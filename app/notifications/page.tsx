@@ -112,7 +112,7 @@ export default function NotificationsPage() {
       <style>{`
         .notif-wrap { min-height: 100vh; padding-bottom: 60px; }
         .notif-hero {
-          background: linear-gradient(180deg, #060f22 0%, #050c1a 100%);
+          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
           border-bottom: 1px solid var(--border);
           padding: calc(var(--nav-h) + 32px) 0 32px; margin-bottom: 0;
         }
@@ -122,24 +122,24 @@ export default function NotificationsPage() {
           margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
         }
         .notif-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
-        .notif-title { font-family: var(--font-display); font-size: clamp(22px,4vw,36px); font-weight: 800; color: #f0f8ff; margin: 0 0 6px; }
+        .notif-title { font-family: var(--font-display); font-size: clamp(22px,4vw,36px); font-weight: 800; color: rgb(var(--c-ink-strong)); margin: 0 0 6px; }
         .notif-body { max-width: 600px; margin: 0 auto; }
         .notif-toolbar {
           display: flex; align-items: center; justify-content: space-between;
           padding: 16px 20px; border-bottom: 1px solid var(--border);
-          position: sticky; top: var(--nav-h); background: #050c1a; z-index: 10;
+          position: sticky; top: var(--nav-h); background: rgb(var(--c-bg)); z-index: 10;
         }
         .notif-item {
           display: flex; gap: 14px; padding: 16px 20px;
-          border-bottom: 1px solid rgba(255,255,255,0.04);
+          border-bottom: 1px solid rgb(var(--c-veil) / 0.04);
           cursor: pointer; transition: background 0.1s; text-decoration: none;
           align-items: flex-start;
         }
-        .notif-item:hover { background: rgba(255,255,255,0.02); }
-        .notif-item.unread { background: rgba(59,130,246,0.04); }
+        .notif-item:hover { background: rgb(var(--c-veil) / 0.02); }
+        .notif-item.unread { background: rgb(var(--c-blue-mid) / 0.04); }
         .notif-icon {
           width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
-          background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+          background: rgb(var(--c-veil) / 0.05); border: 1px solid var(--border);
           display: flex; align-items: center; justify-content: center; font-size: 18px;
         }
         .notif-content { flex: 1; min-width: 0; }
@@ -147,14 +147,14 @@ export default function NotificationsPage() {
         .notif-item-body { font-size: 13px; color: var(--muted); line-height: 1.5; }
         .notif-time { font-size: 11px; color: var(--muted); white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
         .unread-dot {
-          width: 8px; height: 8px; border-radius: 50%; background: #3b82f6;
+          width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--c-blue-mid));
           flex-shrink: 0; margin-top: 6px;
         }
         .notif-email {
           display: flex; align-items: center; gap: 10px; padding: 12px 20px;
           border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); cursor: pointer;
         }
-        .notif-email input { width: 18px; height: 18px; accent-color: #3b82f6; }
+        .notif-email input { width: 18px; height: 18px; accent-color: rgb(var(--c-blue-mid)); }
         .empty-state { padding: 80px 20px; text-align: center; color: var(--muted); font-size: 14px; }
       `}</style>
 
@@ -165,7 +165,7 @@ export default function NotificationsPage() {
             <h1 className="notif-title">
               Notifications
               {unreadCount > 0 && (
-                <span style={{ marginLeft: 12, fontSize: 16, fontWeight: 700, color: '#93c5fd' }}>
+                <span style={{ marginLeft: 12, fontSize: 16, fontWeight: 700, color: 'rgb(var(--c-ink-soft))' }}>
                   {unreadCount} unread
                 </span>
               )}
@@ -207,7 +207,7 @@ export default function NotificationsPage() {
           )}
 
           {error && (
-            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 16 }}>
+            <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgb(var(--c-red) / 0.1)', border: '1px solid rgb(var(--c-red) / 0.3)', color: 'rgb(var(--c-red-soft))', fontSize: 13, marginBottom: 16 }}>
               {error}
             </div>
           )}

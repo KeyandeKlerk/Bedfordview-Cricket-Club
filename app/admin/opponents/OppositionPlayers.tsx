@@ -69,7 +69,7 @@ export default function OppositionPlayers({ opponentId, readOnly, onActiveCount 
       {entries === null ? (
         <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading…</p>
       ) : entries.length === 0 ? (
-        <p style={{ color: 'var(--muted)', fontSize: 13 }}>No players yet. They are added when a scorer enters this club&apos;s XI.</p>
+        <p style={{ color: 'var(--muted)', fontSize: 13 }}>No players yet. They are added when a scorer enters this side&apos;s XI.</p>
       ) : (
         <>
           {active.map(e => (

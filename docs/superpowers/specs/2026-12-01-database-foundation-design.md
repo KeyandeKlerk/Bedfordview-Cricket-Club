@@ -1,7 +1,7 @@
 # Database Foundation (P1) — Design
 
 **Date:** 2026-12-01
-**Status:** Draft — awaiting approval
+**Status:** Built; merged to `main` (P1 in `docs/production-readiness.md`)
 **Tracker:** `docs/production-readiness.md` (P1-* items)
 **Supersedes:** all files in `supabase/migrations/` (001–037), `supabase-setup.sql`, `schema.sql`, `docs/superpowers/specs/2026-05-28-saas-readiness-design.md` (for anything database-related)
 

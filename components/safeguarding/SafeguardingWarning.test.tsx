@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ modules: ['juniors'] as string[] | null, get: vi.fn() }))
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
 vi.mock('@/lib/db/safeguarding', () => ({ getMySafeguarding: m.get }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => m.modules }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => m.modules }))
 
 import SafeguardingWarning from './SafeguardingWarning'
 

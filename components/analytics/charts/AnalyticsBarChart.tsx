@@ -10,8 +10,8 @@ export default function AnalyticsBarChart({ items, maxVal }: { items: Array<{ la
               style={{
                 width: maxVal > 0 ? `${(item.value / maxVal) * 100}%` : '0%',
                 background: item.color
-                  ? `linear-gradient(90deg, ${item.color}bb, ${item.color})`
-                  : 'linear-gradient(90deg, #2563eb, #38bdf8)',
+                  ? item.color
+                  : 'linear-gradient(90deg, #2563eb, rgb(var(--c-sky)))',
               }}
             />
           </div>
