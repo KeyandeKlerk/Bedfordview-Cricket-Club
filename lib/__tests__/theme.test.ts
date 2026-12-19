@@ -19,7 +19,7 @@ it('light is the same whether chosen or taken from the device, and misses no col
 })
 
 it('text colours can be read on the light background and on white', () => {
-  for (const n of ['ink', 'ink-strong', 'ink-soft', 'blue-mid', 'blue-bright', 'sky', 'sky-soft', 'red', 'red-soft', 'red-bright', 'green', 'green-soft', 'green-bright', 'amber', 'gold', 'orange', 'slate', 'emerald']) {
+  for (const n of ['ink', 'ink-strong', 'ink-soft', 'blue-mid', 'blue-bright', 'sky', 'sky-soft', 'red', 'red-soft', 'red-bright', 'green', 'green-soft', 'green-bright', 'amber', 'gold', 'orange', 'slate', 'emerald', 'accent-text', 'amber-soft']) {
     for (const on of ['bg', 'surface']) expect(contrast(rgb(light[`--c-${n}`]), rgb(light[`--c-${on}`])), `${n} on ${on}`).toBeGreaterThanOrEqual(4.4)
   }
 })

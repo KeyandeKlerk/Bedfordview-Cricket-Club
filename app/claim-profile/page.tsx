@@ -125,7 +125,7 @@ export default function ClaimProfilePage() {
         .cl-card.selected { border-color: rgb(var(--c-blue-mid)); background: rgb(var(--c-blue-mid) / 0.1); }
         .cl-avatar {
           width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
-          background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+          background: var(--accent);
           display: flex; align-items: center; justify-content: center;
           font-family: var(--font-display); font-size: 14px; font-weight: 800; color: #fff;
         }

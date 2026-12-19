@@ -12,7 +12,7 @@ export function DashboardStyles() {
       .db-welcome-left { display: flex; align-items: center; gap: 16px; }
       .db-initials {
         width: 52px; height: 52px; border-radius: 14px;
-        background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+        background: var(--accent);
         display: flex; align-items: center; justify-content: center;
         font-family: var(--font-display); font-size: 19px; font-weight: 800; color: #fff;
         box-shadow: 0 0 0 1px rgb(var(--c-blue-mid) / 0.4), 0 6px 20px rgba(29,78,216,0.4);
@@ -139,7 +139,7 @@ export function DashboardStyles() {
         min-height: 60px;
       }
       .match-card:hover { border-color: rgb(var(--c-blue-mid) / 0.35); background: rgba(37,99,235,0.05); transform: translateX(2px); }
-      .match-card-accent { width: 3px; background: linear-gradient(180deg, #2563eb, rgb(var(--c-sky))); flex-shrink: 0; }
+      .match-card-accent { width: 3px; background: var(--accent); flex-shrink: 0; }
       .match-card-body { flex: 1; padding: 11px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
       .match-card-info { flex: 1; min-width: 0; }
       .match-vs {
@@ -189,7 +189,7 @@ export function DashboardStyles() {
       /* ── PROFILE CARD ── */
       .profile-avatar {
         width: 44px; height: 44px; border-radius: 11px;
-        background: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 100%);
+        background: var(--accent);
         display: flex; align-items: center; justify-content: center;
         font-family: var(--font-display); font-size: 16px; font-weight: 800; color: #fff;
         margin-bottom: 12px; box-shadow: 0 4px 14px rgba(29,78,216,0.35);
@@ -226,7 +226,7 @@ export function DashboardStyles() {
       }
       .db-tile::after {
         content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
-        background: linear-gradient(90deg, #1d4ed8, #0ea5e9);
+        background: var(--accent);
         transform: scaleX(0); transform-origin: left; transition: transform 0.18s ease;
       }
       .db-tile:hover { border-color: rgb(var(--c-blue-bright) / 0.35); background: rgba(37,99,235,0.07); }

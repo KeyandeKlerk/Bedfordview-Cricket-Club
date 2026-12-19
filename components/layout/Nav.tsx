@@ -303,7 +303,7 @@ export default function Nav({ club }: NavProps) {
           border-color: rgb(var(--c-blue-bright) / 0.35);
         }
         .nav-btn-primary {
-          background: linear-gradient(135deg, var(--blue), #0ea5e9);
+          background: var(--accent);
           color: #fff;
           box-shadow: 0 2px 10px var(--blue-glow);
         }
@@ -449,7 +449,7 @@ export default function Nav({ club }: NavProps) {
         /* User avatar circle */
         .nav-avatar {
           width: 28px; height: 28px; border-radius: 50%;
-          background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+          background: var(--accent);
           display: inline-flex; align-items: center; justify-content: center;
           font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 800;
           color: #fff; flex-shrink: 0;
@@ -472,7 +472,7 @@ export default function Nav({ club }: NavProps) {
         }
         .mobile-avatar {
           width: 36px; height: 36px; border-radius: 50%;
-          background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+          background: var(--accent);
           display: flex; align-items: center; justify-content: center;
           font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800;
           color: #fff; flex-shrink: 0;

@@ -155,7 +155,7 @@ export default function FamilyPage() {
         .fam-card-head { display: flex; align-items: center; gap: 14px; }
         .fam-avatar {
           width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
-          background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+          background: var(--accent);
           display: flex; align-items: center; justify-content: center;
           font-family: var(--font-display); font-size: 14px; font-weight: 800; color: #fff;
         }

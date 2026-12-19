@@ -91,7 +91,7 @@ export default function RegisterPage() {
         }
         .auth-logo-icon {
           width: 40px; height: 40px;
-          background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+          background: var(--accent);
           border-radius: 10px;
           display: flex; align-items: center; justify-content: center;
           font-family: 'Syne', sans-serif;
@@ -165,7 +165,7 @@ export default function RegisterPage() {
         }
         .success-icon {
           width: 56px; height: 56px; border-radius: 14px;
-          background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+          background: var(--accent);
           display: flex; align-items: center; justify-content: center;
           font-size: 24px;
           margin: 0 auto 20px;

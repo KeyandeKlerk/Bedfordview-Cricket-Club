@@ -13,7 +13,7 @@ import DemoBanner from '@/components/layout/DemoBanner'
 import { cookies } from 'next/headers'
 import { ThemeSync } from '@/components/layout/ThemeToggle'
 import { parseTheme, THEME_BAR, THEME_COOKIE } from '@/lib/theme'
-import { hexToRgb, readableOnLight } from '@/lib/club-colour'
+import { accentCss, hexToRgb, readableOnLight } from '@/lib/club-colour'
 
 // Every page renders per request: this layout reads the session (and the proxy sets a per-request CSP nonce).
 // Kept explicit because getSession(...).catch() would otherwise swallow Next's dynamic-usage signal and let a
@@ -77,13 +77,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   // The mesh grid uses rgba() in a CSS background-image — CSS vars don't work
-  // there, so we inject it dynamically with the real colour value.
+  // there, so we inject it dynamically with the real colour value (half its old strength, redesign §2.1).
+  // accentCss: the club colour as the one accent in every theme (B10).
   const gridStyle = `
     body::before {
       background-image:
-        linear-gradient(rgba(${primaryRgb},0.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(${primaryRgb},0.035) 1px, transparent 1px);
-    }`
+        linear-gradient(rgba(${primaryRgb},0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(${primaryRgb},0.018) 1px, transparent 1px);
+    }
+    ${accentCss(primary)}`
 
   return (
     <html lang="en" data-theme={theme ?? undefined} style={cssVars as React.CSSProperties}>

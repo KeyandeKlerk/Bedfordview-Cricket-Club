@@ -211,7 +211,7 @@ export function PlayersStyles() {
       .ap-btn-cancel:hover { border-color: rgb(var(--c-blue-mid) / 0.3); color: var(--text); }
       .ap-btn-save {
         flex: 2; padding: 13px; border-radius: 10px;
-        background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+        background: var(--accent);
         border: none; color: #fff; cursor: pointer;
         font-family: var(--font-display); font-size: 14px; font-weight: 700;
         transition: opacity 0.15s; min-height: 48px;
