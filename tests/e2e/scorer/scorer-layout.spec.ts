@@ -5,7 +5,7 @@ import { ball, openScorer, setUpTwoASide, tap, choosePlayer } from '../helpers/s
 
 /**
  * scorer_layout: the scoring screen fits every supported size with no page scroll. Every run key, Wicket, the
- * extras, 5+ and ⚙ Match options sit inside the viewport, upright (one column, pad at the bottom) and sideways
+ * extras, Swap strike, Scorecard and More… sit inside the viewport, upright (one column, pad at the bottom) and sideways
  * (two columns). Banners never push the pad off-screen, a long name never widens the page, and rotating with a
  * pop-up open keeps it open (the layout switch is CSS-only). The scorecard opens as a full-height dialog on a phone
  * (upright or sideways) and as a tab beside the pad on a tablet sideways, without any lock or write call.
@@ -42,15 +42,15 @@ const SIZES = [
 const LONG_NAME = 'Christopher Vanderbijlpark-Montgomery'
 const HOME: [string, string] = ['Pat Player', 'Alex Adams']
 const AWAY: [string, string] = [LONG_NAME, 'Opp Two']
-const PAD_BUTTONS = ['0 Dot', '1 Single', '2 Two', '3 Three', '4 Four', '6 Six', 'Undo last ball', 'Wide', 'No ball', 'Bye', 'Leg bye', '5+',
-  'Scorecard', 'Edit ball', '⚙ Match options']
+const PAD_BUTTONS = ['0 Dot', '1 Single', '2 Two', '3 Three', '4 Four', '6 Six', 'Wide', 'No ball', 'Bye', 'Leg bye',
+  'Swap strike', 'Scorecard', 'More…']
 
 async function expectPadInside(page: Page, skip: readonly string[] = []) {
   const vp = page.viewportSize()!
   const where = `${vp.width}×${vp.height}`
   const buttons = [
     ...PAD_BUTTONS.filter(n => !skip.includes(n)).map(name => ({ name, loc: page.getByRole('button', { name, exact: true }) })),
-    { name: 'Wicket', loc: page.getByRole('button', { name: /WICKET/ }) },
+    { name: 'Wicket', loc: page.getByRole('button', { name: /^Wicket/ }) },
   ]
   for (const { name, loc } of buttons) {
     const box = await loc.boundingBox()
@@ -59,9 +59,9 @@ async function expectPadInside(page: Page, skip: readonly string[] = []) {
     const inside = box!.x >= 0 && box!.y >= 0 && box!.x + box!.width <= vp.width + 0.5 && box!.y + box!.height <= vp.height + 0.5
     expect(inside, `${name} inside ${where}: ${JSON.stringify(box)}`).toBe(true)
   }
-  // Key labels are never clipped (the wicket key is a quarter of the pad wide).
+  // Key labels are never clipped.
   for (const name of ['Wicket', ...PAD_BUTTONS.filter(n => !skip.includes(n))]) {
-    const loc = name === 'Wicket' ? page.getByRole('button', { name: /WICKET/ }) : page.getByRole('button', { name, exact: true })
+    const loc = name === 'Wicket' ? page.getByRole('button', { name: /^Wicket/ }) : page.getByRole('button', { name, exact: true })
     const m = await loc.evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }))
     expect(m.sw, `${name} label fits its key at ${where}: ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.cw + 1)
   }
@@ -112,28 +112,41 @@ test('the pad fits with no page scroll at every supported size', async ({ page }
     await shot(page, `scorer-${size.width}x${size.height}`)
   }
 
-  // The undo confirm covers its own pad row and truncates rather than widening the page at 320.
+  // Undo is in the top bar at every size (in the score card on short screens), named after the last ball.
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const undo = page.getByRole('button', { name: 'Undo 1 run' })
+    await expect(undo, `Undo at ${size.width}×${size.height}`).toBeVisible()
+    const box = (await undo.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    expect(box.x + box.width, `Undo inside at ${size.width}×${size.height}`).toBeLessThanOrEqual(size.width + 0.5)
+  }
+
+  // An armed extra: its strip stands in for the bottom row at 320 and widens nothing.
   await page.setViewportSize(SIZES[0])
-  await page.getByRole('button', { name: 'Undo last ball' }).click()
-  await expect(page.getByRole('group', { name: 'Confirm undo' })).toBeVisible()
+  await tap(page, 'No ball')
+  await expect(page.getByRole('group', { name: 'No ball: the runs were' })).toBeVisible()
   await expectNoPageScroll(page)
-  await expectPadInside(page, ['Undo last ball']) // the confirm stands in its place
-  await page.getByRole('button', { name: 'Keep' }).click()
+  for (const name of ['off the bat', 'byes', 'leg byes', 'Cancel']) {
+    const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+    expect(box.x + box.width, `${name} inside 320`).toBeLessThanOrEqual(320.5)
+  }
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 })
 
-test('undo asks first, then removes the ball on the server', async ({ page }) => {
+test('undo removes the ball on the server at once and says what it undid', async ({ page }) => {
   const match = await createMatch({ xiSize: 2, overs: 2 })
   await openScorer(page, match.id)
   await page.setViewportSize({ width: 390, height: 844 })
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
   await ball(page, '1', '1/0', '0.1')
 
-  await page.getByRole('button', { name: 'Undo last ball' }).click()
-  await page.getByRole('button', { name: 'Yes, undo' }).click()
+  await page.getByRole('button', { name: 'Undo 1 run' }).click()
   const header = page.getByTestId('score-header')
   await expect(header).toContainText('0/0')
   await expect(header).toContainText('0.0 ov')
-  await expect(page.getByRole('button', { name: 'Undo last ball' })).toBeDisabled()
+  await expect(page.getByRole('status').filter({ hasText: 'Undid 1 run' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled()
   await expect.poll(async () => {
     const { count } = await serviceDb().from('ball_events').select('id', { count: 'exact', head: true }).eq('match_id', match.id)
     return count
@@ -159,10 +172,10 @@ test('free hit, offline and unsynced-ball banners never move the pad', async ({ 
   }
 
   await tap(page, 'No ball')
-  await page.getByRole('dialog', { name: 'Extra runs' }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await tap(page, '+0')
   await expect(page.getByTestId('score-header')).toContainText('1/0')
   await expect(page.getByTestId('chase-line')).toContainText('Free hit next ball')
-  await expect(page.getByRole('button', { name: /WICKET \(RO only\)/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Wicket (run out only)' })).toBeVisible()
   await context.setOffline(true)
   await expect(page.getByTestId('offline-banner')).toContainText('OFFLINE')
   // Scoring on while offline queues the balls: the unsynced chip joins the banners (reported on an iPhone).
@@ -187,19 +200,20 @@ test('free hit, offline and unsynced-ball banners never move the pad', async ({ 
   await context.setOffline(false)
 })
 
-test('rotating with the Wide pop-up open keeps it open', async ({ page }) => {
+test('rotating with Wide armed keeps it armed', async ({ page }) => {
   const match = await createMatch({ xiSize: 2, overs: 2 })
   await openScorer(page, match.id)
   await setUpTwoASide(page, HOME, AWAY, LONG_NAME)
   await page.setViewportSize({ width: 390, height: 844 })
 
   await tap(page, 'Wide')
-  const dialog = page.getByRole('dialog', { name: 'Extra runs' })
-  await expect(dialog).toBeVisible()
+  const wide = page.getByRole('button', { name: 'Wide', exact: true })
+  await expect(wide).toHaveAttribute('aria-pressed', 'true')
   await page.setViewportSize({ width: 844, height: 390 })
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(dialog).toHaveCount(0)
+  await expect(wide).toHaveAttribute('aria-pressed', 'true')
+  await tap(page, '+1')
+  await expect(page.getByTestId('score-header')).toContainText('2/0')
+  await expect(wide).toHaveAttribute('aria-pressed', 'false')
   await expectPadInside(page)
 })
 

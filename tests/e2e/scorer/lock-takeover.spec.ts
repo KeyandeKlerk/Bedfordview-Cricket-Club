@@ -33,8 +33,8 @@ test('handover to another scorer; the old holder goes read-only without retry lo
   await expect(b.getByRole('button', { name: '4 Four', exact: true })).toBeDisabled()
 
   // A offers the handover to the admin.
-  await tap(page, '⚙ Match options')
-  await page.getByRole('button', { name: 'Hand over scoring' }).click()
+  await tap(page, 'More…')
+  await page.getByRole('button', { name: 'Hand scoring to someone else' }).click()
   // list_scorers labels a scorer without a player profile "Scorer (<email local part>)" (the admin here; the modal omits yourself).
   await page.getByRole('button', { name: 'Scorer (admin)', exact: true }).click()
   await page.getByRole('button', { name: 'Hand Over', exact: true }).click()

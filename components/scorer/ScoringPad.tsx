@@ -3,72 +3,100 @@ import { useState } from 'react'
 import RunButtons from './RunButtons'
 import ExtrasRow from './ExtrasRow'
 import RunsPickerSheet from './RunsPickerSheet'
+import { ARMED_LABEL, combineArmed, type ArmedExtra, type ExtraBall, type NoBallRuns } from './armedExtra'
+import s from './pad.module.css'
 
 interface Props {
-  onRun: React.ComponentProps<typeof RunButtons>['onRun']
+  onRun: (runs: number, isBoundaryFour: boolean, isBoundarySix: boolean) => void
+  /** An armed extra plus the runs tapped after it. */
+  onExtra: (ball: ExtraBall) => void
+  /** Wicket; an armed extra is dropped (the wicket sheet asks about the delivery). */
   onWicket: () => void
-  onExtra: React.ComponentProps<typeof ExtrasRow>['onExtra']
   onOptions: () => void
   onScorecard: () => void
-  /** Opens the ball picker to correct a recorded ball. */
-  onEditBall: () => void
-  /** No balls yet, or no write access. */
-  editDisabled?: boolean
-  /** The compact Undo control, top of the right column. */
-  undo?: React.ReactNode
+  /** Swap who is on strike for the next ball (pressed while the swap is pending). */
+  onSwap?: () => void
+  swapped?: boolean
+  swapDisabled?: boolean
   disabled: boolean
   wicketDisabled: boolean
-  /** A pending choice (next batter / bowler / end innings): replaces the run grid and extras. */
+  /** A pending choice (next batter / bowler / end innings): replaces the keys. */
   prompt?: React.ReactNode
-  /** Wicket label, e.g. 'WICKET (RO only)' on a free hit. */
+  /** Wicket label, e.g. 'Wicket (run out only)' on a free hit. */
   wicketLabel?: string
-  /** Dims and blocks the run grid and extras while a ball is saving. */
+  /** Dims and blocks the keys while a ball is saving. */
   saving?: boolean
-  /** ⚙ Match options is blocked only by lack of write access, never while a ball saves or a choice is pending. */
+  /** More… is blocked only by lack of write access, never while a ball saves or a choice is pending. */
   optionsDisabled?: boolean
+  /** More → More runs (5, 7…) is open; combined with an armed extra like any run key. */
+  moreRuns?: boolean
+  onMoreRunsClose?: () => void
 }
 
-const bottomBtn: React.CSSProperties = {
-  minHeight: 44, borderRadius: 9, background: 'rgb(var(--c-veil) / 0.04)',
-  border: '1px solid rgb(var(--c-veil) / 0.15)', color: 'var(--muted)', fontSize: 13, fontWeight: 600,
-  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, touchAction: 'manipulation',
-}
+/**
+ * The pad (redesign §6.2): runs, boundaries and Wicket, the extras that arm the next run tap, then
+ * Swap strike · Scorecard · More…. Armed: a strip over the bottom row says "Wide · now tap the runs" with Cancel (for a
+ * no-ball: off the bat / byes / leg byes), and the run keys relabel. A coming free hit is shown in the score card.
+ */
+export default function ScoringPad({
+  onRun, onExtra, onWicket, onOptions, onScorecard, onSwap, swapped = false, swapDisabled = true, disabled, wicketDisabled,
+  prompt, wicketLabel = 'Wicket', saving, optionsDisabled = false, moreRuns = false, onMoreRunsClose,
+}: Props) {
+  const [armed, setArmed] = useState<ArmedExtra | null>(null)
+  const [nbRuns, setNbRuns] = useState<NoBallRuns>('bat')
+  const arm = (t: ArmedExtra | null) => { setArmed(t); setNbRuns('bat') }
+  // Disarm whenever the pad cannot take a ball (a prompt, read-only); the extra never carries over to a later ball.
+  if (armed && (disabled || prompt)) arm(null)
 
-export default function ScoringPad({ onRun, onWicket, onExtra, onOptions, onScorecard, onEditBall, editDisabled = false, undo, disabled, wicketDisabled, prompt, wicketLabel = 'WICKET', saving, optionsDisabled = false }: Props) {
-  const [morePicker, setMorePicker] = useState(false)
-  const cur = (off: boolean) => (off ? 'not-allowed' : 'pointer')
+  function run(runs: number, four: boolean, six: boolean) {
+    if (!armed) { onRun(runs, four, six); return }
+    const ball = combineArmed(armed, runs, nbRuns)
+    if (!ball) return
+    arm(null)
+    onExtra(ball)
+  }
+
   return (
     <div className="scorer-pad" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflowY: prompt ? 'auto' : 'hidden' }}>
+      <div className={s.pad} style={prompt ? { overflowY: 'auto' } : undefined}>
         {prompt ?? (
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', opacity: saving ? 0.3 : 1, pointerEvents: saving ? 'none' : 'auto' }}>
-            <ExtrasRow onExtra={onExtra} disabled={disabled} onMore={() => setMorePicker(true)} />
+          <div className={s.pad} style={{ opacity: saving ? 0.3 : 1, pointerEvents: saving ? 'none' : 'auto' }}>
             <RunButtons
-              onRun={onRun}
+              onRun={run}
               disabled={disabled}
-              fill
-              undo={undo}
+              armed={armed}
               wicket={
-                <button onClick={onWicket} disabled={wicketDisabled} className="scorer-wicket-btn" style={{ marginBottom: 0, height: '100%', width: '100%', minWidth: 0 }}>
-                  {wicketLabel}
-                </button>
+                <button type="button" onClick={() => { arm(null); onWicket() }} disabled={wicketDisabled} className={s.wicket}>{wicketLabel}</button>
               }
             />
+            <ExtrasRow armed={armed} onArm={arm} disabled={disabled} />
           </div>
         )}
       </div>
-      <div role="group" aria-label="More" style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, paddingTop: 8 }}>
-        <button onClick={onScorecard} style={{ ...bottomBtn, cursor: 'pointer' }}>Scorecard</button>
-        <button disabled={editDisabled} onClick={onEditBall} style={{ ...bottomBtn, opacity: editDisabled ? 0.45 : 1, cursor: cur(editDisabled) }}>Edit ball</button>
-        <button disabled={optionsDisabled} onClick={onOptions} style={{ ...bottomBtn, opacity: optionsDisabled ? 0.45 : 1, cursor: cur(optionsDisabled) }}>
-          <span style={{ fontSize: 16, lineHeight: 1 }}>⚙</span>
-          <span style={{ whiteSpace: 'nowrap' }}>Match options</span>
-        </button>
+      <div style={{ position: 'relative', paddingTop: 8, flexShrink: 0 }}>
+        <div role="group" aria-label="More" className={s.bottom} style={armed ? { visibility: 'hidden' } : undefined}>
+          <button type="button" className={s.quiet} onClick={onSwap} disabled={swapDisabled || !onSwap} aria-pressed={swapped}>Swap strike</button>
+          <button type="button" className={s.quiet} onClick={onScorecard}>Scorecard</button>
+          <button type="button" className={s.quiet} onClick={onOptions} disabled={optionsDisabled}>More…</button>
+        </div>
+        {/* Armed: the strip stands in for the bottom row, so no key ever moves (the pad's boxes depend only on the viewport). */}
+        {armed && !prompt && (
+          <div className={s.strip} role="status">
+            {armed === 'no_ball' ? (
+              <span role="group" aria-label="No ball: the runs were" className={s.nbGroup}>
+                {([['bat', 'off the bat'], ['bye', 'byes'], ['leg_bye', 'leg byes']] as const).map(([v, l]) => (
+                  <button key={v} type="button" className={s.stripBtn} aria-pressed={nbRuns === v} onClick={() => setNbRuns(v)}>{l}</button>
+                ))}
+              </span>
+            ) : <span>{ARMED_LABEL[armed]} · now tap the runs</span>}
+            <button type="button" className={s.stripBtn} onClick={() => arm(null)}>Cancel</button>
+          </div>
+        )}
       </div>
-      {morePicker && (
+      {moreRuns && (
         <RunsPickerSheet
-          onPick={runs => { setMorePicker(false); onRun(runs, false, false) }}
-          onClose={() => setMorePicker(false)}
+          onPick={(runs) => { onMoreRunsClose?.(); run(runs, false, false) }}
+          onClose={() => onMoreRunsClose?.()}
         />
       )}
     </div>

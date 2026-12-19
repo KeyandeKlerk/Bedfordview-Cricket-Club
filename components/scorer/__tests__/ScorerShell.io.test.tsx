@@ -156,7 +156,7 @@ describe('scoring lock', () => {
     await renderShell()
 
     expect(await screen.findByText('Jane S. is scoring this match. You are viewing it read-only.')).toBeInTheDocument()
-    expect(screen.getByText('WICKET').closest('button')).toBeDisabled()
+    expect(screen.getByText('Wicket').closest('button')).toBeDisabled()
     expect(runButton(1)).toBeDisabled()
     // Nothing is replayed without the lock.
     expect(queue.flushQueue).not.toHaveBeenCalled()
@@ -216,7 +216,7 @@ describe('scoring lock', () => {
     await renderShell()
 
     expect(await screen.findByText(/Another scorer has taken over scoring for this match\. You are now in read-only mode\. Now scoring: Jane S\./)).toBeInTheDocument()
-    expect(screen.getByText('WICKET').closest('button')).toBeDisabled()
+    expect(screen.getByText('Wicket').closest('button')).toBeDisabled()
     expect(queue.flushQueue).toHaveBeenCalledTimes(1)
 
     // Coming back online does not restart the queue while read-only.
@@ -266,7 +266,7 @@ describe('scoring lock', () => {
     await waitFor(() => expect(queue.flushQueue).toHaveBeenCalledTimes(2))
     expect(scoring.renewLock).toHaveBeenCalledWith(fakeDb, 'match-1', 'session-1')
     expect(screen.queryByTestId('lock-banner')).not.toBeInTheDocument()
-    expect(screen.getByText('WICKET').closest('button')).not.toBeDisabled()
+    expect(screen.getByText('Wicket').closest('button')).not.toBeDisabled()
   })
 
   it('a ball refused as NOT_LOCK_HOLDER is re-sent after the lock is revived', async () => {
@@ -296,7 +296,7 @@ describe('scoring lock', () => {
     await renderShell()
     expect(scoring.acquireLock).not.toHaveBeenCalled()
     expect(screen.getByTestId('read-only-banner')).toHaveTextContent(READ_ONLY_HINT)
-    expect(screen.getByText('WICKET').closest('button')).toBeDisabled()
+    expect(screen.getByText('Wicket').closest('button')).toBeDisabled()
   })
 })
 
@@ -340,8 +340,8 @@ describe('ball submission', () => {
 
   it('records a batting-side penalty as a non-delivery ball event', async () => {
     await renderShell()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '⚙ Match options' })) })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Penalty runs (5) →' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'More…' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Penalty runs' })) })
     await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /Helmet on field/.test(b.textContent ?? ''))!) })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /award/i })) })
     expect(scoring.recordBall).toHaveBeenCalledWith(fakeDb, expect.objectContaining({
@@ -352,8 +352,8 @@ describe('ball submission', () => {
 
   it('awards a fielding-side penalty with award_penalty_runs', async () => {
     await renderShell()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '⚙ Match options' })) })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Penalty runs (5) →' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'More…' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Penalty runs' })) })
     await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /^Fielding/.test(b.textContent ?? ''))!) })
     await act(async () => { fireEvent.click(screen.getAllByRole('button').find(b => /Deliberate short run/.test(b.textContent ?? ''))!) })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /award/i })) })
@@ -368,7 +368,7 @@ describe('online-only actions', () => {
   it('undo is disabled offline with an explanation', async () => {
     setOnline(false)
     await renderShell()
-    const undo = screen.getByRole('button', { name: /undo last ball/i })
+    const undo = screen.getByRole('button', { name: /^Undo / })
     expect(undo).toHaveAttribute('aria-disabled', 'true')
     expect(undo).toHaveAttribute('title', 'Needs a connection — reconnect and try again.')
     fireEvent.click(undo)
@@ -377,16 +377,17 @@ describe('online-only actions', () => {
   })
 
   it('undo calls undo_last_ball online', async () => {
+    scoring.undoLastBall.mockResolvedValueOnce('ball-3')
     await renderShell()
-    fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /yes, undo/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Undo / })) })
     expect(scoring.undoLastBall).toHaveBeenCalledWith(fakeDb, 'innings-1', 'session-1')
+    expect(await screen.findByText(/^Undid /)).toBeInTheDocument() // a toast instead of a confirm (redesign §6.6)
   })
 
   it('undo waits for unsynced balls', async () => {
     queue.pendingCount.mockResolvedValue(2)
     await renderShell()
-    const undo = screen.getByRole('button', { name: /undo last ball/i })
+    const undo = screen.getByRole('button', { name: /^Undo / })
     expect(undo).toHaveAttribute('aria-disabled', 'true')
     expect(undo).toHaveAttribute('title', 'Sync the 2 unsynced balls first.')
     fireEvent.click(undo)
@@ -526,8 +527,7 @@ describe('professional annotations', () => {
 
     // The scorer undoes the ball before the annotation save returns.
     scoring.undoLastBall.mockResolvedValueOnce(recorded.id as string)
-    fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yes, undo' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Undo / })) })
     expect(scoring.undoLastBall).toHaveBeenCalledTimes(1)
     expect(header).toHaveTextContent('0/0')
     expect(header).toHaveTextContent('0.3 ov')
@@ -545,8 +545,8 @@ describe('professional annotations', () => {
 describe('revise innings', () => {
   it('Edit overs calls revise_innings with the new overs', async () => {
     await renderShell()
-    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit overs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rain: shorten the overs' }))
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '15' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Update overs' })) })
     expect(scoring.reviseInnings).toHaveBeenCalledWith(fakeDb, 'innings-1', { overs: 15 }, 'session-1')
@@ -563,8 +563,8 @@ describe('revise innings', () => {
       )
     })
     void result
-    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Revise target (DLS)' })) })
+    fireEvent.click(screen.getByRole('button', { name: 'More…' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Rain: revise the target (DLS)' })) })
     expect(screen.getByText(/Team 1 scored/)).toHaveTextContent('Team 1 scored 150 from 15 overs.')
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Team 2 overs' }), { target: { value: '10' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply new target' })) })
@@ -581,8 +581,8 @@ describe('revise innings', () => {
           allPlayers={PLAYERS} availablePlayers={[]} />
       )
     })
-    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Revise target (DLS)' })) })
+    fireEvent.click(screen.getByRole('button', { name: 'More…' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Rain: revise the target (DLS)' })) })
     expect(screen.getByRole('dialog', { name: 'Revise target' })).toHaveTextContent('DLS target (approx.)')
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Team 2 overs' }), { target: { value: '10' } })
     fireEvent.change(screen.getByLabelText(/Official \/ agreed target/), { target: { value: '120' } })
@@ -768,8 +768,8 @@ describe('review fixes', () => {
   it('Hand over scoring is disabled while balls are unsynced', async () => {
     queue.pendingCount.mockResolvedValue(1)
     await renderShell()
-    fireEvent.click(screen.getByRole('button', { name: /match options/i }))
-    const handover = screen.getByRole('button', { name: 'Hand over scoring' })
+    fireEvent.click(screen.getByRole('button', { name: 'More…' }))
+    const handover = screen.getByRole('button', { name: 'Hand scoring to someone else' })
     expect(handover).toBeDisabled()
     expect(handover).toHaveAttribute('title', 'Sync the 1 unsynced ball first.')
   })
@@ -786,7 +786,7 @@ describe('review fixes', () => {
     expect(screen.getByText('Innings Over?')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Not yet' }))
     expect(screen.queryByText('Innings Over?')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /End Innings →/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'End the innings' })).toBeInTheDocument()
   })
 
   it('expected sequence chains across queued balls (offline)', async () => {
@@ -815,8 +815,7 @@ describe('review fixes', () => {
   it('after undo the next ball expects the undone sequence again', async () => {
     scoring.undoLastBall.mockResolvedValueOnce('ball-3')
     await renderShell()
-    fireEvent.click(screen.getByRole('button', { name: /undo last ball/i }))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /yes, undo/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Undo / })) })
     await act(async () => { fireEvent.click(runButton(1)) })
     expect(scoring.recordBall.mock.calls.at(-1)?.[2]).toBe(3)
   })
@@ -863,7 +862,7 @@ describe('short sides and last man stands', () => {
 
   it('without last man stands, a side of 3 is all out at 2 wickets: End Innings, no batter prompt', async () => {
     await render3(false)
-    expect(screen.getByRole('button', { name: /End Innings →/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'End the innings' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Choose next batter/ })).not.toBeInTheDocument()
   })
 
@@ -959,7 +958,7 @@ describe('bowler picker (P2-21)', () => {
 })
 
 describe('undo stays reachable (P2-19)', () => {
-  it('the new-batter picker offers "Undo last ball" after a wicket', async () => {
+  it('the new-batter picker offers "Undo wicket" after a wicket', async () => {
     const balls = [makeBall(1, 0), makeBall(2, 1, { dismissal_type: 'bowled', dismissed_player_id: 'mp1' })]
     await renderShell(balls)
     const title = await screen.findByText('Select Next Batter')
@@ -974,8 +973,8 @@ describe('full ball correction (P2-19)', () => {
   async function openBall(balls: BallEvent[], dialogIndex: number) {
     await renderShell(balls)
     await waitFor(() => expect(scoring.acquireLock).toHaveBeenCalled())
-    fireEvent.click(await screen.findByRole('button', { name: /match options/i }))
-    fireEvent.click(screen.getByRole('button', { name: 'Correct a ball' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'More…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit a ball' }))
     const sheet = screen.getByRole('dialog', { name: 'Choose a ball to correct' })
     const dots = sheet.querySelectorAll('.ball-dot.tappable')
     fireEvent.click(dots[dialogIndex])

@@ -184,6 +184,6 @@ describe('Reload mid-innings — normal ball as last delivery (mid-over, no wick
   })
 
   it('shows the scoring Wicket button (normal scoring mode)', () => {
-    expect(screen.getByText('WICKET')).toBeInTheDocument()
+    expect(screen.getByText('Wicket')).toBeInTheDocument()
   })
 })
