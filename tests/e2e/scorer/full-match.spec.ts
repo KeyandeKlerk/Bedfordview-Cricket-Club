@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { createMatch } from '../helpers/cricket'
 import { ANON_STATE } from '../helpers/personas'
-import { ball, openScorer, setUpTwoASide, choosePlayer } from '../helpers/scorer-ui'
+import { ball, openScorer, setUpTwoASide, choosePlayer, pickOpeningBowler } from '../helpers/scorer-ui'
 
 /**
  * scorer_full_match: the scorer sets up a fresh 2-a-side, 1-over fixture (XIs, captain/keeper, toss, openers),
@@ -40,9 +40,8 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
   await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Non-striker Opp Two' })).toBeVisible()
-  await page.getByRole('button', { name: /^Opening bowler/ }).click()
-  await choosePlayer(page, 'Opening bowler', 'Alex Adams')
-  await page.getByRole('button', { name: 'Start Scoring →' }).click()
+  await pickOpeningBowler(page, 'Alex Adams')
+  await page.getByRole('button', { name: 'Start scoring' }).click()
   const header = page.getByTestId('score-header')
   await expect(header).toContainText('0/0')
 

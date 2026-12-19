@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
+import { within, render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import InningsBreakFlow from '../InningsBreakFlow'
 import type { InningsState, MatchPlayer } from '@/lib/cricket/types'
 import { dlsTarget } from '@/lib/cricket/dls'
@@ -72,9 +72,8 @@ function renderFlow(props: Partial<React.ComponentProps<typeof InningsBreakFlow>
 async function pickOpenersAndBowler() {
   fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
   // Batting positions 1 and 2 open; the bowler is chosen.
-  fireEvent.click(screen.getByRole('button', { name: /^Opening bowler/ }))
   await waitFor(() => screen.getByText('Bowler One'))
-  pickPlayer(screen.getByRole('dialog', { name: /bowl/i }), 'Bowler One')
+  fireEvent.click(within(screen.getByRole('group', { name: 'Opening bowler · tap one' })).getByRole('button', { name: 'Bowler One' }))
 }
 
 // ── Target display ────────────────────────────────────────────────────────────
@@ -147,7 +146,7 @@ describe('Pre-match phase', () => {
     fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
     expect(screen.getByRole('button', { name: 'On strike Batter One' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Non-striker Batter Two' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Opening bowler Choose…' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Opening bowler · tap one' })).queryByRole('button', { pressed: true })).toBeNull()
   })
 
   it('a changed striker is sent', async () => {
@@ -155,21 +154,21 @@ describe('Pre-match phase', () => {
     await pickOpenersAndBowler()
     fireEvent.click(screen.getByRole('button', { name: /^On strike/ }))
     pickPlayer(screen.getByRole('dialog', { name: 'Choose opener' }), 'Batter Three')
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start scoring/i })) })
     expect(onStartInnings2).toHaveBeenCalledWith('b3', 'b2', 'bwl1', null)
   })
 
   it('Start Scoring button is disabled until the bowler is chosen', () => {
     renderFlow()
     fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
-    expect(screen.getByRole('button', { name: /Start Scoring/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Start scoring/i })).toBeDisabled()
   })
 
   it('Start Scoring calls onStartInnings2 with the openers and bowler', async () => {
     const { onStartInnings2 } = renderFlow()
     await pickOpenersAndBowler()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i }))
+      fireEvent.click(screen.getByRole('button', { name: /Start scoring/i }))
     })
     expect(onStartInnings2).toHaveBeenCalledOnce()
     expect(onStartInnings2).toHaveBeenCalledWith('b1', 'b2', 'bwl1', null)
@@ -182,7 +181,7 @@ describe('Pre-match phase', () => {
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '10' } })
     await pickOpenersAndBowler()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i }))
+      fireEvent.click(screen.getByRole('button', { name: /Start scoring/i }))
     })
     expect(onStartInnings2).toHaveBeenCalledWith('b1', 'b2', 'bwl1', { overs: 10, target: dlsTarget(150, 15, 10) })
   })
@@ -192,7 +191,7 @@ describe('Pre-match phase', () => {
     onStartInnings2.mockResolvedValueOnce('Another scorer has taken over scoring for this match.')
     await pickOpenersAndBowler()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Start Scoring/i }))
+      fireEvent.click(screen.getByRole('button', { name: /Start scoring/i }))
     })
     expect(screen.getByText('Another scorer has taken over scoring for this match.')).toBeInTheDocument()
   })
@@ -200,7 +199,7 @@ describe('Pre-match phase', () => {
   it('Start Scoring is disabled with the reason when writes are unavailable', async () => {
     renderFlow({ disabledReason: 'Needs a connection — reconnect and try again.' })
     await pickOpenersAndBowler()
-    expect(screen.getByRole('button', { name: /Start Scoring/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Start scoring/i })).toBeDisabled()
     expect(screen.getByText('Needs a connection — reconnect and try again.')).toBeInTheDocument()
   })
 })

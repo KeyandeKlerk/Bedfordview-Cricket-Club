@@ -1,0 +1,55 @@
+/* Scorer setup (redesign §6.1): "Ready to score?" and "Who's opening?". Theme tokens only. */
+.screen { max-width: 560px; margin: 0 auto; padding: 20px 16px 0; display: flex; flex-direction: column; min-height: calc(100dvh - 45px); }
+.h1 { font: 800 26px var(--font-display), sans-serif; color: var(--text); margin: 0; }
+.matchTitle { margin: 6px 0 0; font-weight: 700; font-size: 17px; color: var(--text); overflow-wrap: anywhere; }
+.meta { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.checks { list-style: none; margin: 18px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.check { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 64px; }
+.check + .check { border-top: 1px solid var(--border); }
+.tick { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--border-strong); color: transparent; font-weight: 900; font-size: 15px; }
+.done { background: var(--good); border-color: var(--good); color: #fff; }
+.checkBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.checkTitle { font-weight: 700; font-size: 16px; color: var(--text); overflow-wrap: anywhere; }
+.checkDetail { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.change { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border-strong); background: transparent; color: var(--text);
+  font: 600 15px var(--font-body), sans-serif; cursor: pointer; flex-shrink: 0; }
+.section { margin-top: 20px; }
+.h2 { font: 700 16px var(--font-body), sans-serif; color: var(--text); margin: 0 0 8px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice { min-height: 52px; min-width: 0; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  font: 700 16px var(--font-body), sans-serif; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.choice:disabled { opacity: 0.6; cursor: not-allowed; }
+.note { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+.footer { position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 max(14px, env(safe-area-inset-bottom)); background: rgb(var(--c-bg) / 0.96); }
+.missing { font-size: 14px; color: var(--muted); margin: 0 0 8px; line-height: 1.4; }
+.primary { width: 100%; min-height: 52px; border-radius: 12px; border: none; background: var(--accent); color: #fff; font: 700 17px var(--font-body), sans-serif; cursor: pointer; }
+.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.freeHit { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 15px; cursor: pointer; text-transform: none; letter-spacing: 0; font-family: var(--font-body), sans-serif; color: var(--text); }
+.freeHit input { width: 20px; height: 20px; accent-color: var(--accent); }
+/* XI picker: a full-screen sheet; the lists stay mounted while it is closed. */
+.sheet { position: fixed; inset: 0; z-index: 950; background: var(--bg); display: flex; flex-direction: column; }
+.sheet[hidden] { display: none; }
+.sheetHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.sheetTitle { font: 800 20px var(--font-display), sans-serif; margin: 0; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheetBody { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+.sheetBody > fieldset { max-width: 560px; margin: 0 auto; }
+/* Sentence case in the lists (the global label style is uppercase). */
+.sheetBody label { text-transform: none; letter-spacing: 0; }
+@media (max-width: 360px) { .h1 { font-size: 22px; } }
+.sheetFoot { flex-shrink: 0; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.sheetFoot > * { max-width: 560px; margin: 0 auto; display: block; }
+/* Who's opening? */
+.openers { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.opener { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 60px; }
+.opener + .opener { border-top: 1px solid var(--border); }
+.openerLabel { font-size: 13px; color: var(--muted); }
+.openerName { font-weight: 700; font-size: 17px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swap { margin-top: 8px; min-height: 44px; width: 100%; border-radius: 10px; border: 1px dashed var(--border-strong); background: transparent; color: var(--text);
+  font: 600 15px var(--font-body), sans-serif; cursor: pointer; }
+.bowlers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bowler { min-height: 52px; min-width: 0; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: 600 15px var(--font-body), sans-serif; cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bowler[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.showAll { margin-top: 8px; min-height: 44px; padding: 0 12px; border: none; background: none; color: var(--accent-text); font: 600 15px var(--font-body), sans-serif; cursor: pointer; }

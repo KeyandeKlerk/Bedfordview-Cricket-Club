@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createMatch } from '../helpers/cricket'
 import { authFile } from '../helpers/personas'
-import { ball, choosePlayer, openScorer, setUpTwoASide, tap } from '../helpers/scorer-ui'
+import { ball, choosePlayer, openScorer, pickOpeningBowler, setUpTwoASide, tap } from '../helpers/scorer-ui'
 
 /**
  * scorer_screens_fit: every scorer screen other than the pad itself works on a 320×568 phone — the setup steps, the
@@ -152,10 +152,8 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await page.getByRole('button', { name: /^On strike/ }).click()
   await expectFits(page, 'innings 2 pick on strike')
   await choosePlayer(page, 'Choose opener') // keeps the preselected opener
-  await page.getByRole('button', { name: /^Opening bowler/ }).click()
-  await expectFits(page, 'innings 2 pick bowler')
-  await choosePlayer(page, 'Opening bowler', 'Alex Adams')
-  await page.getByRole('button', { name: 'Start Scoring →' }).click()
+  await pickOpeningBowler(page, 'Alex Adams')
+  await page.getByRole('button', { name: 'Start scoring' }).click()
   await expect(page.getByTestId('score-header')).toContainText('0/0')
   await checkMatchOptions(page, ['Rain: revise the target (DLS)'])
 

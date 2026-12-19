@@ -4,6 +4,7 @@ import type { InningsState, MatchPlayer } from '@/lib/cricket/types'
 import { oversDisplay } from '@/lib/cricket/engine'
 import { dlsTarget } from '@/lib/cricket/dls'
 import { bestBowling, extrasText, topScore } from '@/lib/cricket/inningsSummary'
+import st from './setup.module.css'
 import OpenersPicker, { resolveOpeners, type Openers } from './OpenersPicker'
 
 interface Props {
@@ -170,12 +171,8 @@ export default function InningsBreakFlow({
       {/* Phase: pre_match — select openers + bowler */}
       {phase === 'pre_match' && (
         <>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 10 }}>
-            Innings 2
-          </div>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 900, marginBottom: 20 }}>
-            Select openers &amp; bowler
-          </div>
+          <h1 className={st.h1}>Who&apos;s opening?</h1>
+          <p className={st.meta} style={{ marginBottom: 16 }}>{chasingName} bat · innings 2</p>
 
           <OpenersPicker
             batters={battingPlayers}
@@ -187,17 +184,15 @@ export default function InningsBreakFlow({
             onChange={setPicked}
           />
 
-          <button
-            className="btn btn-primary"
-            onClick={handleResume}
-            disabled={!opener1 || !opener2 || !openingBowler || saving || !!disabledReason}
-            title={disabledReason ?? undefined}
-            style={{ width: '100%', justifyContent: 'center', padding: '16px', fontSize: 16, minHeight: 54, marginTop: 8 }}
-          >
-            {saving ? 'Starting...' : 'Start Scoring →'}
-          </button>
-          {disabledReason && <p style={{ color: 'var(--muted)', marginTop: 10, fontSize: 13 }}>{disabledReason}</p>}
-          {error && <p style={{ color: 'var(--red)', marginTop: 10, fontSize: 14 }}>{error}</p>}
+          <div className={st.footer}>
+            {disabledReason && <p className={st.missing}>{disabledReason}</p>}
+            {!disabledReason && !openingBowler && <p className={st.missing}>Tap the opening bowler.</p>}
+            {error && <p className={st.missing} style={{ color: 'var(--red)' }}>{error}</p>}
+            <button type="button" className={st.primary} onClick={handleResume}
+              disabled={!opener1 || !opener2 || !openingBowler || saving || !!disabledReason}>
+              {saving ? 'Starting…' : 'Start scoring'}
+            </button>
+          </div>
         </>
       )}
 

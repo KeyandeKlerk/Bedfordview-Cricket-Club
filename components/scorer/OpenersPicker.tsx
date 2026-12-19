@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import PlayerSelectModal from './PlayerSelectModal'
 import type { MatchPlayer } from '@/lib/cricket/types'
+import st from './setup.module.css'
 
 export interface Openers { striker: string | null; nonStriker: string | null; bowler: string | null }
 
@@ -26,31 +27,63 @@ interface Props extends Openers {
   onChange: (next: Openers) => void
 }
 
-type Slot = 'striker' | 'nonStriker' | 'bowler'
-const LABEL: Record<Slot, string> = { striker: 'On strike', nonStriker: 'Non-striker', bowler: 'Opening bowler' }
+type Slot = 'striker' | 'nonStriker'
+const LABEL: Record<Slot, string> = { striker: 'On strike', nonStriker: 'Non-striker' }
+/** Bowlers shown before "Show all". */
+const FIRST_BOWLERS = 6
 
-/** On strike, Non-striker and Opening bowler rows; each opens the pick sheet (current pick first, the rest alphabetical). */
+/**
+ * "Who's opening?" (redesign §6.1, screen B): the striker and non-striker from batting positions 1 and 2, each with
+ * Change (the pick sheet, one tap), "Swap who's on strike", then the opening bowler: one tap in a two-column grid
+ * (alphabetical; "Show all" past six). No confirm step anywhere.
+ */
 export default function OpenersPicker({ batters, bowlers, playerName, striker, nonStriker, bowler, onChange }: Props) {
   const [open, setOpen] = useState<Slot | null>(null)
+  const [all, setAll] = useState(false)
   const value: Openers = { striker, nonStriker, bowler }
-  const set = (slot: Slot, id: string) => onChange({ ...value, [slot]: id })
+  const set = (slot: Slot | 'bowler', id: string | null) => onChange({ ...value, [slot]: id })
+  const sorted = [...bowlers].sort((a, b) => playerName(a.id).localeCompare(playerName(b.id), undefined, { sensitivity: 'base' }))
+  // The chosen bowler always shows, even past the first six.
+  const shown = all || sorted.length <= FIRST_BOWLERS ? sorted
+    : [...sorted.slice(0, FIRST_BOWLERS), ...sorted.slice(FIRST_BOWLERS).filter(p => p.id === bowler)]
 
   return (
     <>
-      {(['striker', 'nonStriker', 'bowler'] as const).map(slot => {
-        const id = value[slot]
-        return (
-          <button key={slot} type="button" className={id ? 'btn btn-outline' : 'btn btn-ghost'} onClick={() => setOpen(slot)}
-            style={{ width: '100%', minHeight: 50, marginBottom: 10, justifyContent: 'space-between', gap: 12, fontSize: 15, textAlign: 'left' }}>
-            <span style={{ fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', flexShrink: 0 }}>{LABEL[slot]}</span>
-            {' '}{/* the accessible name reads "On strike Ann Lee" */}
-            <span style={{ fontWeight: 700, color: id ? 'var(--text)' : 'var(--dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-              {id ? playerName(id) : 'Choose…'}
-            </span>
-          </button>
-        )
-      })}
-      {(open === 'striker' || open === 'nonStriker') && (
+      <div className={st.openers}>
+        {(['striker', 'nonStriker'] as const).map(slot => {
+          const id = value[slot]
+          return (
+            <div key={slot} className={st.opener}>
+              <div className={st.checkBody}>
+                <span className={st.openerLabel}>{LABEL[slot]}</span>
+                <span className={st.openerName}>{id ? playerName(id) : 'Choose…'}</span>
+              </div>
+              {/* the accessible name reads "On strike Ann Lee" */}
+              <button type="button" className={st.change} aria-label={`${LABEL[slot]} ${id ? playerName(id) : 'Choose…'}`} onClick={() => setOpen(slot)}>Change</button>
+            </div>
+          )
+        })}
+      </div>
+      <button type="button" className={st.swap} disabled={!striker || !nonStriker}
+        onClick={() => onChange({ ...value, striker: nonStriker, nonStriker: striker })}>
+        ⇅ Swap who&apos;s on strike
+      </button>
+
+      <section className={st.section} aria-labelledby="opening-bowler">
+        <h2 className={st.h2} id="opening-bowler">Opening bowler · tap one</h2>
+        <div className={st.bowlers} role="group" aria-labelledby="opening-bowler">
+          {shown.map(p => (
+            <button key={p.id} type="button" className={st.bowler} aria-pressed={bowler === p.id} onClick={() => set('bowler', p.id)}>
+              {playerName(p.id)}
+            </button>
+          ))}
+        </div>
+        {!all && sorted.length > FIRST_BOWLERS && (
+          <button type="button" className={st.showAll} onClick={() => setAll(true)}>Show all {sorted.length}</button>
+        )}
+      </section>
+
+      {open && (
         <PlayerSelectModal
           purpose="opener"
           players={batters}
@@ -59,17 +92,6 @@ export default function OpenersPicker({ batters, bowlers, playerName, striker, n
           preselectedId={value[open]}
           subtitle={LABEL[open]}
           onSelect={id => set(open, id)}
-          onClose={() => setOpen(null)}
-        />
-      )}
-      {open === 'bowler' && (
-        <PlayerSelectModal
-          purpose="change_bowler"
-          players={bowlers}
-          playerName={playerName}
-          preselectedId={bowler}
-          title="Opening bowler"
-          onSelect={id => set('bowler', id)}
           onClose={() => setOpen(null)}
         />
       )}
