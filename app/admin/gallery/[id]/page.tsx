@@ -151,7 +151,7 @@ export default function AdminAlbumPage() {
           </label>
           <label>Description (optional)<textarea value={form.description} rows={2} maxLength={1000} onChange={(e) => setForm({ ...form, description: e.target.value })} style={{ width: '100%' }} /></label>
           <p style={{ color: 'var(--muted)', fontSize: 12, margin: 0 }}>
-            Captions and descriptions are shown to everyone: do not type the names of juniors there. Tag them instead, and the club&rsquo;s junior display setting is applied.
+            Captions and descriptions are shown to everyone: do not type the names of juniors there. Tag them instead, and the junior display setting is applied.
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-primary" type="submit" disabled={busy || readOnly} title={hint}>Save details</button>

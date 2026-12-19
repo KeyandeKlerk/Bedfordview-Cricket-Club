@@ -3,6 +3,7 @@ import { getClubSettings } from '@/lib/db/club'
 import { allStatsRows, bestBowlingInnings, careerBatting, careerBattingTotals, careerBowling, careerBowlingTotals } from '@/lib/db/stats'
 import { fmt, overs } from '@/lib/stats/formatters'
 import Link from 'next/link'
+import { getWords } from '@/lib/wording-server'
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
@@ -11,6 +12,7 @@ export default async function RecordsPage({
 }: {
   searchParams: Promise<{ category?: string }>
 }) {
+  const w = await getWords()
   const { category } = await searchParams
   const cat = category === 'senior' || category === 'junior' ? category : null
   const db = await createServerDb()
@@ -28,7 +30,7 @@ export default async function RecordsPage({
     bestBowlingInnings(db, { category: cat ?? undefined, limit: 10 }).catch(() => []),
     getClubSettings(db).catch(() => null),
   ])
-  const clubName = settings?.name ?? 'the club'
+  const clubName = settings?.name ?? `the ${w.org}`
 
   const inCat = <T extends { team_category?: string | null }>(r: T) => !cat || r.team_category === cat
   const bats = batRows.filter(inCat)
@@ -426,7 +428,7 @@ export default async function RecordsPage({
           <div className="container">
             <div className="records-hero-inner">
               <div className="records-eyebrow">Records</div>
-              <h1 className="records-hero-title">Club Records</h1>
+              <h1 className="records-hero-title">{w.Org} Records</h1>
               <p className="records-hero-sub">All-time bests for {clubName}</p>
               <div className="cat-filter">
                 <Link href="/records" className={`cat-btn${!cat ? ' active-all' : ''}`}>

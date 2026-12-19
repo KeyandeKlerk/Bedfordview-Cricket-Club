@@ -8,8 +8,10 @@ import { mfaPathAfterLogin, needsMfaAfterLogin } from '@/lib/auth/mfa'
 import { toDbError, userMessage } from '@/lib/db/errors'
 import { listMyRoles } from '@/lib/db/session'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useWords } from '@/components/layout/SessionProvider'
 
 function LoginForm() {
+  const w = useWords()
   const uid = useId()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -201,7 +203,7 @@ function LoginForm() {
           <div className="auth-card">
             <div className="auth-title">Sign In</div>
             <div className="auth-sub">
-              Not a member yet? <Link href="/register">Join the club →</Link>
+              {w.noAccount} <Link href="/register">{w.joinLink} →</Link>
             </div>
 
             {error && <div className="error-box">{error}</div>}

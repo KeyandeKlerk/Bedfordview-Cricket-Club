@@ -12,15 +12,15 @@ export type EnabledModules = readonly ModuleKey[] | null
  * without that one (the database refuses it), so checking the module itself is enough.
  */
 export const MODULES: readonly { key: ModuleKey; label: string; neutral: string; needs?: ModuleKey }[] = [
-  { key: 'matches', label: 'Matches', neutral: 'Fixtures and results aren’t available at this club.' },
-  { key: 'scoring', label: 'Scoring and statistics', neutral: 'Live scoring and statistics aren’t available at this club.', needs: 'matches' },
+  { key: 'matches', label: 'Matches', neutral: 'Fixtures and results aren’t available.' },
+  { key: 'scoring', label: 'Scoring and statistics', neutral: 'Live scoring and statistics aren’t available.', needs: 'matches' },
   { key: 'professional_scoring', label: 'Professional scoring', neutral: 'Professional scoring isn’t available.', needs: 'scoring' },
   { key: 'analytics', label: 'Analytics', neutral: 'Analytics aren’t available.', needs: 'scoring' },
-  { key: 'shop', label: 'Shop', neutral: 'The shop isn’t available. Please check back later or contact the club.' },
-  { key: 'memberships', label: 'Memberships', neutral: 'Memberships aren’t available online. Please contact the club.' },
-  { key: 'juniors', label: 'Junior players', neutral: 'Junior profiles aren’t available at this club.' },
-  { key: 'team_management', label: 'Team management', neutral: 'Availability and team selection aren’t available at this club.', needs: 'matches' },
-  { key: 'media', label: 'News & gallery', neutral: 'News and photos aren’t available at this club.' },
+  { key: 'shop', label: 'Shop', neutral: 'The shop isn’t available. Please check back later or contact us.' },
+  { key: 'memberships', label: 'Memberships', neutral: 'Memberships aren’t available online. Please contact us.' },
+  { key: 'juniors', label: 'Junior players', neutral: 'Junior profiles aren’t available.' },
+  { key: 'team_management', label: 'Team management', neutral: 'Availability and team selection aren’t available.', needs: 'matches' },
+  { key: 'media', label: 'News & gallery', neutral: 'News and photos aren’t available.' },
 ]
 
 /** Anything that takes orders: the shop page, products, orders and bank details serve both. */

@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { clearOfflineScorerData } from '@/components/scorer/useOfflineShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches } from '@/lib/db/cricket'
-import { useModules, useSession } from '@/components/layout/SessionProvider'
+import { useModules, useSession, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { publicLinks } from '@/lib/nav-links'
 import NotificationBell from '@/components/layout/NotificationBell'
@@ -22,6 +22,7 @@ interface NavProps {
 }
 
 export default function Nav({ club }: NavProps) {
+  const w = useWords()
   const pathname = usePathname()
   const session = useSession()
   const modules = useModules()
@@ -534,7 +535,7 @@ export default function Nav({ club }: NavProps) {
             ) : (
               <>
                 <Link href="/login" className="nav-btn nav-btn-ghost">Sign In</Link>
-                <Link href="/register" className="nav-btn nav-btn-primary">Join Club</Link>
+                <Link href="/register" className="nav-btn nav-btn-primary">{w.type === 'club' ? 'Join Club' : w.join}</Link>
               </>
             )}
           </div>
@@ -575,7 +576,7 @@ export default function Nav({ club }: NavProps) {
         ) : (
           <>
             <Link href="/login" onClick={() => setMenuOpen(false)}>Sign In</Link>
-            <Link href="/register" onClick={() => setMenuOpen(false)}>Join Club</Link>
+            <Link href="/register" onClick={() => setMenuOpen(false)}>{w.type === 'club' ? 'Join Club' : w.join}</Link>
           </>
         )}
       </div>

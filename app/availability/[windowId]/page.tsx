@@ -3,7 +3,7 @@ import { matchLabel } from '@/lib/cricket/match-label'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClub, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useClub, useSession, useClubStatus, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   getMyAvailability, getWindow, listWindowMatches, submitAvailability, submitMatchAvailability,
@@ -45,6 +45,7 @@ function deadlineCountdown(deadline: string) {
 }
 
 export default function AvailabilityPage() {
+  const w = useWords()
   const { windowId } = useParams<{ windowId: string }>()
   const router = useRouter()
   const session = useSession()
@@ -188,7 +189,7 @@ export default function AvailabilityPage() {
         No Player Profile
       </div>
       <div style={{ fontSize: 14, color: 'var(--muted)', textAlign: 'center', maxWidth: 300 }}>
-        You need a player profile before submitting availability. Create or claim one from your dashboard.
+        You need a {w.person} profile before submitting availability. Create or claim one from your dashboard.
       </div>
       {error && <div role="alert" style={{ fontSize: 13, color: 'var(--red)', textAlign: 'center', maxWidth: 300 }}>{error}</div>}
       <button className="btn btn-primary" onClick={() => router.push('/dashboard')}>

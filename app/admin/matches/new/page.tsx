@@ -3,7 +3,7 @@ import { useEffect, useState, useId } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useModules, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useModules, useSession, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
@@ -11,13 +11,13 @@ import { hasCapability } from '@/lib/db/session'
 import { createFixture } from '@/lib/db/cricket'
 import { createOpponent, getClubSettings, getEntitlements, hasFeature, listCompetitions, listGrounds, listOpponents, listSeasons, listTeams } from '@/lib/db/club'
 import type { Competition, Ground, Opponent, Season, TeamWithEntries } from '@/lib/db/club'
+import { FRIENDLY, playingConditions } from '@/lib/cricket/fixture-input'
 import NoTeamYet from '@/components/NoTeamYet'
 import { hasNoTeam, ownTeams } from '@/lib/coach-teams'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
 
-const FRIENDLY = 'friendly'
-
 export default function NewMatchPage() {
+  const w = useWords()
   const uid = useId()
   const router = useRouter()
   const session = useSession()
@@ -145,19 +145,7 @@ export default function NewMatchPage() {
         match_date: new Date(matchDate).toISOString(),
         our_team_side: ourTeamSide,
         free_hit_on_no_ball: freeHit,
-        ...(selectedComp ? {
-          match_format: selectedComp.match_format,
-          overs_per_innings: selectedComp.overs_per_innings,
-          xi_size: selectedComp.xi_size,
-          last_man_stands: selectedComp.last_man_stands,
-          max_overs_per_bowler: selectedComp.max_overs_per_bowler,
-        } : {
-          match_format: overs === 20 ? 't20' as const : 'club' as const,
-          overs_per_innings: overs,
-          xi_size: players,
-          last_man_stands: conditions.lastManStands,
-          max_overs_per_bowler: maxOvers,
-        }),
+        ...playingConditions(selectedComp ?? null, { overs, players, maxOvers, lastManStands: conditions.lastManStands }),
         scoring_mode: scoringMode,
       })
       router.push('/admin/matches')
@@ -218,7 +206,7 @@ export default function NewMatchPage() {
               </select>
               {teamsLoaded && teams.length === 0 && !hasNoTeam(session) && (
                 <p data-testid="no-teams" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
-                  No teams yet. {isAdmin ? <><Link href="/admin/teams">Add one in Teams</Link> first.</> : 'Ask a club admin to add one.'}
+                  No teams yet. {isAdmin ? <><Link href="/admin/teams">Add one in Teams</Link> first.</> : 'Ask an admin to add one.'}
                 </p>
               )}
             </div>
@@ -243,12 +231,12 @@ export default function NewMatchPage() {
               {seasonId && competitionsSeason === seasonId && visibleCompetitions.length === 0 && (
                 <p data-testid="no-competitions" style={{ color: 'var(--muted)', fontSize: 12, marginTop: 4 }}>
                   No active {team ? `${team.category} ` : ''}competitions in this season, so this can only be a friendly.{' '}
-                  {isAdmin ? <Link href="/admin/competitions">Add a competition</Link> : 'A club admin can add a competition.'}
+                  {isAdmin ? <Link href="/admin/competitions">Add a competition</Link> : 'An admin can add a competition.'}
                 </p>
               )}
               {selectedComp && (
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
-                  {selectedComp.overs_per_innings} overs · {selectedComp.match_format}
+                  {selectedComp.overs_per_innings} overs · {selectedComp.match_format === 'club' ? w.formatLabel : selectedComp.match_format}
                 </p>
               )}
             </div>
@@ -301,7 +289,7 @@ export default function NewMatchPage() {
               )}
               {opponentsLoaded && opponents.length === 0 && !isAdmin && (
                 <p data-testid="no-opponents" style={{ color: 'var(--red)', fontSize: 12, marginTop: 4 }}>
-                  No opponents yet. Ask a club admin to add one.
+                  No opponents yet. Ask an admin to add one.
                 </p>
               )}
             </div>
@@ -378,7 +366,7 @@ export default function NewMatchPage() {
                       disabled={mode === 'professional' && !proOn}
                       style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
                     >
-                      {mode === 'club' ? 'Club' : 'Professional'}
+                      {mode === 'club' ? w.everydayScoring : 'Professional'}
                     </button>
                   ))}
                 </div>

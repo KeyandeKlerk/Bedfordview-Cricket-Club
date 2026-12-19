@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserDb: () => ({}) }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useClubStatus: () => ({ readOnly: false }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClubStatus: () => ({ readOnly: false }) }))
 vi.mock('@/lib/db/age-groups', () => ({ getAgeSettings: async () => ({ bands: [{ label: 'U12', under: 12 }], cutoffMonth: 9, cutoffDay: 1 }) }))
 vi.mock('@/lib/db/club', async (orig) => ({
   ...(await orig<typeof import('@/lib/db/club')>()),

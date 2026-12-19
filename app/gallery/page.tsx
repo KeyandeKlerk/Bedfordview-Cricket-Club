@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
 import { galleryImageUrl, listPublicAlbums } from '@/lib/db/gallery'
+import { getWords } from '@/lib/wording-server'
 
 export const dynamic = 'force-dynamic'
 
@@ -8,6 +9,7 @@ const formatDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export default async function GalleryPage() {
+  const w = await getWords()
   const db = await createServerDb()
   const albums = await listPublicAlbums(db).catch(() => [])
 
@@ -36,9 +38,9 @@ export default async function GalleryPage() {
 
       <div className="page-hero">
         <div className="container">
-          <div className="section-label">Club Photos</div>
+          <div className="section-label">{w.Org} Photos</div>
           <h1>Gallery</h1>
-          <p className="page-hero-sub">Moments from the field, training ground, and club events.</p>
+          <p className="page-hero-sub">Moments from the field, training ground, and {w.org} events.</p>
         </div>
       </div>
 

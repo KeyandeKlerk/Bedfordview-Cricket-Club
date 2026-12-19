@@ -289,3 +289,12 @@ describe('fleet', () => {
     expect(() => F.secretsFrom({ FLEET_SECRETS: 'nope' })).toThrow(/FLEET_SECRETS/)
   })
 })
+
+describe('client type', () => {
+  it('a manifest may say club or school, and the settings carry it', () => {
+    expect(P.validateManifest(club({ clientType: 'school' }))).toEqual([])
+    expect(P.validateManifest(club({ clientType: 'gym' })).join()).toMatch(/clientType/)
+    expect(P.bootstrapSettings(club({ clientType: 'school' }))).toMatchObject({ client_type: 'school' })
+    expect(P.bootstrapSettings(club({}))).not.toHaveProperty('client_type')
+  })
+})

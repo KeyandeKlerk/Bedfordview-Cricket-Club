@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClub, useModules, useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useClub, useModules, useSession, useClubStatus, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
@@ -47,6 +47,7 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 export default function SelectionConfirmPage() {
+  const w = useWords()
   const { matchId } = useParams<{ matchId: string }>()
   const router = useRouter()
   const session = useSession()
@@ -160,7 +161,7 @@ export default function SelectionConfirmPage() {
         No Player Profile
       </div>
       <div style={{ fontSize: 14, color: 'var(--muted)', textAlign: 'center', maxWidth: 300 }}>
-        You need a player profile to confirm selection. Create or claim one from your dashboard.
+        You need a {w.person} profile to confirm selection. Create or claim one from your dashboard.
       </div>
       <button className="btn btn-primary" onClick={() => router.push('/dashboard')}>
         Go to Dashboard →

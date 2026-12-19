@@ -1,5 +1,5 @@
 'use client'
-import { useModules } from '@/components/layout/SessionProvider'
+import { useModules, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { useShop } from './_lib/useShop'
 import { ShopStyles } from './_components/ShopStyles'
@@ -8,6 +8,7 @@ import { KitSection } from './_components/KitSection'
 import { CheckoutSheet } from './_components/CheckoutSheet'
 
 export default function ShopView() {
+  const w = useWords()
   const shop = useShop()
   const { club, loadError } = shop
   const modules = useModules()
@@ -22,7 +23,7 @@ export default function ShopView() {
         <div className="shop-hero">
           <div className="container" style={{ position: 'relative', zIndex: 1 }}>
             <div className="shop-hero-eyebrow">{club.name}</div>
-            <h1 className="shop-hero-title">{kitOn ? 'Club Shop' : 'Membership'}</h1>
+            <h1 className="shop-hero-title">{kitOn ? `${w.Org} Shop` : 'Membership'}</h1>
             <p className="shop-hero-sub">
               {!kitOn ? 'Join or renew online, pay by EFT.'
                 : membershipsOn ? 'Membership, playing kit & more — order online, pay by EFT.'
@@ -40,7 +41,7 @@ export default function ShopView() {
 
         {!kitOn && !shop.loading && !loadError && shop.membershipProducts.length === 0 && (
           <p className="container" style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
-            No memberships are on sale right now. Please contact the club.
+            No memberships are on sale right now. Please contact us.
           </p>
         )}
 

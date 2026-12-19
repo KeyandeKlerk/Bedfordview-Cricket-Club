@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches, type LiveMatch as LiveMatchData } from '@/lib/db/cricket'
-import { useClub } from '@/components/layout/SessionProvider'
+import { useClub, useWords } from '@/components/layout/SessionProvider'
 
 interface LiveMatch {
   id: string
@@ -63,6 +63,7 @@ function toView({ match: m, innings, inningsRows }: LiveMatchData): LiveMatch {
 }
 
 export default function LivePage() {
+  const w = useWords()
   const club = useClub()
   const [matches, setMatches] = useState<LiveMatch[]>([])
   const [loading, setLoading] = useState(true)
@@ -531,8 +532,8 @@ export default function LivePage() {
                         {m.venue && <span className="lmc-meta-item">📍 {m.venue}</span>}
                         {m.competition && (
                           <span className="lmc-meta-item">
-                            {m.competition.overs_per_innings} overs ·{' '}
-                            {m.competition.match_format?.toUpperCase()}
+                            {m.competition.overs_per_innings} overs
+                            {!(w.type === 'school' && m.competition.match_format === 'club') && ` · ${m.competition.match_format?.toUpperCase()}`}
                           </span>
                         )}
                       </div>

@@ -1,6 +1,7 @@
 import { moduleOn } from '@/lib/modules'
 import { loadDashboard } from './_lib/loadDashboard'
 import { DashboardStyles } from './_components/DashboardStyles'
+import GuardianInvites from '@/components/dashboard/GuardianInvites'
 import { WelcomeRow } from './_components/WelcomeRow'
 import { StatsStrip } from './_components/StatsStrip'
 import { LeftColumn } from './_components/LeftColumn'
@@ -22,6 +23,8 @@ export default async function DashboardPage() {
 
         {/* ── 1. WELCOME ROW ── */}
         <WelcomeRow d={d} />
+
+        {moduleOn(d.enabled, 'juniors') && <div className="container"><GuardianInvites /></div>}
 
         {/* ── 2. STATS STRIP ── */}
         <StatsStrip d={d} />

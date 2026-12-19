@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { wordsFor } from '@/lib/wording'
 import { render, screen, act } from '@testing-library/react'
 
 const m = vi.hoisted(() => ({
@@ -15,7 +16,7 @@ vi.mock('@/lib/db/cricket', () => ({
   getAllMatchBalls: m.getAllMatchBalls,
   subscribeMatch: () => () => undefined,
 }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => null, useClub: () => ({ name: 'Test CC' }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => null, useClub: () => ({ name: 'Test CC' }) }))
 vi.mock('@/components/share/MatchShare', () => ({ default: () => null }))
 
 import PublicMatchPage from '../page'

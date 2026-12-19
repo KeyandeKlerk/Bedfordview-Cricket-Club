@@ -19,6 +19,8 @@ export interface SetupCheckData {
   scoringOn?: boolean
   /** False when the club has no availability and selection (the window step is then not shown). */
   teamManagementOn?: boolean
+  /** What this client calls its people ("learners" at a school). */
+  people?: string
   /** Admin-only facts; undefined when the viewer can't read them (the steps are then not shown). */
   admin?: {
     logoSet: boolean
@@ -49,7 +51,7 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
   const matchesOn = data.matchesOn !== false
   if (viewer.admin && a) {
     steps.push(
-      { key: 'branding', label: 'Add your logo and colours', desc: 'Upload a logo and set club colours in settings.',
+      { key: 'branding', label: 'Add your logo and colours', desc: 'Upload a logo and set your colours in settings.',
         href: '/admin/settings', done: a.logoSet, audience: 'admin' },
       { key: 'contact', label: 'Add a contact email', desc: 'Shown on the contact page and used for enquiries.',
         href: '/admin/settings', done: a.contactSet, audience: 'admin' },
@@ -74,13 +76,13 @@ export function getSetupSteps(data: SetupCheckData, viewer: { admin: boolean; co
         href: '/admin/teams', done: data.teamCount > 0, audience: 'admin' },
       { key: 'competition', label: 'Add your competitions', desc: 'The leagues and cups you play in. A friendly needs none.',
         href: '/admin/competitions', done: data.competitionCount > 0 || data.matchCount > 0, audience: 'admin' },
-      { key: 'opponent', label: 'Add opponents', desc: 'The clubs you play against; every fixture needs one.',
+      { key: 'opponent', label: 'Add opponents', desc: 'The sides you play against; every fixture needs one.',
         href: '/admin/opponents', done: data.opponentCount > 0, audience: 'admin' },
     )
   }
   if ((viewer.coach || viewer.admin) && matchesOn) {
     steps.push(
-      { key: 'players', label: 'Add players', desc: 'Add your squad (at least 11 for a full XI).',
+      { key: 'players', label: `Add ${data.people ?? 'players'}`, desc: 'Add your squad (at least 11 for a full XI).',
         href: '/admin/players', done: data.playerCount >= 11, audience: 'coach' },
       { key: 'fixture', label: 'Create your first fixture', desc: data.scoringOn === false ? 'Schedule a match so everyone can see it.' : 'Schedule a match so it can be scored.',
         href: '/admin/matches/new', done: data.matchCount > 0, audience: 'coach' },

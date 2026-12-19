@@ -3,7 +3,7 @@ import { useState, useEffect, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { hasCapability } from '@/lib/db/session'
 import { hasNoTeam, OTHER_PLAYER_HINT } from '@/lib/coach-teams'
@@ -22,6 +22,7 @@ const EMPTY_FORM = { first_name: '', last_name: '', batting_style: '', bowling_s
 const fullName = (p: Player) => `${p.first_name} ${p.last_name}`
 
 export default function PlayersPage() {
+  const w = useWords()
   const uid = useId()
   const router = useRouter()
   const session = useSession()
@@ -318,12 +319,12 @@ export default function PlayersPage() {
         <div className="pl-hero">
           <div className="container">
             <div className="pl-breadcrumb">
-              <Link href="/dashboard">Dashboard</Link> / Players
+              <Link href="/dashboard">Dashboard</Link> / {w.People}
             </div>
             <div className="pl-hero-row">
               <div>
                 <div className="pl-title">Manage Squad</div>
-                <div className="pl-subtitle">{players.length} player{players.length !== 1 ? 's' : ''}{players.some(p => !p.is_active && !p.archived_at) ? ` · ${players.filter(p => !p.is_active && !p.archived_at).length} inactive` : ''}</div>
+                <div className="pl-subtitle">{players.length} {players.length !== 1 ? w.people : w.person}{players.some(p => !p.is_active && !p.archived_at) ? ` · ${players.filter(p => !p.is_active && !p.archived_at).length} inactive` : ''}</div>
               </div>
               {!showForm && (
                 <button className="btn btn-primary" onClick={openForm} disabled={readOnly} {...roProps} style={{ flexShrink: 0 }}>
@@ -341,7 +342,7 @@ export default function PlayersPage() {
           {/* SUCCESS BANNER */}
           {created && (
             <div className="success-banner">
-              <div className="success-banner-title">Player added</div>
+              <div className="success-banner-title">{w.Person} added</div>
               <p><strong style={{ color: 'var(--text)' }}>{created}</strong> has been added to the squad. They can claim the profile from their own account.</p>
               <button className="btn btn-ghost" style={{ marginTop: 14, fontSize: 13 }} onClick={() => { setCreated(null); openForm() }} disabled={readOnly} {...roProps}>
                 Add Another
@@ -352,7 +353,7 @@ export default function PlayersPage() {
           {/* ADD PLAYER FORM */}
           {showForm && !created && (
             <div className="add-form">
-              <div className="add-form-title">New Player</div>
+              <div className="add-form-title">New {w.Person}</div>
 
               <div className="add-form-grid">
                 <div className="field">
@@ -381,7 +382,7 @@ export default function PlayersPage() {
 
               <div className="add-form-actions">
                 <button className="btn btn-primary" onClick={handleCreate} disabled={creating || readOnly} {...roProps}>
-                  {creating ? 'Adding…' : 'Add Player'}
+                  {creating ? 'Adding…' : `Add ${w.Person}`}
                 </button>
                 <button className="btn btn-ghost" onClick={() => setShowForm(false)} disabled={creating}>
                   Cancel
@@ -398,7 +399,7 @@ export default function PlayersPage() {
               style={{ paddingLeft: 40 }}
               value={search}
               onChange={e => setSearch(e.target.value)}
-              aria-label="Search players" placeholder="Search players…"
+              aria-label={`Search ${w.people}`} placeholder={`Search ${w.people}…`}
             />
             {search && (
               <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16, padding: 0, lineHeight: 1 }}>✕</button>
@@ -410,7 +411,7 @@ export default function PlayersPage() {
             <table className="pl-table">
               <thead>
                 <tr>
-                  <th>Player</th>
+                  <th>{w.Person}</th>
                   <th className="pl-col-style">Batting</th>
                   <th className="pl-col-style">Bowling</th>
                   <th className="pl-col-joined">Added</th>

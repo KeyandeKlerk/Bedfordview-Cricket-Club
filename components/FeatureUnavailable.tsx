@@ -16,9 +16,9 @@ export default function FeatureUnavailable({ feature, variant = 'inline' }: { fe
 
   const body = isStaff ? (
     <>
-      <strong style={{ color: 'var(--text)' }}>{moduleLabel(feature)}</strong> isn’t on your club’s plan.{' '}
+      <strong style={{ color: 'var(--text)' }}>{moduleLabel(feature)}</strong> isn’t on your plan.{' '}
       {!isAdmin
-        ? <>Ask a club admin to add it.</>
+        ? <>Ask an admin to add it.</>
         : mailto
           ? <>To add it, contact <a href={mailto} style={{ color: 'var(--sky)' }}>{email}</a>.</>
           : <>Contact your provider to add it.</>}

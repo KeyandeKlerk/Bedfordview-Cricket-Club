@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession } from '@/components/layout/SessionProvider'
+import { useSession, useWords } from '@/components/layout/SessionProvider'
 import { allPages } from '@/lib/db/paging'
 import { listSquad, listClaims, submitClaim, type SquadPlayer } from '@/lib/db/people'
 import { toDbError, userMessage } from '@/lib/db/errors'
@@ -28,6 +28,7 @@ const initialsOf = (name: string) =>
   name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()
 
 export default function ClaimProfilePage() {
+  const w = useWords()
   const router = useRouter()
   const session = useSession()
   const [players, setPlayers]       = useState<Player[]>([])
@@ -80,7 +81,7 @@ export default function ClaimProfilePage() {
     } catch (err) {
       const e = toDbError(err)
       setError(e.code === 'CLAIM_EXISTS'
-        ? 'This player already has a pending claim, is already linked, or you already have a claim in progress.'
+        ? `This ${w.person} already has a pending claim, is already linked, or you already have a claim in progress.`
         : userMessage(e.code))
     } finally {
       setSaving(false)
@@ -147,9 +148,9 @@ export default function ClaimProfilePage() {
         <div className="cl-hero">
           <div className="container">
             <div className="cl-eyebrow">Profile</div>
-            <h1 className="cl-title">Claim Your Player Profile</h1>
+            <h1 className="cl-title">Claim Your {w.Person} Profile</h1>
             <p className="cl-sub">
-              Link your account to your player record to unlock your personal stats and history.
+              Link your account to your {w.person} record to unlock your personal stats and history.
             </p>
           </div>
         </div>
@@ -159,7 +160,7 @@ export default function ClaimProfilePage() {
             <div className="cl-state-card linked">
               <div style={{ fontSize: 36, marginBottom: 12, color: '#93c5fd' }}>✓</div>
               <div className="cl-state-title" style={{ color: '#93c5fd' }}>Profile Already Linked</div>
-              <div className="cl-state-sub">Your account is already connected to a player record.</div>
+              <div className="cl-state-sub">Your account is already connected to a {w.person} record.</div>
               <button className="btn btn-primary" onClick={() => router.push('/dashboard')}>Go to Dashboard</button>
             </div>
 
@@ -169,7 +170,7 @@ export default function ClaimProfilePage() {
               <div className="cl-state-title" style={{ color: '#fbbf24' }}>Claim Pending Approval</div>
               <div className="cl-state-sub">
                 Your claim for <strong style={{ color: 'var(--text)' }}>
-                  {pendingClaim.player?.name ?? 'the selected player'}
+                  {pendingClaim.player?.name ?? `the selected ${w.person}`}
                 </strong> is waiting for admin review. You&apos;ll be notified once it&apos;s approved.
               </div>
               <button className="btn btn-ghost" onClick={() => router.push('/dashboard')}>Back to Dashboard</button>
@@ -190,7 +191,7 @@ export default function ClaimProfilePage() {
           ) : (
             <>
               <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 20, lineHeight: 1.6 }}>
-                Search for your name below. If you don&apos;t appear, ask an admin to add you to the player list first.
+                Search for your name below. If you don&apos;t appear, ask an admin to add you to the {w.person} list first.
               </p>
 
               <input
@@ -204,7 +205,7 @@ export default function ClaimProfilePage() {
 
               {filtered.length === 0 ? (
                 <div className="cl-empty">
-                  {search ? `No available players matching "${search}"` : 'No unclaimed players found.'}
+                  {search ? `No available ${w.people} matching "${search}"` : `No unclaimed ${w.people} found.`}
                 </div>
               ) : (
                 filtered.map(p => {

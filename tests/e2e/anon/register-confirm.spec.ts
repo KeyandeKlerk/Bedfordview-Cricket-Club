@@ -45,7 +45,7 @@ test('register → confirm email → create my player profile → privacy self-s
   await inputs.nth(1).fill(last)
   await inputs.nth(2).fill('1990-05-17')
   await card.getByRole('button', { name: 'Create my player profile' }).click()
-  await expect(page.locator('[data-profile-card="awaiting"]')).toContainText('Awaiting club approval')
+  await expect(page.locator('[data-profile-card="awaiting"]')).toContainText('Awaiting approval')
 
   // The coach sees the new profile as pending.
   const pending = await listPlayersAdmin(await signInAs('coach'), { status: 'pending' })

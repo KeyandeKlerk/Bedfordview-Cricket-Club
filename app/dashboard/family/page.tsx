@@ -2,17 +2,18 @@
 import { useEffect, useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useSession, useClubStatus } from '@/components/layout/SessionProvider'
+import { useSession, useClubStatus, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import {
   addDependant, listPlayerPrivate, giveConsent, inviteDependantClaim, listMyDependants, updatePlayerPrivate,
   type Dependant, type PlayerPrivate,
 } from '@/lib/db/people'
 import { toDbError } from '@/lib/db/errors'
-import { CONSENT_COPY, PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
+import { consentCopy, PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { age, isOldEnoughToClaim, validateDependentForm } from '@/lib/family'
 import { isAwaitingApproval } from '@/lib/profile-state'
 import { getEntitlements, hasFeature } from '@/lib/db/club'
+import GuardianInvites from '@/components/dashboard/GuardianInvites'
 import FeatureUnavailable from '@/components/FeatureUnavailable'
 
 type Row = { dep: Dependant; priv: PlayerPrivate | null }
@@ -20,6 +21,7 @@ type Row = { dep: Dependant; priv: PlayerPrivate | null }
 const EMPTY_EDIT = { phone: '', email: '', emergency_contact_name: '', emergency_contact_phone: '', medical_notes: '', date_of_birth: '' }
 
 export default function FamilyPage() {
+  const w = useWords()
   const uid = useId()
   const router = useRouter()
   const { userId } = useSession()
@@ -197,6 +199,7 @@ export default function FamilyPage() {
         </div>
 
         <div className="fam-body">
+          {juniorsOn && <GuardianInvites onAnswered={load} />}
           {error && (
             <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: 13, marginBottom: 16 }}>
               {error}
@@ -223,7 +226,7 @@ export default function FamilyPage() {
                       {ageStr && <div className="fam-meta">{ageStr}</div>}
                     </div>
                     <span className={`fam-pill ${awaiting ? 'claimable' : isClaimed ? 'claimed' : canClaim ? 'claimable' : 'managed'}`}>
-                      {awaiting ? 'Awaiting club approval' : isClaimed ? 'Self-managed' : canClaim ? 'Can claim own login' : 'Managed by you'}
+                      {awaiting ? 'Awaiting approval' : isClaimed ? 'Self-managed' : canClaim ? 'Can claim own login' : 'Managed by you'}
                     </span>
                   </div>
 
@@ -311,7 +314,7 @@ export default function FamilyPage() {
                 <input type="checkbox" checked={guardianConsent} onChange={e => setGuardianConsent(e.target.checked)}
                   style={{ width: 18, height: 18, marginTop: 2, accentColor: '#3b82f6' }} />
                 <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                  {CONSENT_COPY.guardian_consent.help} I have read the <a href="/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
+                  {consentCopy(w.org).guardian_consent.help} I have read the <a href="/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
                 </span>
               </label>
               <div style={{ display: 'flex', gap: 10 }}>

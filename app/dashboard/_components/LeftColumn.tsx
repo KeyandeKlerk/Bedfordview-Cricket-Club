@@ -3,8 +3,10 @@ import CreateProfileCard from '@/components/dashboard/CreateProfileCard'
 import { formatDate } from '../_lib/format'
 import { moduleOn } from '@/lib/modules'
 import type { DashboardData } from '../_lib/loadDashboard'
+import { getWords } from '@/lib/wording-server'
 
-export function LeftColumn({ d }: { d: DashboardData }) {
+export async function LeftColumn({ d }: { d: DashboardData }) {
+  const w = await getWords()
   const { session, isScorerRole, settings, upcomingAll, liveMatch, upcoming, cardState, windows, responseMap, enabled } = d
   const matchesOn = moduleOn(enabled, 'matches')
   const scoringOn = moduleOn(enabled, 'scoring')
@@ -82,7 +84,7 @@ export function LeftColumn({ d }: { d: DashboardData }) {
                     }}>
                       <span style={{ flexShrink: 0 }}>⚠️</span>
                       <span>
-                        <Link href="/claim-profile" style={{ color: '#fbbf24', fontWeight: 700 }}>Claim your player profile</Link>
+                        <Link href="/claim-profile" style={{ color: '#fbbf24', fontWeight: 700 }}>Claim your {w.person} profile</Link>
                         {' '}to submit availability.
                       </span>
                     </div>

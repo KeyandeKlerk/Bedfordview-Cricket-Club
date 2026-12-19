@@ -3,7 +3,7 @@ import type { AgeBand } from '@/lib/age-groups'
 import { getAgeSettings } from '@/lib/db/age-groups'
 import { useEffect, useState } from 'react'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus } from '@/components/layout/SessionProvider'
+import { useClubStatus, useWords } from '@/components/layout/SessionProvider'
 import { READ_ONLY_HINT } from '@/lib/club-status'
 import { toDbError } from '@/lib/db/errors'
 import { createCompetition, listCompetitions, listSeasons, updateCompetition } from '@/lib/db/club'
@@ -33,6 +33,7 @@ const FORMATS: MatchFormat[] = ['t20', 'odi', 'test', 'hundred', 'club']
 const TYPES: CompetitionType[] = ['league', 'cup', 'friendly', 'tour']
 
 export default function AdminCompetitionsPage() {
+  const w = useWords()
   const [seasons, setSeasons]             = useState<Season[]>([])
   const [competitions, setCompetitions]   = useState<Competition[]>([])
   const [filterSeason, setFilterSeason]   = useState('')
@@ -184,7 +185,7 @@ export default function AdminCompetitionsPage() {
                 {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
               <select style={inputStyle} value={form.match_format} onChange={e => f('match_format', e.target.value)}>
-                {FORMATS.map(t => <option key={t} value={t}>{t}</option>)}
+                {FORMATS.map(t => <option key={t} value={t}>{t === 'club' ? w.formatLabel : t}</option>)}
               </select>
               <input
                 style={inputStyle}
@@ -246,7 +247,7 @@ export default function AdminCompetitionsPage() {
                       </span>
                     </td>
                     <td style={{ color: 'var(--muted)', fontSize: 13 }}>
-                      {c.match_format} · {c.type}{c.free_hit_on_no_ball === false ? ' · no free hits' : ''}
+                      {c.match_format === 'club' ? w.formatLabel : c.match_format} · {c.type}{c.free_hit_on_no_ball === false ? ' · no free hits' : ''}
                     </td>
                     <td style={{ color: 'var(--muted)' }}>{c.overs_per_innings}</td>
                     <td>

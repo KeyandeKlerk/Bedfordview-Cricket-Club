@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
+import { wordsFor } from '@/lib/wording'
 import { fireEvent, render, screen } from '@testing-library/react'
 import SetupBccXi from '../SetupBccXi'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
-vi.mock('@/components/layout/SessionProvider', () => ({ useClub: () => ({ shortName: 'TCC' }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClub: () => ({ shortName: 'TCC' }) }))
 
 const p = (id: string, first_name: string, last_name: string, pre?: number) =>
   ({ id, first_name, last_name, ...(pre ? { _preselected: true, _position: pre } : {}) })

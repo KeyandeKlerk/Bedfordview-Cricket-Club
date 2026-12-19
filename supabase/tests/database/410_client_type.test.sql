@@ -1,0 +1,21 @@
+-- club or school (roadmap 3.1): words only.
+begin;
+select plan(8);
+select is((select client_type from public.club_settings), 'club', 'club_by_default');
+select tests.make_persona('coach');
+select tests.make_persona('admin');
+select throws_ok($$update public.club_settings set client_type = 'gym'$$, '23514', null, 'only_the_two');
+select tests.authenticate_as_persona('coach');
+update public.club_settings set client_type = 'school';
+select is((select client_type from public.club_settings), 'club', 'a_coach_changes_nothing');
+select tests.authenticate_as_persona('admin');
+update public.club_settings set client_type = 'school';
+select tests.authenticate_as_anon();
+select is((select client_type from public.club_settings), 'school', 'an_admin_does_and_visitors_read_it');
+select tests.clear_authentication();
+select lives_ok($$select private.bootstrap_apply('{"name":"Riverside"}')$$, 'provisioning_without_it');
+select is((select client_type from public.club_settings), 'school', 'keeps_it');
+select lives_ok($$select private.bootstrap_apply('{"client_type":"club"}')$$, 'provisioning_with_it');
+select is((select client_type from public.club_settings), 'club', 'sets_it');
+select * from finish();
+rollback;

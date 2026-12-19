@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
+import { wordsFor } from '@/lib/wording'
 import { expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ modules: ['shop'] as string[] | null }))
-vi.mock('@/components/layout/SessionProvider', () => ({ useModules: () => m.modules }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => m.modules }))
 
 import ShopLink from './ShopLink'
 

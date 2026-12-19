@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
+import { wordsFor } from '@/lib/wording'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import TeamSetup from '../TeamSetup'
 import type { MatchPlayer } from '@/lib/cricket/types'
 
-vi.mock('@/components/layout/SessionProvider', () => ({ useClub: () => ({ shortName: 'LDCC' }) }))
+vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useClub: () => ({ shortName: 'LDCC' }) }))
 
 const ROSTER = [
   { id: 'pp', first_name: 'Pat', last_name: 'Player' },

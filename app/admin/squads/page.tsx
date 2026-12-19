@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { useClubStatus, useSession } from '@/components/layout/SessionProvider'
+import { useClubStatus, useSession, useWords } from '@/components/layout/SessionProvider'
 import NoTeamYet from '@/components/NoTeamYet'
 import { hasNoTeam, ownTeams } from '@/lib/coach-teams'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -19,6 +19,7 @@ const players = (n: number) => `${n} ${n === 1 ? 'player' : 'players'}`
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(x => b.has(x))
 
 export default function SquadsPage() {
+  const w = useWords()
   const params = useSearchParams()
   const [wantedTeam] = useState(() => params.get('team')) // only where to start: a later link must not drop unsaved ticks
   const { readOnly } = useClubStatus()
@@ -162,7 +163,7 @@ export default function SquadsPage() {
                   <input className="sq-field" type="search" aria-label="Find a player" placeholder="Find a player" value={search}
                     onChange={e => setSearch(e.target.value)} style={{ marginBottom: 12 }} />
                 )}
-                {offered.length === 0 && <p style={{ color: 'var(--muted)' }}>{team?.category === 'junior' ? 'The club has no active junior players yet.' : 'The club has no active players yet.'}</p>}
+                {offered.length === 0 && <p style={{ color: 'var(--muted)' }}>{team?.category === 'junior' ? `The ${w.org} has no active junior players yet.` : `The ${w.org} has no active players yet.`}</p>}
                 {offered.length > 0 && shown.length === 0 && <p style={{ color: 'var(--muted)' }}>No player matches that name.</p>}
                 <div ref={list} role="group" aria-label="Players" tabIndex={-1} style={{ outline: 'none' }}>
                 {shown.map(p => (

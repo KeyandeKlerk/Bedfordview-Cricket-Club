@@ -170,9 +170,9 @@ Size is relative: S, M, L.
 
 | # | Checkpoint | Delivers | Needs | Size | Status |
 |---|---|---|---|---|---|
-| 3.1 | School wording | Client type `club` or `school`; "school", "learner", "staff" instead of club terms | 1.1 | S | Open |
-| 3.2 | Fixture day | Enter one Saturday against one school for many teams at once | 2.1 | M | Open |
-| 3.3 | Learner import | Load learners and squads from a spreadsheet, with guardian consent tracked | 2.2 | M | Open |
+| 3.1 | School wording | Client type `club` or `school`; "school", "learner", "staff" instead of club terms | 1.1 | S | Done |
+| 3.2 | Fixture day | Enter one Saturday against one school for many teams at once | 2.1 | M | Done |
+| 3.3 | Learner import | Load learners and squads from a spreadsheet, with guardian consent tracked | 2.2 | M | Done |
 
 Confirm 3.2 and 3.3 with a real school before building them.
 

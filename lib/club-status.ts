@@ -11,14 +11,14 @@ export function selectBanner(
   ent: { billing_status: string; grace_ends_at: string | null } | null,
 ): Banner | null {
   if (!who.signedIn || !ent) return null
-  if (ent.billing_status === 'suspended') return { kind: 'suspended', message: 'This club is read-only' }
+  if (ent.billing_status === 'suspended') return { kind: 'suspended', message: 'This site is read-only' }
   if (ent.billing_status === 'past_due' && who.isAdmin) {
     const on = ent.grace_ends_at
       ? new Date(ent.grace_ends_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
       : null
     return {
       kind: 'past_due',
-      message: on ? `Payment overdue — the club becomes read-only on ${on}` : 'Payment overdue — the club will become read-only soon',
+      message: on ? `Payment overdue — the site becomes read-only on ${on}` : 'Payment overdue — the site will become read-only soon',
     }
   }
   return null
@@ -28,7 +28,7 @@ export type ClubState = 'ok' | 'past_due' | 'suspended'
 export type ClubStatus = { state: ClubState; graceEndsAt: string | null; readOnly: boolean }
 
 export const CLUB_OK: ClubStatus = { state: 'ok', graceEndsAt: null, readOnly: false }
-export const READ_ONLY_HINT = 'The club is read-only right now'
+export const READ_ONLY_HINT = 'The site is read-only right now'
 
 /** Club status for the signed-in user (anon -> ok). Only `suspended` makes the app read-only. */
 export function clubStatusFrom(
