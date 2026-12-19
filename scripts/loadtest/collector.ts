@@ -74,15 +74,19 @@ export class Collector {
   snapshot(meta: Pick<StepMetrics, 'matches' | 'viewersPerMatch' | 'loopP95Ms' | 'baselineRttMs'>, now: number = Date.now()): StepMetrics {
     let expected = 0
     let missed = 0
+    const neverShown: number[] = []
     for (const [key, p] of this.pairs) {
       if (this.undoneBalls.has(key.slice(key.indexOf('|') + 1))) continue
       if (now - p.savedAt < MISS_AFTER_MS) continue
       expected++
       if (p.eventAt === null || p.eventAt - p.savedAt > MISS_AFTER_MS) missed++
+      // A ball the viewer's screen never showed (reads hung or failed) is an infinitely slow screen time, so a
+      // saturated site cannot pass on its few fast early reads.
+      if (!p.seen) neverShown.push(Number.POSITIVE_INFINITY)
     }
     return {
       ...meta,
-      screenMs: [...this.screenMs], deliveryMs: [...this.deliveryMs], missedEvents: missed, expectedEvents: expected,
+      screenMs: [...this.screenMs, ...neverShown], deliveryMs: [...this.deliveryMs], missedEvents: missed, expectedEvents: expected,
       saveMs: [...this.saveMs], failedSaves: this.failedSaves, readMs: [...this.readMs], readErrors: this.readErrors,
       reads: this.readMs.length, refusedConnections: this.refusals.length, refusalReasons: [...this.refusals],
       pageLoadMs: [...this.pageLoadMs], pageLoadErrors: this.pageLoadErrors,

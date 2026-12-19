@@ -40,7 +40,10 @@ export function judgeStep(m: StepMetrics, t: Thresholds): Verdict {
   const reasons: string[] = []
   const screen = percentile(m.screenMs, 95)
   if (screen === null) reasons.push('no ball reached a viewer')
-  else if (screen > t.screenP95Ms) reasons.push(`ball to screen p95 ${secs(screen)} > ${t.screenP95Ms / 1000} s`)
+  else if (screen === Number.POSITIVE_INFINITY) {
+    const never = m.screenMs.filter(x => x === Number.POSITIVE_INFINITY).length
+    reasons.push(`${pct(never, m.screenMs.length).toFixed(1)} % of balls never reached a viewer's screen`)
+  } else if (screen > t.screenP95Ms) reasons.push(`ball to screen p95 ${secs(screen)} > ${t.screenP95Ms / 1000} s`)
   const save = percentile(m.saveMs, 95)
   const saveLimit = t.saveP95Ms + m.baselineRttMs
   if (save !== null && save > saveLimit) reasons.push(`scorer save p95 ${secs(save)} > ${secs(saveLimit)} (1 s + round trip)`)

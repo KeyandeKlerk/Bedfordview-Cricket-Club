@@ -3,6 +3,7 @@ import { pickActiveInnings } from '@/lib/cricket/publicInnings'
 import type { Db } from '@/lib/db/types'
 import { anonClient } from './clients'
 import type { Collector } from './collector'
+import { withTimeout } from './retry'
 import type { Target } from './target'
 
 /** As the live page (app/matches/[id]/_components/LiveMatchView.tsx): coalesce, poll only while unhealthy. */
@@ -20,16 +21,24 @@ export class Viewer {
   private timer: ReturnType<typeof setTimeout> | null = null
   private poll: ReturnType<typeof setInterval> | null = null
   private loadedPage = false
-  private leaving = false
+  /** Bumped on every watch/leave: status callbacks of an older channel are ignored (its close is acked late). */
+  private generation = 0
+  private readonly subscribe: typeof subscribeMatch
+  private readonly doRefetch: (matchId: string) => Promise<void>
 
-  constructor(readonly id: string, private readonly target: Target, private readonly collector: Collector, private readonly pageLoads: boolean) {
+  constructor(
+    readonly id: string, private readonly target: Target, private readonly collector: Collector, private readonly pageLoads: boolean,
+    deps: { subscribe?: typeof subscribeMatch; refetch?: (matchId: string) => Promise<void> } = {},
+  ) {
     this.db = anonClient(target)
+    this.subscribe = deps.subscribe ?? subscribeMatch
+    this.doRefetch = deps.refetch ?? (id => this.refetch(id))
   }
 
   private async timed<T>(p: Promise<T>): Promise<T | null> {
     const t0 = performance.now()
     try {
-      const v = await p
+      const v = await withTimeout(p)
       this.collector.read(performance.now() - t0, true)
       return v
     } catch {
@@ -55,14 +64,14 @@ export class Viewer {
 
   private schedule(matchId: string) {
     if (this.timer) clearTimeout(this.timer)
-    this.timer = setTimeout(() => { void this.refetch(matchId) }, COALESCE_MS)
+    this.timer = setTimeout(() => { void this.doRefetch(matchId) }, COALESCE_MS)
   }
 
   /** Opens a match page (or moves to the slot's next match, which counts nothing from the gap). */
   async watch(matchId: string): Promise<void> {
     this.stopChannel()
     this.matchId = matchId
-    this.leaving = false
+    const gen = this.generation
     // Live events are expected from the moment the channel is connected (SUBSCRIBED, below); balls before that
     // reach a real visitor through the first load, not the channel.
     this.collector.leave(this.id)
@@ -77,22 +86,24 @@ export class Viewer {
         this.collector.pageLoad(performance.now() - t0, false)
       }
     }
-    void this.refetch(matchId)
-    this.unsubscribe = subscribeMatch(this.db, matchId, (change) => {
+    if (gen !== this.generation) return // moved on or left while the page loaded
+    void this.doRefetch(matchId)
+    this.unsubscribe = this.subscribe(this.db, matchId, (change) => {
+      if (gen !== this.generation) return
       if (change.table === 'ball_events' && change.eventType === 'INSERT') {
         this.collector.eventArrived(this.id, (change.new as { id?: string } | null)?.id ?? null)
       }
       this.schedule(matchId)
     }, (status) => {
+      if (gen !== this.generation) return
       if (status === 'SUBSCRIBED') {
         this.stopPoll()
-        if (matchId === this.matchId) this.collector.watch(this.id, matchId)
+        this.collector.watch(this.id, matchId)
         return
       }
-      if (this.leaving) return
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
         this.collector.refused(status)
-        if (!this.poll) this.poll = setInterval(() => { void this.refetch(matchId) }, POLL_MS)
+        if (!this.poll) this.poll = setInterval(() => { void this.doRefetch(matchId) }, POLL_MS)
       }
     })
   }
@@ -100,7 +111,7 @@ export class Viewer {
   private stopPoll() { if (this.poll) { clearInterval(this.poll); this.poll = null } }
 
   private stopChannel() {
-    this.leaving = true
+    this.generation++
     if (this.timer) clearTimeout(this.timer)
     this.stopPoll()
     this.unsubscribe?.()

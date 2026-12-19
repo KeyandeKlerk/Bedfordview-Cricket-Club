@@ -46,3 +46,22 @@ describe('renderReport', () => {
   })
   it('writes every probe to the JSON', () => expect(JSON.parse(json).results[0].probes).toHaveLength(2))
 })
+
+describe('renderReport edge cases', () => {
+  const p = (over: Partial<StepMetrics>, machineLimited = false): Probe => ({
+    matches: 1, viewersPerMatch: 25, metrics: metrics(over), verdict: { good: false, machineLimited, reasons: ['x'] },
+  })
+  it('shows balls that never reached a screen instead of Infinity', () => {
+    const { markdown } = renderReport({ ...run, results: [{ matches: 1, best: null, machineLimitedAt: null, lastReasons: ['x'], probes: [p({ screenMs: [500, Infinity] })] }] })
+    expect(markdown).not.toContain('Infinity')
+    expect(markdown).toContain('never')
+  })
+  it('does not call a machine-limited first probe a site failure', () => {
+    const { markdown } = renderReport({ ...run, results: [{ matches: 1, best: null, machineLimitedAt: 25, lastReasons: ['busy'], probes: [p({}, true)] }] })
+    expect(markdown).toContain('| 1 | not measured |')
+  })
+  it('shows page load errors', () => {
+    const { markdown } = renderReport({ ...run, results: [{ matches: 1, best: 25, machineLimitedAt: null, lastReasons: [], probes: [p({ pageLoadErrors: 3, pageLoadMs: [1, 2, 3, 4] })] }] })
+    expect(markdown).toContain('75.0 %')
+  })
+})

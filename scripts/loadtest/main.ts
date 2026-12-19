@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { Aborted, abortRun } from './abort'
 import { parseArgs, type LoadtestArgs } from './args'
 import { cleanup, setupFixtures } from './fixtures'
 import { baselineRtt } from './health'
@@ -11,12 +12,25 @@ import { searchLimit } from './search'
 import { preflight, resolveTarget, type Target } from './target'
 
 const log = (msg: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${msg}`)
+const TIDY_TIMEOUT_MS = 120_000
 
 async function tidy(target: Target): Promise<void> {
   log('Cleaning up…')
-  const { removed, leftovers } = await cleanup(target)
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('cleanup took over 2 minutes')), TIDY_TIMEOUT_MS).unref())
+  const { removed, leftovers } = await Promise.race([cleanup(target), timeout])
   log(`Removed ${Object.entries(removed).map(([k, n]) => `${n} ${k}`).join(', ')}.`)
   log(leftovers.length ? `STILL LEFT: ${leftovers.join(', ')}. Run again with --cleanup.` : 'Nothing from the load test is left.')
+}
+
+function writeReport(args: LoadtestArgs, target: Target, baseline: number, results: RunSummary['results']): string {
+  const date = new Date().toISOString().slice(0, 10)
+  const commit = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim() } catch { return 'unknown' } })()
+  const { markdown, json } = renderReport({ args, target, commit, date, baselineRttMs: baseline, results })
+  mkdirSync(args.out, { recursive: true })
+  const base = join(args.out, `${date}-${new URL(target.siteUrl).host.replace(/[^a-z0-9.-]/gi, '_')}`)
+  writeFileSync(`${base}.md`, markdown)
+  writeFileSync(`${base}.json`, json)
+  return `${base}.md`
 }
 
 async function run(args: LoadtestArgs, target: Target): Promise<void> {
@@ -26,50 +40,47 @@ async function run(args: LoadtestArgs, target: Target): Promise<void> {
   if (otherRunAlive(previous)) throw new Error(`Another load test on ${target.ref} is running (process ${previous!.pid}). Wait for it or stop it first.`)
   if (previous) { log('A previous run left a run file; cleaning that up first.'); await tidy(target) }
 
-  let current: MatchCountRun | null = null
-  let stopping = false
-  const onSignal = async (sig: string) => {
-    if (stopping) return
-    stopping = true
-    log(`${sig}: stopping.`)
-    await current?.stop().catch(() => undefined)
-    await tidy(target).catch(e => log(`Cleanup failed: ${e instanceof Error ? e.message : e}. Run with --cleanup.`))
+  let signals = 0
+  const onSignal = (sig: string) => {
+    signals++
+    if (signals === 1) { log(`${sig}: stopping after the current request, then cleaning up (Ctrl-C again to quit at once).`); abortRun(); return }
+    log('Quitting without cleanup. Run again with --cleanup to remove the test data.')
     process.exit(130)
   }
-  process.on('SIGINT', () => void onSignal('SIGINT'))
-  process.on('SIGTERM', () => void onSignal('SIGTERM'))
+  process.on('SIGINT', () => onSignal('SIGINT'))
+  process.on('SIGTERM', () => onSignal('SIGTERM'))
 
+  let current: MatchCountRun | null = null
+  const results: RunSummary['results'] = []
+  let report: string | null = null
   try {
     log(`Setting up ${maxMatches} scorer${maxMatches === 1 ? '' : 's'} and the test team on ${target.siteUrl}…`)
     const fixtures = await setupFixtures(target, maxMatches)
     const baseline = await baselineRtt(target)
     log(`Round trip from this machine: ${Math.round(baseline)} ms`)
-    const results: RunSummary['results'] = []
     for (const matches of args.matches) {
       current = new MatchCountRun(args, target, fixtures, matches)
-      await current.start()
-      const r = await searchLimit(v => current!.step(v, log), args.maxViewers)
-      await current.stop()
-      results.push({ matches, ...r, probes: current.probes })
-      current = null
-      log(`${matches} match${matches === 1 ? '' : 'es'}: ${r.best === null ? 'fails at 25 viewers' : `good up to ${r.best} viewers each`}`)
-      // A scorer that cannot save even at the smallest load: more matches only says the same thing louder.
+      try {
+        await current.start()
+        const r = await searchLimit(v => current!.step(v, log), args.maxViewers)
+        results.push({ matches, ...r, probes: current.probes })
+      } finally {
+        await current.stop()
+        current = null
+      }
+      const r = results[results.length - 1]
+      log(`${matches} match${matches === 1 ? '' : 'es'}: ${r.best === null ? 'no good step' : `good up to ${r.best} viewers each`}`)
+      report = writeReport(args, target, baseline, results) // after every match count, so a later failure loses nothing
       if (r.best === null && r.lastReasons.some(x => /save/.test(x))) { log('Scoring itself failed; skipping larger match counts.'); break }
     }
-    const date = new Date().toISOString().slice(0, 10)
-    const commit = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim() } catch { return 'unknown' } })()
-    const { markdown, json } = renderReport({ args, target, commit, date, baselineRttMs: baseline, results })
-    mkdirSync(args.out, { recursive: true })
-    const base = join(args.out, `${date}-${new URL(target.siteUrl).host.replace(/[^a-z0-9.-]/gi, '_')}`)
-    writeFileSync(`${base}.md`, markdown)
-    writeFileSync(`${base}.json`, json)
-    log(`Report: ${base}.md`)
+  } catch (e) {
+    if (!(e instanceof Aborted)) throw e
   } finally {
-    if (!stopping) {
-      await current?.stop().catch(() => undefined)
-      await tidy(target)
-    }
+    await current?.stop().catch(() => undefined)
+    if (report) log(`Report: ${report}`)
+    await tidy(target)
   }
+  if (signals > 0) process.exit(130)
 }
 
 async function main() {

@@ -45,3 +45,16 @@ describe('preflight', () => {
     await expect(preflight(t, 100, { exec: async () => 'unlimited\n' })).resolves.toBeUndefined()
   })
 })
+
+describe('baselineRtt', () => {
+  it('times a small health check and refuses a failing one', async () => {
+    const { baselineRtt } = await import('../health')
+    const t = { siteUrl: 'https://club.test', supabaseUrl: 'https://abcref.supabase.co', anonKey: 'A', serviceKey: 'S', ref: 'abcref' }
+    const urls: string[] = []
+    const okFetch = (async (u: string) => { urls.push(String(u)); return new Response('{}') }) as unknown as typeof fetch
+    expect(await baselineRtt(t, okFetch)).toBeGreaterThanOrEqual(0)
+    expect(urls.every(u => u === 'https://abcref.supabase.co/auth/v1/health')).toBe(true)
+    const bad = (async () => new Response('no', { status: 401 })) as unknown as typeof fetch
+    await expect(baselineRtt(t, bad)).rejects.toThrow(/health/)
+  })
+})

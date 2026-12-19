@@ -12,7 +12,7 @@ export type RunSummary = {
   results: { matches: number; best: number | null; machineLimitedAt: number | null; lastReasons: string[]; probes: Probe[] }[]
 }
 
-const s = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(2)} s`)
+const s = (ms: number | null) => (ms === null ? '–' : ms === Number.POSITIVE_INFINITY ? 'never' : `${(ms / 1000).toFixed(2)} s`)
 const pct = (n: number, of: number) => (of === 0 ? '0 %' : `${((n / of) * 100).toFixed(1)} %`)
 
 /** The capacity report: the answer first, then every probe, then how the run was set up. Never includes a key. */
@@ -30,7 +30,9 @@ export function renderReport(run: RunSummary): { markdown: string; json: string 
     '| --- | --- | --- |',
   ]
   for (const r of run.results) {
-    const best = r.best === null ? `fails at ${r.probes[0]?.viewersPerMatch ?? 25}` : String(r.best)
+    const best = r.best !== null ? String(r.best)
+      : r.machineLimitedAt !== null ? 'not measured'
+      : `fails at ${r.probes[0]?.viewersPerMatch ?? 25}`
     const limit = r.machineLimitedAt !== null
       ? `limited by the test machine at ${r.machineLimitedAt} (not the site's limit)`
       : r.lastReasons.length ? r.lastReasons.join('; ') : `none up to ${args.maxViewers}`
@@ -40,15 +42,15 @@ export function renderReport(run: RunSummary): { markdown: string; json: string 
     `takes at most ${args.thresholds.saveP95Ms / 1000} s plus this machine's round trip (p95), no ball fails to save after a retry, ` +
     `at most ${args.thresholds.missedPct} % of live events and ${args.thresholds.readErrorPct} % of reads fail, and no viewer is refused.`)
 
-  lines.push('', '## Every probe', '', '| Matches | Viewers per match | Result | Ball to screen p50 / p95 | Live event p95 | Missed | Scorer save p95 | Reads p95 | Read errors | Refused | Page load p95 |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |')
+  lines.push('', '## Every probe', '', '| Matches | Viewers per match | Result | Ball to screen p50 / p95 | Live event p95 | Missed | Scorer save p95 | Reads p95 | Read errors | Refused | Page load p95 | Page load errors |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |')
   for (const r of run.results) {
     for (const p of r.probes) {
       const m = p.metrics
       lines.push(`| ${p.matches} | ${p.viewersPerMatch} | ${p.verdict.good ? '✓' : `✗ ${p.verdict.reasons.join('; ')}`} | ` +
         `${s(percentile(m.screenMs, 50))} / ${s(percentile(m.screenMs, 95))} | ${s(percentile(m.deliveryMs, 95))} | ` +
         `${pct(m.missedEvents, m.expectedEvents)} | ${s(percentile(m.saveMs, 95))} | ${s(percentile(m.readMs, 95))} | ` +
-        `${pct(m.readErrors, m.reads)} | ${m.refusedConnections} | ${s(percentile(m.pageLoadMs, 95))} |`)
+        `${pct(m.readErrors, m.reads)} | ${m.refusedConnections} | ${s(percentile(m.pageLoadMs, 95))} | ${pct(m.pageLoadErrors, m.pageLoadMs.length)} |`)
     }
   }
 
@@ -59,6 +61,7 @@ export function renderReport(run: RunSummary): { markdown: string; json: string 
       `undo rate ${(args.undoRate * 100).toFixed(0)} %; ${args.overs}-over innings; page loads ${args.pageLoads ? 'on' : 'off'}`,
     `- This machine's round trip to the project (no load): ${Math.round(run.baselineRttMs)} ms`,
     `- Git commit ${run.commit}`,
+    '- Caveat: all viewers run from one machine and one network; a home router can limit thousands of connections (that would make the number lower, not higher).',
     '')
 
   const json = JSON.stringify({

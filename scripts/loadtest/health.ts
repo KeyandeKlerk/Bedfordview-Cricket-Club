@@ -8,12 +8,14 @@ export function measureLoop(): { stop(): number } {
   return { stop: () => { h.disable(); return h.percentile(95) / 1e6 } }
 }
 
-/** Median of 5 trivial reads from this machine to the project with no load: the home-internet share of a timing. */
-export async function baselineRtt(t: Target): Promise<number> {
+/** Median of 5 tiny health checks from this machine to the project with no load: the home-internet share of a timing. */
+export async function baselineRtt(t: Target, f: typeof fetch = fetch): Promise<number> {
   const times: number[] = []
   for (let i = 0; i < 5; i++) {
     const t0 = performance.now()
-    await fetch(`${t.supabaseUrl}/rest/v1/`, { headers: { apikey: t.anonKey } }).then(r => r.arrayBuffer()).catch(() => undefined)
+    const res = await f(`${t.supabaseUrl}/auth/v1/health`, { headers: { apikey: t.anonKey } })
+    await res.arrayBuffer()
+    if (!res.ok) throw new Error(`The project's auth health check answered ${res.status}; cannot measure the round trip.`)
     times.push(performance.now() - t0)
   }
   return times.sort((a, b) => a - b)[2]

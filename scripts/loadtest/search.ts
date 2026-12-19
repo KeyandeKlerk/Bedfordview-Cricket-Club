@@ -6,7 +6,7 @@ export type SearchResult = {
   probes: number[]
   /** The probe where the test machine, not the site, gave out (the search stops there). */
   machineLimitedAt: number | null
-  /** Why the first failing probe failed (the limit at the boundary). */
+  /** Why the last failing probe failed (the limit at the boundary). */
   lastReasons: string[]
 }
 

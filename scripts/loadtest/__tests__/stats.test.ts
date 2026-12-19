@@ -43,3 +43,12 @@ describe('judgeStep', () => {
   })
   it('fails a step where no ball reached a viewer', () => expect(judgeStep({ ...ok(), screenMs: [] }, t).good).toBe(false))
 })
+
+describe('judgeStep: hung reads', () => {
+  it('fails when more than 5 % of balls never reached the screen', () => {
+    const screenMs = [...Array.from({ length: 90 }, () => 500), ...Array.from({ length: 10 }, () => Number.POSITIVE_INFINITY)]
+    const v = judgeStep({ ...ok(), screenMs }, t)
+    expect(v.good).toBe(false)
+    expect(v.reasons.join(' ')).toMatch(/never reached/)
+  })
+})

@@ -1,5 +1,6 @@
 import { abandonMatch } from '@/lib/db/scoring'
 import type { Db } from '@/lib/db/types'
+import { isAborted, throwIfAborted } from './abort'
 import type { LoadtestArgs } from './args'
 import { signIn } from './clients'
 import { Collector } from './collector'
@@ -29,6 +30,7 @@ export class MatchCountRun {
 
   async start(): Promise<void> {
     for (let slot = 0; slot < this.matches; slot++) {
+      throwIfAborted()
       const acct = this.fixtures.scorers[slot]
       const db = await signIn(this.target, acct.email, acct.password) // one at a time: auth rate limits
       this.dbs.push(db)
@@ -47,6 +49,7 @@ export class MatchCountRun {
 
   /** One probe: viewers join over 30 s, the step runs, numbers are judged, viewers leave, a 15 s pause. */
   async step(viewersPerMatch: number, onProgress?: (msg: string) => void): Promise<Verdict> {
+    throwIfAborted()
     if (this.fatal) throw this.fatal
     const baseline = await baselineRtt(this.target)
     this.collector.reset()
@@ -58,14 +61,15 @@ export class MatchCountRun {
       this.viewers.push({ slot, v: new Viewer(`m${this.matches}-v${i}`, this.target, this.collector, this.args.pageLoads) })
     }
     onProgress?.(`${this.matches} match${this.matches === 1 ? '' : 'es'} × ${viewersPerMatch} viewers: joining`)
-    await Promise.all(this.viewers.map(({ slot, v }, i) => sleep((i / total) * RAMP_MS).then(() => v.watch(this.scorers[slot].matchId))))
+    await Promise.all(this.viewers.map(({ slot, v }, i) => sleep((i / total) * RAMP_MS).then(() => (isAborted() ? undefined : v.watch(this.scorers[slot].matchId)))))
     const end = Date.now() + this.args.stepMinutes * 60_000 - RAMP_MS
-    while (Date.now() < end && !this.fatal) await sleep(1000)
+    while (Date.now() < end && !this.fatal && !isAborted()) await sleep(1000)
     const loopP95Ms = loop.stop()
     const metrics = this.collector.snapshot({ matches: this.matches, viewersPerMatch, loopP95Ms, baselineRttMs: baseline })
     await Promise.all(this.viewers.map(({ v }) => v.leave().catch(() => undefined)))
     this.viewers = []
     if (this.fatal) throw this.fatal
+    throwIfAborted()
     const verdict = judgeStep(metrics, this.args.thresholds)
     this.probes.push({ matches: this.matches, viewersPerMatch, metrics, verdict })
     onProgress?.(`${this.matches} × ${viewersPerMatch}: ${verdict.good ? 'good' : verdict.reasons.join('; ')}`)
