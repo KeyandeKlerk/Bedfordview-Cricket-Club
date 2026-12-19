@@ -14,9 +14,9 @@ test('guest buys a shirt → token page shows reference and bank details', async
 
   await page.goto('/club/shop')
   await page.locator('.size-pill', { hasText: /^M$/ }).click()
-  await page.getByRole('button', { name: 'Add to Cart' }).click()
+  await page.getByRole('button', { name: 'Add to cart' }).click()
   await page.getByRole('button', { name: /Checkout/ }).first().click()
-  await expect(page.getByText('Complete Your Order')).toBeVisible()
+  await expect(page.getByText('Complete your order')).toBeVisible()
 
   await page.getByPlaceholder('Your full name').fill('Guest Buyer')
   await page.getByPlaceholder('your@email.com').fill(email)
@@ -25,7 +25,7 @@ test('guest buys a shirt → token page shows reference and bank details', async
   await page.getByPlaceholder('Suburb or city').fill('Sampletown')
   await page.locator('form select').last().selectOption('Gauteng')
   await page.getByPlaceholder('2007').fill('2000')
-  await page.getByRole('button', { name: /Place Order/ }).click()
+  await page.getByRole('button', { name: /Place order/ }).click()
 
   await page.waitForURL(/\/order\?token=/)
   const reference = page.getByTestId('order-reference')

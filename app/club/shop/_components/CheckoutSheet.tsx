@@ -12,11 +12,11 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
       onClick={e => { if (e.target === e.currentTarget) setCheckoutOpen(false) }}
     >
       <DialogFrame className="checkout-sheet" label="Complete your order" onClose={() => setCheckoutOpen(false)}>
-        <div className="checkout-title">Complete Your Order</div>
+        <div className="checkout-title">Complete your order</div>
 
         {/* Order summary */}
         <div className="checkout-summary">
-          <div className="checkout-summary-title">Order Summary</div>
+          <div className="checkout-summary-title">Order summary</div>
           {cart.map(item => (
             <div key={`${item.productId}-${item.size}`} className="checkout-summary-item">
               <span>{item.name}{item.size ? ` (${item.size})` : ''} ×{item.qty}</span>
@@ -40,9 +40,9 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
               </select>
             </div>
           )}
-          <div className="form-section-label">Contact Details</div>
+          <div className="form-section-label">Contact details</div>
           <div style={{ marginBottom: 14 }}>
-            <label htmlFor={`${uid}-2`}>Full Name</label>
+            <label htmlFor={`${uid}-2`}>Full name</label>
             <input id={`${uid}-2`}
               className="input"
               required
@@ -53,7 +53,7 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
           </div>
           <div className="form-row" style={{ marginBottom: 14 }}>
             <div>
-              <label htmlFor={`${uid}-3`}>Email Address</label>
+              <label htmlFor={`${uid}-3`}>Email address</label>
               <input id={`${uid}-3`}
                 className="input"
                 type="email"
@@ -64,7 +64,7 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
               />
             </div>
             <div>
-              <label htmlFor={`${uid}-4`}>Phone Number</label>
+              <label htmlFor={`${uid}-4`}>Phone number</label>
               <input id={`${uid}-4`}
                 className="input"
                 type="tel"
@@ -75,9 +75,9 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
             </div>
           </div>
 
-          <div className="form-section-label">Delivery Address</div>
+          <div className="form-section-label">Delivery address</div>
           <div style={{ marginBottom: 14 }}>
-            <label htmlFor={`${uid}-5`}>Street Address</label>
+            <label htmlFor={`${uid}-5`}>Street address</label>
             <input id={`${uid}-5`}
               className="input"
               required
@@ -88,7 +88,7 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
           </div>
           <div className="form-row" style={{ marginBottom: 14 }}>
             <div>
-              <label htmlFor={`${uid}-6`}>City / Suburb</label>
+              <label htmlFor={`${uid}-6`}>City or suburb</label>
               <input id={`${uid}-6`}
                 className="input"
                 required
@@ -119,7 +119,7 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
             </div>
           </div>
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-8`}>Postal Code</label>
+            <label htmlFor={`${uid}-8`}>Postal code</label>
             <input id={`${uid}-8`}
               className="input"
               required
@@ -130,33 +130,12 @@ export function CheckoutSheet({ shop }: { shop: ShopState }) {
             />
           </div>
 
-          {submitError && <div className="error-msg">{submitError}</div>}
+          {submitError && <div className="error-msg" role="alert">{submitError}</div>}
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              type="button"
-              onClick={() => setCheckoutOpen(false)}
-              style={{
-                flex: 1, padding: 14, borderRadius: 10,
-                border: '1px solid var(--border)',
-                background: 'rgb(var(--c-veil) / 0.03)',
-                color: 'var(--muted)',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-display)',
-                fontSize: 14, fontWeight: 700,
-                minHeight: 48,
-              }}
-            >
-              Back to Cart
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={submitting || readOnly}
-              title={roTitle}
-              style={{ flex: 2, justifyContent: 'center', fontSize: 14 }}
-            >
-              {submitting ? 'Placing Order...' : `Place Order — ${formatPrice(cartTotal)}`}
+          <div className="checkout-actions">
+            <button type="button" className="btn btn-outline" onClick={() => setCheckoutOpen(false)}>Back to cart</button>
+            <button type="submit" className="btn btn-primary" disabled={submitting || readOnly} title={roTitle}>
+              {submitting ? 'Placing order…' : `Place order · ${formatPrice(cartTotal)}`}
             </button>
           </div>
         </form>

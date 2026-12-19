@@ -3,6 +3,7 @@ import { ProductCardSkeleton } from './ProductCardSkeleton'
 import { CartPanel } from './CartPanel'
 import type { ShopState } from '../_lib/useShop'
 import { useWords } from '@/components/layout/SessionProvider'
+import Icon from '@/components/ui/Icon'
 
 export function KitSection({ shop }: { shop: ShopState }) {
   const w = useWords()
@@ -10,11 +11,8 @@ export function KitSection({ shop }: { shop: ShopState }) {
   return (
     <div className="kit-section">
     <div className="container">
-      <div style={{ marginBottom: 24 }}>
-        <div className="section-heading">{w.Org} Kit</div>
-        <div className="section-title">Official Playing Kit</div>
-        <p className="section-sub">Official {club.shortName} playing kit — order online, pay by EFT.</p>
-      </div>
+      <h2 className="section-title">Playing kit</h2>
+      <p className="section-sub">Official {club.shortName} playing kit and {w.org} wear.</p>
       <div className="shop-layout">
         {/* Products */}
         <div>
@@ -26,7 +24,7 @@ export function KitSection({ shop }: { shop: ShopState }) {
                 <ProductCardSkeleton />
               </>
             ) : kitProducts.length === 0 ? (
-              <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '48px 24px', color: 'var(--muted)', fontSize: 14 }}>
+              <div style={{ gridColumn: '1/-1', padding: '32px 0', color: 'var(--muted)', fontSize: 15 }}>
                 No kit products available right now. Check back soon.
               </div>
             ) : kitProducts.map(product => {
@@ -39,9 +37,9 @@ export function KitSection({ shop }: { shop: ShopState }) {
                   <div className="product-image">
                     {product.image_path ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={productImageUrl(db, product.image_path) ?? ''} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <img src={productImageUrl(db, product.image_path) ?? ''} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     ) : (
-                      <span style={{ fontSize: 56, opacity: 0.4 }}>👕</span>
+                      <Icon name="camera" size={40} />
                     )}
                   </div>
                   <div className="product-body">
@@ -56,6 +54,7 @@ export function KitSection({ shop }: { shop: ShopState }) {
                           {sizes.map(s => (
                             <button
                               key={s}
+                              aria-pressed={selectedSize === s}
                               className={`size-pill${selectedSize === s ? ' selected' : ''}`}
                               onClick={() => selectSize(product.id, s)}
                               type="button"
@@ -65,7 +64,7 @@ export function KitSection({ shop }: { shop: ShopState }) {
                           ))}
                         </div>
                         {!canAdd && (
-                          <div className="size-hint">Select a size to add to cart</div>
+                          <div className="size-hint">Choose a size first</div>
                         )}
                       </>
                     )}
@@ -75,7 +74,7 @@ export function KitSection({ shop }: { shop: ShopState }) {
                       onClick={() => addToCart(product)}
                       type="button"
                     >
-                      Add to Cart
+                      Add to cart
                     </button>
                   </div>
                 </div>
@@ -102,19 +101,15 @@ export function KitSection({ shop }: { shop: ShopState }) {
     {/* Mobile bottom bar */}
     <div className="cart-mobile-bar">
       <div style={{ flex: 1 }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 11, color: 'var(--muted)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 2 }}>
-          {cartCount} item{cartCount !== 1 ? 's' : ''}
-        </div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'rgb(var(--c-blue-bright))' }}>
-          {formatPrice(cartTotal)}
-        </div>
+        <div className="cart-mobile-count">{cartCount} item{cartCount !== 1 ? 's' : ''}</div>
+        <div className="cart-mobile-total">{formatPrice(cartTotal)}</div>
       </div>
       <button
         className="btn btn-primary"
         disabled={cart.length === 0}
         onClick={() => setCheckoutOpen(true)}
       >
-        Checkout →
+        Checkout
       </button>
     </div>
     </div>

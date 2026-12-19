@@ -25,7 +25,7 @@ test('membership ending soon → dashboard Renew → shop renewal offer', async 
     await renew.click()
     await page.waitForURL(new RegExp(`/club/membership\\?for=${player.id}`))
     await expect(page.getByTestId('renew-due')).toContainText('ends in 20 days')
-    await expect(page.getByRole('button', { name: 'Renew →' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeVisible()
   } finally {
     await db.from('memberships').delete().eq('id', mem.id)
   }

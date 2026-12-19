@@ -6,17 +6,17 @@ import { READ_ONLY_HINT } from '@/lib/club-status'
 import { submitEnquiry } from '@/lib/db/content'
 import { toDbError } from '@/lib/db/errors'
 import { validateEnquiry } from '@/lib/contact'
+import PageHeader from '@/components/ui/PageHeader'
+import Card from '@/components/ui/Card'
+import Button from '@/components/ui/Button'
+import Icon from '@/components/ui/Icon'
+import { Input } from '@/components/ui/Field'
+import s from './contact.module.css'
 
 type FormState = { name: string; email: string; phone: string; subject: string; message: string; hp_ref: string }
 type SubmitState = 'idle' | 'submitting' | 'success' | 'error'
 
-const SOCIAL: Record<string, { icon: string; label: string }> = {
-  facebook: { icon: '📘', label: 'Facebook' },
-  instagram: { icon: '📷', label: 'Instagram' },
-  x: { icon: '✖', label: 'X' },
-  youtube: { icon: '▶️', label: 'YouTube' },
-  website: { icon: '🌐', label: 'Website' },
-}
+const SOCIAL: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', x: 'X', youtube: 'YouTube', website: 'Website' }
 
 export default function ContactView({ email, address, socialLinks }: { email: string | null; address: string | null; socialLinks: [string, string][] }) {
   const w = useWords()
@@ -54,281 +54,31 @@ export default function ContactView({ email, address, socialLinks }: { email: st
     }
   }
 
+  const busy = submitState === 'submitting'
   return (
-    <>
-      <style>{`
-        .page-hero {
-          padding: calc(var(--nav-h) + 60px) 0 60px;
-          text-align: center;
-        }
-        .page-hero h1 {
-          font-family: 'Syne', sans-serif;
-          font-size: clamp(40px, 7vw, 72px);
-          font-weight: 800;
-          color: rgb(var(--c-ink-strong));
-          letter-spacing: -0.03em;
-          margin: 12px 0 16px;
-        }
-        .page-hero-sub {
-          font-family: 'Outfit', sans-serif;
-          font-size: 17px;
-          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)));
-          max-width: 480px;
-          margin: 0 auto;
-          line-height: 1.65;
-        }
-        .contact-body {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 0 24px 80px;
-        }
-        .contact-grid {
-          display: grid;
-          grid-template-columns: 1fr 1.4fr;
-          gap: 28px;
-          align-items: start;
-        }
-        @media (max-width: 768px) {
-          .contact-grid { grid-template-columns: 1fr; }
-          .page-hero { padding-top: calc(var(--nav-h) + 36px); }
-          .page-hero-sub { font-size: 15px; }
-        }
-        .contact-info, .contact-form-panel { padding: 28px; }
-        .contact-info-header {
-          font-family: 'Syne', sans-serif;
-          font-size: 16px;
-          font-weight: 800;
-          color: rgb(var(--c-ink));
-          letter-spacing: -0.01em;
-          margin-bottom: 24px;
-          padding-bottom: 16px;
-          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.12);
-        }
-        .contact-item {
-          display: flex;
-          gap: 14px;
-          align-items: flex-start;
-          padding: 14px 0;
-          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.07);
-        }
-        .contact-item:last-child { border-bottom: none; }
-        .contact-item-icon {
-          width: 38px; height: 38px;
-          border-radius: 9px;
-          background: rgba(37,99,235,0.12);
-          border: 1px solid rgb(var(--c-blue-mid) / 0.2);
-          display: flex; align-items: center; justify-content: center;
-          font-size: 16px; flex-shrink: 0;
-        }
-        .contact-item-label {
-          font-family: 'Outfit', sans-serif;
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.15em;
-          text-transform: uppercase;
-          color: rgb(var(--c-ink-soft) / calc(0.45 * var(--ink-k)));
-          margin-bottom: 4px;
-        }
-        .contact-item-value {
-          font-family: 'Outfit', sans-serif;
-          font-size: 14px;
-          color: rgb(var(--c-ink-soft));
-          text-decoration: none;
-          line-height: 1.5;
-          transition: color 0.15s;
-        }
-        a.contact-item-value:hover { color: rgb(var(--c-blue-bright)); }
-        .contact-item-value.plain { color: rgb(var(--c-ink-soft) / calc(0.7 * var(--ink-k))); }
-        .contact-form-panel .field {
-          margin-bottom: 18px;
-        }
-        .contact-form-panel label {
-          display: block;
-          font-family: 'Outfit', sans-serif;
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
-          margin-bottom: 8px;
-        }
-        .contact-textarea {
-          min-height: 120px;
-          resize: vertical;
-        }
-        .contact-error {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 10px 14px;
-          border-radius: 8px;
-          background: rgb(var(--c-red) / 0.08);
-          border: 1px solid rgb(var(--c-red) / 0.25);
-          font-family: 'Outfit', sans-serif;
-          font-size: 13px;
-          color: rgb(var(--c-red-soft));
-          margin-bottom: 16px;
-        }
-        .contact-success {
-          text-align: center;
-          padding: 40px 20px;
-        }
-        .success-icon {
-          width: 56px; height: 56px;
-          border-radius: 50%;
-          background: rgb(var(--c-green) / 0.12);
-          border: 1px solid rgb(var(--c-green) / 0.3);
-          display: flex; align-items: center; justify-content: center;
-          font-size: 24px; color: rgb(var(--c-green-bright));
-          margin: 0 auto 20px;
-        }
-        .success-title {
-          font-family: 'Syne', sans-serif;
-          font-size: 22px;
-          font-weight: 800;
-          color: rgb(var(--c-ink));
-          margin-bottom: 10px;
-        }
-        .contact-success p {
-          font-family: 'Outfit', sans-serif;
-          font-size: 14px;
-          color: rgb(var(--c-ink-soft) / calc(0.6 * var(--ink-k)));
-        }
-      `}</style>
-
-      <div className="page-hero">
-        <div className="container">
-          <div className="section-label">Get in Touch</div>
-          <h1>Contact Us</h1>
-          <p className="page-hero-sub">
-            Questions about joining, upcoming matches, or anything else — we&apos;d love to hear from you.
-          </p>
-        </div>
-      </div>
-
-      <div className="contact-body">
-        <div className="contact-grid">
-          {/* LEFT: Club Info */}
-          <div className="card contact-info">
-            <div className="contact-info-header">{w.Org} Information</div>
-
-            {email ? (
-              <div className="contact-item">
-                <div className="contact-item-icon">📧</div>
-                <div>
-                  <div className="contact-item-label">Email</div>
-                  <a href={`mailto:${email}`} className="contact-item-value">{email}</a>
-                </div>
-              </div>
-            ) : null}
-
-            {address && (
-              <div className="contact-item">
-                <div className="contact-item-icon">📍</div>
-                <div>
-                  <div className="contact-item-label">Address</div>
-                  <div className="contact-item-value plain" style={{ whiteSpace: 'pre-line' }}>{address}</div>
-                </div>
-              </div>
-            )}
-
-            {socialLinks.filter(([k]) => SOCIAL[k]).map(([k, url]) => (
-              <div className="contact-item" key={k}>
-                <div className="contact-item-icon">{SOCIAL[k].icon}</div>
-                <div>
-                  <div className="contact-item-label">{SOCIAL[k].label}</div>
-                  <a href={url} target="_blank" rel="noopener noreferrer" className="contact-item-value">{url.replace(/^https:\/\/(www\.)?/, '')}</a>
-                </div>
-              </div>
-            ))}
-
-            {!email && !address && socialLinks.length === 0 && (
-              <div className="contact-item">
-                <div className="contact-item-value plain">Use the form to send us a message.</div>
-              </div>
-            )}
-          </div>
-
-          {/* RIGHT: Contact Form */}
-          <div className="card contact-form-panel">
-            <div className="contact-info-header">Send a Message</div>
-
+    <div className="page">
+      <div className="container" style={{ paddingBottom: 80 }}>
+        <PageHeader title="Contact us" description={`Questions about joining, matches or anything else: send the ${w.org} a message.`}
+          back={{ href: '/club', label: w.Org }} />
+        <div className={s.grid}>
+          <Card as="section" className={s.panel}>
+            <h2 className={s.heading}>Send a message</h2>
             {submitState === 'success' ? (
-              <div className="contact-success">
-                <div className="success-icon">✓</div>
-                <div className="success-title">Message Sent!</div>
+              <div className={s.success} role="status">
+                <Icon name="check" size={28} />
+                <p className={s.successTitle}>Message sent</p>
                 <p>Thanks! We&apos;ll be in touch soon.</p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} noValidate>
-                {submitState === 'error' && (
-                  <div className="contact-error">
-                    {error}
-                  </div>
-                )}
-                <div className="field">
-                  <label htmlFor="name">Name</label>
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    className="input"
-                    placeholder="Your name"
-                    value={form.name}
-                    onChange={handleChange}
-                    disabled={submitState === 'submitting'}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="email">Email</label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    className="input"
-                    placeholder="your@email.com"
-                    value={form.email}
-                    onChange={handleChange}
-                    disabled={submitState === 'submitting'}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="phone">Phone (optional)</label>
-                  <input
-                    id="phone"
-                    name="phone"
-                    type="tel"
-                    className="input"
-                    placeholder="082 000 0000"
-                    value={form.phone}
-                    onChange={handleChange}
-                    disabled={submitState === 'submitting'}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="subject">Subject (optional)</label>
-                  <input
-                    id="subject"
-                    name="subject"
-                    type="text"
-                    className="input"
-                    placeholder="What is this about?"
-                    value={form.subject}
-                    onChange={handleChange}
-                    disabled={submitState === 'submitting'}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="message">Message</label>
-                  <textarea
-                    id="message"
-                    name="message"
-                    className="input contact-textarea"
-                    placeholder="What would you like to say?"
-                    value={form.message}
-                    onChange={handleChange}
-                    disabled={submitState === 'submitting'}
-                  />
+              <form onSubmit={handleSubmit} noValidate className={s.form}>
+                {submitState === 'error' && <p className={s.error} role="alert">{error}</p>}
+                <Input label="Name" name="name" placeholder="Your name" autoComplete="name" value={form.name} onChange={handleChange} disabled={busy} />
+                <Input label="Email" name="email" type="email" placeholder="your@email.com" autoComplete="email" value={form.email} onChange={handleChange} disabled={busy} />
+                <Input label="Phone (optional)" name="phone" type="tel" placeholder="Your phone number" autoComplete="tel" value={form.phone} onChange={handleChange} disabled={busy} />
+                <Input label="Subject (optional)" name="subject" placeholder="What is this about?" value={form.subject} onChange={handleChange} disabled={busy} />
+                <div className={s.field}>
+                  <label htmlFor="message" className={s.label}>Message</label>
+                  <textarea id="message" name="message" className={s.textarea} placeholder="What would you like to say?" value={form.message} onChange={handleChange} disabled={busy} />
                 </div>
                 {/* Honeypot: hidden from people and assistive tech; bots fill it in. */}
                 <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
@@ -336,20 +86,30 @@ export default function ContactView({ email, address, socialLinks }: { email: st
                   <label htmlFor="hp_ref">Leave this field empty</label>
                   <input id="hp_ref" name="hp_ref" type="text" tabIndex={-1} autoComplete="off" value={form.hp_ref} onChange={handleChange} />
                 </div>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitState === 'submitting' || readOnly}
-                  title={readOnly ? READ_ONLY_HINT : undefined}
-                  style={{ width: '100%', justifyContent: 'center' }}
-                >
-                  {submitState === 'submitting' ? 'Sending…' : 'Send Message'}
-                </button>
+                <Button type="submit" variant="primary" size="lg" className={s.submit} loading={busy} disabled={busy || readOnly} disabledReason={readOnly ? READ_ONLY_HINT : null}>
+                  {busy ? 'Sending…' : 'Send message'}
+                </Button>
               </form>
             )}
-          </div>
+          </Card>
+          <Card as="section" className={s.panel}>
+            <h2 className={s.heading}>Find us</h2>
+            <ul className={s.list}>
+              {email && (
+                <li><Icon name="mail" size={20} /><span><span className={s.itemLabel}>Email</span><a href={`mailto:${email}`}>{email}</a></span></li>
+              )}
+              {address && (
+                <li><Icon name="map-pin" size={20} /><span><span className={s.itemLabel}>Address</span><span style={{ whiteSpace: 'pre-line' }}>{address}</span></span></li>
+              )}
+              {socialLinks.filter(([k]) => SOCIAL[k]).map(([k, url]) => (
+                <li key={k}><Icon name="external" size={20} /><span><span className={s.itemLabel}>{SOCIAL[k]}</span>
+                  <a href={url} target="_blank" rel="noopener noreferrer">{url.replace(/^https:\/\/(www\.)?/, '')}</a></span></li>
+              ))}
+              {!email && !address && socialLinks.length === 0 && <li><span>Use the form to send us a message.</span></li>}
+            </ul>
+          </Card>
         </div>
       </div>
-    </>
+    </div>
   )
 }

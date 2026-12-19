@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import LiveNowStrip from '@/components/LiveNowStrip'
@@ -15,6 +14,10 @@ import { getEnabledModules } from '@/lib/modules-server'
 import { teamBatting, teamBowling } from '@/lib/db/stats'
 import { createServerDb } from '@/lib/supabase/server'
 import { teamRecord } from '@/lib/team-record'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import StatTile from '@/components/ui/StatTile'
+import { ListGroup, ListRow } from '@/components/ui/ListRow'
 
 type Props = { params: Promise<{ id: string }> }
 const load = cache(async (id: string) => getPublicTeam(await createServerDb(), id))
@@ -24,28 +27,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: team?.name ?? 'Team' }
 }
 
-function MatchRow({ m, href, timezone, time = false }: { m: MatchWithRefs; href: string; timezone: string; time?: boolean }) {
+function MatchRow({ m, timezone, time = false }: { m: MatchWithRefs; timezone: string; time?: boolean }) {
   const when = new Date(m.match_date).toLocaleString('en-ZA', {
     weekday: 'short', day: 'numeric', month: 'short', timeZone: timezone, ...(time ? { hour: '2-digit', minute: '2-digit' } : {}),
   })
   return (
-    <Link href={href} className="card" style={{ display: 'block', padding: '14px 16px', marginBottom: 8, textDecoration: 'none' }}>
-      <div style={{ fontWeight: 700, color: 'var(--text)' }}>vs {m.opponent?.canonical_name ?? 'TBC'}</div>
-      <div style={{ fontSize: 13, color: 'var(--muted)' }}>{[when, competitionLabel(m), m.ground?.name].filter(Boolean).join(' · ')}</div>
-      {m.result_text && <div style={{ fontSize: 13, color: 'var(--sky)', marginTop: 4 }}>{m.result_text}</div>}
-    </Link>
+    <ListRow href={`/matches/${m.id}`} title={`vs ${m.opponent?.canonical_name ?? 'TBC'}`}
+      detail={m.result_text ?? [when, competitionLabel(m), m.ground?.name].filter(Boolean).join(' · ')} />
   )
 }
 
 function Leaders({ title, unit, rows }: { title: string; unit: string; rows: { id: string; name: string; n: number }[] }) {
   if (!rows.length) return null
   return (
-    <section aria-label={title} className="card" style={{ padding: 18 }}>
-      <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>{title}</h3>
-      <ol style={{ margin: 0, paddingLeft: 20 }}>
-        {rows.map((r) => <li key={r.id} style={{ padding: '4px 0' }}><Link href={`/players/${r.id}`} style={{ color: 'var(--text)' }}>{r.name}</Link> <strong>{r.n}</strong> {unit}</li>)}
-      </ol>
-    </section>
+    <ListGroup heading={title}>
+      {rows.map((r) => <ListRow key={r.id} href={`/players/${r.id}`} title={r.name} value={`${r.n} ${unit}`} />)}
+    </ListGroup>
   )
 }
 
@@ -75,55 +72,58 @@ export default async function TeamPage({ params }: Props) {
   const q = `?team=${team.id}`
 
   return (
-    <div style={{ paddingTop: 'var(--nav-h)', minHeight: '100vh', paddingBottom: 80 }}>
+    <div className="page">
       <style>{`
-        .tp-grid { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 8px; }
+        .tp-grid { display: grid; grid-template-columns: 1fr; gap: 28px; }
         @media (min-width: 900px) { .tp-grid { grid-template-columns: 1fr 1fr; } }
-        .tp-grid h2 { font-size: 18px; margin: 0 0 12px; }
-        .tp-more { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
-        .tp-record { display: flex; gap: 24px; margin: 0; flex-wrap: wrap; }
-        .tp-record dt { font-size: 12px; color: var(--muted); }
-        .tp-record dd { margin: 0; font-size: 24px; font-weight: 800; }
+        .tp-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+        .tp-h2 { font: 700 19px var(--font-display), sans-serif; margin: 0 0 12px; color: var(--text); }
+        .tp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 12px; }
+        .tp-empty { color: var(--muted); margin: 0; }
+        .tp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
       `}</style>
-      <div className="page-hero"><div className="container">
-        <div className="section-label"><Link href="/club/teams" style={{ color: 'inherit' }}>Teams</Link></div>
-        <h1 style={{ overflowWrap: 'anywhere' }}>{team.name}</h1>
-        <p style={{ marginTop: 12, fontSize: 15 }}>{team.category === 'junior' ? 'Junior' : 'Senior'} team of {settings.name}.{!team.is_active && ' No longer playing.'}</p>
-      </div></div>
-      <div className="container" style={{ paddingTop: 24 }}><LiveNowStrip teamId={team.id} /></div>
-      <div className="container tp-grid">
-        <div>
-          {(team.is_active || fixtures.length > 0) && (
-            <section aria-label="Next fixtures" style={{ marginBottom: 28 }}>
-              <h2>Next fixtures</h2>
-              {fixtures.length === 0 && <p style={{ color: 'var(--muted)' }}>No fixtures scheduled.</p>}
-              {fixtures.slice(0, 3).map((m) => <MatchRow key={m.id} m={m} href={`/matches/${m.id}`} timezone={settings.timezone} time />)}
-              {fixtures.length > 3 && <Link className="tp-more" href={`/matches${q}&view=upcoming`}>All fixtures →</Link>}
-              <SubscribeCalendar filter={{ team: team.id }} />
-            </section>
-          )}
-          <section aria-label="Latest results">
-            <h2>Latest results</h2>
-            {latest.length === 0 && <p style={{ color: 'var(--muted)' }}>No results yet.</p>}
-            {latest.slice(0, 5).map((m) => <MatchRow key={m.id} m={m} href={`/matches/${m.id}`} timezone={settings.timezone} />)}
-            {latest.length > 5 && <Link className="tp-more" href={`/matches${q}&view=results&season=all`}>All results →</Link>}
-          </section>
-        </div>
-        <div>
-          {season && played.length > 0 && (<>
-            <h2>{season.name}</h2>
-            <dl className="tp-record" aria-label="Season record" style={{ marginBottom: 20 }}>
-              {([['Played', record.played], ['Won', record.won], ['Lost', record.lost], ['Other', record.other]] as const)
-                .filter(([k, n]) => k !== 'Other' || n > 0).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{n}</dd></div>)}
-            </dl>
-            <div style={{ display: 'grid', gap: 12 }}>
+      <div className="container" style={{ paddingBottom: 80 }}>
+        <PageHeader title={team.name} back={{ href: '/club/teams', label: 'Teams' }}
+          description={`${team.category === 'junior' ? 'Junior' : 'Senior'} team of ${settings.name}.${!team.is_active ? ' No longer playing.' : ''}`} />
+        <LiveNowStrip teamId={team.id} />
+        <div className="tp-grid">
+          <div className="tp-col">
+            {(team.is_active || fixtures.length > 0) && (
+              <div>
+                <ListGroup heading="Next fixtures">
+                  {fixtures.length === 0 && <li className="tp-empty" style={{ padding: 16 }}>No fixtures scheduled.</li>}
+                  {fixtures.slice(0, 3).map((m) => <MatchRow key={m.id} m={m} timezone={settings.timezone} time />)}
+                </ListGroup>
+                <div className="tp-actions">
+                  {fixtures.length > 3 && <Button href={`/matches${q}&view=upcoming`} variant="quiet">All fixtures</Button>}
+                  <SubscribeCalendar filter={{ team: team.id }} />
+                </div>
+              </div>
+            )}
+            <div>
+              <ListGroup heading="Latest results">
+                {latest.length === 0 && <li className="tp-empty" style={{ padding: 16 }}>No results yet.</li>}
+                {latest.slice(0, 5).map((m) => <MatchRow key={m.id} m={m} timezone={settings.timezone} />)}
+              </ListGroup>
+              {latest.length > 5 && <div className="tp-actions"><Button href={`/matches${q}&view=results&season=all`} variant="quiet">All results</Button></div>}
+            </div>
+          </div>
+          <div className="tp-col">
+            {season && played.length > 0 && (<>
+              <section aria-label="Season record">
+                <h2 className="tp-h2">This season · {season.name}</h2>
+                <div className="tp-tiles">
+                  {([['Played', record.played], ['Won', record.won], ['Lost', record.lost], ['Other', record.other]] as const)
+                    .filter(([k, n]) => k !== 'Other' || n > 0).map(([k, n]) => <StatTile key={k} value={n} label={k} />)}
+                </div>
+              </section>
               <Leaders title="Most runs" unit="runs" rows={top(batting, (r) => r.total_runs)} />
               <Leaders title="Most wickets" unit="wickets" rows={top(bowling, (r) => r.wickets)} />
-            </div>
-          </>)}
-          {scoringOn && (names
-            ? <Link className="tp-more" href={`/stats${q}`}>All statistics →</Link>
-            : <Link className="tp-more" href="/stats?category=junior">Junior statistics →</Link>)}
+            </>)}
+            {scoringOn && (names
+              ? <div><Button href={`/stats${q}`}>All statistics</Button></div>
+              : <div><Button href="/stats?category=junior">Junior statistics</Button></div>)}
+          </div>
         </div>
       </div>
     </div>

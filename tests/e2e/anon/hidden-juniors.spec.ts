@@ -115,7 +115,7 @@ test('a junior team lists its players only with protection off', async ({ page }
   for (const level of ['first_name_initial', 'hidden']) {
     await setJuniorDisplay(level)
     await expectLoaded(page, `/teams/${juniorTeamId}`)
-    await expect(page.getByRole('link', { name: 'Junior statistics →' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Junior statistics' })).toBeVisible()
     await expect(page.locator('body'), level).not.toContainText(/Jamie|Kai/)
     await expectLoaded(page, '/stats?category=junior')
     await expect(page.getByRole('combobox', { name: 'Team' })).toHaveCount(0)

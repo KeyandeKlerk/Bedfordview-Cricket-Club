@@ -54,7 +54,7 @@ const routes: Route[] = [
   { name: '/club/shop', path: () => '/club/shop', expect: ['Club Playing Shirt'] },
   { name: '/club/membership', path: () => '/club/membership', expect: ['Senior Membership'] },
   { name: '/club/teams', path: () => '/club/teams', expect: ['Teams'] },
-  { name: '/club/contact', path: () => '/club/contact', expect: ['Contact Us', '12 Example Road'] },
+  { name: '/club/contact', path: () => '/club/contact', expect: ['Contact us', '12 Example Road'] },
   { name: '/club/privacy', path: () => '/club/privacy', expect: ['Privacy notice', 'Local Dev Cricket Club', 'Information Regulator'] },
   { name: '/news?view=photos', path: () => '/news?view=photos', expect: ['Photos'] },
   { name: '/stats?view=records', path: () => '/stats?view=records', expect: ['Club Records', 'Pat'] },

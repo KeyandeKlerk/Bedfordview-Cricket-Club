@@ -30,12 +30,12 @@ test('member orders membership → shop marks paid → membership active', async
   await member.getByRole('button', { name: 'Sign in', exact: true }).click()
   await member.waitForURL('**/club/membership')
 
-  await member.getByRole('button', { name: 'Join Now →' }).click()
+  await member.getByRole('button', { name: 'Join', exact: true }).click()
   const form = member.locator('form.mem-join-form')
   await expect(form.locator('select')).toContainText('Morgan') // the buyer is the member's own profile
   await form.getByPlaceholder('Your full name').fill(`Morgan ${last}`)
   await form.getByPlaceholder('your@email.com').fill(email)
-  await form.getByRole('button', { name: /Proceed/ }).click()
+  await form.getByRole('button', { name: /^Continue ·/ }).click()
 
   await member.waitForURL(/\/membership\/order\//)
   const ref = (await member.getByTestId('order-reference').textContent())!.trim()
