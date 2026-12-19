@@ -45,7 +45,7 @@ import MatchFinished from './MatchFinished'
 import RainSheet from './RainSheet'
 import { undoPhrase, type ArmedExtra } from './armedExtra'
 import MatchPanel from './MatchPanel'
-import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
+import ScoringLayout, { useTabletSideways } from './ScoringLayout'
 import ScorecardPanel from './ScorecardPanel'
 import InningsBreakFlow from './InningsBreakFlow'
 import CorrectBallModal from './CorrectBallModal'
@@ -342,7 +342,8 @@ function ScorerShellInner({
   const [changeBowlerPending, setChangeBowlerPending] = useState(false)
   // The top bar's Scorecard button: the left column's Scorecard tab on a tablet sideways, else a full-height dialog.
   const [showScorecard, setShowScorecard] = useState(false)
-  const [leftTab, setLeftTab] = useState<LeftTab>('match')
+  // A tablet sideways keeps the scorecard open beside the pad (§6.10): no Scorecard key, no dialog.
+  const tablet = useTabletSideways()
   const [matchOptionsSheet, setMatchOptionsSheet]   = useState<null | 'menu' | 'end_innings'>(null)
   const [moreRuns, setMoreRuns] = useState(false)
   /** "Undid 4 runs": shown for 5 seconds after an undo (redesign §6.6; there is no Redo, see undoLastBall). */
@@ -1196,10 +1197,7 @@ function ScorerShellInner({
   }
 
   // Read-only: opening the scorecard never touches the lock; earlier innings are one read inside the panel.
-  const openScorecard = () => {
-    if (typeof window !== 'undefined' && window.matchMedia?.(TABLET_SIDEWAYS_QUERY).matches) setLeftTab('scorecard')
-    else setShowScorecard(true)
-  }
+  const openScorecard = () => setShowScorecard(true)
   const scorecardPanel = (variant: 'dialog' | 'tab') => innings && (
     <ScorecardPanel
       matchId={match.id}
@@ -2030,6 +2028,8 @@ function ScorerShellInner({
             bowlerId={effectiveBowlerId}
             matchPlayers={matchPlayers}
             event={eventLine}
+            projected={innings.innings_number === 1 && state.legalBalls >= 6
+              ? Math.round((state.totalRuns / state.legalBalls) * 6 * oversPerInnings) : null}
           />
         }
         pad={<>
@@ -2043,7 +2043,7 @@ function ScorerShellInner({
             })}
             onOptions={() => setMatchOptionsSheet('menu')}
             optionsDisabled={!canWrite}
-            onScorecard={openScorecard}
+            onScorecard={tablet ? undefined : openScorecard}
             onSwap={() => setStrikeSwap(strikeSwap === swapKey ? null : swapKey)}
             swapped={swapped}
             swapDisabled={!canSwap || !canWrite || submitting || needsNewBatter || needsNewBowler || showEndInnings}
@@ -2077,10 +2077,7 @@ function ScorerShellInner({
             ) : undefined}
           />
         </>}
-        scorecardTabs
-        scorecardTab={leftTab === 'scorecard' ? scorecardPanel('tab') : null}
-        tab={leftTab}
-        onTab={setLeftTab}
+        scorecard={tablet ? scorecardPanel('tab') : null}
       />
 
       {showScorecard && scorecardPanel('dialog')}

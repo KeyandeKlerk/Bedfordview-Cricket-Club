@@ -123,10 +123,14 @@ describe('MatchPanel', () => {
     expect(panel).toHaveTextContent('Ben Botha 3-0-22-2')
   })
 
+  it('the partnership / projection line (§6.2) shows in either detail; projected only when given', () => {
+    renderPanel(makeState(), { detail: 'compact', projected: 176 })
+    expect(screen.getByTestId('partnership-line')).toHaveTextContent('Partnership 31 (24) · Projected 176')
+  })
+
   it('compact detail leaves the full-only blocks out', () => {
     renderPanel(makeState({ fallOfWickets: [{ wicketNumber: 1, runs: 56, matchPlayerId: 't', over: '2.1' }] }), { detail: 'compact' })
     const panel = screen.getByTestId('match-panel')
-    expect(panel).not.toHaveTextContent('Partnership')
     expect(panel).not.toHaveTextContent('Last wkt')
     expect(panel).not.toHaveTextContent('Ben Botha')
     expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull() // Undo lives on the pad
