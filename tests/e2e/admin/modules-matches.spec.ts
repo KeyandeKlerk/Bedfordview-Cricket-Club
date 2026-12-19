@@ -89,8 +89,8 @@ test('matches off: a shop and news site, with no cricket links or empty figures'
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const page = await ctx.newPage()
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'Visit the Shop' })).toBeVisible()
-  await expect(page.locator('.hero-stats')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Visit the shop' })).toBeVisible()
+  await expect(page.getByText('This season')).toHaveCount(0)
   for (const p of ['/matches', '/club/teams', '/players', '/stats']) {
     await expect(page.locator(`a[href^="${p}"]`), p).toHaveCount(0)
   }

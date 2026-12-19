@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { footerLinks } from '@/lib/nav-links'
 import { SOCIAL_KEYS, SOCIAL_LABELS, socialLinksToForm } from '@/lib/club/social-links'
@@ -5,147 +6,224 @@ import { getEnabledModules } from '@/lib/modules-server'
 import { moduleOn, SELLING } from '@/lib/modules'
 import { createServerDb } from '@/lib/supabase/server'
 import { getClubSettings, listSeasons } from '@/lib/db/club'
-import { countCompleted, countWins, listFixtures, listResults, type MatchWithRefs } from '@/lib/db/cricket'
+import { listFixtures, listLiveMatches, listResults, type LiveMatch, type MatchWithRefs } from '@/lib/db/cricket'
 import { listProducts, type Product } from '@/lib/db/commerce'
 import { listArticles, type Article } from '@/lib/db/content'
-import About from './_home/About'
-import ClubPreview from './_home/ClubPreview'
-import HomeStyles from './_home/HomeStyles'
-import MatchPreview, { type Row } from './_home/MatchPreview'
+import { seasonBatting, seasonBowling } from '@/lib/db/stats'
+import { calendarPath } from '@/lib/calendar/events'
+import { matchLabel } from '@/lib/cricket/match-label'
+import { dayText, fixtureTitle, liveScoreLine, matchOutcome, whenText } from '@/lib/matches-list'
+import { lowestPrice, seasonRecord } from '@/lib/home'
+import { formatMoney } from '@/lib/shop'
 import { getWords } from '@/lib/wording-server'
+import Badge from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
+import Card from '@/components/ui/Card'
+import StatTile from '@/components/ui/StatTile'
+import { ListGroup, ListRow } from '@/components/ui/ListRow'
+import s from './_home/home.module.css'
 
+type Leader = { name: string; playerId: string | null; value: string }
+
+/** Redesign §5.1: a compact hero, then the next (or live) match, the season, results, leaders, news and membership. */
 export default async function HomePage() {
   const w = await getWords()
   const db = await createServerDb()
   const [config, enabled] = await Promise.all([getClubSettings(db).catch(() => null), getEnabledModules()])
   const matchesOn = moduleOn(enabled, 'matches')
-  const sellingOn = moduleOn(enabled, SELLING)
+  const scoringOn = moduleOn(enabled, 'scoring')
+  const mediaOn = moduleOn(enabled, 'media')
+  const membershipsOn = moduleOn(enabled, 'memberships')
   const shopOn = moduleOn(enabled, 'shop')
   const clubName = config?.name ?? 'Cricket Club'
   const clubShort = config?.short_name ?? 'CC'
-  const social = socialLinksToForm(config?.social_links)
-  const socialLinks = SOCIAL_KEYS.filter(k => social[k]).map(k => ({ key: k, url: social[k], label: SOCIAL_LABELS[k] }))
-  let products: Product[] = []
-  let articles: Article[] = []
-  let upcoming: Row[] = []
-  let recent: Row[] = []
-  let heroStats = [
-    { num: '0', label: 'Wins' },
-    { num: '0', label: 'Matches' },
-    { num: new Date().getFullYear().toString(), label: 'Season' },
-  ]
+  const tz = config?.timezone ?? undefined
+  const currency = config?.currency ?? 'ZAR'
 
-  const toRow = (m: MatchWithRefs): Row => ({
-    id: m.id,
-    home_team: m.our_team_side === 'home' ? clubShort : m.opponent?.canonical_name ?? 'Unknown',
-    away_team: m.our_team_side === 'away' ? clubShort : m.opponent?.canonical_name ?? 'Unknown',
-    date: m.match_date,
-    venue: m.ground?.name ?? null,
-    overs: m.overs_per_innings,
-    result: m.result_text,
-  })
+  let next: MatchWithRefs | null = null
+  let live: LiveMatch | null = null
+  let results: MatchWithRefs[] = []
+  let seasonName: string | null = null
+  let record: ReturnType<typeof seasonRecord> | null = null
+  let leaders: { runs: Leader | null; wickets: Leader | null } = { runs: null, wickets: null }
 
   if (matchesOn) {
     try {
-      const [u, r, seasons, wins, total] = await Promise.all([
-        listFixtures(db),
+      const [fixtures, recent, seasons, liveNow] = await Promise.all([
+        listFixtures(db, { from: new Date().toISOString().slice(0, 10) }),
         listResults(db),
         listSeasons(db),
-        countWins(db),
-        countCompleted(db),
+        scoringOn ? listLiveMatches(db).catch(() => []) : Promise.resolve([]),
       ])
-      upcoming = u.slice(0, 3).map(toRow)
-      recent = r.slice(0, 3).map(toRow)
-      heroStats = [
-        { num: String(wins), label: 'Wins' },
-        { num: String(total), label: 'Matches' },
-        { num: seasons.find(s => s.is_active)?.name ?? new Date().getFullYear().toString(), label: 'Season' },
-      ]
-    } catch (_) {}
-  } else {
-    ;[products, articles] = await Promise.all([
-      // Only what its own module still sells (a membership without memberships is not for sale).
-      sellingOn ? listProducts(db).then(p => p.filter(x => moduleOn(enabled, x.category === 'membership' ? 'memberships' : 'shop'))).catch(() => []) : [],
-      moduleOn(enabled, 'media') ? listArticles(db).catch(() => []) : [],
-    ])
-    products = products.slice(0, 3)
-    articles = articles.slice(0, 3)
+      next = fixtures[0] ?? null
+      results = recent.slice(0, 3)
+      live = liveNow[0] ?? null
+      const season = seasons.find((x) => x.is_active)
+      if (season) {
+        seasonName = season.name
+        record = seasonRecord(await listResults(db, { seasonId: season.id }))
+        if (scoringOn) {
+          // Senior lists only: a junior's name follows the protection setting on the stats pages, not here.
+          const [bat, bowl] = await Promise.all([
+            seasonBatting(db, { seasonId: season.id }).catch(() => []),
+            seasonBowling(db, { seasonId: season.id }).catch(() => []),
+          ])
+          const b = bat.find((r) => r.team_category === 'senior' && (r.total_runs ?? 0) > 0)
+          const o = bowl.find((r) => r.team_category === 'senior' && (r.wickets ?? 0) > 0)
+          leaders = {
+            runs: b ? { name: b.player_name ?? 'Player', playerId: b.player_id, value: `${b.total_runs} runs in ${b.innings} innings` } : null,
+            wickets: o ? { name: o.player_name ?? 'Player', playerId: o.player_id, value: `${o.wickets} ${o.wickets === 1 ? 'wicket' : 'wickets'} in ${o.matches} ${o.matches === 1 ? 'match' : 'matches'}` } : null,
+          }
+        }
+      }
+    } catch {
+      // the rest of the page still shows
+    }
   }
+
+  const [articles, memberships] = await Promise.all([
+    mediaOn ? listArticles(db).then((a) => a.slice(0, 3)).catch((): Article[] => []) : Promise.resolve([] as Article[]),
+    membershipsOn ? listProducts(db).then((p) => p.filter((x) => x.category === 'membership')).catch((): Product[] => []) : Promise.resolve([] as Product[]),
+  ])
+  const fromPrice = lowestPrice(memberships)
+
+  const social = socialLinksToForm(config?.social_links)
+  const socialLinks = SOCIAL_KEYS.filter((k) => social[k]).map((k) => ({ key: k, url: social[k], label: SOCIAL_LABELS[k] }))
+
+  const join = membershipsOn ? { href: '/club/membership', label: `Join the ${w.org}` } : { href: '/register', label: w.join }
+  const second = matchesOn ? { href: '/matches', label: 'See all matches' }
+    : moduleOn(enabled, SELLING) ? { href: shopOn ? '/club/shop' : '/club/membership', label: shopOn ? 'Visit the shop' : 'See memberships' }
+    : { href: '/club/contact', label: 'Contact us' }
 
   return (
     <>
-      <HomeStyles />
-
-      {/* HERO */}
-      <section className="hero">
-        <div className="hero-glow-1" />
-        <div className="hero-glow-2" />
-        <div className="hero-ring" />
-        <div className="hero-content">
-          <div className="hero-eyebrow fade-up fade-up-1">
-            <div className="hero-eyebrow-line" />
-            <span className="hero-eyebrow-text">Welcome to the {w.org}</span>
+      <main className={s.page}>
+        <section className={s.hero}>
+          {config?.logo_url
+            ? <Image src={config.logo_url} alt="" width={72} height={72} className={s.crest} priority />
+            : <span className={`${s.crestText}${clubShort.length > 3 ? ` ${s.crestLong}` : ''}`} aria-hidden="true">{clubShort}</span>}
+          <div className={s.heroText}>
+            <h1 className={s.title}>{clubName}</h1>
+            <p className={s.lead}>
+              {!matchesOn ? `News, membership and everything happening at ${clubName}.`
+                : scoringOn ? `Fixtures, results, stats and live scores from ${clubName}.`
+                : `Fixtures, results and everything happening at ${clubName}.`}
+            </p>
+            <div className={s.actions}>
+              <Button href={join.href} variant="primary" size="lg">{join.label}</Button>
+              <Button href={second.href} variant="secondary" size="lg">{second.label}</Button>
+            </div>
           </div>
-          <div className="hero-title fade-up fade-up-1">
-            {clubName}
-          </div>
-          <p className="hero-sub fade-up fade-up-2">
-            {!matchesOn ? `News, membership and everything happening at ${clubName}.`
-              : moduleOn(enabled, 'scoring') ? `Fixtures, results, stats and live scoring — everything happening at ${clubName}.`
-              : `Fixtures, results and everything happening at ${clubName}.`}
-          </p>
-          <div className="hero-actions fade-up fade-up-3">
-            <Link href="/register" className="btn btn-primary">{w.join}</Link>
-            {matchesOn ? <Link href="/matches" className="btn btn-ghost">See all matches</Link>
-              : sellingOn ? <Link href={shopOn ? '/club/shop' : '/club/membership'} className="btn btn-ghost">{shopOn ? 'Visit the Shop' : 'Memberships'}</Link>
-              : <Link href="/club/contact" className="btn btn-ghost">Contact Us</Link>}
-          </div>
-          {matchesOn && <div className="hero-stats fade-up fade-up-3">
-            {heroStats.map(s => (
-              <div key={s.label} className="hero-stat">
-                <div className="hero-stat-num">{s.num}</div>
-                <div className="hero-stat-label">{s.label}</div>
-              </div>
-            ))}
-          </div>}
-        </div>
-      </section>
+        </section>
 
-      <About clubName={clubName} clubShort={clubShort} enabled={enabled} school={w.type === 'school'} />
+        {live ? (
+          <Card as="section" className={s.feature}>
+            <div className={s.kicker}><Badge tone="live" /> {matchLabel(live.match)}</div>
+            <h2 className={s.featureTitle}>{fixtureTitle(live.match, clubShort)}</h2>
+            <p className={s.featureLine} data-testid="home-live-score">
+              {liveScoreLine(live.match, live.innings, live.inningsRows, clubShort) ?? (live.match.status === 'innings_break' ? 'Innings break' : 'About to start')}
+            </p>
+            <div className={s.actions}><Button href={`/matches/${live.match.id}`} variant="primary">Follow live</Button></div>
+          </Card>
+        ) : next ? (
+          <Card as="section" className={s.feature}>
+            <div className={s.kicker}>Next match · {matchLabel(next)}</div>
+            <h2 className={s.featureTitle}>{fixtureTitle(next, clubShort)}</h2>
+            <p className={s.featureLine}>{[whenText(next.match_date, tz), next.ground?.name].filter(Boolean).join(' · ')}</p>
+            <div className={s.actions}>
+              <Button href={`/matches/${next.id}`} variant="primary">Match details</Button>
+              <a href={calendarPath({ matchId: next.id })} download className={s.textLink}>Add to calendar</a>
+            </div>
+          </Card>
+        ) : null}
 
-      {matchesOn && <MatchPreview upcoming={upcoming} recent={recent} />}
-      {!matchesOn && <ClubPreview products={products} articles={articles} shopLabel={shopOn ? 'Shop' : 'Membership'} currency={config?.currency ?? 'ZAR'} timezone={config?.timezone} />}
+        {record && record.played > 0 && (
+          <section aria-labelledby="season-h">
+            <h2 id="season-h" className={s.sectionTitle}>This season{seasonName ? ` · ${seasonName}` : ''}</h2>
+            <div className={s.tiles}>
+              <StatTile value={record.played} label="Played" />
+              <StatTile value={record.won} label="Won" />
+              <StatTile value={record.lost} label="Lost" />
+              <StatTile value={record.winRate === null ? '–' : `${record.winRate}%`} label="Win rate" term="Matches won out of those with a result" />
+            </div>
+          </section>
+        )}
 
-      {/* JOIN CTA */}
-      <section className="cta-section">
-        <div className="cta-inner">
-          <div className="cta-eyebrow">Get involved</div>
-          <div className="cta-title">Ready to Join the Best?</div>
-          <p className="cta-sub">Register today and become part of {clubName}.</p>
-          <Link href="/register" className="btn btn-primary">
-            Register Now
-          </Link>
-        </div>
-      </section>
+        {results.length > 0 && (
+          <section>
+            <div className={s.sectionHead}>
+              <h2 className={s.sectionTitle}>Latest results</h2>
+              <Link href="/matches?view=results" className={s.textLink}>All results</Link>
+            </div>
+            <ListGroup label="Latest results">
+              {results.map((m) => {
+                const outcome = matchOutcome(m)
+                return (
+                  <ListRow key={m.id} href={`/matches/${m.id}`} title={fixtureTitle(m, clubShort)}
+                    detail={[dayText(m.match_date, tz), matchLabel(m), m.result_text].filter(Boolean).join(' · ')}
+                    badge={outcome ? <Badge tone={outcome.tone}>{outcome.word}</Badge> : undefined} />
+                )
+              })}
+            </ListGroup>
+          </section>
+        )}
 
-      {/* FOOTER */}
-      <footer>
-        <div className="footer-inner">
-          <div className="footer-logo">
-            <div className="footer-logo-dot" />
-            {clubName}
-          </div>
-          <ul className="footer-links">
-            {footerLinks(enabled, w).map(l => (
-              <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
-            ))}
+        {(leaders.runs || leaders.wickets) && (
+          <section>
+            <div className={s.sectionHead}>
+              <h2 className={s.sectionTitle}>Leading the way</h2>
+              <Link href="/stats" className={s.textLink}>All stats</Link>
+            </div>
+            <ListGroup label="Leading the way">
+              {leaders.runs && <ListRow title={leaders.runs.name} detail={`Most runs · ${leaders.runs.value}`} href={leaders.runs.playerId ? `/players/${leaders.runs.playerId}` : undefined} />}
+              {leaders.wickets && <ListRow title={leaders.wickets.name} detail={`Most wickets · ${leaders.wickets.value}`} href={leaders.wickets.playerId ? `/players/${leaders.wickets.playerId}` : undefined} />}
+            </ListGroup>
+          </section>
+        )}
+
+        {articles.length > 0 && (
+          <section>
+            <div className={s.sectionHead}>
+              <h2 className={s.sectionTitle}>News</h2>
+              <Link href="/news" className={s.textLink}>All news</Link>
+            </div>
+            <div className={s.news}>
+              {articles.map((a) => (
+                <Link key={a.id} href={`/news/${a.slug}`} className={s.story}>
+                  <span className={s.storyDate}>{a.published_at ? dayText(a.published_at, tz) : ''}</span>
+                  <span className={s.storyTitle}>{a.title}</span>
+                  {a.excerpt && <span className={s.storyExcerpt}>{a.excerpt}</span>}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {fromPrice !== null && (
+          <Card as="section" className={s.band}>
+            <div>
+              <h2 className={s.sectionTitle}>Join the {w.org}</h2>
+              <p className={s.featureLine}>
+                {memberships.length === 1 ? `${memberships[0].name}: ${formatMoney(fromPrice, currency)}` : `Memberships from ${formatMoney(fromPrice, currency)}`}
+              </p>
+            </div>
+            <Button href="/club/membership">See memberships</Button>
+          </Card>
+        )}
+      </main>
+
+      <footer className={s.footer}>
+        <div className={s.footerInner}>
+          <div className={s.footerName}>{clubName}</div>
+          <ul className={s.footerLinks}>
+            {footerLinks(enabled, w).map((l) => <li key={l.href}><Link href={l.href}>{l.label}</Link></li>)}
           </ul>
           {socialLinks.length > 0 && (
-            <ul className="footer-links footer-social" aria-label="Follow us">
-              {socialLinks.map(l => <li key={l.key}><a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></li>)}
+            <ul className={s.footerLinks} aria-label="Follow us">
+              {socialLinks.map((l) => <li key={l.key}><a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></li>)}
             </ul>
           )}
-          <div className="footer-copy">© {new Date().getFullYear()} {clubName}. All rights reserved.</div>
+          <div className={s.footerCopy}>© {new Date().getFullYear()} {clubName}</div>
         </div>
       </footer>
     </>

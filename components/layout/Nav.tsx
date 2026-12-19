@@ -116,6 +116,7 @@ export default function Nav({ club }: NavProps) {
           font-family: 'Syne', sans-serif; font-weight: 800; font-size: 12px; letter-spacing: -0.02em;
           overflow: hidden;
         }
+        .nav-crest-long { font-size: 8px; letter-spacing: -0.04em; }
         .nav-logo-text {
           font-family: 'Syne', sans-serif;
           font-weight: 700;
@@ -445,7 +446,7 @@ export default function Nav({ club }: NavProps) {
           <Link href="/" className="nav-logo">
             {club.logoUrl
               ? <Image src={club.logoUrl} alt="" width={36} height={36} className="nav-logo-img" priority />
-              : <span className="nav-crest-text" aria-hidden="true">{club.shortName}</span>
+              : <span className={`nav-crest-text${club.shortName.length > 3 ? ' nav-crest-long' : ''}`} aria-hidden="true">{club.shortName}</span>
             }
             <span className="nav-logo-text">{club.name}</span>
           </Link>
