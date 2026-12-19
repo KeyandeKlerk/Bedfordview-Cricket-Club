@@ -54,6 +54,9 @@ export const queue = {
 export const cricket = {
   getAllMatchBalls: vi.fn(async () => [] as unknown[]),
   getInningsStates: vi.fn(async () => [] as unknown[]),
+  // The finished screen's reads (MatchFinished): refused by default, so it shows what the shell knows.
+  getMatch: vi.fn(async () => { throw new Error('offline') }),
+  getScorecard: vi.fn(async () => ({ innings: [], batting: [], bowling: [], players: [] })),
   subscribeMatch: vi.fn(() => () => undefined),
 }
 
@@ -62,7 +65,7 @@ export const browser = { createBrowserDb: () => fakeDb }
 export const club: { status: ClubStatus } = { status: CLUB_OK }
 export const sessionProvider = {
   useClubStatus: () => club.status,
-  useClub: () => ({ name: 'Test Cricket Club', shortName: 'TCC', logoUrl: null }),
+  useClub: () => ({ name: 'Test Cricket Club', shortName: 'TCC', logoUrl: null, timezone: 'Africa/Johannesburg' }),
 }
 
 /** Restore default implementations after `vi.clearAllMocks()`-style resets between tests. */

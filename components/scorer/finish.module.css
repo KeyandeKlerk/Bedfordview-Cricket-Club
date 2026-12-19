@@ -1,0 +1,35 @@
+/* Innings break and match finished (redesign §6.8). Theme tokens only. */
+.screen { max-width: 560px; margin: 0 auto; padding: 24px 16px max(32px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.h1 { font: 800 26px var(--font-display), sans-serif; color: var(--text); margin: 0; }
+.kicker { margin: 0; font-size: 14px; color: var(--muted); }
+.card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.line { margin: 0; font-weight: 700; font-size: 18px; color: var(--text); overflow-wrap: anywhere; }
+.total { font: 800 46px var(--font-display), sans-serif; line-height: 1; color: var(--text); }
+.total small { font: 600 16px var(--font-body), sans-serif; color: var(--muted); margin-left: 6px; }
+.totals, .rows { list-style: none; margin: 0; padding: 0; width: 100%; }
+.totals li, .rows li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 15px; color: var(--muted); }
+.totals li + li, .rows li + li { border-top: 1px solid var(--border); }
+.totals b, .rows b { color: var(--text); text-align: right; overflow-wrap: anywhere; }
+.totals small { color: var(--muted); font-weight: 400; }
+.tops { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 15px; width: 100%; }
+.tops dt { color: var(--muted); }
+.tops dd { margin: 0; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.note { margin: 0; font-size: 14px; color: var(--muted); }
+.target { border: 1px solid var(--accent); background: rgb(var(--c-accent) / 0.08); }
+.targetLine { margin: 0; font-weight: 800; font-size: 19px; color: var(--text); }
+.share { display: flex; flex-direction: column; }
+/* The share buttons meet the scorer's 44px touch size here. */
+.share :global(.shr-row) { display: flex; flex-wrap: wrap; gap: 8px; }
+.share :global(.shr-btn) { min-height: 44px; flex: 1 1 auto; justify-content: center; }
+/* Share result is the screen's primary action (§6.8). */
+.share :global(.shr-wa) { flex-basis: 100%; min-height: 52px; font-size: 17px; background: var(--accent); border-color: var(--accent); color: #fff; }
+.primary, .done { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; border-radius: 12px; font: 700 17px var(--font-body), sans-serif;
+  text-decoration: none; cursor: pointer; }
+.primary { border: none; background: var(--accent); color: #fff; }
+.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.done { border: 1px solid var(--border-strong); background: transparent; color: var(--text); }
+.quiet { align-self: center; min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border: none; background: none;
+  color: var(--accent-text); font: 600 15px var(--font-body), sans-serif; text-decoration: none; cursor: pointer; }
+.quiet:disabled { opacity: 0.45; cursor: not-allowed; }
+.warn { margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--warn); color: var(--text); font-size: 14px; }
+.error { margin: 0; color: var(--danger, var(--red)); font-size: 14px; }
