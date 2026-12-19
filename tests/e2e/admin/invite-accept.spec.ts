@@ -24,7 +24,7 @@ test('admin invites a member; the emailed link signs them in to choose a passwor
   await expect(invitee).toHaveURL(/\/reset-password$/)
   await invitee.getByPlaceholder(/Min \d+ characters/).fill('Invitee-Pass-123!')
   await invitee.getByPlaceholder('Repeat password').fill('Invitee-Pass-123!')
-  await invitee.getByRole('button', { name: 'Update Password' }).click()
+  await invitee.getByRole('button', { name: 'Update password' }).click()
   await expect(invitee.getByText('Your password has been updated.')).toBeVisible()
   await ctx.close()
 

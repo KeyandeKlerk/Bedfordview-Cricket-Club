@@ -34,9 +34,9 @@ async function enrolTotp(email: string): Promise<string> {
 
 async function signIn(page: Page, email: string) {
   await page.goto('/login')
-  await page.getByLabel('Email Address').fill(email)
+  await page.getByLabel('Email address').fill(email)
   await page.getByLabel('Password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Sign In' }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
 test.describe('admin MFA at login', () => {

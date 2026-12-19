@@ -55,7 +55,7 @@ test('import, email, consent: the child is named only after the guardian agrees'
   await visitor.getByPlaceholder('Min 10 characters').fill('E2e-Password-123')
   await visitor.getByPlaceholder('Repeat password').fill('E2e-Password-123')
   await visitor.getByRole('checkbox').check()
-  await visitor.getByRole('button', { name: 'Create Account' }).click()
+  await visitor.getByRole('button', { name: 'Create account' }).click()
   await expect(visitor.getByText('Check your email')).toBeVisible()
   await visitor.goto(await latestAuthLink(guardian, /confirm your|confirm.*(sign|email)/i))
   await visitor.waitForURL('**/dashboard')

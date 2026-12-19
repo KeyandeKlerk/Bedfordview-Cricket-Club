@@ -60,9 +60,9 @@ const routes: Route[] = [
   { name: '/stats?view=records', path: () => '/stats?view=records', expect: ['Club Records', 'Pat'] },
   { name: '/stats?view=analysis', path: () => '/stats?view=analysis', expect: ['Analytics'] },
   { name: '/matches/:completed?tab=analysis', path: () => `/matches/${completedId}?tab=analysis`, expect: ['Riverside CC', 'Innings'] },
-  { name: '/login', path: () => '/login', expect: ['Sign In'] },
-  { name: '/register', path: () => '/register', expect: ['Join the Club'] },
-  { name: '/forgot-password', path: () => '/forgot-password', expect: ['Reset Password'] },
+  { name: '/login', path: () => '/login', expect: ['Sign in'] },
+  { name: '/register', path: () => '/register', expect: ['Join the club'] },
+  { name: '/forgot-password', path: () => '/forgot-password', expect: ['Reset your password'] },
 ]
 
 for (const r of routes) {

@@ -34,7 +34,7 @@ test('a school sees its own words everywhere, and a club gets its own back', asy
     expect(await text(path), path).not.toMatch(/\bclub\b/i)
   }
   await visitor.goto('/register')
-  await expect(visitor.locator('.auth-title')).toHaveText('Sign Up')
+  await expect(visitor.locator('.auth-title')).toHaveText('Sign up')
   expect(await text('/stats?view=records')).toMatch(/school records/i)
   expect(await text('/players')).not.toMatch(/learner/i)
   await anon.close()
@@ -52,6 +52,6 @@ test('a school sees its own words everywhere, and a club gets its own back', asy
   const back = await browser.newContext({ storageState: ANON_STATE })
   const page = await back.newPage()
   await page.goto('/register')
-  await expect(page.locator('.auth-title')).toHaveText('Join the Club')
+  await expect(page.locator('.auth-title')).toHaveText('Join the club')
   await back.close()
 })

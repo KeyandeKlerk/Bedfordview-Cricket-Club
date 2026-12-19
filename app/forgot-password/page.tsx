@@ -32,8 +32,8 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title="Reset Password"
-      sub={<>Remembered it? <Link href="/login">Sign in →</Link></>}
+      title="Reset your password"
+      sub={<>Remembered it? <Link href="/login">Sign in</Link></>}
     >
       {sent ? (
         <p className="auth-sub" style={{ marginBottom: 0 }}>
@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
         <>
           {error && <div className="error-box">{error}</div>}
           <div className="auth-field">
-            <label className="auth-label" htmlFor={`${uid}-1`}>Email Address</label>
+            <label className="auth-label" htmlFor={`${uid}-1`}>Email address</label>
             <input id={`${uid}-1`}
               className="auth-input"
               type="email"
@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
             />
           </div>
           <button className="btn btn-primary btn-submit" onClick={handleSubmit} disabled={loading}>
-            {loading ? 'Sending…' : 'Send Reset Link'}
+            {loading ? 'Sending…' : 'Send reset link'}
           </button>
         </>
       )}

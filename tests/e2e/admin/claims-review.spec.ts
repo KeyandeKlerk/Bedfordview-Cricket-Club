@@ -20,7 +20,7 @@ test('member claims a profile → admin approves → profile linked', async ({ p
   await member.goto('/login?next=/claim-profile')
   await member.getByPlaceholder('you@example.com').fill(email)
   await member.getByPlaceholder('Your password').fill('Claim-Password-123')
-  await member.getByRole('button', { name: 'Sign In' }).click()
+  await member.getByRole('button', { name: 'Sign in', exact: true }).click()
   await member.waitForURL('**/claim-profile')
 
   await member.getByPlaceholder('Search by name…').fill(last)

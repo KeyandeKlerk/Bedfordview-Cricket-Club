@@ -82,7 +82,7 @@ function MfaForm() {
 
   return (
     <AuthShell
-      title={step === 'enrol' ? 'Set Up Two-Factor Authentication' : 'Two-Factor Authentication'}
+      title={step === 'enrol' ? 'Set up two-step sign-in' : 'Two-step sign-in'}
       sub={step === 'enrol'
         ? 'Scan the QR code with an authenticator app, then enter the 6-digit code.'
         : 'Enter the 6-digit code from your authenticator app to continue.'}
