@@ -103,7 +103,7 @@ test('matches off: a shop and news site, with no cricket links or empty figures'
   await admin.goto('/admin')
   const nav = admin.getByRole('navigation', { name: 'Admin sections' })
   await expect(nav.getByRole('link', { name: 'Products' })).toBeVisible()
-  for (const name of ['Seasons', 'Teams', 'Competitions', 'Grounds', 'Opponents', 'Matches']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0)
+  for (const name of ['Seasons', 'Teams', 'Competitions', 'Grounds', 'Opponents', 'Fixtures and results']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0)
   for (const p of ['seasons', 'teams', 'competitions', 'grounds', 'opponents', 'matches', 'matches/new']) {
     await admin.goto(`/admin/${p}`)
     await expect(admin.getByTestId('feature-off-matches'), p).toBeVisible()

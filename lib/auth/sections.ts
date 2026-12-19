@@ -13,37 +13,51 @@ export type AdminSection = {
   listCapabilities?: Capability[]
   /** The module the section belongs to: it leaves the nav when that is off. */
   module?: ModuleKey | readonly ModuleKey[]
+  /** Where it sits in the admin menu (redesign §4.4). */
+  group: AdminGroup
 }
 
-const s = (key: string, label: string, capability: Capability, href = `/admin/${key}`, prefixes = [href]): AdminSection =>
-  ({ key, label, href, capability, prefixes })
+export type AdminGroup = 'match' | 'people' | 'club' | 'setup'
+/** The menu's groups, in order. */
+export const ADMIN_GROUPS: { key: AdminGroup; label: string }[] = [
+  { key: 'match', label: 'Match day' },
+  { key: 'people', label: 'People' },
+  { key: 'club', label: 'Club' },
+  { key: 'setup', label: 'Setup' },
+]
+
+const s = (key: string, label: string, capability: Capability, group: AdminGroup, href = `/admin/${key}`, prefixes = [href]): AdminSection =>
+  ({ key, label, href, capability, prefixes, group })
 
 export const ADMIN_SECTIONS: AdminSection[] = [
-  s('users', 'Accounts', 'admin'),
-  s('settings', 'Settings', 'admin'),
-  s('setup', 'Setup', 'admin'),
-  { ...s('seasons', 'Seasons', 'admin'), module: 'matches' },
-  { ...s('teams', 'Teams', 'admin'), module: 'matches' },
-  { ...s('competitions', 'Competitions', 'admin'), module: 'matches' },
-  { ...s('grounds', 'Grounds', 'admin'), module: 'matches' },
-  { ...s('opponents', 'Opponents', 'admin'), module: 'matches' },
-  { ...s('news', 'News', 'admin'), module: 'media' },
-  s('audit', 'Audit log', 'admin'),
-  s('enquiries', 'Enquiries', 'admin'),
-  { ...s('safeguarding', 'Safeguarding', 'admin'), module: 'juniors' },
-  s('players', 'Players', 'coach'),
-  { ...s('squads', 'Squads', 'coach'), module: 'team_management' },
-  { ...s('availability', 'Availability', 'coach'), module: 'team_management' },
-  { ...s('gallery', 'Gallery', 'coach'), module: 'media' },
+  // Match day
+  { ...s('matches', 'Fixtures and results', 'coach', 'match'), listCapabilities: ['scorer'], module: 'matches' },
+  { ...s('availability', 'Availability', 'coach', 'match'), module: 'team_management' },
   // Selection lives under /admin/matches/[id]/select; it has no nav entry of its own.
-  { key: 'selection', label: 'Selection', href: '/admin/matches', capability: 'coach', prefixes: ['/admin/matches/*/select'] },
+  { key: 'selection', label: 'Select XI', href: '/admin/matches', capability: 'coach', prefixes: ['/admin/matches/*/select'], group: 'match' },
   // Scorers may open the matches list itself (their entry point to scoring), but not /new or /select.
-  { ...s('matches', 'Matches', 'coach'), listCapabilities: ['scorer'], module: 'matches' },
-  // Scoring shares the matches list as its entry point.
-  { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'], module: 'scoring' },
-  { ...s('orders', 'Orders', 'shop'), module: SELLING },
-  { ...s('products', 'Products', 'shop'), module: SELLING },
-  { ...s('memberships', 'Memberships', 'shop'), module: 'memberships' },
+  { key: 'scoring', label: 'Scoring', href: '/admin/matches', capability: 'scorer', prefixes: ['/admin/matches/*/score'], module: 'scoring', group: 'match' },
+  // People
+  s('players', 'Players', 'coach', 'people'),
+  { ...s('teams', 'Teams', 'admin', 'people'), module: 'matches' },
+  { ...s('squads', 'Squads', 'coach', 'people'), module: 'team_management' },
+  { ...s('safeguarding', 'Safeguarding', 'admin', 'people'), module: 'juniors' },
+  s('users', 'Accounts and roles', 'admin', 'people'),
+  // Club
+  { ...s('news', 'News', 'admin', 'club'), module: 'media' },
+  { ...s('gallery', 'Gallery', 'coach', 'club'), module: 'media' },
+  { ...s('orders', 'Orders', 'shop', 'club'), module: SELLING },
+  { ...s('products', 'Shop products', 'shop', 'club'), module: SELLING },
+  { ...s('memberships', 'Memberships', 'shop', 'club'), module: 'memberships' },
+  s('enquiries', 'Enquiries', 'admin', 'club'),
+  // Setup
+  { ...s('seasons', 'Seasons', 'admin', 'setup'), module: 'matches' },
+  { ...s('competitions', 'Competitions', 'admin', 'setup'), module: 'matches' },
+  { ...s('grounds', 'Grounds', 'admin', 'setup'), module: 'matches' },
+  { ...s('opponents', 'Opponents', 'admin', 'setup'), module: 'matches' },
+  s('settings', 'Settings', 'admin', 'setup'),
+  s('setup', 'Setup checklist', 'admin', 'setup'),
+  s('audit', 'Audit log', 'admin', 'setup'),
 ]
 
 export function hasCap(caps: readonly Capability[], c: Capability): boolean {

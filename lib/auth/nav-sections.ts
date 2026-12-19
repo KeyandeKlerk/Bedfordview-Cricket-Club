@@ -20,5 +20,5 @@ export async function loadNavSections(db: Db, caps: readonly Capability[]): Prom
   const enabled = await getEnabledModules()
   const w = await getWords()
   return navSectionsFor(caps, enabled, { hasOrders: await shopOrdersToManage(db, caps, enabled) })
-    .map((s) => (s.key === 'players' ? { ...s, label: w.People } : s))
+    .map((s) => (s.key === 'players' ? { ...s, label: w.People } : s.key === 'settings' ? { ...s, label: `${w.Org} settings` } : s))
 }

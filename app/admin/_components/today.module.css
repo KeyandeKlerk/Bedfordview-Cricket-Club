@@ -1,0 +1,28 @@
+/* Admin Today (redesign §4.4). Theme tokens only. */
+.h2 { font: 700 19px var(--font-display), sans-serif; color: var(--text); margin: 0 0 12px; }
+.next { padding: 20px; }
+.matchTitle { margin: 0; font: 700 22px var(--font-display), sans-serif; color: var(--text); overflow-wrap: anywhere; }
+.matchMeta { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.steps { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; }
+.step { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.stepNo { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-dim); font-weight: 700; font-size: 14px; flex-shrink: 0; }
+.stepBody { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
+.stepTitle { font-weight: 700; font-size: 16px; color: var(--text); }
+.stepDetail { font-size: 14px; color: var(--muted); }
+.section { margin-top: 28px; }
+.clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--muted); }
+.clear svg { color: var(--good); }
+.list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.list li + li { border-top: 1px solid var(--border); }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 60px; color: var(--text); text-decoration: none; }
+.row:hover { background: var(--accent-dim); }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.row > svg { color: var(--muted); flex-shrink: 0; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.bad { background: var(--bad); }
+.warn { background: var(--warn); }
+.info { background: var(--accent); }
+.rowText { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.rowTitle { font-weight: 600; font-size: 16px; }
+.rowDetail { font-size: 14px; color: var(--muted); }
+@media (max-width: 480px) { .row :global([class*='badge']) { display: none; } }
