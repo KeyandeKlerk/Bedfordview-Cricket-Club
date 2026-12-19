@@ -162,13 +162,13 @@ export default function OrderConfirmation(p: OrderConfirmationProps) {
           font-family: var(--font-display);
           font-size: 10px; font-weight: 700;
           letter-spacing: 0.2em; text-transform: uppercase;
-          color: var(--sky); margin-bottom: 16px;
+          color: var(--accent-text); margin-bottom: 16px;
           display: flex; align-items: center; gap: 8px;
         }
         .bank-card-title::before {
           content: '';
           display: inline-block;
-          width: 14px; height: 1px; background: var(--sky);
+          width: 14px; height: 1px; background: var(--accent-text);
         }
         .bank-row {
           display: flex; justify-content: space-between; align-items: baseline;

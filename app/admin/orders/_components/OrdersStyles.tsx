@@ -23,13 +23,13 @@ export function OrdersStyles() {
         font-family: var(--font-display);
         font-size: 10px; font-weight: 700;
         letter-spacing: 0.25em; text-transform: uppercase;
-        color: var(--sky); margin-bottom: 8px;
+        color: var(--accent-text); margin-bottom: 8px;
         display: flex; align-items: center; gap: 8px;
       }
       .ord-eyebrow::before {
         content: '';
         display: inline-block;
-        width: 18px; height: 1px; background: var(--sky);
+        width: 18px; height: 1px; background: var(--accent-text);
       }
       .ord-title {
         font-family: var(--font-display);

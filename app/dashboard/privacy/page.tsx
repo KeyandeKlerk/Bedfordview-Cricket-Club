@@ -133,7 +133,7 @@ export default function PrivacyPage() {
 
       <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 800, marginBottom: 6 }}>Privacy &amp; your data</h1>
       <p className="pv-sub">
-        How we use your information is set out in the <Link href="/club/privacy" style={{ color: 'var(--sky)' }}>privacy notice</Link>.
+        How we use your information is set out in the <Link href="/club/privacy" style={{ color: 'var(--accent-text)' }}>privacy notice</Link>.
         Here you can manage consents, correct your details, download your data or delete your account.
       </p>
 
@@ -144,14 +144,14 @@ export default function PrivacyPage() {
         <div className="pv-title">Consents</div>
         {subjects.length === 0 ? (
           <p className="pv-sub">
-            Consents are recorded per {w.person}. <Link href="/dashboard" style={{ color: 'var(--sky)' }}>Create your {w.person} profile</Link> or
-            add a child on <Link href="/dashboard/family" style={{ color: 'var(--sky)' }}>Family</Link> first.
+            Consents are recorded per {w.person}. <Link href="/dashboard" style={{ color: 'var(--accent-text)' }}>Create your {w.person} profile</Link> or
+            add a child on <Link href="/dashboard/family" style={{ color: 'var(--accent-text)' }}>Family</Link> first.
           </p>
         ) : subjects.map((s) => {
           const rows = rowsFor(s.player.id)
           return (
             <div key={s.player.id} data-testid={`consents-${s.player.id}`} style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 13, color: 'var(--sky)', fontWeight: 700, margin: '8px 0 2px' }}>
+              <div style={{ fontSize: 13, color: 'var(--accent-text)', fontWeight: 700, margin: '8px 0 2px' }}>
                 {s.self ? 'You' : `${s.player.first_name} ${s.player.last_name}`}
               </div>
               {kindsFor(s).map((kind) => {

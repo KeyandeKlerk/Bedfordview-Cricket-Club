@@ -86,11 +86,11 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
           <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgb(var(--c-lime) / 0.2)', margin: '0 auto 16px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgb(var(--c-lime) / 0.12)', border: '1px solid var(--lime)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 900, color: 'var(--lime)', fontFamily: 'var(--font-display)' }}>
+            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgb(var(--c-lime) / 0.12)', border: '1px solid var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 900, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>
               P
             </div>
             <div>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', color: 'var(--lime)', margin: 0 }}>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 900, textTransform: 'uppercase', color: 'var(--accent)', margin: 0 }}>
                 Penalty Runs · 5
               </h3>
             </div>
@@ -106,8 +106,8 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
               style={{
                 flex: 1, padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700,
                 background: !toFielding ? 'rgb(var(--c-lime) / 0.12)' : 'var(--surface)',
-                border: !toFielding ? '2px solid var(--lime)' : '1px solid var(--border)',
-                color: !toFielding ? 'var(--lime)' : 'var(--muted)',
+                border: !toFielding ? '2px solid var(--accent)' : '1px solid var(--border)',
+                color: !toFielding ? 'var(--accent)' : 'var(--muted)',
               }}
             >
               <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 2, textTransform: 'uppercase' }}>Batting</div>
@@ -121,8 +121,8 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
                 flex: 1, padding: '12px 14px', minHeight: 44, borderRadius: 8, cursor: fieldingDisabledReason ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700,
                 opacity: fieldingDisabledReason ? 0.45 : 1,
                 background: toFielding ? 'rgb(var(--c-lime) / 0.12)' : 'var(--surface)',
-                border: toFielding ? '2px solid var(--lime)' : '1px solid var(--border)',
-                color: toFielding ? 'var(--lime)' : 'var(--muted)',
+                border: toFielding ? '2px solid var(--accent)' : '1px solid var(--border)',
+                color: toFielding ? 'var(--accent)' : 'var(--muted)',
               }}
             >
               <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 2, textTransform: 'uppercase' }}>Fielding</div>
@@ -148,8 +148,8 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
                   style={{
                     padding: '11px 14px', minHeight: 44, borderRadius: 8, cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: selected ? 600 : 400,
                     background: selected ? 'rgb(var(--c-lime) / 0.1)' : 'var(--surface)',
-                    border: selected ? '2px solid var(--lime)' : '1px solid var(--border)',
-                    color: selected ? 'var(--lime)' : 'var(--text)',
+                    border: selected ? '2px solid var(--accent)' : '1px solid var(--border)',
+                    color: selected ? 'var(--accent)' : 'var(--text)',
                     lineHeight: 1.4,
                   }}
                 >
@@ -175,7 +175,7 @@ export default function PenaltyModal({ battingTeamName, fieldingTeamName, onConf
                 flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700,
                 cursor: selectedReason ? 'pointer' : 'not-allowed',
                 background: selectedReason ? 'rgb(var(--c-lime) / 0.15)' : 'transparent',
-                border: '1px solid var(--lime)', color: 'var(--lime)',
+                border: '1px solid var(--accent)', color: 'var(--accent)',
                 opacity: selectedReason ? 1 : 0.4,
               }}
             >

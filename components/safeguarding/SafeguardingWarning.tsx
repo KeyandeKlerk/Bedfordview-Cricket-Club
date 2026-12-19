@@ -28,7 +28,7 @@ export default function SafeguardingWarning({ context }: { context: string }) {
     <div role="alert" data-testid="safeguarding-warning" style={{ border: '1px solid rgb(var(--c-red) / 0.4)', background: 'rgb(var(--c-red) / 0.1)', borderRadius: 8, padding: '12px 16px', marginBottom: 16, fontSize: 14 }}>
       <strong>Safeguarding checks are not up to date.</strong> They are required before {context}.
       {problems.length > 0 && <ul style={{ margin: '6px 0 0 18px' }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-      <div style={{ marginTop: 6 }}><Link href="/dashboard/safeguarding" style={{ color: 'var(--sky)' }}>See your checks</Link></div>
+      <div style={{ marginTop: 6 }}><Link href="/dashboard/safeguarding" style={{ color: 'var(--accent-text)' }}>See your checks</Link></div>
     </div>
   )
 }

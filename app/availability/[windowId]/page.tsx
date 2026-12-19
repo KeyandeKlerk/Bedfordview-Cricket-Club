@@ -242,10 +242,10 @@ export default function AvailabilityPage() {
         }
         .avail-eyebrow {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
-          letter-spacing: 0.25em; text-transform: uppercase; color: var(--sky);
+          letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent-text);
           margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
         }
-        .avail-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
+        .avail-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--accent-text); }
         .avail-title {
           font-family: var(--font-display); font-size: clamp(22px,4vw,36px);
           font-weight: 800; color: rgb(var(--c-ink-strong)); margin: 0 0 8px;
@@ -284,7 +284,7 @@ export default function AvailabilityPage() {
         }
         .note-toggle {
           background: none; border: none; cursor: pointer;
-          color: var(--sky); font-size: 13px; padding: 0;
+          color: var(--accent-text); font-size: 13px; padding: 0;
           margin-bottom: 16px; display: flex; align-items: center; gap: 6px;
         }
         .note-area {

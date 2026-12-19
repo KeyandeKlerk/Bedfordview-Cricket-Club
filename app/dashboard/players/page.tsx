@@ -143,7 +143,7 @@ export default function PlayersPage() {
           color: var(--muted);
           margin-bottom: 10px;
         }
-        .pl-breadcrumb a { color: var(--lime); text-decoration: none; }
+        .pl-breadcrumb a { color: var(--accent); text-decoration: none; }
         .pl-breadcrumb a:hover { text-decoration: underline; }
         .pl-title {
           font-family: var(--font-display);
@@ -157,7 +157,7 @@ export default function PlayersPage() {
         /* ADD PLAYER FORM */
         .add-form {
           background: var(--panel);
-          border: 1px solid var(--lime);
+          border: 1px solid var(--accent);
           border-radius: 4px;
           padding: 24px;
           margin-bottom: 28px;
@@ -200,7 +200,7 @@ export default function PlayersPage() {
         .temp-pw-val {
           font-family: monospace;
           font-size: 15px;
-          color: var(--lime);
+          color: var(--accent);
           flex: 1;
           letter-spacing: 0.05em;
         }
@@ -219,7 +219,7 @@ export default function PlayersPage() {
           transition: border-color 0.15s, color 0.15s;
           flex-shrink: 0;
         }
-        .copy-btn:hover { border-color: var(--lime); color: var(--lime); }
+        .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
 
         /* SUCCESS BANNER */
         .success-banner {
@@ -235,7 +235,7 @@ export default function PlayersPage() {
           font-weight: 800;
           text-transform: uppercase;
           letter-spacing: 0.06em;
-          color: var(--lime);
+          color: var(--accent);
           margin-bottom: 8px;
         }
         .success-banner p { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
@@ -248,7 +248,7 @@ export default function PlayersPage() {
           padding: 10px 14px;
           margin-top: 8px;
         }
-        .success-pw-val { font-family: monospace; font-size: 16px; color: var(--lime); flex: 1; }
+        .success-pw-val { font-family: monospace; font-size: 16px; color: var(--accent); flex: 1; }
 
         /* TABLE */
         .pl-table-wrap {
@@ -298,7 +298,7 @@ export default function PlayersPage() {
           cursor: pointer;
           transition: border-color 0.15s;
         }
-        .role-select:hover { border-color: var(--lime); }
+        .role-select:hover { border-color: var(--accent); }
         .role-select:disabled { opacity: 0.5; cursor: default; }
 
         .error-box {

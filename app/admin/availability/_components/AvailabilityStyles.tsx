@@ -24,13 +24,13 @@ export function AvailabilityStyles() {
         font-family: var(--font-display);
         font-size: 10px; font-weight: 700;
         letter-spacing: 0.25em; text-transform: uppercase;
-        color: var(--sky); margin-bottom: 8px;
+        color: var(--accent-text); margin-bottom: 8px;
         display: flex; align-items: center; gap: 8px;
       }
       .av-eyebrow::before {
         content: '';
         display: inline-block;
-        width: 18px; height: 1px; background: var(--sky);
+        width: 18px; height: 1px; background: var(--accent-text);
       }
       .av-title {
         font-family: var(--font-display);
@@ -52,13 +52,13 @@ export function AvailabilityStyles() {
       .av-form-panel::before {
         content: '';
         position: absolute; top: 0; left: 0; right: 0; height: 2px;
-        background: linear-gradient(90deg, var(--blue), var(--sky), transparent);
+        background: linear-gradient(90deg, var(--blue), var(--accent-text), transparent);
       }
       .av-form-title {
         font-family: var(--font-display);
         font-size: 14px; font-weight: 800;
         letter-spacing: 0.04em; text-transform: uppercase;
-        color: var(--sky); margin-bottom: 18px;
+        color: var(--accent-text); margin-bottom: 18px;
       }
       .av-form-grid {
         display: grid;
@@ -192,7 +192,7 @@ export function AvailabilityStyles() {
       }
       .av-match-row-info, .av-match-row-vs, .av-match-row-meta { display: block; }
       .av-match-row-meta { display: flex; }
-      .av-match-row:focus-visible { outline: 2px solid var(--sky, rgb(var(--c-sky))); outline-offset: 2px; }
+      .av-match-row:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
       .av-match-row.selected {
         border-color: rgb(var(--c-blue-mid) / 0.55);
         background: rgba(37,99,235,0.08);

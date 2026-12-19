@@ -105,10 +105,10 @@ export default function ClaimProfilePage() {
         }
         .cl-eyebrow {
           font-family: var(--font-display); font-size: 10px; font-weight: 700;
-          letter-spacing: 0.25em; text-transform: uppercase; color: var(--sky);
+          letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent-text);
           margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
         }
-        .cl-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--sky); }
+        .cl-eyebrow::before { content:''; display:inline-block; width:20px; height:1px; background:var(--accent-text); }
         .cl-title {
           font-family: var(--font-display); font-size: clamp(26px,4vw,40px);
           font-weight: 800; color: rgb(var(--c-ink-strong)); letter-spacing: -0.02em; margin: 0 0 10px;

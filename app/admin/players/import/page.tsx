@@ -111,7 +111,7 @@ export default function LearnerImportPage() {
             until then visitors see “Junior player” instead of the child’s name.
           </p>
           <p style={{ fontSize: 14 }}>
-            <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_CSV)}`} download="learners.csv" style={{ color: 'var(--sky)' }}>Download an empty sheet with these headings</a>
+            <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_CSV)}`} download="learners.csv" style={{ color: 'var(--accent-text)' }}>Download an empty sheet with these headings</a>
           </p>
           {squadsOn && lists && lists.seasons.length > 0 && (
             <div style={{ marginBottom: 14 }}>

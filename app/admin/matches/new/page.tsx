@@ -167,7 +167,7 @@ export default function NewMatchPage() {
           background: var(--surface); border: 1px solid var(--border);
           border-radius: 4px; color: var(--text); font-size: 14px;
         }
-        .form-select:focus, .form-input:focus { outline: none; border-color: var(--lime); }
+        .form-select:focus, .form-input:focus { outline: none; border-color: var(--accent); }
       `}</style>
 
       <div className="new-match-page">

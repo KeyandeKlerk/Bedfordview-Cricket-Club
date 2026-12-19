@@ -27,17 +27,17 @@ export function DetailStyles() {
         margin-bottom: 16px;
         transition: color 0.15s;
       }
-      .avd-back:hover { color: var(--sky); }
+      .avd-back:hover { color: var(--accent-text); }
       .avd-eyebrow {
         font-family: var(--font-display);
         font-size: 10px; font-weight: 700;
         letter-spacing: 0.25em; text-transform: uppercase;
-        color: var(--sky); margin-bottom: 6px;
+        color: var(--accent-text); margin-bottom: 6px;
         display: flex; align-items: center; gap: 8px;
       }
       .avd-eyebrow::before {
         content: ''; display: inline-block;
-        width: 18px; height: 1px; background: var(--sky);
+        width: 18px; height: 1px; background: var(--accent-text);
       }
       .avd-title {
         font-family: var(--font-display);

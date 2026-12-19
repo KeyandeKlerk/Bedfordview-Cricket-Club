@@ -847,7 +847,7 @@ function ScorerShellInner({
    */
   function statusBanners(scoring = false) {
     const lockBanner = club.readOnly ? (
-      <div data-testid="read-only-banner" style={{ background: 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
+      <div data-testid="read-only-banner" style={{ background: 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: '1px solid var(--warn)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--warn)' }}>
         {READ_ONLY_HINT}
       </div>
     ) : (lock.status === 'held_by_other' || lock.status === 'lost' || lock.status === 'error') ? (
@@ -886,7 +886,7 @@ function ScorerShellInner({
     ) : null
 
     const chip = (queueCount > 0 || attention) ? (
-      <div data-testid="sync-chip" style={{ background: attention ? 'rgb(var(--c-red-brick) / 0.12)' : 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: `1px solid ${attention ? 'var(--red)' : 'var(--gold)'}`, padding: '8px 20px', textAlign: 'center', fontSize: 13, color: attention ? 'var(--text)' : 'var(--gold)', fontWeight: 600 }}>
+      <div data-testid="sync-chip" style={{ background: attention ? 'rgb(var(--c-red-brick) / 0.12)' : 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: `1px solid ${attention ? 'var(--red)' : 'var(--warn)'}`, padding: '8px 20px', textAlign: 'center', fontSize: 13, color: attention ? 'var(--text)' : 'var(--warn)', fontWeight: 600 }}>
         <span>{queueCount} unsynced</span>
         {attention && <span style={{ color: 'var(--red)' }}> · needs attention</span>}
         {!attention && queueCount > 0 && (lock.status === 'lost' || lock.status === 'held_by_other') && (
@@ -905,7 +905,7 @@ function ScorerShellInner({
           </button>
         )}
         {!attention && online && canWrite && (
-          <button onClick={() => flush()} style={{ marginLeft: 10, background: 'none', border: '1px solid var(--gold)', borderRadius: 6, color: 'var(--gold)', fontSize: 12, padding: '2px 8px', minHeight: 44, cursor: 'pointer' }}>
+          <button onClick={() => flush()} style={{ marginLeft: 10, background: 'none', border: '1px solid var(--warn)', borderRadius: 6, color: 'var(--warn)', fontSize: 12, padding: '2px 8px', minHeight: 44, cursor: 'pointer' }}>
             Sync now
           </button>
         )}
@@ -943,7 +943,7 @@ function ScorerShellInner({
       </div>
     ) : null
     const offlineNote = !offlineLine && unconfirmed ? (
-      <div data-testid="offline-note" role="status" style={{ background: 'rgb(var(--c-sky) / 0.1)', borderBottom: '1px solid var(--sky, rgb(var(--c-sky)))', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
+      <div data-testid="offline-note" role="status" style={{ background: 'rgb(var(--c-sky) / 0.1)', borderBottom: '1px solid var(--accent-text)', padding: '8px 20px', textAlign: 'center', fontSize: 13, color: 'var(--text)' }}>
         Offline — keep scoring. Balls are saved on this device and sync when the connection returns.
       </div>
     ) : null
@@ -1978,7 +1978,7 @@ function ScorerShellInner({
         banners={<>
           {statusBanners(true)}
           {authWarning && (
-            <div style={{ background: 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: '1px solid var(--gold)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--gold)' }}>
+            <div style={{ background: 'rgb(var(--c-yellow-2) / 0.1)', borderBottom: '1px solid var(--warn)', padding: '10px 20px', textAlign: 'center', fontSize: 13, color: 'var(--warn)' }}>
               Session expired — please refresh and log in again
             </div>
           )}

@@ -47,7 +47,7 @@ interface Props {
 const label: React.CSSProperties = { fontSize: 14, color: 'var(--muted)', marginBottom: 4 }
 const selectStyle = (on: boolean): React.CSSProperties => ({
   width: '100%', minHeight: 44, padding: '10px 10px', background: 'var(--surface)', borderRadius: 8, fontSize: 15,
-  border: `1px solid ${on ? 'var(--lime)' : 'var(--border)'}`, color: on ? 'var(--text)' : 'var(--dim)',
+  border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, color: on ? 'var(--text)' : 'var(--dim)',
 })
 
 /**
