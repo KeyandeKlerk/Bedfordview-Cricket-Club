@@ -1,6 +1,7 @@
 'use client'
 import { matchLabel } from '@/lib/cricket/match-label'
 import { useCallback, useEffect, useState } from 'react'
+import { updatedAgo } from '@/lib/updated-ago'
 import Link from 'next/link'
 import { createBrowserDb } from '@/lib/supabase/browser'
 import { listLiveMatches, type LiveMatch as LiveMatchData } from '@/lib/db/cricket'
@@ -68,6 +69,7 @@ export default function LivePage() {
   const [matches, setMatches] = useState<LiveMatch[]>([])
   const [loading, setLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [now, setNow] = useState(() => new Date())
 
   const fetchLive = useCallback(async () => {
     try {
@@ -78,6 +80,12 @@ export default function LivePage() {
     }
     setLoading(false)
     setLastUpdated(new Date())
+  }, [])
+
+  // Keeps "Updated … ago" current between fetches.
+  useEffect(() => {
+    const tick = setInterval(() => setNow(new Date()), 15_000)
+    return () => clearInterval(tick)
   }, [])
 
   useEffect(() => {
@@ -191,23 +199,6 @@ export default function LivePage() {
           margin-top: 12px;
         }
 
-        .live-updated {
-          font-family: 'Outfit', sans-serif;
-          font-size: 11px;
-          color: rgb(var(--c-ink-soft) / calc(0.3 * var(--ink-k)));
-          text-align: right;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 4px;
-        }
-        .live-updated-label {
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          font-weight: 600;
-          font-size: 9px;
-          color: rgb(var(--c-ink-soft) / calc(0.25 * var(--ink-k)));
-        }
 
         /* ── BODY ── */
         .live-body { padding: 44px 0; }
@@ -479,15 +470,9 @@ export default function LivePage() {
                   )}
                 </div>
                 <div className="live-hero-sub">
-                  Real-time scoring updated every 30 seconds.
+                  {lastUpdated ? updatedAgo(lastUpdated, now > lastUpdated ? now : lastUpdated) : 'Ball-by-ball scores from the ground.'}
                 </div>
               </div>
-              {lastUpdated && (
-                <div className="live-updated">
-                  <span className="live-updated-label">Last updated</span>
-                  <span>{lastUpdated.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
-                </div>
-              )}
             </div>
           </div>
         </div>
