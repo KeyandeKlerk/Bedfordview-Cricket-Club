@@ -1,7 +1,7 @@
 # SaaS Readiness Design
 
 **Date:** 2026-05-28  
-**Status:** Approved  
+**Status:** Superseded by `2026-12-01-database-foundation-design.md` (P1) and the P3 SaaS layer  
 **Author:** Keyan de Klerk
 
 ## Overview

@@ -1,5 +1,7 @@
 # Scoring flow redesign (design)
 
+Status: Built (the Scorer Shell section of `CLAUDE.md` describes the result)
+
 Approved mockups: `docs/superpowers/specs/2026-12-04-scoring-flow-mockups.html` (v2, open in a browser). Part 1, team
 setup, is detailed in `2026-12-04-scorer-team-setup-design.md` and planned in
 `docs/superpowers/plans/2026-12-04-scorer-team-setup.md`; this document covers the whole flow and supersedes part 1
