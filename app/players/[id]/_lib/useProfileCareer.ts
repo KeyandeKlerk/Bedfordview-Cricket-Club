@@ -1,11 +1,11 @@
 'use client'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { labelDismissal } from '@/lib/stats/formatters'
 import type { CareerBatting, CareerBowling, CareerFielding } from './types'
 import type { ProfileData } from './useProfileData'
 
 export function useProfileCareer(input: ProfileData) {
-  const { setTab, categoryFilter, careerBatRows, careerBowlRows, careerFieldRows, seasonBat, seasonBowl, seasonField, battingLog, bowlingLog, loading, showAllBat, showAllBowl, matchCategoryMap } = input
+  const { categoryFilter, careerBatRows, careerBowlRows, careerFieldRows, seasonBat, seasonBowl, seasonField, battingLog, bowlingLog, showAllBat, showAllBowl, matchCategoryMap } = input
 
   // ── Derived career rows (category-aware) ────────────────────────────────
 
@@ -116,10 +116,6 @@ export function useProfileCareer(input: ProfileData) {
     return bowlingLog.filter(inn => !inn.match_id || matchCategoryMap[inn.match_id] === categoryFilter)
   }, [bowlingLog, categoryFilter, matchCategoryMap])
 
-  // Auto-switch tab if no batting data but has bowling
-  useEffect(() => {
-    if (!loading && !careerBat && careerBowl) setTab('bowling')
-  }, [loading, careerBat, careerBowl, setTab])
 
   // ── Derived data ──────────────────────────────────────────────────────────
 

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { usePlayerProfile } from '../_lib/usePlayerProfile'
 import { ProfileStyles } from './ProfileStyles'
 import { ProfileHero } from './ProfileHero'
-import { GeneralInsights } from './GeneralInsights'
+import { OverviewTab } from './OverviewTab'
 import { ProfileTabs } from './ProfileTabs'
 import { CategoryPills } from './CategoryPills'
 import { BattingTab } from './BattingTab'
@@ -12,7 +12,7 @@ import { FieldingTab } from './FieldingTab'
 import { MatchupsTab } from './MatchupsTab'
 import { AdvancedTab } from './AdvancedTab'
 
-/** A player's page with statistics (scoring module): profile, insights and the batting, bowling, fielding tabs. */
+/** A player's page with statistics (scoring module): name and styles, then Overview and the batting, bowling, fielding tabs. */
 export default function StatsProfile() {
   const p = usePlayerProfile()
   const { loading, notFound, tab } = p
@@ -23,29 +23,26 @@ export default function StatsProfile() {
 
       <div className="player-profile-page">
 
-        {/* Hero */}
-        <ProfileHero p={p} />
+        <div className="container"><ProfileHero p={p} /></div>
 
         {loading ? (
           <div className="profile-loading">Loading player stats…</div>
         ) : notFound ? (
           <div className="container">
             <div className="not-found-box">
-              <h2>Player Not Found</h2>
               <p>No player exists with this ID.</p>
-              <Link href="/players" className="btn btn-outline">← All players</Link>
+              <Link href="/players" className="btn btn-outline">All players</Link>
             </div>
           </div>
         ) : (
           <div className="container" style={{ paddingBottom: 80 }}>
-            {/* ── GENERAL INSIGHTS (always visible) ── */}
-            <GeneralInsights p={p} />
-
             {/* Tabs */}
             <ProfileTabs p={p} />
 
             {/* Category pills — only shown when player has both senior and junior data */}
             <CategoryPills p={p} />
+
+            {tab === 'overview' && <OverviewTab p={p} />}
 
             {/* ── BATTING TAB ── */}
             {tab === 'batting' && <BattingTab p={p} />}

@@ -1,0 +1,14 @@
+.wrap { display: flex; flex-direction: column; gap: 28px; }
+.heading { font: 700 18px var(--font-display), sans-serif; margin: 0 0 12px; color: var(--text); }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.line { margin: 0; font-size: 16px; color: var(--text); }
+.empty { color: var(--muted); padding: 40px 0; text-align: center; }
+.bars { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.bar { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.barTrack { height: 120px; width: 100%; max-width: 44px; display: flex; align-items: flex-end; }
+.barFill { width: 100%; background: var(--accent); border-radius: 6px 6px 2px 2px; }
+.barValue { font: 700 16px var(--font-display), sans-serif; color: var(--text); }
+.barLabel { font-size: 12px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 768px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
