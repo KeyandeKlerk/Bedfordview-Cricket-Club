@@ -26,7 +26,7 @@ const baseProps = {
 describe('ArticleView', () => {
   it('renders title, date, and body content', () => {
     render(<ArticleView {...baseProps} />)
-    expect(screen.getByText('BCC Win the League')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'BCC Win the League' })).toBeInTheDocument()
     expect(screen.getByText('Tuesday, 15 July 2026')).toBeInTheDocument()
     expect(screen.getByText('Great win for the club.')).toBeInTheDocument()
   })
@@ -59,12 +59,12 @@ describe('ArticleView', () => {
 
   it('shows a scorecard link when a matchId is set', () => {
     render(<ArticleView {...baseProps} matchId="match-uuid-1" />)
-    const link = screen.getByText('View full scorecard →')
+    const link = screen.getByText('View full scorecard')
     expect(link.closest('a')).toHaveAttribute('href', '/matches/match-uuid-1')
   })
 
   it('omits the scorecard link when matchId is null', () => {
     render(<ArticleView {...baseProps} />)
-    expect(screen.queryByText('View full scorecard →')).not.toBeInTheDocument()
+    expect(screen.queryByText('View full scorecard')).not.toBeInTheDocument()
   })
 })

@@ -79,7 +79,7 @@ it('follows the modules: no matches, no leaders, no join, no membership band', a
   render(await HomePage())
   expect(screen.queryByRole('link', { name: 'See all matches' })).toBeNull()
   expect(screen.getByRole('link', { name: 'Visit the shop' })).toHaveAttribute('href', '/club/shop')
-  expect(screen.getByRole('link', { name: 'Join the Club' })).toHaveAttribute('href', '/register')
+  expect(screen.getByRole('link', { name: 'Join the club' })).toHaveAttribute('href', '/register')
   expect(screen.getByRole('link', { name: /Season launch/ })).toHaveAttribute('href', '/news/launch')
   expect(screen.queryByText(/Memberships from/)).toBeNull()
 })

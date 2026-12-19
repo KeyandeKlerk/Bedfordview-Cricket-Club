@@ -1,0 +1,23 @@
+/* Article page (redesign §5.6). Theme tokens only. */
+.article { max-width: 720px; margin: 0 auto; padding: 24px 20px 80px; }
+.back { display: inline-flex; align-items: center; gap: 4px; color: var(--link); font-size: 15px; font-weight: 600; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.kicker { margin: 20px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+.title { margin: 8px 0 0; font: 800 clamp(28px, 5vw, 40px)/1.15 var(--font-display), sans-serif; letter-spacing: -0.02em; color: var(--text); }
+.cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; margin-top: 24px; }
+.body { margin-top: 28px; font-size: 18px; line-height: 1.7; color: var(--text); overflow-wrap: anywhere; }
+.body p { margin: 0 0 1.2em; }
+.body h1, .body h2, .body h3 { font-family: var(--font-display), sans-serif; color: var(--text); margin: 1.6em 0 0.5em; line-height: 1.25; }
+.body h2 { font-size: 24px; }
+.body h3 { font-size: 20px; }
+.body a { color: var(--link); }
+.body :global(img.article-img) { max-width: 100%; height: auto; border-radius: 8px; }
+.body :global(img.align-left) { float: left; margin: 0 20px 12px 0; max-width: 45%; }
+.body :global(img.align-right) { float: right; margin: 0 0 12px 20px; max-width: 45%; }
+.body :global(img.align-center) { display: block; margin: 20px auto; }
+.body :global(img.align-full) { width: 100%; margin: 20px 0; }
+.body::after { content: ''; display: table; clear: both; }
+.matchLink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--border-strong);
+  color: var(--text); font-weight: 600; text-decoration: none; margin-top: 12px; }
+.matchLink:hover { background: var(--accent-dim); }
+@media (max-width: 480px) { .body { font-size: 17px; } .body :global(img.align-left), .body :global(img.align-right) { float: none; max-width: 100%; margin: 16px 0; } }

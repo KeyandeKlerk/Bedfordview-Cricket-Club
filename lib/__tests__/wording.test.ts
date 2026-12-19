@@ -3,8 +3,8 @@ import { expect, it } from 'vitest'
 import { wordsFor } from '../wording'
 
 it('a school has its own words; anything else is a club', () => {
-  expect(wordsFor('school')).toMatchObject({ org: 'school', person: 'learner', People: 'Learners', join: 'Sign Up' })
-  for (const t of ['club', 'gym', null, undefined]) expect(wordsFor(t)).toMatchObject({ type: 'club', org: 'club', person: 'player', join: 'Join the Club' })
+  expect(wordsFor('school')).toMatchObject({ org: 'school', person: 'learner', People: 'Learners', join: 'Sign up' })
+  for (const t of ['club', 'gym', null, undefined]) expect(wordsFor(t)).toMatchObject({ type: 'club', org: 'club', person: 'player', join: 'Join the club' })
 })
 
 // Fixed "club" text a school would read. Use getWords() / useWords(), or neutral words ("us", "here", "an admin").

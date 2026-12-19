@@ -21,17 +21,17 @@ test('register → confirm email → create my player profile → privacy self-s
   await page.getByPlaceholder('you@example.com').fill(email)
   await page.getByPlaceholder('Min 10 characters').fill('E2e-Password-123')
   await page.getByPlaceholder('Repeat password').fill('E2e-Password-123')
-  await page.getByRole('button', { name: 'Create Account' }).click()
+  await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByText('Please confirm you have read the privacy notice.')).toBeVisible()
   await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Create Account' }).click()
+  await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByText('Check your email')).toBeVisible()
 
   // Unconfirmed accounts cannot sign in yet.
   await page.goto('/login')
   await page.getByPlaceholder('you@example.com').fill(email)
   await page.getByPlaceholder('Your password').fill('E2e-Password-123')
-  await page.getByRole('button', { name: 'Sign In' }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByText('Please confirm your email address before signing in.')).toBeVisible()
 
   const link = await latestAuthLink(email, /confirm/i)
@@ -82,6 +82,6 @@ test('register → confirm email → create my player profile → privacy self-s
   await page.goto('/login')
   await page.getByPlaceholder('you@example.com').fill(email)
   await page.getByPlaceholder('Your password').fill('E2e-Password-123')
-  await page.getByRole('button', { name: 'Sign In' }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByText('Invalid email or password.')).toBeVisible()
 })

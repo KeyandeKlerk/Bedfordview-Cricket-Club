@@ -27,7 +27,7 @@ test('member orders membership → shop marks paid → membership active', async
   await member.goto('/login?next=/club/membership')
   await member.getByPlaceholder('you@example.com').fill(email)
   await member.getByPlaceholder('Your password').fill(password)
-  await member.getByRole('button', { name: 'Sign In' }).click()
+  await member.getByRole('button', { name: 'Sign in', exact: true }).click()
   await member.waitForURL('**/club/membership')
 
   await member.getByRole('button', { name: 'Join Now →' }).click()

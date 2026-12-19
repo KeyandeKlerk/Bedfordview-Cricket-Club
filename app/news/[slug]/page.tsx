@@ -30,6 +30,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   if (!article) notFound()
 
   return (
+    <div className="page">
     <ArticleView
       title={article.title}
       category={article.category}
@@ -39,5 +40,6 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       bodyHtml={sanitizeArticleHtml(article.content_html)}
       matchId={moduleOn(await getEnabledModules(), 'matches') ? article.match_id : null}
     />
+    </div>
   )
 }

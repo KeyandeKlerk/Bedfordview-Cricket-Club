@@ -42,7 +42,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell title="Choose a New Password">
+    <AuthShell title="Choose a new password">
       {done ? (
         <>
           <p className="auth-sub">Your password has been updated.</p>
@@ -54,18 +54,18 @@ export default function ResetPasswordPage() {
         <>
           {error && <div className="error-box">{error}</div>}
           <div className="auth-field">
-            <label className="auth-label" htmlFor={`${uid}-1`}>New Password</label>
+            <label className="auth-label" htmlFor={`${uid}-1`}>New password</label>
             <input id={`${uid}-1`} className="auth-input" type="password" value={password}
               onChange={e => setPassword(e.target.value)} placeholder={`Min ${MIN_PASSWORD} characters`} />
           </div>
           <div className="auth-field">
-            <label className="auth-label" htmlFor={`${uid}-2`}>Confirm Password</label>
+            <label className="auth-label" htmlFor={`${uid}-2`}>Confirm password</label>
             <input id={`${uid}-2`} className="auth-input" type="password" value={confirm}
               onChange={e => setConfirm(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSubmit()} placeholder="Repeat password" />
           </div>
           <button className="btn btn-primary btn-submit" onClick={handleSubmit} disabled={loading}>
-            {loading ? 'Saving…' : 'Update Password'}
+            {loading ? 'Saving…' : 'Update password'}
           </button>
         </>
       )}

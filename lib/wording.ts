@@ -25,9 +25,9 @@ export interface Words {
 }
 
 const WORDS: Record<ClientType, Words> = {
-  club: { type: 'club', org: 'club', Org: 'Club', person: 'player', Person: 'Player', people: 'players', People: 'Players', join: 'Join the Club',
+  club: { type: 'club', org: 'club', Org: 'Club', person: 'player', Person: 'Player', people: 'players', People: 'Players', join: 'Join the club',
     joinLink: 'Join the club', haveAccount: 'Already a member?', noAccount: 'Not a member yet?', everydayScoring: 'Club', formatLabel: 'club' },
-  school: { type: 'school', org: 'school', Org: 'School', person: 'learner', Person: 'Learner', people: 'learners', People: 'Learners', join: 'Sign Up',
+  school: { type: 'school', org: 'school', Org: 'School', person: 'learner', Person: 'Learner', people: 'learners', People: 'Learners', join: 'Sign up',
     joinLink: 'Sign up', haveAccount: 'Already have an account?', noAccount: 'No account yet?', everydayScoring: 'Standard', formatLabel: 'other' },
 }
 
