@@ -1,7 +1,7 @@
 # App Switch-over to the New Schema (P2a) — Design
 
 **Date:** 2026-12-02
-**Status:** Draft — awaiting approval
+**Status:** Built; merged to `main` (P2a in `docs/production-readiness.md`)
 **Branch:** `p1-database-foundation` (continues; merge to `main` only after this lands)
 **Tracker:** `docs/production-readiness.md` (P2-* items, "P1 follow-ups", "P2 contract")
 **Depends on:** `docs/superpowers/specs/2026-12-01-database-foundation-design.md` (P1, done)

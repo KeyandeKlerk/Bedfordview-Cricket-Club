@@ -37,7 +37,8 @@ project; update the **Status** column as items land and note the commit/PR in **
 | **P1** | Database foundation: schema, RLS, RPCs, audit log, pgTAP tests | `docs/superpowers/specs/2026-12-01-database-foundation-design.md` · plan: `docs/superpowers/plans/2026-12-01-database-foundation.md` | Done; merged to `main` |
 | **P2** | App fixes on the new schema: API routes, scoring correctness, checkout, UX | P2a switch-over: `docs/superpowers/specs/2026-12-02-app-schema-switchover-design.md` · plan: `docs/superpowers/plans/2026-12-02-app-schema-switchover.md` | P2a (app switch-over) done and merged to `main`; P2b (scoring engine/outbox) and UX/security hardening open — see **P2a follow-ups** |
 | **P3** | SaaS layer: provisioning, fleet rollouts, de-branding, entitlements, onboarding, demo | `p2b-hardening` | Built; provisioning/fleet/backups dry-run tested only; P3-7/9/11 partial (operator accounts, attorney) |
-| **P4** | Club ecosystem features: email, POPIA, payments, renewals, ICS, rosters | TBD | In progress on `feat/production-readiness`; P4-1, P4-2, P4-4, P4-8, P4-15 done |
+| **P4** | Club ecosystem features: email, POPIA, payments, renewals, ICS, rosters | Per item below | P4-1, 2, 4, 5, 6, 7, 8, 15 done; P4-3 done apart from a card gateway (needs a merchant account); P4-9..14 open, each behind its own module when built |
+| **Roadmap** | Modules, teams, schools, regions | `docs/superpowers/specs/2026-12-16-modules-teams-regions-design.md` | Stages 1 (modules), 2 (teams) and 3 (schools) done and merged; Stage 4 (regions) open |
 
 ---
 

@@ -1,5 +1,7 @@
 # Scorer team setup: one screen, both sides (design)
 
+Status: Built (`components/scorer/TeamSetup`)
+
 Part 1 of the scorer redesign. Part 2 (the scoring screen layout) is a separate design.
 
 ## Why

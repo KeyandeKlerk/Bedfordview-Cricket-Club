@@ -1,7 +1,7 @@
 # News/Blog Rich Content & Image Upload — Design
 
 Date: 2026-07-14
-Status: Approved for planning
+Status: Built
 
 ## Problem
 

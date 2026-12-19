@@ -1,5 +1,7 @@
 # News Article Preview & Auto-Excerpt — Design
 
+Status: Built
+
 ## Context
 
 The admin article editor (`app/admin/news/[id]/page.tsx`) lets an author write a draft, schedule it, or publish it, but has no way to see what the article will actually look like on the public site before committing. Separately, the public news list page (`app/(public)/news/page.tsx`) silently omits the excerpt snippet on any article card where the author left the excerpt field blank.
