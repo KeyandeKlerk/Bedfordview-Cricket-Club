@@ -6,7 +6,7 @@ import type { ProfileData } from './useProfileData'
 import type { ProfileCareer } from './useProfileCareer'
 
 export function useProfileMetrics(input: ProfileData & ProfileCareer) {
-  const { categoryFilter, matchOpponentMap, matchWinMap, reliabilityData, phaseBatRowsAll, phaseBowlRowsAll, intentRows, wicketRows, consistencyRows, impactRows, careerBat, careerBowl, careerField, filteredBattingLog, filteredBowlingLog } = input
+  const { categoryFilter, matchOpponentMap, matchWinMap, phaseBatRowsAll, phaseBowlRowsAll, intentRows, wicketRows, consistencyRows, impactRows, careerBat, careerBowl, careerField, filteredBattingLog, filteredBowlingLog } = input
 
   // ── Wave 3 computed stats ─────────────────────────────────────────────────
 
@@ -256,48 +256,7 @@ export function useProfileMetrics(input: ProfileData & ProfileCareer) {
     return ((careerField.total_dismissals ?? 0) / m).toFixed(2)
   }, [careerField])
 
-  // ── General Insights metrics ──────────────────────────────────────────────
-
-  const playerImpactScore = useMemo(() => {
-    const m = Math.max(
-      Number(careerBat?.matches ?? 0),
-      Number(careerBowl?.matches ?? 0),
-      Number(careerField?.matches ?? 0),
-      1,
-    )
-    const bat = Number(careerBat?.total_runs ?? 0) / m
-    const bowl = (Number(careerBowl?.wickets ?? 0) * 10) / m
-    const field = (Number(careerField?.total_dismissals ?? 0) * 5) / m
-    const score = bat * 0.4 + bowl * 0.4 + field * 0.2
-    return score > 0 ? score.toFixed(1) : null
-  }, [careerBat, careerBowl, careerField])
-
-  const reliabilityIndex = useMemo(() => {
-    if (!reliabilityData?.length) return null
-    const totalSel = reliabilityData.reduce((s: number, r: any) => s + Number(r.times_selected ?? 0), 0)
-    const w = (r: any) => Number(r.times_selected ?? 0) || 1
-    const sumW = totalSel || reliabilityData.length
-    const avgAvail = reliabilityData.reduce((s: number, r: any) => s + Number(r.availability_rate ?? 0) * w(r), 0) / sumW
-    const avgCommit = reliabilityData.reduce((s: number, r: any) => s + Math.max(0, Number(r.commitment_rate ?? 0)) * w(r), 0) / sumW
-    if (!filteredBattingLog.length) return null
-    const runs = filteredBattingLog.map(i => i.runs ?? 0)
-    const mean = runs.reduce((s, r) => s + r, 0) / runs.length
-    if (mean === 0) return null
-    const stdDev = Math.sqrt(runs.reduce((s, r) => s + (r - mean) ** 2, 0) / runs.length)
-    const consistency = Math.max(0, 1 - stdDev / mean)
-    return ((avgAvail / 100) * (avgCommit / 100) * consistency * 100).toFixed(1)
-  }, [reliabilityData, filteredBattingLog])
-
-  const matchInfluenceScore = useMemo(() => {
-    const m = Math.max(Number(careerBat?.matches ?? 0), Number(careerBowl?.matches ?? 0), 1)
-    const deathRuns = phaseBatRows.filter(r => r.phase === 'death').reduce((t, r) => t + r.runs, 0)
-    const wkts = Number(careerBowl?.wickets ?? 0)
-    const score = (wkts + deathRuns) / m
-    return score > 0 ? score.toFixed(2) : null
-  }, [phaseBatRows, careerBat, careerBowl])
-
-
   return {
-    boundaryRate, consistencyScore, conversionRate, phaseBatRows, phaseBowlRows, scoringIntentRow, batDotPct, battingPhase, scoringBreakdown, oppPerformance, batWinLoss, bowlingPhase, bowlDotPct, wicketsInCategory, wicketTypes, wicketOvers, impactWickets, overConsistencyScore, bowlWinLoss, strikeRotationRate, scoringFrequency, clutchScoringIndex, wicketImpactScore, dotToBoundaryRatio, matchImpactFrequency, fieldingPerMatch, playerImpactScore, reliabilityIndex, matchInfluenceScore
+    boundaryRate, consistencyScore, conversionRate, phaseBatRows, phaseBowlRows, scoringIntentRow, batDotPct, battingPhase, scoringBreakdown, oppPerformance, batWinLoss, bowlingPhase, bowlDotPct, wicketsInCategory, wicketTypes, wicketOvers, impactWickets, overConsistencyScore, bowlWinLoss, strikeRotationRate, scoringFrequency, clutchScoringIndex, wicketImpactScore, dotToBoundaryRatio, matchImpactFrequency, fieldingPerMatch
   }
 }

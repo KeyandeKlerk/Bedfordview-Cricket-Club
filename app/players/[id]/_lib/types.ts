@@ -76,4 +76,4 @@ export interface BowlingInning {
   match_date?: string | null
 }
 
-export type ProfileTab = 'batting' | 'bowling' | 'fielding' | 'matchups' | 'advanced'
+export type ProfileTab = 'overview' | 'batting' | 'bowling' | 'fielding' | 'matchups' | 'advanced'

@@ -7,10 +7,12 @@ import {
   careerBatting, careerBowling, careerFielding, seasonBatting, seasonBowling, seasonFielding,
   bowlerWicketBreakdown, bowlerOverConsistency, fieldingMatchImpact,
   matchups, phaseBatting, phaseBowling, scoringIntent, dismissals as dismissalAnalysis,
-  playerInnings, playerReliability,
+  playerInnings,
 } from '@/lib/db/stats'
 import { listMatchesByIds } from '@/lib/db/cricket'
 import { useEffect, useState } from 'react'
+import type { BadgeTone } from '@/components/ui/Badge'
+import { matchOutcome } from '@/lib/matches-list'
 import { useParams } from 'next/navigation'
 import { useSession } from '@/components/layout/SessionProvider'
 import { withSeasons } from './profileHelpers'
@@ -22,7 +24,7 @@ export function useProfileData() {
   const params = useParams()
   const playerId = params.id as string
 
-  const [tab, setTab] = useState<ProfileTab>('batting')
+  const [tab, setTab] = useState<ProfileTab>('overview')
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'senior' | 'junior'>('all')
   const [player, setPlayer] = useState<PlayerInfo | null>(null)
   const [careerBatRows, setCareerBatRows] = useState<Array<CareerBatting & { team_category: string }>>([])
@@ -44,7 +46,7 @@ export function useProfileData() {
   const [matchOpponentMap, setMatchOpponentMap] = useState<Record<string, string>>({})
   const [matchCategoryMap, setMatchCategoryMap] = useState<Record<string, string>>({})
   const [matchWinMap, setMatchWinMap] = useState<Record<string, boolean>>({})
-  const [reliabilityData, setReliabilityData] = useState<any[] | null>(null)
+  const [matchOutcomeMap, setMatchOutcomeMap] = useState<Record<string, { word: string; tone: BadgeTone }>>({})
 
   // Analytics views return nothing when the 'analytics' entitlement is off. Entitlements are readable by signed-in
   // users only, so for anon we show the tabs and let the views answer (empty => neutral message).
@@ -129,7 +131,6 @@ export function useProfileData() {
         seasonBowlRes,
         seasonFieldRes,
         innings,
-        reliabilityRes,
         phaseBat,
         phaseBowl,
         intent,
@@ -146,8 +147,6 @@ export function useProfileData() {
         seasonBowling(db, { playerId }),
         seasonFielding(db, { playerId }),
         playerInnings(db, playerId),
-        // availability reliability is readable by signed-in users only
-        userId ? safe(playerReliability(db, { playerId })) : Promise.resolve([] as any[]),
         safe(phaseBatting(db, { playerId })),
         safe(phaseBowling(db, { playerId })),
         safe(scoringIntent(db, { playerId })),
@@ -177,7 +176,6 @@ export function useProfileData() {
       setSeasonBat(withSeasons(seasonBatRes, seasons) as unknown as SeasonBatting[])
       setSeasonBowl(withSeasons(seasonBowlRes, seasons) as unknown as SeasonBowling[])
       setSeasonField(withSeasons(seasonFieldRes, seasons) as unknown as SeasonFielding[])
-      setReliabilityData(reliabilityRes.length ? reliabilityRes : null)
       setPhaseBatRowsAll(phaseBat)
       setPhaseBowlRowsAll(phaseBowl)
       setIntentRows(intent)
@@ -195,16 +193,20 @@ export function useProfileData() {
       const oppMatchMap: Record<string, string> = {}
       const catMap: Record<string, string> = {}
       const winMap: Record<string, boolean> = {}
+      const outcomeMap: Record<string, { word: string; tone: BadgeTone }> = {}
       for (const m of matchInfo) {
         resMap[m.id] = m.result_text ?? ''
         oppMatchMap[m.id] = m.opponent?.canonical_name ?? 'Unknown'
         catMap[m.id] = m.team.category ?? 'senior'
         winMap[m.id] = m.result_type === 'win' && m.winning_side === m.our_team_side
+        const o = matchOutcome(m)
+        if (o) outcomeMap[m.id] = o
       }
       setMatchResultMap(resMap)
       setMatchOpponentMap(oppMatchMap)
       setMatchCategoryMap(catMap)
       setMatchWinMap(winMap)
+      setMatchOutcomeMap(outcomeMap)
 
       setLoading(false)
     }
@@ -213,7 +215,7 @@ export function useProfileData() {
   }, [playerId, userId])
 
   return {
-    userId, playerId, tab, setTab, categoryFilter, setCategoryFilter, player, setPlayer, careerBatRows, setCareerBatRows, careerBowlRows, setCareerBowlRows, careerFieldRows, setCareerFieldRows, seasonBat, setSeasonBat, seasonBowl, setSeasonBowl, seasonField, setSeasonField, battingLog, setBattingLog, bowlingLog, setBowlingLog, loading, setLoading, notFound, setNotFound, showAllBat, setShowAllBat, showAllBowl, setShowAllBowl, batBalls, setBatBalls, matchResultMap, setMatchResultMap, matchOpponentMap, setMatchOpponentMap, matchCategoryMap, setMatchCategoryMap, matchWinMap, setMatchWinMap, reliabilityData, setReliabilityData, analyticsOff, setAnalyticsOff, matchupBatterRows, setMatchupBatterRows, matchupBowlerRows, setMatchupBowlerRows, dismissalRows, setDismissalRows, wave4Loaded, setWave4Loaded, phaseBatRowsAll, setPhaseBatRowsAll, phaseBowlRowsAll, setPhaseBowlRowsAll, intentRows, setIntentRows, wicketRows, setWicketRows, consistencyRows, setConsistencyRows, impactRows, setImpactRows
+    userId, playerId, tab, setTab, categoryFilter, setCategoryFilter, player, setPlayer, careerBatRows, setCareerBatRows, careerBowlRows, setCareerBowlRows, careerFieldRows, setCareerFieldRows, seasonBat, setSeasonBat, seasonBowl, setSeasonBowl, seasonField, setSeasonField, battingLog, setBattingLog, bowlingLog, setBowlingLog, loading, setLoading, notFound, setNotFound, showAllBat, setShowAllBat, showAllBowl, setShowAllBowl, batBalls, setBatBalls, matchResultMap, setMatchResultMap, matchOpponentMap, setMatchOpponentMap, matchCategoryMap, setMatchCategoryMap, matchWinMap, setMatchWinMap, matchOutcomeMap, analyticsOff, setAnalyticsOff, matchupBatterRows, setMatchupBatterRows, matchupBowlerRows, setMatchupBowlerRows, dismissalRows, setDismissalRows, wave4Loaded, setWave4Loaded, phaseBatRowsAll, setPhaseBatRowsAll, phaseBowlRowsAll, setPhaseBowlRowsAll, intentRows, setIntentRows, wicketRows, setWicketRows, consistencyRows, setConsistencyRows, impactRows, setImpactRows
   }
 }
 
