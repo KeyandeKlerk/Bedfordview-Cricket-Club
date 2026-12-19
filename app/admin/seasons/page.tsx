@@ -91,7 +91,7 @@ export default function SeasonsPage() {
             <div style={{ color: 'var(--muted)' }}>Loading...</div>
           ) : (
             <div className="season-table-scroll">
-              <table className="table">
+              <table className="table table-stack">
                 <thead><tr><th>Season</th><th>Dates</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                   {seasons.map(s => (

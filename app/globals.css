@@ -549,6 +549,25 @@ label {
 .table tbody tr:hover { background: rgba(37,99,235,0.04); /* intentionally low-opacity, no var needed */ }
 .table tbody tr:last-child td { border-bottom: none; }
 
+/* ── TABLE THAT STACKS ON A PHONE ──
+   Below 640px each row of a .table-stack becomes a list row: the first cell is the title, the rest are detail
+   lines (a data-label names a value that means nothing alone), and the last cell's buttons wrap onto their own
+   line, so no action is ever off screen (redesign B4). The column headings stay for screen readers. */
+@media (max-width: 639px) {
+  .table-stack { min-width: 0 !important; }
+  .table-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
+  .table-stack tbody tr { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .table-stack tbody tr:last-child { border-bottom: none; }
+  .table-stack td { padding: 2px 0 !important; border: 0 !important; font-size: 14px !important; white-space: normal !important; }
+  .table-stack td:first-child { font-size: 16px !important; font-weight: 600; }
+  .table-stack td:not(:first-child) { color: var(--muted); }
+  .table-stack td[data-label]::before { content: attr(data-label) ': '; }
+  .table-stack td:last-child:not(:first-child) { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px !important; }
+  .table-stack td:empty { display: none; }
+  .table-stack td[colspan] { font-size: 14px !important; font-weight: 400; color: var(--text); }
+}
+
 /* ── LIVE INDICATOR ── */
 @keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
