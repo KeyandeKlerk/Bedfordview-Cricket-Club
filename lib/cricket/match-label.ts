@@ -24,3 +24,8 @@ export function inningsTeamName(
 ): string {
   return battingSide === m.our_team_side ? clubName : m.opponent?.canonical_name ?? 'Opposition'
 }
+
+/** Both sides with the club's own first, whether it is home or away (the toss buttons). */
+export function sidesOursFirst(ourSide: 'home' | 'away'): ['home' | 'away', 'home' | 'away'] {
+  return ourSide === 'home' ? ['home', 'away'] : ['away', 'home']
+}
