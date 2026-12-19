@@ -51,7 +51,7 @@ test('scoring off: a coach enters a result by hand and visitors see it', async (
   await expect(page.getByTestId('match-scores')).toContainText('150/8 (20)')
   expect((await page.request.get(`/matches/${match.id}/opengraph-image`)).status()).toBe(200)
   for (const path of ['/stats', '/stats?view=records']) expect((await page.goto(path))!.status(), path).toBe(404)
-  for (const path of ['/matches', '/matches?view=results', '/teams', '/players']) {
+  for (const path of ['/matches', '/matches?view=results', '/club/teams', '/players']) {
     expect((await page.goto(path))!.status(), path).toBe(200)
     await expect(page.locator('a[href^="/stats"]')).toHaveCount(0)
   }
@@ -91,10 +91,10 @@ test('matches off: a shop and news site, with no cricket links or empty figures'
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Visit the Shop' })).toBeVisible()
   await expect(page.locator('.hero-stats')).toHaveCount(0)
-  for (const p of ['/matches', '/teams', '/players', '/stats']) {
+  for (const p of ['/matches', '/club/teams', '/players', '/stats']) {
     await expect(page.locator(`a[href^="${p}"]`), p).toHaveCount(0)
   }
-  for (const p of ['/matches', '/teams', '/players', '/stats']) expect((await page.goto(p))!.status(), p).toBe(404)
+  for (const p of ['/matches', '/club/teams', '/players', '/stats']) expect((await page.goto(p))!.status(), p).toBe(404)
   expect((await page.request.get('/api/calendar.ics')).status()).toBe(404)
   await ctx.close()
 

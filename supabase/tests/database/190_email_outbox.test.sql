@@ -15,9 +15,9 @@ insert into public.products (name, category, price_cents) values ('Mail cap', 'k
 select is(private.notification_path('availability_reminder', '{"window_id":"w1"}'), '/availability/w1', 'path_availability');
 select is(private.notification_path('selection_removed', '{"match_id":"m1"}'), '/selection/m1', 'path_selection');
 select is(private.notification_path('match_completed', '{"match_id":"m1"}'), '/matches/m1', 'path_match');
-select is(private.notification_path('order_paid', '{"order_id":"o1"}'), '/shop/order/o1', 'path_order');
+select is(private.notification_path('order_paid', '{"order_id":"o1"}'), '/club/shop/order/o1', 'path_order');
 select is(private.notification_path('claim_reviewed', '{}'), '/dashboard', 'path_claim');
-select is(private.notification_path('membership_expired', '{"player_id":"p1"}'), '/shop?for=p1', 'path_membership');
+select is(private.notification_path('membership_expired', '{"player_id":"p1"}'), '/club/membership?for=p1', 'path_membership');
 select is(private.notification_path('availability_window', '{}'), '/notifications', 'path_fallback');
 
 -- Off until configured: nothing is queued.

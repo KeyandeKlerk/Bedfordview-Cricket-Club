@@ -32,11 +32,12 @@ test('a visitor follows one team', async ({ page }) => {
   await s.endInnings()
   await s.complete()
 
-  // Menu → Teams → the team.
+  // Menu → Club → Teams → the team.
   await page.goto('/')
   await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('link', { name: 'Teams', exact: true }).click()
-  await page.waitForURL('**/teams')
+  await page.locator('.mobile-menu').getByRole('link', { name: 'Club', exact: true }).click()
+  await page.getByRole('link', { name: /^Teams/ }).click()
+  await page.waitForURL('**/club/teams')
   await page.getByRole('link', { name: mine.name }).click()
   await expect(page.getByRole('heading', { level: 1, name: mine.name })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Next fixtures' })).toContainText('Riverside CC')

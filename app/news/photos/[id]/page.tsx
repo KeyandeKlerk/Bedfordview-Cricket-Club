@@ -41,7 +41,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
       `}</style>
       <div className="al-hero">
         <div className="container">
-          <div className="al-crumb"><Link href="/gallery">Gallery</Link> / {album.title}</div>
+          <div className="al-crumb"><Link href="/news?view=photos">Photos</Link> / {album.title}</div>
           <h1>{album.title}</h1>
           <p className="al-sub">
             {formatDate(album.event_date)} · {photos.length} photo{photos.length === 1 ? '' : 's'}

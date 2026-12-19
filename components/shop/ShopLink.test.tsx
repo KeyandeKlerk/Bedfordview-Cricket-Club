@@ -9,10 +9,10 @@ import ShopLink from './ShopLink'
 
 it('links to the shop page while it sells anything', () => {
   const { rerender } = render(<ShopLink>Back to the shop</ShopLink>)
-  expect(screen.getByRole('link', { name: 'Back to the shop' })).toHaveAttribute('href', '/shop')
+  expect(screen.getByRole('link', { name: 'Back to the shop' })).toHaveAttribute('href', '/club/shop')
   m.modules = ['memberships']
   rerender(<ShopLink>Back to the shop</ShopLink>)
-  expect(screen.getByRole('link')).toBeInTheDocument()
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/club/membership')
   m.modules = []
   rerender(<ShopLink>Back to the shop</ShopLink>)
   expect(screen.queryByRole('link')).toBeNull()

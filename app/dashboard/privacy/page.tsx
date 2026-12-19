@@ -133,7 +133,7 @@ export default function PrivacyPage() {
 
       <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 800, marginBottom: 6 }}>Privacy &amp; your data</h1>
       <p className="pv-sub">
-        How we use your information is set out in the <Link href="/privacy" style={{ color: 'var(--sky)' }}>privacy notice</Link>.
+        How we use your information is set out in the <Link href="/club/privacy" style={{ color: 'var(--sky)' }}>privacy notice</Link>.
         Here you can manage consents, correct your details, download your data or delete your account.
       </p>
 

@@ -7,13 +7,17 @@ import { MembershipSection } from './_components/MembershipSection'
 import { KitSection } from './_components/KitSection'
 import { CheckoutSheet } from './_components/CheckoutSheet'
 
-export default function ShopView() {
+/**
+ * One of the two selling pages (redesign §5.7: membership is its own page, not a part of the shop): memberships on
+ * /club/membership, kit on /club/shop. Both share the cart and checkout.
+ */
+export default function ShopView({ section }: { section: 'membership' | 'shop' }) {
   const w = useWords()
   const shop = useShop()
   const { club, loadError } = shop
   const modules = useModules()
-  const kitOn = moduleOn(modules, 'shop')
-  const membershipsOn = moduleOn(modules, 'memberships')
+  const kitOn = section === 'shop' && moduleOn(modules, 'shop')
+  const membershipsOn = section === 'membership' && moduleOn(modules, 'memberships')
 
   return (
     <>
@@ -25,9 +29,7 @@ export default function ShopView() {
             <div className="shop-hero-eyebrow">{club.name}</div>
             <h1 className="shop-hero-title">{kitOn ? `${w.Org} Shop` : 'Membership'}</h1>
             <p className="shop-hero-sub">
-              {!kitOn ? 'Join or renew online, pay by EFT.'
-                : membershipsOn ? 'Membership, playing kit & more — order online, pay by EFT.'
-                : 'Playing kit & more — order online, pay by EFT.'}
+              {!kitOn ? 'Join or renew online, pay by EFT.' : 'Playing kit & more — order online, pay by EFT.'}
             </p>
           </div>
         </div>
@@ -39,7 +41,7 @@ export default function ShopView() {
         )}
         {membershipsOn && <MembershipSection shop={shop} />}
 
-        {!kitOn && !shop.loading && !loadError && shop.membershipProducts.length === 0 && (
+        {membershipsOn && !shop.loading && !loadError && shop.membershipProducts.length === 0 && (
           <p className="container" style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
             No memberships are on sale right now. Please contact us.
           </p>

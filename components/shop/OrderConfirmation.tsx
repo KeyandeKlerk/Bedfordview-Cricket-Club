@@ -21,7 +21,7 @@ const STATUS_LABEL: Record<string, string> = {
   pending_payment: 'Awaiting payment', paid: 'Paid', fulfilled: 'Fulfilled', cancelled: 'Cancelled', refunded: 'Refunded',
 }
 
-/** Shared confirmation view for /shop/order/[id], /membership/order/[id] and the guest /order page. */
+/** Shared confirmation view for /club/shop/order/[id], /club/membership/order/[id] and the guest /order page. */
 export default function OrderConfirmation(p: OrderConfirmationProps) {
   const isMem = p.variant === 'membership'
   const pending = p.status === 'pending_payment'

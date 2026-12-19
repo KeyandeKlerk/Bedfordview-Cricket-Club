@@ -314,7 +314,7 @@ export default function FamilyPage() {
                 <input type="checkbox" checked={guardianConsent} onChange={e => setGuardianConsent(e.target.checked)}
                   style={{ width: 18, height: 18, marginTop: 2, accentColor: 'rgb(var(--c-blue-mid))' }} />
                 <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                  {consentCopy(w.org).guardian_consent.help} I have read the <a href="/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
+                  {consentCopy(w.org).guardian_consent.help} I have read the <a href="/club/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.
                 </span>
               </label>
               <div style={{ display: 'flex', gap: 10 }}>

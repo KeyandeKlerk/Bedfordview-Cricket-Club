@@ -199,7 +199,7 @@ select ok((select payload ->> 'text' from private.outbox where dedupe_key = 'ord
 select ok((select payload ->> 'text' from private.outbox where dedupe_key = 'order_receipt:' || pg_temp.oid('guest')) like '%Date received: %', 'receipt_has_date');
 select ok((select payload ->> 'text' from private.outbox where dedupe_key = 'order_receipt:' || pg_temp.oid('guest')) like '%order confirmation email%', 'guest_receipt_points_to_confirmation_link');
 select ok((select payload ->> 'text' from private.outbox where dedupe_key = 'order_receipt:' || pg_temp.oid('member'))
-  like '%https://club.test/shop/order/' || pg_temp.oid('member') || '%', 'member_receipt_links_order_page');
+  like '%https://club.test/club/shop/order/' || pg_temp.oid('member') || '%', 'member_receipt_links_order_page');
 select is((select count(*) from private.outbox where kind = 'order_receipt'), 3::bigint, 'one_receipt_per_paid_order');
 select is((select count(*) from public.notifications where type = 'order_paid' and user_id = tests.user_id('player')), 2::bigint, 'member_gets_in_app_payment_notice');
 select is((select count(*) from private.outbox where kind = 'notification:order_paid'), 0::bigint, 'payment_notice_not_emailed_twice');

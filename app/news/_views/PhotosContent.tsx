@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
 const formatDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-export default async function GalleryPage() {
+/** The Photos view of /news (was /gallery): published albums with something visible. */
+export default async function PhotosContent({ viewSwitch }: { viewSwitch: React.ReactNode }) {
   const w = await getWords()
   const db = await createServerDb()
   const albums = await listPublicAlbums(db).catch(() => [])
@@ -39,19 +40,20 @@ export default async function GalleryPage() {
       <div className="page-hero">
         <div className="container">
           <div className="section-label">{w.Org} Photos</div>
-          <h1>Gallery</h1>
+          <h1>Photos</h1>
           <p className="page-hero-sub">Moments from the field, training ground, and {w.org} events.</p>
         </div>
       </div>
 
       <div className="container">
+        {viewSwitch}
         {albums.length === 0 ? (
           <p className="ga-empty">No photos have been published yet. Check back after the next match day.</p>
         ) : (
           <ul className="ga-grid">
             {albums.map(({ album, photoCount, coverPhotoId }) => (
               <li key={album.id}>
-                <Link href={`/gallery/${album.id}`} className="ga-card">
+                <Link href={`/news/photos/${album.id}`} className="ga-card">
                   <div className="ga-cover">
                     {coverPhotoId && (
                       // eslint-disable-next-line @next/next/no-img-element

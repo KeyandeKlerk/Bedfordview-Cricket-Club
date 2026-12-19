@@ -79,7 +79,7 @@ test('admin builds an album; the public sees only consented photos and the light
   // ── an anonymous visitor ─────────────────────────────────────────────────────────────────────────
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const visitor = await ctx.newPage()
-  await visitor.goto('/gallery')
+  await visitor.goto('/news?view=photos')
   await visitor.getByRole('link', { name: new RegExp(`E2E album ${run}`) }).click()
   await expect(visitor.getByRole('heading', { name: `E2E album ${run}` })).toBeVisible()
   const thumbs = visitor.getByRole('button', { name: /^Open photo/ })

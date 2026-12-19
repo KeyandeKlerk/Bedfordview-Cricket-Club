@@ -125,7 +125,7 @@ export function useShop() {
         { name: memForm.customerName.trim(), email: memForm.customerEmail.trim() },
         orderingForPlayerId,
       )
-      router.push(`/membership/order/${created.orderId}`)
+      router.push(`/club/membership/order/${created.orderId}`)
     } catch (err) {
       setMemSubmitError(toDbError(err).message)
       setMemSubmitting(false)
@@ -172,7 +172,7 @@ export function useShop() {
       if (created.guestAccessToken) {
         router.push(`/order?token=${encodeURIComponent(created.guestAccessToken)}`)
       } else {
-        router.push(`/shop/order/${created.orderId}`)
+        router.push(`/club/shop/order/${created.orderId}`)
       }
     } catch (err) {
       setSubmitError(toDbError(err).message)

@@ -28,7 +28,7 @@ export default function Nav({ club }: NavProps) {
   const pathname = usePathname()
   const session = useSession()
   const modules = useModules()
-  const navLinks = publicLinks(modules)
+  const navLinks = publicLinks(modules, w)
   const scoringOn = moduleOn(modules, 'scoring')
   const user = session.userId ? { email: session.email } : null
   // Raw roles too: an admin who has not entered their MFA code yet has no capabilities, and /admin takes them to

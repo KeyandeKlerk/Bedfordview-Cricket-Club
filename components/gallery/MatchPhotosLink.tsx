@@ -20,7 +20,7 @@ export default function MatchPhotosLink({ matchId }: { matchId: string }) {
   return (
     <div className="no-print" style={{ marginTop: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }} data-testid="match-photos">
       {albums.map((a) => (
-        <Link key={a.album.id} href={`/gallery/${a.album.id}`} className="btn btn-ghost">
+        <Link key={a.album.id} href={`/news/photos/${a.album.id}`} className="btn btn-ghost">
           Photos: {a.album.title} ({a.photoCount})
         </Link>
       ))}
