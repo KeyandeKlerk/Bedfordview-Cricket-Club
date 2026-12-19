@@ -72,7 +72,7 @@ test('a friendly for a new team: created, scored, shown to visitors, then its te
   await s.ball()
   await s.endInnings()
   await s.complete()
-  await visitor.goto(`/results/${match.id}`)
+  await visitor.goto(`/matches/${match.id}`)
   await expect(visitor.getByText(/Friendly/).first()).toBeVisible()
   await anonCtx.close()
 

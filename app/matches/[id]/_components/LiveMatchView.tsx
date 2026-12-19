@@ -18,7 +18,7 @@ import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 
 const POLL_MS = 15_000
 
-export default function PublicMatchPage() {
+export default function LiveMatchView() {
   const { id: matchId } = useParams<{ id: string }>()
   const club = useClub()
 

@@ -84,7 +84,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                 {recent.length === 0 ? (
                   <div className="empty-state">No results yet.</div>
                 ) : recent.map(m => (
-                  <Link href={`/results/${m.id}`} key={m.id} className="match-card">
+                  <Link href={`/matches/${m.id}`} key={m.id} className="match-card">
                     <div className="match-card-accent" style={{ background: 'var(--accent)' }} />
                     <div className="match-card-body">
                       <div className="match-card-info">

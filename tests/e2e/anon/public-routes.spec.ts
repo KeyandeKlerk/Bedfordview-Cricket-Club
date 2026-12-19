@@ -41,7 +41,7 @@ const routes: Route[] = [
   { name: '/matches?view=upcoming', path: () => '/matches?view=upcoming', expect: ['Matches', 'Hillcrest'] },
   { name: '/matches?view=results', path: () => '/matches?view=results', expect: ['Matches', 'Riverside'] },
   { name: '/matches?category=junior', path: () => '/matches?category=junior', expect: ['Matches'] },
-  { name: '/results/:completed', path: () => `/results/${completedId}`, expect: ['Riverside', 'Pat'] },
+  { name: '/matches/:completed?tab=scorecard', path: () => `/matches/${completedId}?tab=scorecard`, expect: ['Riverside', 'Pat', 'Fall of Wickets'] },
   { name: '/matches/:completed', path: () => `/matches/${completedId}`, expect: [/ v Riverside CC/] },
   { name: '/matches/:upcoming', path: () => `/matches/${upcomingId}`, expect: [/upcoming/i, 'Batting'] },
   { name: '/stats', path: () => '/stats', expect: ['Stats', 'Pat'] },
@@ -57,7 +57,7 @@ const routes: Route[] = [
   { name: '/gallery', path: () => '/gallery', expect: ['Gallery'] },
   { name: '/records', path: () => '/records', expect: ['Club Records', 'Pat'] },
   { name: '/analytics', path: () => '/analytics', expect: ['Analytics'] },
-  { name: '/analytics/match/:completed', path: () => `/analytics/match/${completedId}`, expect: ['Riverside CC'] },
+  { name: '/matches/:completed?tab=analysis', path: () => `/matches/${completedId}?tab=analysis`, expect: ['Riverside CC', 'Innings'] },
   { name: '/login', path: () => '/login', expect: ['Sign In'] },
   { name: '/register', path: () => '/register', expect: ['Join the Club'] },
   { name: '/forgot-password', path: () => '/forgot-password', expect: ['Reset Password'] },
@@ -79,7 +79,7 @@ for (const r of routes) {
 
 // Redesign §4.2: old routes are deleted, not redirected. Nothing may quietly bring one back.
 test('removed routes are not found', async ({ page }) => {
-  for (const path of ['/fixtures', '/results', '/live', '/junior/fixtures', '/junior/results', '/junior/stats', `/match/${completedId}/live`, `/match/${completedId}/score`]) {
+  for (const path of ['/fixtures', '/results', '/live', '/junior/fixtures', '/junior/results', '/junior/stats', `/match/${completedId}/live`, `/match/${completedId}/score`, `/results/${completedId}`, `/analytics/match/${completedId}`]) {
     expect((await page.goto(path))!.status(), path).toBe(404)
   }
 })

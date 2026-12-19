@@ -14,8 +14,11 @@ export default function Tabs({ label, tabs, param = 'tab', children }: {
   label: string
   tabs: Tab[]
   param?: string
-  /** The panel for the chosen tab. */
-  children: (tab: string) => React.ReactNode
+  /**
+   * The panel for the chosen tab: a function of the tab, or (from a server page, which renders only the chosen
+   * panel from its own `?tab=`) the panel itself.
+   */
+  children: ((tab: string) => React.ReactNode) | React.ReactNode
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -49,7 +52,7 @@ export default function Tabs({ label, tabs, param = 'tab', children }: {
         ))}
       </div>
       <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-${current}`} tabIndex={0}>
-        {children(current)}
+        {typeof children === 'function' ? children(current) : children}
       </div>
     </div>
   )

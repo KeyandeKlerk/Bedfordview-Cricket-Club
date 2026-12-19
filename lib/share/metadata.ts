@@ -10,7 +10,7 @@ import { formatWhen } from './text'
  * Title / description / Open Graph for a match link (fixture, live score or result), from public data only.
  * The preview image comes from the route's `opengraph-image`. Returns {} for an unknown match.
  */
-export async function matchMetadata(matchId: string, path: 'matches' | 'results'): Promise<Metadata> {
+export async function matchMetadata(matchId: string): Promise<Metadata> {
   try {
     const db = createAnonServerDb()
     const [m, settings] = await Promise.all([getMatch(db, matchId), getClubSettings(db)])
@@ -25,7 +25,7 @@ export async function matchMetadata(matchId: string, path: 'matches' | 'results'
     return {
       title,
       description,
-      openGraph: { title, description, siteName: settings.name, type: 'website', url: `/${path}/${matchId}` },
+      openGraph: { title, description, siteName: settings.name, type: 'website', url: `/matches/${matchId}` },
       twitter: { card: 'summary_large_image', title, description },
     }
   } catch {

@@ -60,7 +60,7 @@ describe('ArticleView', () => {
   it('shows a scorecard link when a matchId is set', () => {
     render(<ArticleView {...baseProps} matchId="match-uuid-1" />)
     const link = screen.getByText('View full scorecard →')
-    expect(link.closest('a')).toHaveAttribute('href', '/results/match-uuid-1')
+    expect(link.closest('a')).toHaveAttribute('href', '/matches/match-uuid-1')
   })
 
   it('omits the scorecard link when matchId is null', () => {
