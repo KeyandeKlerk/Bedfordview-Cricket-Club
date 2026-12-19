@@ -21,7 +21,7 @@ it('membership is its own page: memberships, no kit, even with the shop on', () 
 
 it('the shop sells kit only, even with memberships on', () => {
   show(['shop', 'memberships'], 'shop')
-  expect(screen.getByRole('heading', { name: 'Club Shop' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument()
   expect(screen.getByText('Kit for sale')).toBeInTheDocument()
   expect(screen.queryByText('Membership offers')).toBeNull()
 })

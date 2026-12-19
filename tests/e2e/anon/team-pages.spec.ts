@@ -42,13 +42,13 @@ test('a visitor follows one team', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: mine.name })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Next fixtures' })).toContainText('Riverside CC')
   await expect(page.getByRole('region', { name: 'Latest results' })).toContainText('Hillcrest CC')
-  await expect(page.getByLabel('Season record')).toContainText('Won1')
-  await expect(page.getByRole('region', { name: 'Most runs' })).toContainText('Pat Player 6 runs')
+  await expect(page.getByRole('region', { name: 'Season record' })).toContainText(/1\s*Won/)
+  await expect(page.getByRole('region', { name: 'Most runs' })).toContainText(/Pat Player\s*6 runs/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 
   // A junior team names no children.
   await page.goto(`/teams/${kids.id}`)
-  await expect(page.getByRole('link', { name: 'Junior statistics →' })).toHaveAttribute('href', '/stats?category=junior')
+  await expect(page.getByRole('link', { name: 'Junior statistics' })).toHaveAttribute('href', '/stats?category=junior')
   await page.goto(`/teams/${mine.id}`)
 
   // Its statistics only, then everyone's.

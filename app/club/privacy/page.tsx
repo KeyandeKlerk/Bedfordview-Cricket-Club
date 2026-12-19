@@ -4,6 +4,7 @@ import { createServerDb } from '@/lib/supabase/server'
 import { getClubSettings } from '@/lib/db/club'
 import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { getWords } from '@/lib/wording-server'
+import Icon from '@/components/ui/Icon'
 
 export const metadata: Metadata = { title: 'Privacy notice', description: 'How your personal information is collected, used and protected.' }
 
@@ -26,16 +27,19 @@ export default async function PrivacyNoticePage() {
   const juniors = JUNIOR_COPY[settings?.junior_display ?? 'first_name_initial'] ?? JUNIOR_COPY.first_name_initial
 
   return (
-    <main className="container" style={{ maxWidth: 760, paddingTop: 40, paddingBottom: 60, lineHeight: 1.7 }}>
+    <div className="page">
+    <div className="container" style={{ maxWidth: 760, paddingBottom: 60, lineHeight: 1.7 }}>
       <style>{`
         .pn h1 { font-family: var(--font-display); font-size: clamp(26px, 4vw, 34px); font-weight: 800; margin-bottom: 4px; }
         .pn h2 { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin: 28px 0 8px; }
         .pn p, .pn li { color: var(--text); font-size: 15px; }
         .pn ul { padding-left: 20px; }
-        .pn a { color: var(--sky); }
+        .pn a { color: var(--link); }
+        .pn .back { display: inline-flex; align-items: center; gap: 4px; margin-top: 24px; font-size: 15px; font-weight: 600; text-decoration: none; }
         .pn .meta { color: var(--muted); font-size: 13px; }
       `}</style>
       <div className="pn">
+        <Link href="/club" className="back"><Icon name="chevron-left" size={16} /> {w.Org}</Link>
         <h1>Privacy notice</h1>
         <p className="meta">{club} · version {PRIVACY_NOTICE_VERSION}</p>
 
@@ -43,7 +47,7 @@ export default async function PrivacyNoticePage() {
         <p>
           {club} is the responsible party for the personal information on this website, under the Protection of Personal
           Information Act (POPIA).{' '}
-          {contact ? <>Contact our Information Officer at <a href={`mailto:${contact}`}>{contact}</a>{settings?.address ? `, ${settings.address}` : ''}.</> : <>Contact us through the <Link href="/contact">contact page</Link>.</>}
+          {contact ? <>Contact our Information Officer at <a href={`mailto:${contact}`}>{contact}</a>{settings?.address ? `, ${settings.address}` : ''}.</> : <>Contact us through the <Link href="/club/contact">contact page</Link>.</>}
         </p>
 
         <h2>2. What we collect</h2>
@@ -110,6 +114,7 @@ export default async function PrivacyNoticePage() {
           they next visit Privacy &amp; your data.
         </p>
       </div>
-    </main>
+    </div>
+    </div>
   )
 }

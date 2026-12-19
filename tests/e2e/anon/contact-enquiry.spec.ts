@@ -16,7 +16,7 @@ test('anon contact form → admin enquiries → mark handled', async ({ page, br
   await page.getByPlaceholder('your@email.com').fill(email)
   await page.getByPlaceholder('What is this about?').fill(subject)
   await page.getByPlaceholder('What would you like to say?').fill('Do you have nets on Tuesday evenings?')
-  await page.getByRole('button', { name: 'Send Message' }).click()
+  await page.getByRole('button', { name: 'Send message' }).click()
   await expect(page.getByText("Thanks! We'll be in touch soon.")).toBeVisible()
 
   const adminCtx = await browser.newContext({ storageState: authFile('admin') })

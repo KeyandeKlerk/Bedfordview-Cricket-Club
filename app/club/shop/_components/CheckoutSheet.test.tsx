@@ -14,7 +14,7 @@ describe('CheckoutSheet accessibility', () => {
     } as unknown as ShopState
     render(<CheckoutSheet shop={shop} />)
     expect(screen.getByRole('dialog', { name: 'Complete your order' })).toBeTruthy()
-    for (const name of ['Full Name', 'Email Address', 'Phone Number', 'Street Address', 'City / Suburb', 'Province', 'Postal Code']) {
+    for (const name of ['Full name', 'Email address', 'Phone number', 'Street address', 'City or suburb', 'Province', 'Postal code']) {
       expect(screen.getByLabelText(name)).toBeTruthy()
     }
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
