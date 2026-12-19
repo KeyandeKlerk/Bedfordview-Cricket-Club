@@ -42,7 +42,7 @@ test('admin uploads a logo; it is stored in club-assets and shown in the nav', a
   const anon = await browser.newContext({ storageState: ANON_STATE })
   const visitor = await anon.newPage()
   await visitor.goto('/')
-  const logo = visitor.locator('nav').first().getByRole('img', { name: /logo/ })
+  const logo = visitor.locator('nav .nav-logo img').first() // decorative: the link is named by the club name
   await expect(logo).toBeVisible()
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
   await anon.close()

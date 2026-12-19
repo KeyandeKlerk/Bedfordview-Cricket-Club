@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { footerLinks } from '@/lib/nav-links'
+import { SOCIAL_KEYS, SOCIAL_LABELS, socialLinksToForm } from '@/lib/club/social-links'
 import { getEnabledModules } from '@/lib/modules-server'
 import { moduleOn, SELLING } from '@/lib/modules'
 import { createServerDb } from '@/lib/supabase/server'
@@ -22,6 +23,8 @@ export default async function HomePage() {
   const shopOn = moduleOn(enabled, 'shop')
   const clubName = config?.name ?? 'Cricket Club'
   const clubShort = config?.short_name ?? 'CC'
+  const social = socialLinksToForm(config?.social_links)
+  const socialLinks = SOCIAL_KEYS.filter(k => social[k]).map(k => ({ key: k, url: social[k], label: SOCIAL_LABELS[k] }))
   let products: Product[] = []
   let articles: Article[] = []
   let upcoming: Row[] = []
@@ -137,6 +140,11 @@ export default async function HomePage() {
               <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
             ))}
           </ul>
+          {socialLinks.length > 0 && (
+            <ul className="footer-links footer-social" aria-label="Follow us">
+              {socialLinks.map(l => <li key={l.key}><a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></li>)}
+            </ul>
+          )}
           <div className="footer-copy">© {new Date().getFullYear()} {clubName}. All rights reserved.</div>
         </div>
       </footer>
