@@ -26,3 +26,6 @@ tests/e2e/.auth/
 /backups/
 /.claude/worktrees/
 .vercel
+
+# load test run files (ids only)
+.loadtest/

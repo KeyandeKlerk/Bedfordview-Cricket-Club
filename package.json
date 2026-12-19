@@ -25,7 +25,8 @@
     "provision": "node scripts/provision-club.mjs",
     "fleet": "node scripts/fleet.mjs",
     "fleet:deploy": "node scripts/fleet.mjs deploy",
-    "fleet:modules": "node scripts/set-modules.mjs"
+    "fleet:modules": "node scripts/set-modules.mjs",
+    "loadtest": "tsx scripts/loadtest/main.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "^11.27.0",
@@ -53,6 +54,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.3.4",
     "dotenv": "^18.0.10",
     "eslint": "^9.39.5",
@@ -60,8 +62,10 @@
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "supabase": "^3.6.0",
+    "tsx": "^4.23.16",
     "typescript": "^5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
   },
   "overrides": {
     "@sentry/bundler-plugins": {
