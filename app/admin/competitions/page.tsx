@@ -232,7 +232,7 @@ export default function AdminCompetitionsPage() {
           </div>
         ) : (
           <div className="comp-table-scroll">
-            <table className="table">
+            <table className="table table-stack">
               <thead>
                 <tr><th>Competition</th><th>Season</th><th>Team</th><th>Format</th><th>Overs</th><th>Status</th><th></th></tr>
               </thead>
@@ -249,7 +249,7 @@ export default function AdminCompetitionsPage() {
                     <td style={{ color: 'var(--muted)', fontSize: 13 }}>
                       {c.match_format === 'club' ? w.formatLabel : c.match_format} · {c.type}{c.free_hit_on_no_ball === false ? ' · no free hits' : ''}
                     </td>
-                    <td style={{ color: 'var(--muted)' }}>{c.overs_per_innings}</td>
+                    <td style={{ color: 'var(--muted)' }} data-label="Overs">{c.overs_per_innings}</td>
                     <td>
                       <span className={`badge ${c.is_active ? 'badge-lime' : 'badge-muted'}`}>
                         {c.is_active ? 'Active' : 'Inactive'}

@@ -196,7 +196,7 @@ export default function AdminTeamsPage() {
           <p style={{ color: 'var(--muted)', textAlign: 'center', padding: '40px 0' }}>No teams yet. Add the first one to start making fixtures.</p>
         ) : (
           <div className="team-scroll">
-            <table className="table">
+            <table className="table table-stack">
               <thead><tr><th>Team</th><th>Plays</th><th>Competitions</th><th>Matches</th><th></th></tr></thead>
               <tbody>
                 {teams.map(t => (

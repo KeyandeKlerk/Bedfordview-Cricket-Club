@@ -129,7 +129,7 @@ export default function AdminOpponentsPage() {
           <div style={{ color: 'var(--muted)', textAlign: 'center', padding: '40px 0' }}>No opponents yet.</div>
         ) : (
           <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
-            <table className="table" style={{ minWidth: 480 }}>
+            <table className="table table-stack" style={{ minWidth: 480 }}>
               <thead>
                 <tr><th>Opponent</th><th>Short Name</th><th>Aliases</th><th></th></tr>
               </thead>
@@ -138,8 +138,8 @@ export default function AdminOpponentsPage() {
                   <Fragment key={o.id}>
                   <tr>
                     <td style={{ fontWeight: 600 }}>{o.canonical_name}</td>
-                    <td style={{ color: 'var(--muted)' }}>{o.short_name || '—'}</td>
-                    <td style={{ color: 'var(--muted)', fontSize: 12 }}>{o.aliases.length ? o.aliases.join(', ') : '—'}</td>
+                    <td style={{ color: 'var(--muted)' }} data-label="Short name">{o.short_name || '—'}</td>
+                    <td style={{ color: 'var(--muted)', fontSize: 12 }} data-label="Also known as">{o.aliases.length ? o.aliases.join(', ') : '—'}</td>
                     <td>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button className="btn btn-ghost" aria-expanded={openPlayers === o.id}
