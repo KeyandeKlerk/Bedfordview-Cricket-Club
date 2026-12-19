@@ -10,43 +10,35 @@ vi.mock('../_components/KitSection', () => ({ KitSection: () => <p>Kit for sale<
 
 import ShopView from '../ShopView'
 
-const show = (modules: string[] | null) => { m.modules = modules; return render(<ShopView />) }
+const show = (modules: string[] | null, section: 'membership' | 'shop') => { m.modules = modules; return render(<ShopView section={section} />) }
 
-it('sells both with both modules on', () => {
-  show(['shop', 'memberships'])
-  expect(screen.getByText('Club Shop')).toBeInTheDocument()
-  expect(screen.getByText('Membership offers')).toBeInTheDocument()
-  expect(screen.getByText('Kit for sale')).toBeInTheDocument()
-})
-
-it('memberships without a shop: no empty kit section, and the page is called Membership', () => {
-  show(['memberships'])
+it('membership is its own page: memberships, no kit, even with the shop on', () => {
+  show(['shop', 'memberships'], 'membership')
   expect(screen.getByRole('heading', { name: 'Membership' })).toBeInTheDocument()
-  expect(screen.queryByText('Club Shop')).toBeNull()
-  expect(screen.queryByText('Kit for sale')).toBeNull()
   expect(screen.getByText('Membership offers')).toBeInTheDocument()
+  expect(screen.queryByText('Kit for sale')).toBeNull()
 })
 
-it('a shop without memberships offers none', () => {
-  show(['shop'])
+it('the shop sells kit only, even with memberships on', () => {
+  show(['shop', 'memberships'], 'shop')
+  expect(screen.getByRole('heading', { name: 'Club Shop' })).toBeInTheDocument()
   expect(screen.getByText('Kit for sale')).toBeInTheDocument()
   expect(screen.queryByText('Membership offers')).toBeNull()
-  expect(screen.queryByText(/Membership, playing kit/)).toBeNull()
 })
 
-it('memberships only, with none on sale yet: says so instead of an empty page', () => {
+it('memberships with none on sale yet: says so instead of an empty page', () => {
   m.tiers = []
-  const { unmount } = show(['memberships'])
+  const { unmount } = show(['memberships'], 'membership')
   expect(screen.getByText(/No memberships are on sale right now/)).toBeInTheDocument()
   unmount()
-  const both = show(['shop', 'memberships'])
+  const kit = show(['shop', 'memberships'], 'shop')
   expect(screen.queryByText(/No memberships are on sale/)).toBeNull()
-  both.unmount()
+  kit.unmount()
   m.loading = true
-  const loading = show(['memberships'])
+  const loading = show(['memberships'], 'membership')
   expect(screen.queryByText(/No memberships are on sale/)).toBeNull()
   loading.unmount()
   m.loading = false; m.error = 'Could not load.'
-  show(['memberships'])
+  show(['memberships'], 'membership')
   expect(screen.queryByText(/No memberships are on sale/)).toBeNull()
 })

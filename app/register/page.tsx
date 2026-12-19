@@ -352,7 +352,7 @@ export default function RegisterPage() {
 
                 <label className="checkbox-row">
                   <input type="checkbox" checked={acceptPrivacy} onChange={e => setAcceptPrivacy(e.target.checked)} />
-                  <span>I have read the <Link href="/privacy" target="_blank" style={{ color: 'rgb(var(--c-blue-bright))' }}>privacy notice</Link>.</span>
+                  <span>I have read the <Link href="/club/privacy" target="_blank" style={{ color: 'rgb(var(--c-blue-bright))' }}>privacy notice</Link>.</span>
                 </label>
 
                 <button className="btn btn-primary btn-submit" onClick={handleSubmit} disabled={loading}>

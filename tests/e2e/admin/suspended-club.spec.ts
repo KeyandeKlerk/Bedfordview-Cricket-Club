@@ -87,7 +87,7 @@ test('staff write controls are disabled and the scorer screen is read-only', asy
 test('an attempted write shows the CLUB_SUSPENDED message', async ({ browser }) => {
   const ctx = await browser.newContext({ storageState: ANON_STATE }) // anonymous: no banner, but the server still refuses writes
   const page = await ctx.newPage()
-  await page.goto('/contact')
+  await page.goto('/club/contact')
   await page.getByPlaceholder('Your name').fill('Visitor Person')
   await page.getByPlaceholder('your@email.com').fill('visitor@e2e.local.test')
   await page.getByPlaceholder('What is this about?').fill('While suspended')

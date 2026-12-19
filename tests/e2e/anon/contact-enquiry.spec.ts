@@ -11,7 +11,7 @@ test('anon contact form → admin enquiries → mark handled', async ({ page, br
   const subject = `E2E enquiry ${tag()}`
   const email = uniqueEmail('contact')
 
-  await page.goto('/contact')
+  await page.goto('/club/contact')
   await page.getByPlaceholder('Your name').fill('Visitor Person')
   await page.getByPlaceholder('your@email.com').fill(email)
   await page.getByPlaceholder('What is this about?').fill(subject)

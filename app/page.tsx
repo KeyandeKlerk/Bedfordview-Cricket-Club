@@ -94,8 +94,8 @@ export default async function HomePage() {
           <div className="hero-actions fade-up fade-up-3">
             <Link href="/register" className="btn btn-primary">{w.join}</Link>
             {matchesOn ? <Link href="/matches" className="btn btn-ghost">See all matches</Link>
-              : sellingOn ? <Link href="/shop" className="btn btn-ghost">{shopOn ? 'Visit the Shop' : 'Memberships'}</Link>
-              : <Link href="/contact" className="btn btn-ghost">Contact Us</Link>}
+              : sellingOn ? <Link href={shopOn ? '/club/shop' : '/club/membership'} className="btn btn-ghost">{shopOn ? 'Visit the Shop' : 'Memberships'}</Link>
+              : <Link href="/club/contact" className="btn btn-ghost">Contact Us</Link>}
           </div>
           {matchesOn && <div className="hero-stats fade-up fade-up-3">
             {heroStats.map(s => (
@@ -133,7 +133,7 @@ export default async function HomePage() {
             {clubName}
           </div>
           <ul className="footer-links">
-            {footerLinks(enabled).map(l => (
+            {footerLinks(enabled, w).map(l => (
               <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
             ))}
           </ul>

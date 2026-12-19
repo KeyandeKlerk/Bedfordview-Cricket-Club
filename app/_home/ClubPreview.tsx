@@ -44,8 +44,8 @@ export default function ClubPreview({ products, articles, shopLabel, currency, t
     <section className="preview-section">
       <div className="container">
         <div className="preview-grid">
-          <List title={shopLabel} href="/shop" more="See all" items={products.map(p => ({
-            id: p.id, href: '/shop', title: p.name, meta: formatMoney(p.price_cents, currency),
+          <List title={shopLabel} href={products.some(p => p.category !== 'membership') ? '/club/shop' : '/club/membership'} more="See all" items={products.map(p => ({
+            id: p.id, href: p.category === 'membership' ? '/club/membership' : '/club/shop', title: p.name, meta: formatMoney(p.price_cents, currency),
           }))} />
           <List title="News" href="/news" more="All news" items={articles.map(a => ({
             id: a.id, href: `/news/${a.slug}`, title: a.title, meta: a.published_at ? formatWhen(a.published_at, timezone).date : '',

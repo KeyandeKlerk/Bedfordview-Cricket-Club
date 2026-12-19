@@ -86,7 +86,7 @@ export default async function TeamPage({ params }: Props) {
         .tp-record dd { margin: 0; font-size: 24px; font-weight: 800; }
       `}</style>
       <div className="page-hero"><div className="container">
-        <div className="section-label"><Link href="/teams" style={{ color: 'inherit' }}>Teams</Link></div>
+        <div className="section-label"><Link href="/club/teams" style={{ color: 'inherit' }}>Teams</Link></div>
         <h1 style={{ overflowWrap: 'anywhere' }}>{team.name}</h1>
         <p style={{ marginTop: 12, fontSize: 15 }}>{team.category === 'junior' ? 'Junior' : 'Senior'} team of {settings.name}.{!team.is_active && ' No longer playing.'}</p>
       </div></div>

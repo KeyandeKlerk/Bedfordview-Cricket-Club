@@ -1,3 +1,5 @@
+import NewsViewSwitch from './_views/NewsViewSwitch'
+import PhotosContent from './_views/PhotosContent'
 import Link from 'next/link'
 import Image from 'next/image'
 import { createServerDb } from '@/lib/supabase/server'
@@ -17,9 +19,11 @@ export function resolveExcerpt(excerpt: string | null, content: string): string 
   return excerpt?.trim() || deriveExcerpt(content)
 }
 
-export default async function NewsPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+export default async function NewsPage({ searchParams }: { searchParams: Promise<{ category?: string; view?: string }> }) {
   const w = await getWords()
-  const { category } = await searchParams
+  const { category, view } = await searchParams
+  const viewSwitch = <NewsViewSwitch />
+  if (view === 'photos') return <PhotosContent viewSwitch={viewSwitch} />
   const db = await createServerDb()
   const articles = (await listArticles(db, { category }).catch(() => [])).map(a => ({
     ...a,
@@ -126,6 +130,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
         </div>
 
         <div className="container">
+          {viewSwitch}
           {articles.length === 0 ? (
             <div className="empty-state">No articles published yet.</div>
           ) : (

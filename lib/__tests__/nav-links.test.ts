@@ -1,31 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { footerLinks, publicLinks } from '../nav-links'
+import { wordsFor } from '../wording'
 import { getAdminLinks, getScorerLinks, getShopLinks } from '@/app/dashboard/_lib/links'
 
 const hrefs = (l: { href: string }[]) => l.map(x => x.href)
 
 describe('menus follow the modules', () => {
-  it('public menu: Shop only when the shop is on', () => {
-    expect(hrefs(publicLinks([]))).not.toContain('/shop')
-    expect(hrefs(publicLinks(['shop']))).toContain('/shop')
-    expect(publicLinks(null).map(l => l.label)).toEqual(['Matches', 'Teams', 'Players', 'Stats', 'News', 'Shop', 'Contact'])
-  })
-
-  it('public menu: with memberships but no shop the same page is called Membership', () => {
-    expect(publicLinks(['memberships'])).toContainEqual({ href: '/shop', label: 'Membership' })
-    expect(publicLinks(['memberships']).map(l => l.label)).not.toContain('Shop')
-    expect(publicLinks(['shop', 'memberships'])).toContainEqual({ href: '/shop', label: 'Shop' })
-  })
-
-  it('public menu: a store has no cricket pages; without scoring the statistics go', () => {
-    expect(hrefs(publicLinks(['shop', 'memberships']))).toEqual(['/shop', '/contact'])
-    expect(hrefs(publicLinks(['matches']))).toEqual(['/matches', '/teams', '/players', '/contact'])
+  it('public menu: five items, each following its module; Club always', () => {
+    expect(publicLinks(null).map(l => l.label)).toEqual(['Matches', 'Players', 'Stats', 'News', 'Club'])
+    expect(hrefs(publicLinks(['shop', 'memberships']))).toEqual(['/club'])
+    expect(hrefs(publicLinks(['matches']))).toEqual(['/matches', '/players', '/club'])
     expect(hrefs(publicLinks(['matches', 'scoring']))).toContain('/stats')
+    expect(hrefs(publicLinks(null))).not.toContain('/records')
   })
 
-  it('public menu: Records and Analytics are views of Stats, not menu items', () => {
-    expect(hrefs(publicLinks(null))).not.toContain('/records')
-    expect(hrefs(publicLinks(null))).not.toContain('/analytics')
+  it('a school\'s menu says School', () => {
+    expect(publicLinks(null, wordsFor('school')).map(l => l.label)).toEqual(['Matches', 'Players', 'Stats', 'News', 'School'])
   })
 
   it('News follows media; availability follows team management', () => {
@@ -39,9 +29,9 @@ describe('menus follow the modules', () => {
     expect(hrefs(getScorerLinks(['matches', 'team_management']))).toEqual(['/admin/matches', '/admin/availability'])
   })
 
-  it('home page footer: Gallery follows media', () => {
-    expect(footerLinks(['matches', 'scoring', 'media']).map(l => l.label)).toEqual(['Matches', 'Stats', 'Gallery', 'Contact', 'Privacy'])
-    expect(hrefs(footerLinks([]))).toEqual(['/contact', '/privacy'])
+  it('footer: the menu plus Privacy', () => {
+    expect(footerLinks(['matches', 'scoring', 'media']).map(l => l.label)).toEqual(['Matches', 'Players', 'Stats', 'News', 'Club', 'Privacy'])
+    expect(hrefs(footerLinks([]))).toEqual(['/club', '/club/privacy'])
   })
 
   it('dashboard admin tiles: Analytics and Safeguarding follow their modules', () => {

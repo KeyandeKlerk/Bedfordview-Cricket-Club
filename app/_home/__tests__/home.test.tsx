@@ -16,6 +16,6 @@ it('shows what is sold and the news, or nothing at all', () => {
   const { container, rerender } = render(<ClubPreview products={[]} articles={[]} shopLabel="Shop" currency="ZAR" />)
   expect(container).toBeEmptyDOMElement()
   rerender(<ClubPreview products={[{ id: 'p', name: 'Club cap', price_cents: 15000 } as never]} articles={[]} shopLabel="Shop" currency="ZAR" />)
-  expect(screen.getByRole('link', { name: /Club cap/ })).toHaveAttribute('href', '/shop')
+  expect(screen.getByRole('link', { name: /Club cap/ })).toHaveAttribute('href', '/club/shop')
   expect(screen.queryByText('News')).not.toBeInTheDocument()
 })

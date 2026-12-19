@@ -8,7 +8,7 @@ import { createMyPlayer, setPlayerActive } from '@/lib/db/people'
  * member_membership_paid_by_shop: a fresh member (own confirmed account + player profile, activated by the coach)
  * orders the Senior Membership for themself (member order, no guest token) and sees the EFT details; shop staff
  * (this project's persona) mark it paid in /admin/orders — mark_order_paid activates the membership — and the
- * member's shop page then shows the active membership. Self-contained: re-runnable without a db reset.
+ * member's membership page then shows the active membership. Self-contained: re-runnable without a db reset.
  */
 test('member orders membership → shop marks paid → membership active', async ({ page, browser }) => {
   const email = uniqueEmail('member')
@@ -24,11 +24,11 @@ test('member orders membership → shop marks paid → membership active', async
 
   const memberCtx = await browser.newContext({ storageState: ANON_STATE })
   const member = await memberCtx.newPage()
-  await member.goto('/login?next=/shop')
+  await member.goto('/login?next=/club/membership')
   await member.getByPlaceholder('you@example.com').fill(email)
   await member.getByPlaceholder('Your password').fill(password)
   await member.getByRole('button', { name: 'Sign In' }).click()
-  await member.waitForURL('**/shop')
+  await member.waitForURL('**/club/membership')
 
   await member.getByRole('button', { name: 'Join Now →' }).click()
   const form = member.locator('form.mem-join-form')
@@ -52,7 +52,7 @@ test('member orders membership → shop marks paid → membership active', async
   await expect(row).toContainText('Paid')
   await expect(row).not.toContainText('Pending payment')
 
-  await member.goto('/shop')
+  await member.goto('/club/membership')
   await expect(member.getByText('You have an active membership')).toBeVisible()
   await memberCtx.close()
 })

@@ -30,7 +30,7 @@ test('a school sees its own words everywhere, and a club gets its own back', asy
     return (await visitor.locator('body').innerText()).replaceAll(data!.name, '').replaceAll(data!.name.toUpperCase(), '')
       .replace(/\S+\.com\/\S+|Club Playing Shirt|Club events/gi, '') // seeded social links and products: typed by the client
   }
-  for (const path of ['/', '/register', '/login', '/teams', '/stats?view=records', '/gallery', '/contact', '/shop', '/news', '/privacy']) {
+  for (const path of ['/', '/register', '/login', '/club', '/club/teams', '/stats?view=records', '/news?view=photos', '/club/contact', '/club/shop', '/news', '/club/privacy']) {
     expect(await text(path), path).not.toMatch(/\bclub\b/i)
   }
   await visitor.goto('/register')

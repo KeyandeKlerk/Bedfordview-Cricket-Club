@@ -83,7 +83,7 @@ function Invite({ invite, onAnswered }: { invite: MyGuardianInvite; onAnswered: 
       </select>
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '14px 0', fontSize: 14, color: 'var(--text)', cursor: 'pointer' }}>
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={saving || readOnly} style={{ width: 20, height: 20, flexShrink: 0 }} />
-        <span>{consentCopy(w.org).guardian_consent.help} I have read the <a href="/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.</span>
+        <span>{consentCopy(w.org).guardian_consent.help} I have read the <a href="/club/privacy" target="_blank" style={{ color: 'var(--sky)' }}>privacy notice</a>.</span>
       </label>
       {error && <div role="alert" style={{ color: 'var(--red)', fontSize: 14, marginBottom: 12 }}>{error}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

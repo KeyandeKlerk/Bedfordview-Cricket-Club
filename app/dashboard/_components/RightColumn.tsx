@@ -44,7 +44,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                           </div>
                         </div>
                         {membershipsOn && canRenew({ status: 'active', valid_until: membership.valid_until }) && (
-                          <Link href={`/shop?for=${session.playerId}`} data-testid="dashboard-renew" className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '6px 12px', minHeight: 32 }}>
+                          <Link href={`/club/membership?for=${session.playerId}`} data-testid="dashboard-renew" className="btn btn-ghost" style={{ marginLeft: 'auto', fontSize: 12, padding: '6px 12px', minHeight: 32 }}>
                             Renew →
                           </Link>
                         )}
@@ -52,7 +52,7 @@ export function RightColumn({ d }: { d: DashboardData }) {
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <div style={{ fontSize: 12, color: 'var(--muted)' }}>No active membership this season.</div>
-                        <Link href={session.playerId ? `/shop?for=${session.playerId}` : '/shop'} className="btn btn-ghost" style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, display: 'inline-flex', alignItems: 'center' }}>
+                        <Link href={session.playerId ? `/club/membership?for=${session.playerId}` : '/club/membership'} className="btn btn-ghost" style={{ fontSize: 12, padding: '7px 14px', minHeight: 34, display: 'inline-flex', alignItems: 'center' }}>
                           Join this season →
                         </Link>
                       </div>

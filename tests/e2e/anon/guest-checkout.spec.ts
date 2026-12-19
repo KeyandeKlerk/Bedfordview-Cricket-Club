@@ -12,7 +12,7 @@ test('guest buys a shirt → token page shows reference and bank details', async
   test.setTimeout(150_000)
   const email = uniqueEmail('guest')
 
-  await page.goto('/shop')
+  await page.goto('/club/shop')
   await page.locator('.size-pill', { hasText: /^M$/ }).click()
   await page.getByRole('button', { name: 'Add to Cart' }).click()
   await page.getByRole('button', { name: /Checkout/ }).first().click()
