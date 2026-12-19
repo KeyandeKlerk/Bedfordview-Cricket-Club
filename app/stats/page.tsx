@@ -20,7 +20,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const analysis = moduleOn(enabled, 'analytics')
   const viewSwitch = <StatsViewSwitch analysis={analysis} />
 
-  if (view === 'records') return <RecordsContent category={category} viewSwitch={viewSwitch} />
+  if (view === 'records') return <RecordsContent category={category} viewSwitch={viewSwitch} showCategory={moduleOn(enabled, 'juniors') || category === 'junior'} />
   if (view === 'analysis' && analysis) {
     if ((await getAnalyticsStatus(db)) === 'on') return <AnalyticsContent viewSwitch={viewSwitch} />
     return (
