@@ -23,7 +23,7 @@ test('membership ending soon → dashboard Renew → shop renewal offer', async 
     const renew = page.getByTestId('dashboard-renew')
     await expect(renew).toBeVisible()
     await renew.click()
-    await page.waitForURL(new RegExp(`/shop\\?for=${player.id}`))
+    await page.waitForURL(new RegExp(`/club/membership\\?for=${player.id}`))
     await expect(page.getByTestId('renew-due')).toContainText('ends in 20 days')
     await expect(page.getByRole('button', { name: 'Renew →' })).toBeVisible()
   } finally {
