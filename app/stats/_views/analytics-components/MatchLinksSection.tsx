@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { AnalyticsState } from '../_lib/useAnalytics'
+import type { AnalyticsState } from '../analytics-lib/useAnalytics'
 
 export function MatchLinksSection({ a }: { a: AnalyticsState }) {
   const { filteredMatches } = a

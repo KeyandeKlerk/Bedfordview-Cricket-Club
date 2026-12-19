@@ -67,7 +67,7 @@ test.afterAll(async () => {
   await setJuniorDisplay(original)
 })
 
-const publicPages = () => [`/matches/${scoredMatchId}?tab=scorecard`, `/matches/${scoredMatchId}`, `/matches/${scoredMatchId}?tab=analysis`, '/squad', '/stats', '/records']
+const publicPages = () => [`/matches/${scoredMatchId}?tab=scorecard`, `/matches/${scoredMatchId}`, `/matches/${scoredMatchId}?tab=analysis`, '/players', '/stats', '/stats?view=records']
 
 async function expectLoaded(page: Page, path: string) {
   const res = await page.goto(path)
@@ -79,7 +79,7 @@ test('first_name_initial: juniors shown as first name + initial, never the surna
   await setJuniorDisplay('first_name_initial')
   await expectLoaded(page, `/matches/${scoredMatchId}?tab=scorecard`)
   await expect(page.locator('body')).toContainText('Jamie L.')
-  await expectLoaded(page, '/squad')
+  await expectLoaded(page, '/players')
   await expect(page.locator('body')).toContainText('Kai M.')
   for (const path of publicPages()) {
     await expectLoaded(page, path)
@@ -96,7 +96,7 @@ test('hidden: no junior name on scorecard, live scorecard, squad, stats, records
     await expect(page.locator('body'), path).not.toContainText(/Jamie|Kai|Lewis|Moyo/)
   }
   for (const id of [ids.Jamie, ids.Kai]) {
-    for (const path of [`/players/${id}`, `/stats/${id}`]) {
+    for (const path of [`/players/${id}`]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       await expect(page.locator('body'), path).not.toContainText(/Jamie|Kai|Lewis|Moyo/)

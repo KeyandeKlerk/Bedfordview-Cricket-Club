@@ -30,13 +30,13 @@ test('a school sees its own words everywhere, and a club gets its own back', asy
     return (await visitor.locator('body').innerText()).replaceAll(data!.name, '').replaceAll(data!.name.toUpperCase(), '')
       .replace(/\S+\.com\/\S+|Club Playing Shirt|Club events/gi, '') // seeded social links and products: typed by the client
   }
-  for (const path of ['/', '/register', '/login', '/teams', '/records', '/gallery', '/contact', '/shop', '/news', '/privacy']) {
+  for (const path of ['/', '/register', '/login', '/teams', '/stats?view=records', '/gallery', '/contact', '/shop', '/news', '/privacy']) {
     expect(await text(path), path).not.toMatch(/\bclub\b/i)
   }
   await visitor.goto('/register')
   await expect(visitor.locator('.auth-title')).toHaveText('Sign Up')
-  expect(await text('/records')).toMatch(/school records/i)
-  expect(await text('/squad')).not.toMatch(/learner/i)
+  expect(await text('/stats?view=records')).toMatch(/school records/i)
+  expect(await text('/players')).not.toMatch(/learner/i)
   await anon.close()
 
   const adminCtx = await browser.newContext({ storageState: authFile('admin') })

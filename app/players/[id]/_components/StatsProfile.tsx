@@ -1,18 +1,19 @@
 'use client'
 import Link from 'next/link'
-import { usePlayerProfile } from './_lib/usePlayerProfile'
-import { ProfileStyles } from './_components/ProfileStyles'
-import { ProfileHero } from './_components/ProfileHero'
-import { GeneralInsights } from './_components/GeneralInsights'
-import { ProfileTabs } from './_components/ProfileTabs'
-import { CategoryPills } from './_components/CategoryPills'
-import { BattingTab } from './_components/BattingTab'
-import { BowlingTab } from './_components/BowlingTab'
-import { FieldingTab } from './_components/FieldingTab'
-import { MatchupsTab } from './_components/MatchupsTab'
-import { AdvancedTab } from './_components/AdvancedTab'
+import { usePlayerProfile } from '../_lib/usePlayerProfile'
+import { ProfileStyles } from './ProfileStyles'
+import { ProfileHero } from './ProfileHero'
+import { GeneralInsights } from './GeneralInsights'
+import { ProfileTabs } from './ProfileTabs'
+import { CategoryPills } from './CategoryPills'
+import { BattingTab } from './BattingTab'
+import { BowlingTab } from './BowlingTab'
+import { FieldingTab } from './FieldingTab'
+import { MatchupsTab } from './MatchupsTab'
+import { AdvancedTab } from './AdvancedTab'
 
-export default function PlayerProfilePage() {
+/** A player's page with statistics (scoring module): profile, insights and the batting, bowling, fielding tabs. */
+export default function StatsProfile() {
   const p = usePlayerProfile()
   const { loading, notFound, tab } = p
 
@@ -32,7 +33,7 @@ export default function PlayerProfilePage() {
             <div className="not-found-box">
               <h2>Player Not Found</h2>
               <p>No player exists with this ID.</p>
-              <Link href="/stats" className="btn btn-outline">← Back to Stats</Link>
+              <Link href="/players" className="btn btn-outline">← All players</Link>
             </div>
           </div>
         ) : (

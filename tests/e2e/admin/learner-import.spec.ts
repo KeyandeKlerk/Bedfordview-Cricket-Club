@@ -41,7 +41,7 @@ test('import, email, consent: the child is named only after the guardian agrees'
 
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const visitor = await ctx.newPage()
-  await visitor.goto('/squad')
+  await visitor.goto('/players')
   await expect(visitor.locator('h1').first()).toBeVisible()
   await expect(visitor.getByText(first)).toHaveCount(0)
 
@@ -69,7 +69,7 @@ test('import, email, consent: the child is named only after the guardian agrees'
 
   const other = await browser.newContext({ storageState: ANON_STATE })
   const after = await other.newPage()
-  await after.goto('/squad')
+  await after.goto('/players')
   // The seeded site shows juniors as first name and initial; Lerato still waits.
   await expect(after.getByText(`${first} I.`).first()).toBeVisible()
   await expect(after.getByText('Lerato I.')).toHaveCount(0)

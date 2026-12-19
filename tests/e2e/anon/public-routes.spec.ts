@@ -45,9 +45,8 @@ const routes: Route[] = [
   { name: '/matches/:completed', path: () => `/matches/${completedId}`, expect: [/ v Riverside CC/] },
   { name: '/matches/:upcoming', path: () => `/matches/${upcomingId}`, expect: [/upcoming/i, 'Batting'] },
   { name: '/stats', path: () => '/stats', expect: ['Stats', 'Pat'] },
-  { name: '/stats/:pat', path: () => `/stats/${patId}`, expect: ['Pat Player'] },
   { name: '/players/:pat', path: () => `/players/${patId}`, expect: ['Pat Player'] },
-  { name: '/squad', path: () => '/squad', expect: ['Squad', 'Pat Player', 'Jamie L.'] },
+  { name: '/players', path: () => '/players', expect: ['Players', 'Pat Player', 'Jamie L.'] },
   { name: '/news', path: () => '/news', expect: ['E2E Season Launch'] },
   { name: '/news/:slug', path: () => `/news/${slug}`, expect: ['E2E Season Launch', 'Join us for the season launch.'] },
   { name: '/shop', path: () => '/shop', expect: ['Club Playing Shirt', 'Senior Membership'] },
@@ -55,8 +54,8 @@ const routes: Route[] = [
   { name: '/contact', path: () => '/contact', expect: ['Contact Us', '12 Example Road'] },
   { name: '/privacy', path: () => '/privacy', expect: ['Privacy notice', 'Local Dev Cricket Club', 'Information Regulator'] },
   { name: '/gallery', path: () => '/gallery', expect: ['Gallery'] },
-  { name: '/records', path: () => '/records', expect: ['Club Records', 'Pat'] },
-  { name: '/analytics', path: () => '/analytics', expect: ['Analytics'] },
+  { name: '/stats?view=records', path: () => '/stats?view=records', expect: ['Club Records', 'Pat'] },
+  { name: '/stats?view=analysis', path: () => '/stats?view=analysis', expect: ['Analytics'] },
   { name: '/matches/:completed?tab=analysis', path: () => `/matches/${completedId}?tab=analysis`, expect: ['Riverside CC', 'Innings'] },
   { name: '/login', path: () => '/login', expect: ['Sign In'] },
   { name: '/register', path: () => '/register', expect: ['Join the Club'] },
@@ -79,7 +78,7 @@ for (const r of routes) {
 
 // Redesign §4.2: old routes are deleted, not redirected. Nothing may quietly bring one back.
 test('removed routes are not found', async ({ page }) => {
-  for (const path of ['/fixtures', '/results', '/live', '/junior/fixtures', '/junior/results', '/junior/stats', `/match/${completedId}/live`, `/match/${completedId}/score`, `/results/${completedId}`, `/analytics/match/${completedId}`]) {
+  for (const path of ['/fixtures', '/results', '/live', '/junior/fixtures', '/junior/results', '/junior/stats', `/match/${completedId}/live`, `/match/${completedId}/score`, `/results/${completedId}`, `/analytics/match/${completedId}`, '/squad', '/records', '/analytics', `/stats/${patId}`]) {
     expect((await page.goto(path))!.status(), path).toBe(404)
   }
 })

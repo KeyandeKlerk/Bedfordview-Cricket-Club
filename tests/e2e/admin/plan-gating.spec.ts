@@ -38,8 +38,9 @@ test.afterAll(async () => {
 })
 
 test('admin: analytics and shop pages explain the plan; settings lists every feature off', async ({ page }) => {
-  await page.goto('/analytics')
-  await expect(page.getByTestId('feature-off-analytics')).toContainText('Analytics isn’t on your plan')
+  await page.goto('/stats?view=analysis') // the view is not offered; Leaders shows
+  await expect(page.getByRole('radio', { name: 'Leaders' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('radio', { name: 'Analysis' })).toHaveCount(0)
   await page.goto('/shop')
   await expect(page.getByTestId('feature-off-shop')).toContainText('isn’t on your plan')
   await page.goto('/admin/products')

@@ -1,4 +1,4 @@
-import type { AnalyticsState } from '../_lib/useAnalytics'
+import type { AnalyticsState } from '../analytics-lib/useAnalytics'
 
 export function AnalyticsHero({ a }: { a: AnalyticsState }) {
   const {  } = a

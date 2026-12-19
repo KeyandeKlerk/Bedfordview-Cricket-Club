@@ -15,7 +15,8 @@ async function loadAll(): Promise<SquadPlayer[]> {
   return out
 }
 
-export default async function SquadPage() {
+/** Everyone who plays (redesign §5.4; was /squad). */
+export default async function PlayersPage() {
   const w = await getWords()
   const db = await createServerDb()
   const [players, settings] = await Promise.all([loadAll().catch(() => []), getClubSettings(db).catch(() => null)])
@@ -45,8 +46,7 @@ export default async function SquadPage() {
       <div className="squad-page">
         <div className="page-hero">
           <div className="container">
-            <div className="section-label">The Team</div>
-            <h1>Squad</h1>
+            <h1>Players</h1>
             <p style={{ marginTop: 12, fontSize: 15 }}>Players at {clubName}.</p>
           </div>
         </div>

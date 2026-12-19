@@ -1,4 +1,4 @@
-import type { AnalyticsState } from '../_lib/useAnalytics'
+import type { AnalyticsState } from '../analytics-lib/useAnalytics'
 
 export function BattingOrderSection({ a }: { a: AnalyticsState }) {
   const { club, battingOrderContrib } = a

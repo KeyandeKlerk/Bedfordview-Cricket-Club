@@ -1,5 +1,5 @@
 import RunRateChart from '@/components/analytics/charts/RunRateChart'
-import type { AnalyticsState } from '../_lib/useAnalytics'
+import type { AnalyticsState } from '../analytics-lib/useAnalytics'
 
 export function RunRateSection({ a }: { a: AnalyticsState }) {
   const { runRateByOver } = a

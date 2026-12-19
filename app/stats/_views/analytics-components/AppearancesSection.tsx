@@ -1,5 +1,5 @@
 import AnalyticsBarChart from '@/components/analytics/charts/AnalyticsBarChart'
-import type { AnalyticsState } from '../_lib/useAnalytics'
+import type { AnalyticsState } from '../analytics-lib/useAnalytics'
 
 export function AppearancesSection({ a }: { a: AnalyticsState }) {
   const { filteredMatches, playerUtilisation } = a
