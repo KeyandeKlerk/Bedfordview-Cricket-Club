@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ageLimit, competitionLabel, matchLabel } from '../match-label'
+import { ageLimit, competitionLabel, inningsTeamName, matchLabel } from '../match-label'
 import { matchToEvent } from '@/lib/calendar/events'
 import { matchMetadata } from '@/lib/share/metadata'
 
@@ -36,5 +36,22 @@ describe('a match without a competition', () => {
   })
   it('in shared links', async () => {
     expect((await matchMetadata('m1', 'matches')).description).toMatch(/U15 A · Friendly\.$/)
+  })
+})
+
+describe('inningsTeamName', () => {
+  const opponent = { canonical_name: 'Kempton Park CC' }
+  it('names the club for its own innings when it played away (B1)', () => {
+    const away = { our_team_side: 'away', opponent }
+    expect(inningsTeamName('away', away, 'BCC')).toBe('BCC')
+    expect(inningsTeamName('home', away, 'BCC')).toBe('Kempton Park CC')
+  })
+  it('names the club for its own innings at home', () => {
+    const home = { our_team_side: 'home', opponent }
+    expect(inningsTeamName('home', home, 'BCC')).toBe('BCC')
+    expect(inningsTeamName('away', home, 'BCC')).toBe('Kempton Park CC')
+  })
+  it('falls back when the opponent is unknown', () => {
+    expect(inningsTeamName('home', { our_team_side: 'away', opponent: null }, 'BCC')).toBe('Opposition')
   })
 })

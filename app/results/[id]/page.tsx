@@ -1,4 +1,4 @@
-import { matchLabel } from '@/lib/cricket/match-label'
+import { inningsTeamName, matchLabel } from '@/lib/cricket/match-label'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -473,7 +473,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                     <div>
                       <div className="innings-number">Innings {inn.innings_number}</div>
                       <div className="innings-team">
-                        {inn.batting_side === 'home' ? clubShortName : match.opponent?.canonical_name}
+                        {inningsTeamName(inn.batting_side, match, clubShortName)}
                         <span className="innings-collapse-icon">▼</span>
                       </div>
                     </div>
