@@ -320,7 +320,7 @@ describe('match complete: review before finishing', () => {
     expect(result).toHaveTextContent('Edenvale CC won by 10 wickets')
     expect(result).toHaveTextContent('5/0 (0.2 ov) · target 5')
     expect(screen.getByRole('button', { name: 'Finish match and publish result' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'View full scorecard' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'See the full scorecard' })).toBeInTheDocument()
   })
 
   it('Finish match publishes the result', async () => {
@@ -383,5 +383,22 @@ describe('match complete: review before finishing', () => {
     expect(screen.getByRole('button', { name: 'Finish match and publish result' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Correct a ball before finishing' })).toBeDisabled()
     expect(screen.getAllByText(/Needs a connection/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('abandon (B6)', () => {
+  it('shows the finished screen marked "Abandoned · reason" instead of leaving the scorer', async () => {
+    await renderShell(FIVE_DOTS)
+    fireEvent.click(screen.getByRole('button', { name: /^More/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Abandon match…/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Abandon match' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rain' }))
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Abandon match' })) })
+    expect(scoring.abandonMatch).toHaveBeenCalledWith(expect.anything(), 'match-1', 'Rain')
+    expect(screen.getByRole('heading', { level: 1, name: 'Match abandoned' })).toBeInTheDocument()
+    expect(screen.getByText('Abandoned', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByTestId('finished-result')).toHaveTextContent('Abandoned · Rain')
+    expect(screen.getByRole('link', { name: 'Done' })).toHaveAttribute('href', '/admin/matches')
+    expect(screen.getByRole('link', { name: 'Share result' })).toHaveAttribute('href', expect.stringContaining('wa.me'))
   })
 })

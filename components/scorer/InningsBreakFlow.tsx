@@ -5,6 +5,7 @@ import { oversDisplay } from '@/lib/cricket/engine'
 import { dlsTarget } from '@/lib/cricket/dls'
 import { bestBowling, extrasText, topScore } from '@/lib/cricket/inningsSummary'
 import st from './setup.module.css'
+import fin from './finish.module.css'
 import OpenersPicker, { resolveOpeners, type Openers } from './OpenersPicker'
 
 interface Props {
@@ -34,9 +35,6 @@ interface Props {
 
 type Phase = 'result' | 'pre_match'
 
-const card: React.CSSProperties = { background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }
-const label: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)' }
-const row: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, color: 'var(--muted)', padding: '3px 0' }
 
 export default function InningsBreakFlow({
   completedState,
@@ -94,46 +92,43 @@ export default function InningsBreakFlow({
   }
 
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto', padding: '24px 20px 48px' }}>
+    <div className={phase === 'result' ? fin.screen : st.screen}>
 
       {/* Phase: result — the innings summary, the target, then start the chase. */}
       {phase === 'result' && (
         <>
-          <section aria-label={`${battingName} innings`} style={card}>
-            <div style={label}>{battingName} innings</div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 40, fontWeight: 900, color: 'var(--lime)', lineHeight: 1.1, margin: '4px 0 10px' }}>
-              {completedState.totalRuns}<span style={{ fontSize: 28, color: 'var(--muted)' }}>/{completedState.wickets}</span>
-              <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 400, color: 'var(--muted)', marginLeft: 8 }}>({oversDisplay(completedState.legalBalls)} ov)</span>
-            </div>
-            {top && <div style={row}><span>Top score</span><b>{top}</b></div>}
-            {best && <div style={row}><span>Best bowling</span><b>{best}</b></div>}
-            <div style={row}><span>Extras</span><b>{extrasText(completedState.extras)}</b></div>
+          <h1 className={fin.h1}>Innings break</h1>
+          <section aria-label={`${battingName} innings`} className={fin.card}>
+            <p className={fin.kicker}>{battingName} innings · {oversDisplay(completedState.legalBalls)} overs</p>
+            <div className={fin.total}>{completedState.totalRuns}/{completedState.wickets}</div>
+            <ul className={fin.rows}>
+              {top && <li><span>Top score</span><b>{top}</b></li>}
+              {best && <li><span>Best bowling</span><b>{best}</b></li>}
+              <li><span>Extras</span><b>{extrasText(completedState.extras)}</b></li>
+            </ul>
           </section>
 
-          <section aria-label="Target" style={{ ...card, borderColor: 'rgb(var(--c-gold-2) / 0.4)' }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--gold)' }}>
-              {chasingName} need {effectiveTarget} to win{useDls ? ' (DLS)' : ''}
-            </div>
-            <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 3 }}>
-              {chaseOvers} overs · {(effectiveTarget / Math.max(1, chaseOvers)).toFixed(2)} an over
-            </div>
+          <section aria-label="Target" className={`${fin.card} ${fin.target}`}>
+            <p className={fin.targetLine}>{chasingName} need {effectiveTarget} to win{useDls ? ' (DLS)' : ''}</p>
+            <p className={fin.kicker}>
+              from {chaseOvers} over{chaseOvers === 1 ? '' : 's'} · {(effectiveTarget / Math.max(1, chaseOvers)).toFixed(2)} an over
+            </p>
             {!dlsOpen && (
-              <button type="button" onClick={() => setDlsOpen(true)}
-                style={{ marginTop: 6, minHeight: 44, padding: 0, background: 'none', border: 'none', color: 'var(--sky)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-                Rain? Revise target (DLS) →
+              <button type="button" className={fin.quiet} style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => setDlsOpen(true)}>
+                Rain? Revise the target (DLS)
               </button>
             )}
             {dlsOpen && (
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', minHeight: 44, marginBottom: useDls ? 8 : 0 }}>
-                  <input type="checkbox" checked={useDls} onChange={e => setUseDls(e.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--blue-mid)', cursor: 'pointer' }} />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>Apply DLS method</span>
+              <div style={{ width: '100%', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                <label className={st.freeHit} style={{ marginTop: 0 }}>
+                  <input type="checkbox" checked={useDls} onChange={e => setUseDls(e.target.checked)} />
+                  Apply DLS method
                 </label>
                 {useDls && (
                   <>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
+                    <p className={fin.kicker} style={{ margin: '4px 0 10px' }}>
                       {battingName} batted {oversDisplay(completedState.legalBalls)} overs. How many overs will {chasingName} face?
-                    </div>
+                    </p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <input
                         type="number"
@@ -142,9 +137,9 @@ export default function InningsBreakFlow({
                         max={oversPerInnings}
                         value={team2OversAllocated}
                         onChange={e => setTeam2OversAllocated(Math.max(1, Math.min(oversPerInnings, Number(e.target.value))))}
-                        style={{ width: 72, minHeight: 44, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 16, textAlign: 'center' }}
+                        style={{ width: 72, minHeight: 44, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 16, textAlign: 'center' }}
                       />
-                      <span style={{ color: 'var(--muted)', fontSize: 13 }}>overs (DLS Standard Edition, approximate)</span>
+                      <span className={fin.kicker}>overs (DLS Standard Edition, approximate)</span>
                     </div>
                   </>
                 )}
@@ -152,19 +147,11 @@ export default function InningsBreakFlow({
             )}
           </section>
 
-          <button type="button" className="btn btn-ghost" onClick={onScorecard}
-            style={{ width: '100%', justifyContent: 'center', minHeight: 48, marginBottom: 16 }}>
-            View full scorecard
+          <button type="button" className={fin.quiet} onClick={onScorecard}>See the full scorecard</button>
+          <button type="button" className={fin.primary} onClick={() => setPhase('pre_match')}>
+            {`Start ${chasingName}'s innings`}
           </button>
-
-          <button
-            className="btn btn-primary"
-            onClick={() => setPhase('pre_match')}
-            style={{ width: '100%', justifyContent: 'center', padding: '16px', fontSize: 16, minHeight: 54 }}
-          >
-            {`Start ${chasingName}'s innings →`}
-          </button>
-          {error && <p style={{ color: 'var(--red)', marginTop: 10, fontSize: 14 }}>{error}</p>}
+          {error && <p className={fin.error}>{error}</p>}
         </>
       )}
 

@@ -37,7 +37,7 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   // Innings break: the innings summary and the server's chase target (11 + 1), then openers + bowler for innings 2.
   await expect(page.getByText(/need 12 to win/)).toBeVisible()
   await expect(page.getByRole('region', { name: / innings$/ })).toContainText('11/0')
-  await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
+  await page.getByRole('button', { name: /^Start .*'s innings$/ }).click()
   await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Non-striker Opp Two' })).toBeVisible()
   await pickOpeningBowler(page, 'Alex Adams')
@@ -58,7 +58,15 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await expect(review).toContainText('won by 1 wicket') // two-a-side: one wicket in hand
   await expect(review).toContainText('12/0 (0.2 ov) · target 12')
   await page.getByRole('button', { name: 'Finish match and publish result' }).click()
-  await expect(page.getByText('Match Complete')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Match finished' })).toBeVisible()
+  // The finished screen: the badge from the structured result (the opposition won), both totals, Share and Done.
+  const result = page.getByRole('region', { name: 'Result' })
+  await expect(result.getByText('Lost', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('finished-result')).toContainText('won by 1 wicket')
+  await expect(result).toContainText('11/0')
+  await expect(result).toContainText('12/0')
+  await expect(page.getByRole('link', { name: 'Share result' })).toHaveAttribute('href', /wa\.me/)
+  await expect(page.getByRole('link', { name: 'Done' })).toHaveAttribute('href', '/admin/matches')
 
   await page.goto(`/matches/${match.id}?tab=scorecard`)
   await expect(page.locator('body')).toContainText(/won/i)

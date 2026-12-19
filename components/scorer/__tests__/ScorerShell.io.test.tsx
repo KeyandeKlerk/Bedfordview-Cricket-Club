@@ -832,7 +832,7 @@ describe('review fixes', () => {
         nextInnings={{ id: 'innings-2', innings_number: 2, batting_side: 'away', status: 'pending', target: 5, bonus_runs: 0, is_dls: false }}
         initialBalls={BALLS} allPlayers={PLAYERS} availablePlayers={[]} />)
     })
-    fireEvent.click(screen.getByRole('button', { name: /^Start .*'s innings →$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Start .*'s innings$/ }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Opening bowler · tap one' })).getAllByRole('button')[0])
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start scoring/ })) })
     await act(async () => { fireEvent.click(runButton(1)) })

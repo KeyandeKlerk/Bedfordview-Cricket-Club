@@ -70,7 +70,7 @@ function renderFlow(props: Partial<React.ComponentProps<typeof InningsBreakFlow>
 }
 
 async function pickOpenersAndBowler() {
-  fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
+  fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings" }))
   // Batting positions 1 and 2 open; the bowler is chosen.
   await waitFor(() => screen.getByText('Bowler One'))
   fireEvent.click(within(screen.getByRole('group', { name: 'Opening bowler · tap one' })).getByRole('button', { name: 'Bowler One' }))
@@ -88,7 +88,7 @@ describe('Innings summary', () => {
     }) })
     const summary = screen.getByRole('region', { name: 'TCC innings' })
     expect(summary).toHaveTextContent('150/6')
-    expect(summary).toHaveTextContent('(20.0 ov)')
+    expect(summary).toHaveTextContent('TCC innings · 20.0 overs')
     expect(summary).toHaveTextContent('Top scoreBatter One 44 (41)')
     expect(summary).toHaveTextContent('Best bowlingBowler One 3-38')
     expect(summary).toHaveTextContent('Extras14 (w 8, nb 3, lb 3)')
@@ -96,7 +96,7 @@ describe('Innings summary', () => {
 
   it('View full scorecard calls onScorecard', () => {
     const { onScorecard } = renderFlow()
-    fireEvent.click(screen.getByRole('button', { name: 'View full scorecard' }))
+    fireEvent.click(screen.getByRole('button', { name: 'See the full scorecard' }))
     expect(onScorecard).toHaveBeenCalled()
   })
 })
@@ -105,7 +105,7 @@ describe('Target display', () => {
   it('the target card says who needs what (the server target, with penalty runs)', () => {
     renderFlow({ completedState: makeState({ totalRuns: 150 }), target: 156 })
     expect(screen.getByText('Edenvale CC need 156 to win')).toBeInTheDocument()
-    expect(screen.getByText('20 overs · 7.80 an over')).toBeInTheDocument()
+    expect(screen.getByText('from 20 overs · 7.80 an over')).toBeInTheDocument()
   })
 
   it('falls back to totalRuns + 1 before the server target is loaded', () => {
@@ -116,18 +116,18 @@ describe('Target display', () => {
   it('DLS is behind the revise link, whatever the first innings length', () => {
     renderFlow({ completedState: makeState({ legalBalls: 120 }), oversPerInnings: 20 })
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Rain? Revise target (DLS) →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rain? Revise the target (DLS)' }))
     expect(screen.getByRole('checkbox', { name: 'Apply DLS method' })).toBeInTheDocument()
   })
 
   it('DLS on: overs default to team 1 overs and the DLS target replaces score + 1', () => {
     renderFlow({ completedState: makeState({ legalBalls: 90, totalRuns: 150 }), oversPerInnings: 20 })
-    fireEvent.click(screen.getByRole('button', { name: 'Rain? Revise target (DLS) →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rain? Revise the target (DLS)' }))
     fireEvent.click(screen.getByRole('checkbox'))
     expect(screen.getByRole('spinbutton')).toHaveValue(15)
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '10' } })
     expect(screen.getByText(`Edenvale CC need ${dlsTarget(150, 15, 10)} to win (DLS)`)).toBeInTheDocument()
-    expect(screen.getByText(/^10 overs · /)).toBeInTheDocument()
+    expect(screen.getByText(/^from 10 overs · /)).toBeInTheDocument()
   })
 })
 
@@ -136,14 +136,14 @@ describe('Target display', () => {
 describe('Pre-match phase', () => {
   it("Start <side>'s innings goes to the openers without writing anything", () => {
     const { onStartInnings2 } = renderFlow()
-    fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
+    fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings" }))
     expect(screen.getByRole('button', { name: /^On strike/ })).toBeInTheDocument()
     expect(onStartInnings2).not.toHaveBeenCalled()
   })
 
   it('openers are preselected from the batting order, the bowler is not', () => {
     renderFlow({ battingPlayers: [BATTING[2], BATTING[1], BATTING[0]] })
-    fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
+    fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings" }))
     expect(screen.getByRole('button', { name: 'On strike Batter One' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Non-striker Batter Two' })).toBeInTheDocument()
     expect(within(screen.getByRole('group', { name: 'Opening bowler · tap one' })).queryByRole('button', { pressed: true })).toBeNull()
@@ -160,7 +160,7 @@ describe('Pre-match phase', () => {
 
   it('Start Scoring button is disabled until the bowler is chosen', () => {
     renderFlow()
-    fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings →" }))
+    fireEvent.click(screen.getByRole('button', { name: "Start Edenvale CC's innings" }))
     expect(screen.getByRole('button', { name: /Start scoring/i })).toBeDisabled()
   })
 
@@ -176,7 +176,7 @@ describe('Pre-match phase', () => {
 
   it('with DLS, Start Scoring passes the revised overs and DLS target', async () => {
     const { onStartInnings2 } = renderFlow({ completedState: makeState({ legalBalls: 90, totalRuns: 150 }), oversPerInnings: 20 })
-    fireEvent.click(screen.getByRole('button', { name: 'Rain? Revise target (DLS) →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rain? Revise the target (DLS)' }))
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '10' } })
     await pickOpenersAndBowler()

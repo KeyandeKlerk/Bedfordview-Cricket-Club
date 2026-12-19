@@ -144,9 +144,9 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
 
   await expect(page.getByText(/need \d+ to win/)).toBeVisible()
   await expectFits(page, 'innings break')
-  await page.getByRole('button', { name: 'Rain? Revise target (DLS) →' }).click()
+  await page.getByRole('button', { name: 'Rain? Revise the target (DLS)' }).click()
   await expectFits(page, 'innings break DLS')
-  await page.getByRole('button', { name: /^Start .*'s innings →$/ }).click()
+  await page.getByRole('button', { name: /^Start .*'s innings$/ }).click()
   await expectFits(page, 'innings 2 openers')
   await expect(page.getByRole('button', { name: 'On strike Opp One' })).toBeVisible()
   await page.getByRole('button', { name: /^On strike/ }).click()
@@ -164,7 +164,7 @@ test('setup, wicket, match options, innings break and the end prompts fit 320×5
   await expect(page.getByRole('region', { name: 'Result' })).toBeVisible()
   await expectFits(page, 'match review')
   await page.getByRole('button', { name: 'Finish match and publish result' }).click()
-  await expect(page.getByText('Match Complete')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Match finished' })).toBeVisible()
   await expectFits(page, 'match complete')
 })
 

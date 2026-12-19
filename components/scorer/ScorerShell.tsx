@@ -40,6 +40,8 @@ import { groupByOver } from './BallPickerSheet'
 import { overText } from './OverDots'
 import UndoButton from './UndoButton'
 import st from './setup.module.css'
+import fin from './finish.module.css'
+import MatchFinished from './MatchFinished'
 import { undoPhrase, type ArmedExtra } from './armedExtra'
 import MatchPanel from './MatchPanel'
 import ScoringLayout, { TABLET_SIDEWAYS_QUERY, type LeftTab } from './ScoringLayout'
@@ -389,6 +391,7 @@ function ScorerShellInner({
   const [freeHitRule, setFreeHitRule] = useState(match.free_hit_on_no_ball)
   const savedFreeHitRef = useRef(match.free_hit_on_no_ball)
   const [matchResultText, setMatchResultText] = useState<string | null>(match.resultText ?? null)
+  const [abandonedWith, setAbandonedWith] = useState<string | null>(null)
   const [opener1, setOpener1]         = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_striker_id ?? null : null)
   const [opener2, setOpener2]         = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_non_striker_id ?? null : null)
   const [openingBowler, setOpeningBowler] = useState<string | null>(initialInnings?.status === 'in_progress' ? initialInnings.opening_bowler_id ?? null : null)
@@ -1281,34 +1284,31 @@ function ScorerShellInner({
   // Finished (or nothing to review): the published result. Before finishing, the review below (after the scoring
   // state, so a ball can still be corrected).
   if (phase === 'match_complete' && (matchStatus === 'completed' || matchStatus === 'abandoned' || !innings)) {
-    const abandoned = matchStatus === 'abandoned'
-    const recorded = matchStatus === 'completed' || abandoned
+    const recorded = matchStatus === 'completed' || matchStatus === 'abandoned'
+    if (recorded) {
+      return (
+        <>
+          {statusBanners()}
+          <MatchFinished matchId={match.id} matchDate={match.matchDate} ourSide={match.our_team_side} ourName={ourName}
+            oppName={match.opponentName ?? 'Opposition'} status={matchStatus as 'completed' | 'abandoned'}
+            resultText={matchResultText} abandonReason={abandonedWith} />
+        </>
+      )
+    }
+    // All innings closed but no innings row to review (rare): finish from here.
     return (
-      <div style={{ textAlign: 'center', padding: '48px 24px' }}>
+      <>
         {statusBanners()}
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px, 10vw, 48px)', fontWeight: 900, color: 'var(--lime)', marginBottom: 16 }}>
-          {abandoned ? 'Match Abandoned' : 'Match Complete'}
-        </div>
-        {matchResultText && (
-          <p style={{ fontSize: 18, color: 'var(--text)', marginBottom: 8 }}>{matchResultText}</p>
-        )}
-        {recorded ? (
-          <p style={{ color: 'var(--muted)', marginBottom: 24 }}>The match has been marked as {abandoned ? 'abandoned' : 'complete'}.</p>
-        ) : (
-          <>
-            <p style={{ color: 'var(--muted)', marginBottom: 16 }}>All innings are closed. Record the result to finish the match.</p>
-            {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
-            <button className="btn btn-primary" disabled={!canWrite || !online} title={readOnlyReason ?? (online ? undefined : OFFLINE_HINT)}
-              style={{ marginBottom: 16 }} onClick={() => void finishMatch()}>
-              Complete match →
-            </button>
-            <br />
-          </>
-        )}
-        <Link href={`/matches/${match.id}`} className="btn btn-primary">
-          View Scorecard →
-        </Link>
-      </div>
+        <main className={fin.screen}>
+          <h1 className={fin.h1}>All innings are closed</h1>
+          <p className={fin.kicker}>Record the result to finish the match.</p>
+          {error && <p className={fin.error}>{error}</p>}
+          <button type="button" className={fin.primary} disabled={!canWrite || !online} onClick={() => void finishMatch()}>
+            Finish match and publish result
+          </button>
+          {(!canWrite || !online) && <p className={fin.kicker}>{readOnlyReason ?? OFFLINE_HINT}</p>}
+        </main>
+      </>
     )
   }
 
@@ -1816,7 +1816,10 @@ function ScorerShellInner({
     if (!r.ok) return
     lock.stop() // abandon_match releases the lock
     setShowAbandonFlow(false)
-    window.location.assign('/admin/matches')
+    // B6: the finished screen, marked "Abandoned · {reason}", instead of dropping the scorer on the match list.
+    setAbandonedWith(abandonReason || null)
+    setMatchStatus('abandoned')
+    setPhase('match_complete')
   }
 
   const lastBall = balls.length > 0 ? balls[balls.length - 1] : null
@@ -1873,48 +1876,44 @@ function ScorerShellInner({
     const top = topScore(state, playerName)
     const best = bestBowling(state, playerName)
     const finishOff = onlineOnlyReason
-    const reviewCard: React.CSSProperties = { background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }
-    const reviewRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, color: 'var(--muted)', padding: '3px 0' }
     return (
       <>
         {statusBanners()}
-        <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 20px 48px' }}>
-          <section aria-label="Result" style={{ ...reviewCard, textAlign: 'center', borderColor: 'rgb(var(--c-green) / 0.4)' }}>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Result</div>
-            {result && <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, margin: '4px 0', color: 'rgb(var(--c-green))' }}>{result}</div>}
-            <div style={{ color: 'var(--muted)', fontSize: 14 }}>
+        <main className={fin.screen}>
+          <h1 className={fin.h1}>Review the result</h1>
+          <section aria-label="Result" className={`${fin.card} ${fin.target}`}>
+            <p className={fin.kicker}>Result</p>
+            {result && <p className={fin.targetLine}>{result}</p>}
+            <p className={fin.kicker}>
               {chasing} {state.totalRuns}/{state.wickets} ({state.oversDisplay} ov){target != null ? ` · target ${target}` : ''}
-            </div>
-            <div style={{ color: 'var(--dim)', fontSize: 12, marginTop: 6 }}>Published when you finish the match.</div>
+            </p>
+            <p className={fin.note}>Published when you finish the match.</p>
           </section>
           {!inningsOver && (
-            <p role="alert" style={{ ...reviewCard, borderColor: 'rgb(var(--c-amber) / 0.5)', color: 'rgb(var(--c-amber))', fontSize: 13 }}>
+            <p role="alert" className={fin.warn}>
               This chase hasn’t reached a natural end (target, all out or last over). The innings is closed and can’t be
               reopened: finishing publishes this result.
             </p>
           )}
           {(top || best) && (
-            <section aria-label="Highlights" style={reviewCard}>
-              {top && <div style={reviewRow}><span>Top score</span><b>{top}</b></div>}
-              {best && <div style={reviewRow}><span>Best bowling</span><b>{best}</b></div>}
+            <section aria-label="Highlights" className={fin.card}>
+              <ul className={fin.rows}>
+                {top && <li><span>Top score</span><b>{top}</b></li>}
+                {best && <li><span>Best bowling</span><b>{best}</b></li>}
+              </ul>
             </section>
           )}
-          <button type="button" className="btn btn-ghost" onClick={() => setShowScorecard(true)}
-            style={{ width: '100%', justifyContent: 'center', minHeight: 48, marginBottom: 8 }}>
-            View full scorecard
-          </button>
-          <button type="button" className="btn btn-ghost" disabled={!!finishOff || balls.length === 0} onClick={() => setShowBallPicker(true)}
-            style={{ width: '100%', justifyContent: 'center', minHeight: 48, marginBottom: 20 }}>
+          <button type="button" className={fin.quiet} onClick={() => setShowScorecard(true)}>See the full scorecard</button>
+          <button type="button" className={fin.done} disabled={!!finishOff || balls.length === 0} onClick={() => setShowBallPicker(true)}>
             Correct a ball before finishing
           </button>
-          {error && <p style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
-          <button type="button" className="btn btn-primary" disabled={!!finishOff || submitting} title={finishOff ?? undefined}
-            onClick={() => void finishMatch()}
-            style={{ width: '100%', justifyContent: 'center', minHeight: 54, fontSize: 16 }}>
+          {error && <p className={fin.error}>{error}</p>}
+          <button type="button" className={fin.primary} disabled={!!finishOff || submitting} title={finishOff ?? undefined}
+            onClick={() => void finishMatch()}>
             Finish match and publish result
           </button>
-          {finishOff && <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 8, textAlign: 'center' }}>{finishOff}</p>}
-        </div>
+          {finishOff && <p className={fin.kicker} style={{ textAlign: 'center' }}>{finishOff}</p>}
+        </main>
         {showScorecard && scorecardPanel('dialog')}
         {correctionModals}
       </>
@@ -2275,11 +2274,11 @@ function ScorerShellInner({
       {showAbandonFlow && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
           <DialogFrame label="Abandon match" onClose={() => setShowAbandonFlow(false)} style={{ maxWidth: 400, width: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--panel)', border: '1px solid rgb(var(--c-red-brick) / 0.4)', borderRadius: 16, padding: 28 }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--red)', marginBottom: 16 }}>Abandon Match?</h2>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--red)', marginBottom: 16 }}>Abandon the match?</h2>
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Reason</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {['Rain', 'Bad Light', 'Other'].map(reason => (
+                {['Rain', 'Bad light', 'Other'].map(reason => (
                   <button
                     key={reason}
                     onClick={() => setAbandonReason(reason)}
@@ -2307,7 +2306,7 @@ function ScorerShellInner({
                 disabled={!abandonReason || !online}
                 style={{ flex: 2, padding: '12px', minHeight: 44, borderRadius: 8, background: abandonReason ? 'rgb(var(--c-red-brick) / 0.15)' : 'transparent', border: '1px solid var(--red)', color: 'var(--red)', cursor: abandonReason ? 'pointer' : 'not-allowed', fontSize: 14, fontWeight: 700, opacity: abandonReason ? 1 : 0.4 }}
               >
-                Confirm Abandon
+                Abandon match
               </button>
             </div>
           </DialogFrame>
