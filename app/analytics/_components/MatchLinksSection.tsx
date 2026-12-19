@@ -36,7 +36,7 @@ export function MatchLinksSection({ a }: { a: AnalyticsState }) {
                       </td>
                       <td>
                         <Link
-                          href={`/analytics/match/${m.id}`}
+                          href={`/matches/${m.id}?tab=analysis`}
                           style={{ fontSize: 12, color: 'var(--highlight)', textDecoration: 'none', whiteSpace: 'nowrap' }}
                         >
                           Full analysis →

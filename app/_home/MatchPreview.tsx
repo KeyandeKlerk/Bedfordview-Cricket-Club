@@ -48,7 +48,7 @@ export default function MatchPreview({ upcoming, recent }: { upcoming: Row[]; re
                 {recent.length === 0 ? (
                   <div className="empty-state">No results recorded yet.</div>
                 ) : recent.map(m => (
-                  <Link href={`/results/${m.id}`} key={m.id} className="match-row">
+                  <Link href={`/matches/${m.id}`} key={m.id} className="match-row">
                     <div className="match-row-accent" style={{ background: 'var(--accent)' }} />
                     <div className="match-row-body">
                       <div>

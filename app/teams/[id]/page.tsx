@@ -105,7 +105,7 @@ export default async function TeamPage({ params }: Props) {
           <section aria-label="Latest results">
             <h2>Latest results</h2>
             {latest.length === 0 && <p style={{ color: 'var(--muted)' }}>No results yet.</p>}
-            {latest.slice(0, 5).map((m) => <MatchRow key={m.id} m={m} href={`/results/${m.id}`} timezone={settings.timezone} />)}
+            {latest.slice(0, 5).map((m) => <MatchRow key={m.id} m={m} href={`/matches/${m.id}`} timezone={settings.timezone} />)}
             {latest.length > 5 && <Link className="tp-more" href={`/matches${q}&view=results&season=all`}>All results →</Link>}
           </section>
         </div>

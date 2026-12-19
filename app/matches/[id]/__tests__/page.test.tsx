@@ -19,7 +19,7 @@ vi.mock('@/lib/db/cricket', () => ({
 vi.mock('@/components/layout/SessionProvider', () => ({ useWords: () => wordsFor('club'), useModules: () => null, useClub: () => ({ name: 'Test CC' }) }))
 vi.mock('@/components/share/MatchShare', () => ({ default: () => null }))
 
-import PublicMatchPage from '../page'
+import PublicMatchPage from '../_components/LiveMatchView'
 
 function ball(seq: number, inningsId: string, runs: number) {
   return {

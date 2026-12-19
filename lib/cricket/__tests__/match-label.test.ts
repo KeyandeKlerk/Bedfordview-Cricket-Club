@@ -35,7 +35,7 @@ describe('a match without a competition', () => {
     expect(e.categories).toEqual(['Junior'])
   })
   it('in shared links', async () => {
-    expect((await matchMetadata('m1', 'matches')).description).toMatch(/U15 A · Friendly\.$/)
+    expect((await matchMetadata('m1')).description).toMatch(/U15 A · Friendly\.$/)
   })
 })
 

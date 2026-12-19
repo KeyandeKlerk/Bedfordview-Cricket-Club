@@ -45,11 +45,11 @@ test('scoring off: a coach enters a result by hand and visitors see it', async (
   const ctx = await browser.newContext({ storageState: ANON_STATE })
   const page = await ctx.newPage()
   await page.goto(`/matches/${match.id}`) // the link in calendars and messages
-  await expect(page).toHaveURL(new RegExp(`/results/${match.id}$`))
+  await expect(page.getByRole('tab')).toHaveCount(0) // no scorecard without scoring: the result only
   await expect(page.locator('.result-outcome')).toContainText('won by 4 wickets')
   await expect(page.getByTestId('match-scores')).toContainText('151/6 (19.2)')
   await expect(page.getByTestId('match-scores')).toContainText('150/8 (20)')
-  expect((await page.request.get(`/results/${match.id}/opengraph-image`)).status()).toBe(200)
+  expect((await page.request.get(`/matches/${match.id}/opengraph-image`)).status()).toBe(200)
   for (const path of ['/stats', '/records']) expect((await page.goto(path))!.status(), path).toBe(404)
   for (const path of ['/matches', '/matches?view=results', '/teams', '/squad']) {
     expect((await page.goto(path))!.status(), path).toBe(200)

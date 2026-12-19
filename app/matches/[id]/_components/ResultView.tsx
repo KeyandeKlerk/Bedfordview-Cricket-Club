@@ -1,5 +1,4 @@
 import { inningsTeamName, matchLabel } from '@/lib/cricket/match-label'
-import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
@@ -12,10 +11,13 @@ import { getSession } from '@/lib/db/session'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
 import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
 import type { BallEvent } from '@/lib/cricket/types'
-import { matchMetadata } from '@/lib/share/metadata'
 import MatchScores from '@/components/MatchScores'
 import MatchShare from '@/components/share/MatchShare'
 import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
+import Badge from '@/components/ui/Badge'
+import Tabs from '@/components/ui/Tabs'
+import { matchOutcome } from '@/lib/matches-list'
+import ResultSummary from './ResultSummary'
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -68,12 +70,13 @@ async function getResultData(matchId: string, ourName: string) {
   return { match: { ...match, result_text: resultText }, inningsWithState, playerNameMap, clubPlayerNames, article }
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  return matchMetadata((await params).id, 'results')
-}
+export type ResultTab = 'summary' | 'scorecard' | 'analysis'
 
-export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+/**
+ * A finished match (redesign §5.3): the header, then Summary · Scorecard · Analysis (with analytics). Only the chosen
+ * panel is built; `analysis` is that panel, rendered by the page when the tab is chosen.
+ */
+export default async function ResultView({ id, tab, analysisOn, analysis }: { id: string; tab: ResultTab; analysisOn: boolean; analysis: React.ReactNode }) {
   const enabled = await getEnabledModules()
   const db = await createServerDb()
   const settingsP = getClubSettings(db)
@@ -84,6 +87,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   const canEdit = session.status === 'fulfilled' && session.value.capabilities.includes('admin')
 
   const { match, inningsWithState: scored, playerNameMap, clubPlayerNames, article } = result.value
+  const outcome = matchOutcome(match)
   // The scorecard belongs to scoring; without it a scored match shows its totals.
   const inningsWithState = moduleOn(enabled, 'scoring') ? scored : []
   const total = (ours: boolean) => scored.filter(({ inn }) => (inn.batting_side === match.our_team_side) === ours)
@@ -421,24 +425,20 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         <div className="result-hero">
           <div className="container">
             <div className="result-breadcrumb">
-              <Link href="/matches?view=results">Results</Link>
-              <span className="result-breadcrumb-sep">/</span>
-              {inningsWithState.length > 0 ? 'Match Scorecard' : 'Match'}
+              <Link href="/matches?view=results">Matches</Link>
             </div>
-            <div className="result-title">
-              {clubShortName}
-              <span className="result-title-vs">vs</span>
-              {match.opponent?.canonical_name}
-            </div>
+            <h1 className="result-title">
+              {match.our_team_side === 'home' ? clubShortName : match.opponent?.canonical_name}
+              {' '}<span className="result-title-vs">v</span>{' '}
+              {match.our_team_side === 'home' ? match.opponent?.canonical_name : clubShortName}
+            </h1>
             <div className="result-meta">
               <span>📅 {formatDate(match.match_date)}</span>
               {match.ground?.name && <span>📍 {match.ground.name}</span>}
               <span>🏆 {matchLabel(match)}</span>
-              <span className={`badge ${match.status === 'in_progress' ? 'badge-red' : match.status === 'completed' ? 'badge-muted' : 'badge-gold'}`}>
-                {match.status}
-              </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
+              {outcome && <Badge tone={outcome.tone}>{outcome.word}</Badge>}
               {match.result_text && <div className="result-outcome">{match.result_text}</div>}
             </div>
             <MatchShare match={match} />
@@ -447,12 +447,12 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="container">
-          {(match.status === 'in_progress' || match.status === 'innings_break') && (
-            <div style={{ textAlign: 'center', marginBottom: 24 }}>
-              <Link href={`/matches/${match.id}`} className="btn btn-outline">
-                <span className="live-dot" /> Watch Live
-              </Link>
-            </div>
+          {inningsWithState.length > 0 && (
+            <Tabs label="Match" tabs={[{ id: 'summary', label: 'Summary' }, { id: 'scorecard', label: 'Scorecard' }, ...(analysisOn ? [{ id: 'analysis', label: 'Analysis' }] : [])]}>
+              {tab === 'summary' ? (
+                <ResultSummary match={match} innings={inningsWithState} clubShortName={clubShortName} clubPlayerNames={clubPlayerNames} />
+              ) : tab === 'analysis' && analysisOn ? analysis : null}
+            </Tabs>
           )}
 
           {inningsWithState.length === 0 ? (
@@ -463,7 +463,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                 {moduleOn(enabled, 'scoring') ? 'Scoring has not started yet.' : 'The result will appear here after the match.'}
               </div>
             )
-          ) : (
+          ) : tab !== 'scorecard' ? null : (
             <div className="innings-blocks">
               {inningsWithState.map(({ inn, state, partnerships, hatTrickBowlers, batting, bowling }) => (
                 <div key={inn.id} className="innings-block">
@@ -587,7 +587,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           )}
 
           {/* Match report article */}
-          {article && (
+          {article && (tab === 'summary' || inningsWithState.length === 0) && (
             <div className="match-report">
               <div className="match-report-header">
                 <div>

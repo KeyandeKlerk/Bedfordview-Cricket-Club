@@ -17,7 +17,7 @@ test('pages carry a per-request nonce CSP and render without violations', async 
   expect(result, 'seeded completed match').toBeTruthy()
   const violations = watchCsp(page)
   const nonces = new Set<string>()
-  for (const path of ['/', '/matches', '/matches?view=results', `/results/${result.id}`, `/matches/${result.id}`, '/stats', '/squad', '/news', '/shop', '/contact', '/login']) {
+  for (const path of ['/', '/matches', '/matches?view=results', `/matches/${result.id}?tab=scorecard`, `/matches/${result.id}`, '/stats', '/squad', '/news', '/shop', '/contact', '/login']) {
     const res = await page.goto(path)
     expect(res?.status(), path).toBeLessThan(400)
     const csp = res!.headers()['content-security-policy']

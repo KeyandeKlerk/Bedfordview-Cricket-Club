@@ -6,7 +6,7 @@ import { ball, openScorer, setUpTwoASide, choosePlayer } from '../helpers/scorer
 /**
  * scorer_full_match: the scorer sets up a fresh 2-a-side, 1-over fixture (XIs, captain/keeper, toss, openers),
  * scores innings 1, ends it, sets up innings 2 against the server's target, chases it down and completes the
- * match. An anonymous viewer's /matches/[id] scorecard follows along (Realtime/poll), and /results/[id] shows
+ * match. An anonymous viewer's /matches/[id] scorecard follows along (Realtime/poll), and its Scorecard tab shows
  * the result.
  */
 test('setup → balls → end innings → chase → complete; public scorecard follows', async ({ page, browser }) => {
@@ -61,7 +61,7 @@ test('setup → balls → end innings → chase → complete; public scorecard f
   await page.getByRole('button', { name: 'Finish match and publish result' }).click()
   await expect(page.getByText('Match Complete')).toBeVisible()
 
-  await page.goto(`/results/${match.id}`)
+  await page.goto(`/matches/${match.id}?tab=scorecard`)
   await expect(page.locator('body')).toContainText(/won/i)
   await expect(page.locator('body')).toContainText('Pat Player')
   await expect(page.locator('body')).toContainText('Opp One')

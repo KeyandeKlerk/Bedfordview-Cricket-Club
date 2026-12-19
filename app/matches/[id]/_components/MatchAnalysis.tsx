@@ -1,6 +1,3 @@
-import { matchLabel } from '@/lib/cricket/match-label'
-import { notFound } from 'next/navigation'
-import Link from 'next/link'
 import { createServerDb } from '@/lib/supabase/server'
 import { getAllMatchBalls, getMatch, getScorecard } from '@/lib/db/cricket'
 import { getClubSettings } from '@/lib/db/club'
@@ -17,8 +14,8 @@ import QualityScorePanel from '@/components/analytics/charts/QualityScorePanel'
 import InningsTabSwitcher from './InningsTabSwitcher'
 import PressureIndicatorPanel from './PressureIndicatorPanel'
 
-export default async function MatchAnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id: matchId } = await params
+/** The Analysis tab of a match page (shown only with the analytics module): charts per innings. */
+export default async function MatchAnalysis({ matchId }: { matchId: string }) {
   const db = await createServerDb()
 
   const [matchRes, cardRes, ballsRes, settingsRes] = await Promise.allSettled([
@@ -28,7 +25,7 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
     getClubSettings(db),
   ])
 
-  if (matchRes.status === 'rejected') notFound()
+  if (matchRes.status === 'rejected') return null
 
   const match = matchRes.value
   const allInnings = cardRes.status === 'fulfilled' ? cardRes.value.innings : []
@@ -95,16 +92,10 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
     return { inn, state, partnerships, overData, phases, fow, balls, battingSide }
   })
 
-  const opponent = match.opponent?.canonical_name ?? 'Opponents'
-  const competition = matchLabel(match)
-  const matchDate = match.match_date
-    ? new Date(match.match_date).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
-    : ''
-
   return (
     <>
       <style>{`
-        .ma-page { padding-top: var(--nav-h); min-height: 100vh; padding-bottom: 60px; }
+        .ma-body { padding-top: 24px; max-width: 900px; }
         .ma-section { margin-bottom: 32px; }
         .ma-section-title { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
         .ma-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
@@ -126,26 +117,7 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
         .ma-stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
       `}</style>
 
-      <div className="ma-page">
-        <div className="page-hero">
-          <div className="container">
-            <div className="section-label">
-              <Link href="/analytics" style={{ color: 'var(--muted)', textDecoration: 'none' }}>Analytics</Link>
-              {' '}/ Match
-            </div>
-            <h1>{clubShort} vs {opponent}</h1>
-            <div style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
-              {matchDate}{competition ? ` · ${competition}` : ''}{match.ground?.name ? ` · ${match.ground.name}` : ''}
-            </div>
-            {match.result_text && (
-              <div style={{ marginTop: 8, fontSize: 14, color: 'var(--highlight)', fontWeight: 600 }}>
-                {match.result_text}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="container" style={{ paddingTop: 32, maxWidth: 900 }}>
+      <div className="ma-body">
           {inningsData.length === 0 && (
             <div style={{ color: 'var(--muted)', textAlign: 'center', padding: 60 }}>No innings data available yet.</div>
           )}
@@ -276,7 +248,6 @@ export default async function MatchAnalyticsPage({ params }: { params: Promise<{
               </div>
             ))}
           </InningsTabSwitcher>
-        </div>
       </div>
     </>
   )

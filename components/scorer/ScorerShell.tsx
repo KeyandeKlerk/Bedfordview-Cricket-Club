@@ -1325,7 +1325,7 @@ function ScorerShellInner({
             <br />
           </>
         )}
-        <Link href={`/results/${match.id}`} className="btn btn-primary">
+        <Link href={`/matches/${match.id}`} className="btn btn-primary">
           View Scorecard →
         </Link>
       </div>
