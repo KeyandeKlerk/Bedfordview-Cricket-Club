@@ -504,10 +504,8 @@ export default function Nav({ club }: NavProps) {
                   href={l.href}
                   className={[
                     pathname.startsWith(l.href) ? 'active' : '',
-                    l.href === '/live' ? 'live-link' : '',
                   ].filter(Boolean).join(' ')}
                 >
-                  {l.href === '/live' && <span className="nav-live-dot" />}
                   {l.label}
                 </Link>
               </li>
@@ -517,7 +515,7 @@ export default function Nav({ club }: NavProps) {
           <div className="nav-right">
             <ThemeToggle className="nav-theme" />
             {isLive && (
-              <Link href="/live" className="nav-live-pill">
+              <Link href="/matches" className="nav-live-pill">
                 <span className="nav-live-dot" /> Live
               </Link>
             )}
@@ -546,7 +544,7 @@ export default function Nav({ club }: NavProps) {
 
       <div className={`mobile-menu${menuOpen ? ' open' : ''}`}>
         {isLive && (
-          <Link href="/live" className="mobile-live-row" onClick={() => setMenuOpen(false)}>
+          <Link href="/matches" className="mobile-live-row" onClick={() => setMenuOpen(false)}>
             <span className="nav-live-dot" /> Live Match
           </Link>
         )}

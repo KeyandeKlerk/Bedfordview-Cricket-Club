@@ -93,7 +93,7 @@ export default async function HomePage() {
           </p>
           <div className="hero-actions fade-up fade-up-3">
             <Link href="/register" className="btn btn-primary">{w.join}</Link>
-            {matchesOn ? <Link href="/fixtures" className="btn btn-ghost">View Fixtures</Link>
+            {matchesOn ? <Link href="/matches" className="btn btn-ghost">See all matches</Link>
               : sellingOn ? <Link href="/shop" className="btn btn-ghost">{shopOn ? 'Visit the Shop' : 'Memberships'}</Link>
               : <Link href="/contact" className="btn btn-ghost">Contact Us</Link>}
           </div>

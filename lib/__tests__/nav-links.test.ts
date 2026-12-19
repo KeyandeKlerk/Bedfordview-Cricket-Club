@@ -8,7 +8,7 @@ describe('menus follow the modules', () => {
   it('public menu: Shop only when the shop is on', () => {
     expect(hrefs(publicLinks([]))).not.toContain('/shop')
     expect(hrefs(publicLinks(['shop']))).toContain('/shop')
-    expect(publicLinks(null).map(l => l.label)).toEqual(['Fixtures', 'Results', 'Teams', 'Squad', 'Stats', 'Records', 'Analytics', 'News', 'Shop', 'Contact'])
+    expect(publicLinks(null).map(l => l.label)).toEqual(['Matches', 'Teams', 'Squad', 'Stats', 'Records', 'Analytics', 'News', 'Shop', 'Contact'])
   })
 
   it('public menu: with memberships but no shop the same page is called Membership', () => {
@@ -19,7 +19,7 @@ describe('menus follow the modules', () => {
 
   it('public menu: a store has no cricket pages; without scoring the statistics go', () => {
     expect(hrefs(publicLinks(['shop', 'memberships']))).toEqual(['/shop', '/contact'])
-    expect(hrefs(publicLinks(['matches']))).toEqual(['/fixtures', '/results', '/teams', '/squad', '/contact'])
+    expect(hrefs(publicLinks(['matches']))).toEqual(['/matches', '/teams', '/squad', '/contact'])
     expect(hrefs(publicLinks(['matches', 'scoring']))).toEqual(expect.arrayContaining(['/stats', '/records']))
   })
 
@@ -40,7 +40,7 @@ describe('menus follow the modules', () => {
   })
 
   it('home page footer: Gallery follows media', () => {
-    expect(footerLinks(['matches', 'scoring', 'media']).map(l => l.label)).toEqual(['Fixtures', 'Results', 'Stats', 'Gallery', 'Contact', 'Privacy'])
+    expect(footerLinks(['matches', 'scoring', 'media']).map(l => l.label)).toEqual(['Matches', 'Stats', 'Gallery', 'Contact', 'Privacy'])
     expect(hrefs(footerLinks([]))).toEqual(['/contact', '/privacy'])
   })
 

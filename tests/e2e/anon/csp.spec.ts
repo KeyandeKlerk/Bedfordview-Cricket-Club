@@ -17,7 +17,7 @@ test('pages carry a per-request nonce CSP and render without violations', async 
   expect(result, 'seeded completed match').toBeTruthy()
   const violations = watchCsp(page)
   const nonces = new Set<string>()
-  for (const path of ['/', '/fixtures', '/results', `/results/${result.id}`, `/matches/${result.id}`, '/live', '/stats', '/squad', '/news', '/shop', '/contact', '/login']) {
+  for (const path of ['/', '/matches', '/matches?view=results', `/results/${result.id}`, `/matches/${result.id}`, '/stats', '/squad', '/news', '/shop', '/contact', '/login']) {
     const res = await page.goto(path)
     expect(res?.status(), path).toBeLessThan(400)
     const csp = res!.headers()['content-security-policy']
@@ -30,7 +30,7 @@ test('pages carry a per-request nonce CSP and render without violations', async 
     await expect(page.locator(`script[nonce]`).first()).toBeAttached()
     await page.waitForLoadState('networkidle')
   }
-  expect(nonces.size, 'a fresh nonce per request').toBe(12)
+  expect(nonces.size, 'a fresh nonce per request').toBe(11)
   expect(violations).toEqual([])
 })
 

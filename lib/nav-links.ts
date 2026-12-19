@@ -3,8 +3,7 @@ import { moduleOn, SELLING, type EnabledModules, type ModuleKey } from '@/lib/mo
 type PublicLink = { href: string; label: string; module?: ModuleKey | readonly ModuleKey[] }
 
 const PUBLIC_LINKS: PublicLink[] = [
-  { href: '/fixtures', label: 'Fixtures', module: 'matches' },
-  { href: '/results',  label: 'Results', module: 'matches' },
+  { href: '/matches',  label: 'Matches', module: 'matches' },
   { href: '/teams',    label: 'Teams', module: 'matches' },
   { href: '/squad',    label: 'Squad', module: 'matches' },
   { href: '/stats',    label: 'Stats', module: 'scoring' },
@@ -16,8 +15,7 @@ const PUBLIC_LINKS: PublicLink[] = [
 ]
 
 const FOOTER_LINKS: PublicLink[] = [
-  { href: '/fixtures', label: 'Fixtures', module: 'matches' },
-  { href: '/results',  label: 'Results', module: 'matches' },
+  { href: '/matches',  label: 'Matches', module: 'matches' },
   { href: '/stats',    label: 'Stats', module: 'scoring' },
   { href: '/gallery',  label: 'Gallery', module: 'media' },
   { href: '/contact',  label: 'Contact' },

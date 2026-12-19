@@ -98,7 +98,7 @@ export default async function TeamPage({ params }: Props) {
               <h2>Next fixtures</h2>
               {fixtures.length === 0 && <p style={{ color: 'var(--muted)' }}>No fixtures scheduled.</p>}
               {fixtures.slice(0, 3).map((m) => <MatchRow key={m.id} m={m} href={`/matches/${m.id}`} timezone={settings.timezone} time />)}
-              {fixtures.length > 3 && <Link className="tp-more" href={`/fixtures${q}`}>All fixtures →</Link>}
+              {fixtures.length > 3 && <Link className="tp-more" href={`/matches${q}&view=upcoming`}>All fixtures →</Link>}
               <SubscribeCalendar filter={{ team: team.id }} />
             </section>
           )}
@@ -106,7 +106,7 @@ export default async function TeamPage({ params }: Props) {
             <h2>Latest results</h2>
             {latest.length === 0 && <p style={{ color: 'var(--muted)' }}>No results yet.</p>}
             {latest.slice(0, 5).map((m) => <MatchRow key={m.id} m={m} href={`/results/${m.id}`} timezone={settings.timezone} />)}
-            {latest.length > 5 && <Link className="tp-more" href={`/results${q}`}>All results →</Link>}
+            {latest.length > 5 && <Link className="tp-more" href={`/matches${q}&view=results&season=all`}>All results →</Link>}
           </section>
         </div>
         <div>

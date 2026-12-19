@@ -421,7 +421,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         <div className="result-hero">
           <div className="container">
             <div className="result-breadcrumb">
-              <Link href="/results">Results</Link>
+              <Link href="/matches?view=results">Results</Link>
               <span className="result-breadcrumb-sep">/</span>
               {inningsWithState.length > 0 ? 'Match Scorecard' : 'Match'}
             </div>

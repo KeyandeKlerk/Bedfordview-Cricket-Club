@@ -57,16 +57,18 @@ test('a visitor follows one team', async ({ page }) => {
   await expect(page.locator('.stats-table tbody tr')).toHaveCount(2)
 
   // Fixtures and results narrowed by the link, and by hand.
-  await page.goto(`/fixtures?team=${mine.id}`)
-  await expect(page.locator('.fixture-card')).toHaveCount(1)
-  await expect(page.locator('.fixture-card')).toContainText('Riverside CC')
+  const rows = page.locator('li a[href^="/matches/"]')
+  await page.goto(`/matches?view=upcoming&team=${mine.id}`)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Riverside CC')
   await page.getByRole('combobox', { name: 'Team' }).selectOption(other.id)
-  await expect(page.locator('.fixture-card')).toHaveCount(1)
-  await expect(page.locator('.fixture-card')).toContainText('Hillcrest CC')
-  await page.goto(`/results?team=${mine.id}`)
-  await expect(page.locator('.result-card')).toHaveCount(1)
-  await page.goto('/fixtures?team=not-a-team')
-  await expect(page.locator('.fixture-card').nth(1)).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`team=${other.id}`))
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Hillcrest CC')
+  await page.goto(`/matches?view=results&season=all&team=${mine.id}`)
+  await expect(rows).toHaveCount(1)
+  await page.goto('/matches?view=upcoming&team=not-a-team')
+  await expect(rows.nth(1)).toBeVisible()
 
   // Calendar: this team's matches and nobody else's; bad and unknown ids say so.
   const ics = await page.request.get(`/api/calendar.ics?team=${mine.id}`)

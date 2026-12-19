@@ -47,7 +47,7 @@ test('a coach adds a day for three teams and visitors see it', async ({ page, br
 
   const anon = await browser.newContext({ storageState: ANON_STATE })
   const visitor = await anon.newPage()
-  await visitor.goto(`/fixtures?team=${teamIds[2]}`)
+  await visitor.goto(`/matches?view=upcoming&team=${teamIds[2]}`)
   await expect(visitor.locator('body')).toContainText(rivals[1])
   await anon.close()
 
