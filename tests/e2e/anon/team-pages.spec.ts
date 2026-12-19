@@ -54,8 +54,9 @@ test('a visitor follows one team', async ({ page }) => {
   // Its statistics only, then everyone's.
   await page.getByRole('link', { name: /All statistics/ }).click()
   await expect(page.getByRole('combobox', { name: 'Team' })).toHaveValue(mine.id)
-  await expect(page.getByRole('row', { name: /Pat Player/ })).toContainText('6')
-  await expect(page.locator('.stats-table tbody tr')).toHaveCount(2)
+  await expect(page.getByRole('region', { name: 'Most runs' }).getByRole('link', { name: /Pat Player/ })).toContainText('6')
+  await page.getByRole('button', { name: 'See all batting' }).click()
+  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(2)
 
   // Fixtures and results narrowed by the link, and by hand.
   const rows = page.locator('li a[href^="/matches/"]')
