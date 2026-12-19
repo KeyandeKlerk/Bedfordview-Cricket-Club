@@ -5,7 +5,6 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { clearOfflineScorerData } from '@/components/scorer/useOfflineShell'
 import { createBrowserDb } from '@/lib/supabase/browser'
-import { listLiveMatches } from '@/lib/db/cricket'
 import { useModules, useSession, useWords } from '@/components/layout/SessionProvider'
 import { moduleOn } from '@/lib/modules'
 import { publicLinks } from '@/lib/nav-links'
@@ -29,7 +28,9 @@ export default function Nav({ club }: NavProps) {
   const session = useSession()
   const modules = useModules()
   const navLinks = publicLinks(modules, w)
-  const scoringOn = moduleOn(modules, 'scoring')
+  // "Join the club" sells a membership, so it needs the memberships module (§4.1).
+  const joinOn = moduleOn(modules, 'memberships')
+  const joinLabel = `Join the ${w.org}`
   const user = session.userId ? { email: session.email } : null
   // Raw roles too: an admin who has not entered their MFA code yet has no capabilities, and /admin takes them to
   // the code screen. The database still refuses every admin action until then.
@@ -43,16 +44,6 @@ export default function Nav({ club }: NavProps) {
   const userInitials = displayName.slice(0, 2).toUpperCase()
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [isLive, setIsLive] = useState(false)
-
-  useEffect(() => {
-    if (!scoringOn) return
-    let cancelled = false
-    listLiveMatches(createBrowserDb())
-      .then((m) => { if (!cancelled) setIsLive(m.length > 0) })
-      .catch(() => { if (!cancelled) setIsLive(false) })
-    return () => { cancelled = true }
-  }, [scoringOn])
 
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 20)
@@ -114,8 +105,16 @@ export default function Nav({ club }: NavProps) {
           width: 36px; height: 36px;
           border-radius: 9px;
           object-fit: cover;
-          box-shadow: 0 0 0 1px rgb(var(--c-blue-bright) / 0.3), 0 4px 12px rgba(29,78,216,0.4);
+          box-shadow: 0 0 0 1px var(--border);
           flex-shrink: 0;
+        }
+        /* No crest uploaded: the short name in a tile of the club colour. */
+        .nav-crest-text {
+          width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+          display: inline-flex; align-items: center; justify-content: center;
+          background: var(--accent); color: #fff;
+          font-family: 'Syne', sans-serif; font-weight: 800; font-size: 12px; letter-spacing: -0.02em;
+          overflow: hidden;
         }
         .nav-logo-text {
           font-family: 'Syne', sans-serif;
@@ -125,14 +124,7 @@ export default function Nav({ club }: NavProps) {
           color: rgb(var(--c-ink));
           line-height: 1.15;
         }
-        .nav-logo-text span {
-          display: block;
-          font-size: 9px;
-          font-weight: 600;
-          letter-spacing: 0.2em;
-          text-transform: uppercase;
-          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
-        }
+        .nav-logo-text { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
         /* Nav links */
         .nav-links {
@@ -161,19 +153,6 @@ export default function Nav({ club }: NavProps) {
           color: rgb(var(--c-blue-bright));
           background: var(--blue-dim);
         }
-        .nav-links a.live-link {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-        .nav-live-dot {
-          width: 5px; height: 5px; border-radius: 50%;
-          background: rgb(var(--c-red));
-          box-shadow: 0 0 6px rgb(var(--c-red) / 0.8);
-          animation: navpulse 1.4s ease-in-out infinite;
-          flex-shrink: 0;
-        }
-        @keyframes navpulse { 0%,100%{ opacity:1; } 50%{ opacity:0.3; } }
 
         /* Dropdown */
         .nav-dropdown-wrap {
@@ -408,24 +387,10 @@ export default function Nav({ club }: NavProps) {
           .nav-hamburger { display: flex; }
           .nav-inner { padding: 0 16px; gap: 12px; }
         }
-        @media (max-width: 380px) {
-          .nav-logo-text { display: none; }
+        @media (max-width: 480px) {
+          .nav-logo-text { max-width: calc(100vw - 170px); font-size: 14px; }
         }
 
-        /* Live pill */
-        .nav-live-pill {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 5px 12px; border-radius: 20px;
-          background: rgb(var(--c-red) / 0.12);
-          border: 1px solid rgb(var(--c-red) / 0.3);
-          font-family: 'Outfit', sans-serif;
-          font-size: 11px; font-weight: 700;
-          letter-spacing: 0.06em;
-          color: rgb(var(--c-red-soft));
-          text-decoration: none;
-          transition: background 0.15s, border-color 0.15s;
-        }
-        .nav-live-pill:hover { background: rgb(var(--c-red) / 0.2); border-color: rgb(var(--c-red) / 0.5); }
 
         .nav-theme {
           width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0;
@@ -443,15 +408,6 @@ export default function Nav({ club }: NavProps) {
           color: #fff; flex-shrink: 0;
         }
 
-        /* Mobile: live row */
-        .mobile-live-row {
-          display: flex; align-items: center; gap: 10px;
-          padding: 14px 8px;
-          border-bottom: 1px solid var(--border);
-          color: rgb(var(--c-red-soft)) !important;
-          font-size: 16px !important;
-          text-decoration: none;
-        }
 
         /* Mobile: user identity row */
         .mobile-user-row {
@@ -488,13 +444,10 @@ export default function Nav({ club }: NavProps) {
         <div className="nav-inner">
           <Link href="/" className="nav-logo">
             {club.logoUrl
-              ? <Image src={club.logoUrl} alt={`${club.name} logo`} width={36} height={36} className="nav-logo-img" priority />
-              : null
+              ? <Image src={club.logoUrl} alt="" width={36} height={36} className="nav-logo-img" priority />
+              : <span className="nav-crest-text" aria-hidden="true">{club.shortName}</span>
             }
-            <div className="nav-logo-text">
-              {club.shortName}
-              <span>{club.name}</span>
-            </div>
+            <span className="nav-logo-text">{club.name}</span>
           </Link>
 
           <ul className="nav-links">
@@ -514,18 +467,13 @@ export default function Nav({ club }: NavProps) {
 
           <div className="nav-right">
             <ThemeToggle className="nav-theme" />
-            {isLive && (
-              <Link href="/matches" className="nav-live-pill">
-                <span className="nav-live-dot" /> Live
-              </Link>
-            )}
             {user ? (
               <MyClubMenu label={`My ${w.org}`} initials={userInitials} name={displayName}
                 adminHref={hasAnyCapability ? adminHref : null} onSignOut={handleSignOut} />
             ) : (
               <>
-                <Link href="/login" className="nav-btn nav-btn-ghost">Sign In</Link>
-                <Link href="/register" className="nav-btn nav-btn-primary">{w.type === 'club' ? 'Join Club' : w.join}</Link>
+                <Link href="/login" className="nav-btn nav-btn-ghost">Sign in</Link>
+                {joinOn && <Link href="/club/membership" className="nav-btn nav-btn-primary">{joinLabel}</Link>}
               </>
             )}
           </div>
@@ -543,11 +491,6 @@ export default function Nav({ club }: NavProps) {
       {menuOpen && <div className="mobile-overlay" onClick={() => setMenuOpen(false)} />}
 
       <div className={`mobile-menu${menuOpen ? ' open' : ''}`}>
-        {isLive && (
-          <Link href="/matches" className="mobile-live-row" onClick={() => setMenuOpen(false)}>
-            <span className="nav-live-dot" /> Live Match
-          </Link>
-        )}
         {user && (
           <div className="mobile-user-row">
             {userInitials && <span className="mobile-avatar">{userInitials}</span>}
@@ -562,12 +505,12 @@ export default function Nav({ club }: NavProps) {
           <>
             <Link href="/dashboard" onClick={() => setMenuOpen(false)}>Dashboard</Link>
             {hasAnyCapability && <Link href={adminHref} onClick={() => setMenuOpen(false)}>Admin</Link>}
-            <button onClick={handleSignOut}>Sign Out</button>
+            <button onClick={handleSignOut}>Sign out</button>
           </>
         ) : (
           <>
-            <Link href="/login" onClick={() => setMenuOpen(false)}>Sign In</Link>
-            <Link href="/register" onClick={() => setMenuOpen(false)}>{w.type === 'club' ? 'Join Club' : w.join}</Link>
+            <Link href="/login" onClick={() => setMenuOpen(false)}>Sign in</Link>
+            {joinOn && <Link href="/club/membership" onClick={() => setMenuOpen(false)}>{joinLabel}</Link>}
           </>
         )}
       </div>
