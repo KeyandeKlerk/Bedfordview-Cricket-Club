@@ -11,17 +11,14 @@ import { getSession } from '@/lib/db/session'
 import { sanitizeArticleHtml } from '@/lib/content/sanitize'
 import { computeInningsState, deriveResultText } from '@/lib/cricket/engine'
 import type { BallEvent } from '@/lib/cricket/types'
-import MatchScores from '@/components/MatchScores'
+import MatchHeader from '@/components/match/MatchHeader'
+import { sideNames } from '@/lib/match-header'
 import MatchShare from '@/components/share/MatchShare'
 import MatchPhotosLink from '@/components/gallery/MatchPhotosLink'
 import Badge from '@/components/ui/Badge'
 import Tabs from '@/components/ui/Tabs'
-import { matchOutcome } from '@/lib/matches-list'
+import { dayText, matchOutcome } from '@/lib/matches-list'
 import ResultSummary from './ResultSummary'
-
-function formatDate(d: string) {
-  return new Date(d).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -92,75 +89,21 @@ export default async function ResultView({ id, tab, analysisOn, analysis }: { id
   const inningsWithState = moduleOn(enabled, 'scoring') ? scored : []
   const total = (ours: boolean) => scored.filter(({ inn }) => (inn.batting_side === match.our_team_side) === ours)
     .map(({ inn, state }) => `${state.totalRuns + (inn.bonus_runs ?? 0)}/${state.wickets} (${state.oversDisplay})`).join(' & ') || null
+  const tz = settings.status === 'fulfilled' ? settings.value.timezone ?? undefined : undefined
+  const ours = match.our_score ?? total(true)
+  const theirs = match.their_score ?? total(false)
+  const names = sideNames(match, clubShortName)
+  const scores = match.our_team_side === 'home' ? { home: ours, away: theirs } : { home: theirs, away: ours }
 
   return (
     <>
       <style>{`
-        .result-page { padding-top: var(--nav-h); min-height: 100vh; padding-bottom: 80px; }
+        .result-page { min-height: 100vh; padding-bottom: 80px; }
+        .result-line { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 
         /* Hero */
-        .result-hero {
-          background: linear-gradient(180deg, rgb(var(--c-bg-deep)) 0%, rgb(var(--c-bg)) 100%);
-          border-bottom: 1px solid rgb(var(--c-blue-mid) / 0.15);
-          padding: 36px 0;
-          margin-bottom: 36px;
-          position: relative;
-          overflow: hidden;
-        }
-        .result-hero::before {
-          content: '';
-          position: absolute;
-          top: -80px; right: -80px;
-          width: 400px; height: 400px;
-          background: radial-gradient(circle, rgba(37,99,235,0.1) 0%, transparent 65%);
-          pointer-events: none;
-        }
-        .result-breadcrumb {
-          font-family: 'Outfit', sans-serif;
-          font-size: 11px; font-weight: 600;
-          letter-spacing: 0.15em; text-transform: uppercase;
-          color: rgb(var(--c-ink-soft) / calc(0.4 * var(--ink-k)));
-          margin-bottom: 14px;
-          display: flex; align-items: center; gap: 8px;
-        }
-        .result-breadcrumb a { color: rgb(var(--c-blue-bright)); text-decoration: none; transition: color 0.15s; }
-        .result-breadcrumb a:hover { color: rgb(var(--c-ink-soft)); }
-        .result-breadcrumb-sep { opacity: 0.4; }
 
-        .result-title {
-          font-family: 'Syne', sans-serif;
-          font-size: clamp(24px, 4vw, 42px);
-          font-weight: 800;
-          color: rgb(var(--c-ink-strong));
-          letter-spacing: -0.02em;
-          margin-bottom: 12px;
-          display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-        }
-        .result-title-vs {
-          font-family: 'Outfit', sans-serif;
-          font-size: 14px; font-weight: 600;
-          color: rgb(var(--c-sky));
-          padding: 3px 10px; border-radius: 5px;
-          background: rgb(var(--c-sky) / 0.1);
-          border: 1px solid rgb(var(--c-sky) / 0.2);
-        }
 
-        .result-meta {
-          font-family: 'Outfit', sans-serif;
-          font-size: 13px;
-          color: rgb(var(--c-ink-soft) / calc(0.5 * var(--ink-k)));
-          display: flex; gap: 20px; flex-wrap: wrap; align-items: center;
-          margin-bottom: 12px;
-        }
-        .result-outcome {
-          font-family: 'Syne', sans-serif;
-          font-size: 16px; font-weight: 700;
-          color: rgb(var(--c-sky));
-          padding: 5px 14px; border-radius: 7px;
-          background: rgb(var(--c-sky) / 0.08);
-          border: 1px solid rgb(var(--c-sky) / 0.2);
-          display: inline-flex;
-        }
 
         /* Innings blocks */
         .innings-blocks { display: flex; flex-direction: column; gap: 24px; }
@@ -306,7 +249,6 @@ export default async function ResultView({ id, tab, analysisOn, analysis }: { id
           .sc-table td { padding: 9px 10px; }
           .big-num { font-size: 14px; }
           .sc-section-title { padding: 8px 16px; }
-          .result-hero { padding: 28px 0; margin-bottom: 24px; }
           .fow-row { padding: 10px 12px; font-size: 11px; }
           .extras-row { padding: 8px 12px; }
         }
@@ -316,7 +258,6 @@ export default async function ResultView({ id, tab, analysisOn, analysis }: { id
           .sc-table th { font-size: 8px; padding: 6px 8px; }
           .sc-table td { padding: 8px 8px; }
           .player-name { font-size: 12px; }
-          .result-meta { gap: 10px; font-size: 12px; }
         }
 
         /* Milestones */
@@ -422,28 +363,14 @@ export default async function ResultView({ id, tab, analysisOn, analysis }: { id
       `}</style>
 
       <div className="result-page">
-        <div className="result-hero">
-          <div className="container">
-            <div className="result-breadcrumb">
-              <Link href="/matches?view=results">Matches</Link>
-            </div>
-            <h1 className="result-title">
-              {match.our_team_side === 'home' ? clubShortName : match.opponent?.canonical_name}
-              {' '}<span className="result-title-vs">v</span>{' '}
-              {match.our_team_side === 'home' ? match.opponent?.canonical_name : clubShortName}
-            </h1>
-            <div className="result-meta">
-              <span>📅 {formatDate(match.match_date)}</span>
-              {match.ground?.name && <span>📍 {match.ground.name}</span>}
-              <span>🏆 {matchLabel(match)}</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
-              {outcome && <Badge tone={outcome.tone}>{outcome.word}</Badge>}
-              {match.result_text && <div className="result-outcome">{match.result_text}</div>}
-            </div>
-            <MatchShare match={match} />
-            <MatchPhotosLink matchId={match.id} />
-          </div>
+        <div className="container">
+          <MatchHeader titleTestId="match-title"
+            kicker={[dayText(match.match_date, tz), matchLabel(match), match.ground?.name].filter(Boolean).join(' · ')}
+            home={{ name: names.home, score: scores.home }} away={{ name: names.away, score: scores.away }}
+            status={(outcome || match.result_text) && <span data-testid="match-result" className="result-line">
+              {outcome && <Badge tone={outcome.tone}>{outcome.word}</Badge>}{match.result_text && <span>{match.result_text}</span>}
+            </span>}
+            actions={<><MatchShare match={match} /><MatchPhotosLink matchId={match.id} /></>} />
         </div>
 
         <div className="container">
@@ -456,9 +383,7 @@ export default async function ResultView({ id, tab, analysisOn, analysis }: { id
           )}
 
           {inningsWithState.length === 0 ? (
-            match.status === 'completed' || match.status === 'abandoned' ? (
-              <MatchScores ourName={clubShortName} theirName={match.opponent?.canonical_name ?? 'Opposition'} ours={match.our_score ?? total(true)} theirs={match.their_score ?? total(false)} />
-            ) : (
+            match.status === 'completed' || match.status === 'abandoned' ? null : (
               <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--muted)' }}>
                 {moduleOn(enabled, 'scoring') ? 'Scoring has not started yet.' : 'The result will appear here after the match.'}
               </div>

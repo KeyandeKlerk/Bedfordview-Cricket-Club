@@ -17,3 +17,11 @@
 .fullLink { justify-self: start; font-weight: 600; color: var(--link); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .fullLink:hover { text-decoration: underline; }
 .fullLink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Preview (upcoming match) */
+.preview { margin-bottom: 48px; }
+.previewHeading { font: 700 20px var(--font-display), sans-serif; margin: 0 0 12px; color: var(--text); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 0; padding: 18px 20px; }
+.facts dt { font-size: 13px; font-weight: 600; color: var(--muted); }
+.facts dd { margin: 4px 0 0; font-size: 16px; color: var(--text); }
+.xi { margin-top: 20px; }
